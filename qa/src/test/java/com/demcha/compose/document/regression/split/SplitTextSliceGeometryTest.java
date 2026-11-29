@@ -73,6 +73,28 @@ class SplitTextSliceGeometryTest {
     }
 
     /**
+     * A piece that is itself split again — the tail of a paragraph three pages long —
+     * keeps the column width too, on every page it reaches.
+     */
+    @Test
+    void rightAlignedParagraphKeepsTheColumnWidthAcrossThreePages() {
+        LayoutGraph graph = layout(400, 110, flow -> flow.addParagraph(p -> p
+                .name("LongRightPara")
+                .text(LATIN + " " + LATIN)
+                .align(TextAlign.RIGHT)));
+
+        List<PlacedFragment> pieces = paragraphPieces(graph);
+        assertThat(graph.totalPages()).isGreaterThanOrEqualTo(3);
+        assertThat(pieces).extracting(PlacedFragment::pageIndex)
+                .containsExactlyElementsOf(java.util.stream.IntStream.range(0, graph.totalPages())
+                        .boxed().toList());
+        for (PlacedFragment piece : pieces) {
+            assertThat(piece.x()).as("page %d x", piece.pageIndex()).isCloseTo(COLUMN_LEFT, within(0.01));
+            assertThat(piece.width()).as("page %d width", piece.pageIndex()).isCloseTo(COLUMN_WIDTH, within(0.01));
+        }
+    }
+
+    /**
      * A left-aligned paragraph is as wide as its text on every page: each piece is as
      * wide as its own widest line, starting at the column's left edge.
      */

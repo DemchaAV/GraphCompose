@@ -394,7 +394,8 @@ class DocxComposedCellGeometryTest {
     /**
      * A list whose one item, {@code **Total**}, the page reads as markdown and lays out as
      * {@code Total}: no list is matched to a line its marks were dropped from, so its line waits for
-     * a paragraph of that text in another cell.
+     * a paragraph of that text in another cell. Should such an item be matched to its line one day,
+     * the tests that use it need another cell whose line waits so.
      */
     private static DocumentNode unmatchedTotal() {
         return new com.demcha.compose.document.dsl.ListBuilder().noMarker().items("**Total**").build();

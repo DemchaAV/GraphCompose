@@ -1504,7 +1504,8 @@ final class DocxLayoutMetrics {
      * text in another face or size is another paragraph's: taken, its lines would cut this one's
      * letters. One whose own line holds other letters — a {@code bulletOffset}'s before its text —
      * finds none of its own waiting here, and takes a later paragraph's line where that sets its
-     * pieces as they are read, in the same faces and sizes.
+     * pieces as they are read, in the same faces and sizes, or in proportion where it is
+     * auto-sized.
      */
     private static PlacedFragment byMarkdown(ParagraphNode paragraph, TableLines lines) {
         if (!DocxMarkdown.mayRead(paragraph) || paragraph.textStyle() == null) {

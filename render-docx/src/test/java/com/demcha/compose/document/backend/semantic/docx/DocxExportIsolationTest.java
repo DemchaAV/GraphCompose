@@ -20,13 +20,13 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.function.Supplier;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -83,6 +83,9 @@ class DocxExportIsolationTest {
 
     @Test
     void anExportAfterOneThatFailedAtAPictureBesideAChipWritesWhatAFreshBackendWrites() throws Exception {
+        // It fails before its section's chips are named, with a chip's run written: the runs of a
+        // document that threw are its own, and the next document's chips and report are a fresh
+        // backend's.
         Reporting reused = new Reporting();
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> {
             try (DocumentSession session = chipThenPicture()) {

@@ -1340,11 +1340,11 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         shapeContainerWarned.set(false);
         chartWarned.set(false);
         containerRadiusWarned.set(false);
-        // Every field holding what an export has written is set here, as in every export, or in
-        // beginSection before the section is written: an export that threw leaves its fields
-        // where it stopped, and the next export would otherwise take them over — a page zone's
-        // chips, already named, would go unnamed. A field added for an export is reset here too.
-        // The line set high goes before forgetTheHang, which settles it.
+        // Every per-export field is reset here or in beginSection, so an export after one that
+        // threw starts as a new backend's would: the one that threw leaves its fields where it
+        // stopped — a page zone's chips already named, which the next export would leave
+        // unnamed. A field added for an export is reset here too. The line set high is reset
+        // before forgetTheHang, which settles it.
         lineToLower = null;
         lowerFrom = null;
         lowerFromBelow = false;

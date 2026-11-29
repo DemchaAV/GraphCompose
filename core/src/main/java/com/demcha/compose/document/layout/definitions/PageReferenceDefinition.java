@@ -41,7 +41,10 @@ public final class PageReferenceDefinition implements NodeDefinition<PageReferen
         // Size the box to the number's glyph width so the leaf measures as content,
         // not as a full-width text block (an empty placeholder otherwise claims the
         // whole row width). + 1pt guards against single-glyph wrap on float rounding.
-        double glyph = TextFlowSupport.measureTextWidth(node.textStyle(), text, ctx.textMeasurement());
+        // Negative tracking can measure the number narrower than nothing; the box
+        // counts that as nothing, so it keeps its padding and slack.
+        double glyph = Math.max(0.0,
+                TextFlowSupport.measureTextWidth(node.textStyle(), text, ctx.textMeasurement()));
         double width = Math.min(constraints.availableWidth(), glyph + node.padding().horizontal() + WRAP_SLACK_PT);
         ParagraphNode paragraph = new ParagraphNode(node.name(), text, node.textStyle(), node.align(),
                 0.0, node.padding(), node.margin());

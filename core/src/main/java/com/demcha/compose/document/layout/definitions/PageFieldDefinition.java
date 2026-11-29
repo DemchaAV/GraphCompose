@@ -50,7 +50,10 @@ public final class PageFieldDefinition implements NodeDefinition<PageFieldNode> 
     @Override
     public PreparedNode<PageFieldNode> prepare(PageFieldNode node, PrepareContext ctx, BoxConstraints constraints) {
         String text = resolveText(node, ctx);
-        double glyph = TextFlowSupport.measureTextWidth(node.textStyle(), text, ctx.textMeasurement());
+        // Negative tracking can measure the number narrower than nothing; the box
+        // counts that as nothing, so it keeps its padding and slack.
+        double glyph = Math.max(0.0,
+                TextFlowSupport.measureTextWidth(node.textStyle(), text, ctx.textMeasurement()));
         double width = Math.min(constraints.availableWidth(), glyph + node.padding().horizontal() + WRAP_SLACK_PT);
         ParagraphNode paragraph = new ParagraphNode(node.name(), text, node.textStyle(), node.align(),
                 0.0, node.padding(), node.margin());

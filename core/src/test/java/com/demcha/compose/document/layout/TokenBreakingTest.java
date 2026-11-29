@@ -19,6 +19,8 @@ class TokenBreakingTest {
     private static final TextStyle STYLE = TextStyle.DEFAULT_STYLE;
     /** Each character is exactly 1.0 wide, so a token's width equals its length. */
     private static final TextMeasurementSystem UNIT = new FixedWidthMeasurement(1.0);
+    /** U+1F600, one code point in two UTF-16 units: two wide under {@link #UNIT}. */
+    private static final String EMOJI = "😀";
 
     // ── softBreakSegments (pure, no measurement) ────────────────────────────
 
@@ -59,12 +61,73 @@ class TokenBreakingTest {
         assertThat(TokenBreaking.fitCharacters("abc", STYLE, 0.4, UNIT)).isEqualTo(1);
     }
 
+    /**
+     * Under the unit measurement a character outside the Basic Multilingual Plane is two
+     * UTF-16 units, so two wide: a width of 2 fits "a" and half the emoji after it.
+     */
+    @Test
+    void fitCharactersNeverEndsBetweenTheHalvesOfASurrogatePair() {
+        assertThat(TokenBreaking.fitCharacters("a" + EMOJI + "b", STYLE, 2.0, UNIT)).isEqualTo(1);
+        assertThat(TokenBreaking.fitCharacters("a" + EMOJI + "b", STYLE, 3.0, UNIT)).isEqualTo(3);
+    }
+
+    @Test
+    void fitCharactersForcedMinimumIsTheWholeFirstCodePoint() {
+        assertThat(TokenBreaking.fitCharacters(EMOJI + "abc", STYLE, 0.4, UNIT)).isEqualTo(2);
+        assertThat(TokenBreaking.fitCharacters(EMOJI, STYLE, 0.4, UNIT)).isEqualTo(2);
+    }
+
+    /**
+     * Probes that land between the halves of a pair — the very first unit of the text
+     * among them — are measured at the boundary before it, and the search still finds
+     * the last whole-emoji boundary that fits: 2 for one emoji in a width of 2, 4 for
+     * two in a width of 5.
+     */
+    @Test
+    void fitCharactersFindsTheLongestFittingPrefixAroundAPair() {
+        assertThat(TokenBreaking.fitCharacters(EMOJI + "abc", STYLE, 2.0, UNIT)).isEqualTo(2);
+        assertThat(TokenBreaking.fitCharacters(EMOJI + EMOJI + EMOJI, STYLE, 5.0, UNIT)).isEqualTo(4);
+    }
+
+    @Test
+    void fitCharactersOnAnEmptyTextIsZero() {
+        assertThat(TokenBreaking.fitCharacters("", STYLE, 3.0, UNIT)).isZero();
+    }
+
     // ── splitLongToken (char-level) ─────────────────────────────────────────
 
     @Test
     void splitLongTokenBreaksIntoFittingChunks() {
         assertThat(TokenBreaking.splitLongToken("abcdefgh", STYLE, 3.0, UNIT))
                 .containsExactly("abc", "def", "gh");
+    }
+
+    @Test
+    void splitLongTokenBelowOneGlyphGivesEachEmojiAPieceOfItsOwn() {
+        assertThat(TokenBreaking.splitLongToken(EMOJI.repeat(3), STYLE, 0.4, UNIT))
+                .containsExactly(EMOJI, EMOJI, EMOJI);
+    }
+
+    /**
+     * Every width from 1 to 8 units ends a piece at every offset the token has, the
+     * middle of each pair included.
+     */
+    @Test
+    void splitLongTokenKeepsEverySurrogatePairWhole() {
+        String token = ("a" + EMOJI + "bc" + EMOJI + EMOJI + "d").repeat(3);
+        for (double width = 1.0; width <= 8.0; width += 1.0) {
+            List<String> pieces = TokenBreaking.splitLongToken(token, STYLE, width, UNIT);
+            double budget = width;
+            assertThat(String.join("", pieces)).as("width %s", budget).isEqualTo(token);
+            assertThat(pieces).as("width %s", budget).allSatisfy(TokenBreakingTest::assertWholeCodePoints);
+        }
+    }
+
+    @Test
+    void breakLongTokenKeepsAPairWholeInASegmentPastASeam() {
+        List<String> pieces = TokenBreaking.breakLongToken("ab." + EMOJI + EMOJI + EMOJI, STYLE, 3.0, UNIT);
+
+        assertThat(pieces).containsExactly("ab.", EMOJI, EMOJI, EMOJI);
     }
 
     // ── breakLongToken (seam-aware, char-split fallback) ────────────────────
@@ -119,6 +182,14 @@ class TokenBreakingTest {
     void breakLongTokenEmptyOrNullReturnsEmpty() {
         assertThat(TokenBreaking.breakLongToken("", STYLE, 5.0, UNIT)).isEmpty();
         assertThat(TokenBreaking.breakLongToken(null, STYLE, 5.0, UNIT)).isEmpty();
+    }
+
+    private static void assertWholeCodePoints(String piece) {
+        assertThat(piece).isNotEmpty();
+        assertThat(Character.isLowSurrogate(piece.charAt(0)))
+                .as("\"%s\" starts with the second half of a pair", piece).isFalse();
+        assertThat(Character.isHighSurrogate(piece.charAt(piece.length() - 1)))
+                .as("\"%s\" ends with the first half of a pair", piece).isFalse();
     }
 
 }

@@ -85,7 +85,8 @@ public final class TextFlowSupport {
                                                                BoxConstraints constraints) {
         double innerWidth = Math.max(0.0, constraints.availableWidth() - node.padding().horizontal());
         PreparedParagraphLayout layout = prepareParagraphLayout(node, innerWidth, ctx.textMeasurement(), ctx.markdownEnabled());
-        double measuredWidth = Math.min(constraints.availableWidth(), layout.maxLineWidth() + node.padding().horizontal());
+        double measuredWidth = Math.min(constraints.availableWidth(),
+                contentWidthOf(layout.maxLineWidth()) + node.padding().horizontal());
         double resolvedWidth = node.align() == TextAlign.LEFT
                 ? measuredWidth
                 : constraints.availableWidth();
@@ -692,7 +693,7 @@ public final class TextFlowSupport {
 
         double maxLineWidth = maxListLineWidth(items);
         double totalHeight = listItemsHeight(items, node.itemSpacing());
-        double measuredWidth = Math.min(availableWidth, maxLineWidth + node.padding().horizontal());
+        double measuredWidth = Math.min(availableWidth, contentWidthOf(maxLineWidth) + node.padding().horizontal());
         double resolvedWidth = node.align() == TextAlign.LEFT
                 ? measuredWidth
                 : availableWidth;
@@ -725,7 +726,7 @@ public final class TextFlowSupport {
                 keepBottomInsets ? source.margin().bottom() : 0.0,
                 source.margin().left());
         double resolvedWidth = source.align() == TextAlign.LEFT
-                ? maxLineWidth + padding.horizontal()
+                ? contentWidthOf(maxLineWidth) + padding.horizontal()
                 : sourceLayout.resolvedWidth();
 
         // A slice is the same list with fewer rows, so it keeps the authored
@@ -839,6 +840,20 @@ public final class TextFlowSupport {
         return fromInclusive == 0
                 ? item.startingAs(slicedText, layout)
                 : item.continuedAs(slicedText, layout);
+    }
+
+    /**
+     * The width a block's widest line claims inside a box that sizes itself to its
+     * text.
+     *
+     * <p>Tracking is added once per code point, so a negative value larger than a
+     * narrow glyph's advance measures a line narrower than nothing. The line keeps
+     * that width — it is where the pen ends, and alignment places the line by it —
+     * but the box counts it as nothing, so it is as wide as its padding rather than
+     * negative.</p>
+     */
+    private static double contentWidthOf(double widestLine) {
+        return Math.max(0.0, widestLine);
     }
 
     private static double maxListLineWidth(List<PreparedListItemLayout> items) {
@@ -1099,7 +1114,7 @@ public final class TextFlowSupport {
                 keepTopInsets && layout.emitAnchor());
 
         double width = source.align() == TextAlign.LEFT
-                ? maxLineWidth + fragmentNode.padding().horizontal()
+                ? contentWidthOf(maxLineWidth) + fragmentNode.padding().horizontal()
                 : wholeWidth;
         MeasureResult measure = new MeasureResult(
                 width,

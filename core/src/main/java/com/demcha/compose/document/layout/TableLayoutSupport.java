@@ -237,6 +237,57 @@ final class TableLayoutSupport {
         return cellNaturalHeight(logical.sanitizedLines(), style, measurement);
     }
 
+    /**
+     * The last row boundary at or above {@code maxBoundary} that no {@code rowSpan}
+     * cell crosses. Boundary {@code b} is the line between rows {@code b - 1} and
+     * {@code b}; it is crossed when a cell that starts above it covers a row below it.
+     * Returns {@code maxBoundary} itself (capped at the row count) when nothing
+     * crosses it, and {@code 0} when every boundary above it is crossed.
+     *
+     * <p>Reads the authored rows: a spanning cell is authored once, in the row it
+     * starts in, so an authored row index is the cell's grid row.</p>
+     *
+     * @param node        the table piece being split
+     * @param maxBoundary the boundary the rows that fit would cut at
+     * @return the boundary a split may cut at
+     */
+    static int lastUncrossedRowBoundary(TableNode node, int maxBoundary) {
+        List<List<DocumentTableCell>> rows = node.rows();
+        int limit = Math.min(maxBoundary, rows.size());
+        // reach = the row below the lowest one any cell starting in rows [0, r) covers.
+        int reach = 0;
+        int last = 0;
+        for (int r = 0; r < limit; r++) {
+            if (reach <= r) {
+                last = r;
+            }
+            for (DocumentTableCell cell : rows.get(r)) {
+                reach = Math.max(reach, r + cell.rowSpan());
+            }
+        }
+        return reach <= limit ? limit : last;
+    }
+
+    /**
+     * The first row boundary at or below {@code minBoundary} that no {@code rowSpan}
+     * cell crosses, capped at the row count: where the run of rows that the spans
+     * around {@code minBoundary} hold together ends.
+     *
+     * @param node        the table piece being split
+     * @param minBoundary the boundary to start from
+     * @return the first boundary at or below it that nothing crosses
+     */
+    static int firstUncrossedRowBoundary(TableNode node, int minBoundary) {
+        List<List<DocumentTableCell>> rows = node.rows();
+        int end = Math.min(minBoundary, rows.size());
+        for (int r = 0; r < end; r++) {
+            for (DocumentTableCell cell : rows.get(r)) {
+                end = Math.max(end, Math.min(rows.size(), r + cell.rowSpan()));
+            }
+        }
+        return end;
+    }
+
     static PreparedNode<TableNode> sliceTablePreparedNode(TableNode source,
                                                           ResolvedTableLayout layout,
                                                           int fromInclusive,

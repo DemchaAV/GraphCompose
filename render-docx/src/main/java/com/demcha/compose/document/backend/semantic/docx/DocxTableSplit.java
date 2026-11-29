@@ -111,9 +111,9 @@ final class DocxTableSplit {
      * <p>The copy of the header rows holds no drawing and no bookmark. Where the split is decided,
      * they hold none ({@link #rowStarting}). A drawing the export anchors in them after that, at
      * their section's end, is a shape of the table's first page that no paragraph of the body there
-     * carries — one a header cell draws among them — left in the first cell paragraph written on
-     * that page. It is that page's, and stays in the first part: copied, the file held its id twice,
-     * and Word drew it again on every page the second part runs onto. So does a bookmark the export
+     * carries — a shape a header cell draws, for one — left in the first cell paragraph written on
+     * that page. The first part keeps it, and the copy leaves it out: copied, the file held its id
+     * twice, and Word drew it again on every page the second part runs onto. So does a bookmark the export
      * puts there for a block of drawings alone, marked in the paragraph its first drawing is
      * anchored in, which marks the table's first page. Copied with its name and its id, both copies
      * went when the export kept one bookmark of each name.</p>

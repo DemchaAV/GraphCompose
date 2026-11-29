@@ -16,6 +16,7 @@ import com.demcha.compose.document.layout.*;
 import com.demcha.compose.document.node.ContainerNode;
 import com.demcha.compose.document.node.DocumentNode;
 import com.demcha.compose.document.node.PageReferenceNode;
+import com.demcha.compose.document.node.TableNode;
 import com.demcha.compose.document.output.*;
 import com.demcha.compose.document.snapshot.LayoutDiagnosticSnapshot;
 import com.demcha.compose.document.snapshot.LayoutSnapshot;
@@ -23,6 +24,7 @@ import com.demcha.compose.document.snapshot.LayoutSnapshotOptions;
 import com.demcha.compose.document.snapshot.PageIndex;
 import com.demcha.compose.document.style.DocumentColor;
 import com.demcha.compose.document.style.DocumentInsets;
+import com.demcha.compose.document.table.DocumentTableCell;
 import com.demcha.compose.font.FontFamilyDefinition;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -858,10 +860,32 @@ public final class DocumentSession implements AutoCloseable {
                 author.left());
     }
 
-    private static boolean containsPageReference(List<DocumentNode> nodes) {
+    /**
+     * Whether any of the nodes, at any depth, is a page reference — which is what makes the
+     * layout resolver compile more than once and feed the anchors' pages back. A table's
+     * composed cell holds its node in {@link DocumentTableCell#content()}, outside
+     * {@link DocumentNode#children()}, so the walk descends into those cells as well.
+     *
+     * @param nodes the nodes to search
+     * @return {@code true} when a page reference is among them or under them
+     */
+    static boolean containsPageReference(List<DocumentNode> nodes) {
         for (DocumentNode node : nodes) {
-            if (node instanceof PageReferenceNode || containsPageReference(node.children())) {
+            if (node instanceof PageReferenceNode
+                    || containsPageReference(node.children())
+                    || node instanceof TableNode table && cellsContainPageReference(table)) {
                 return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean cellsContainPageReference(TableNode table) {
+        for (List<DocumentTableCell> row : table.rows()) {
+            for (DocumentTableCell cell : row) {
+                if (cell.hasComposedContent() && containsPageReference(List.of(cell.content()))) {
+                    return true;
+                }
             }
         }
         return false;

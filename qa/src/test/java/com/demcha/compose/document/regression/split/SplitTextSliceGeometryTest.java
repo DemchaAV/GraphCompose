@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -86,7 +87,7 @@ class SplitTextSliceGeometryTest {
         List<PlacedFragment> pieces = paragraphPieces(graph);
         assertThat(graph.totalPages()).isGreaterThanOrEqualTo(3);
         assertThat(pieces).extracting(PlacedFragment::pageIndex)
-                .containsExactlyElementsOf(java.util.stream.IntStream.range(0, graph.totalPages())
+                .containsExactlyElementsOf(IntStream.range(0, graph.totalPages())
                         .boxed().toList());
         for (PlacedFragment piece : pieces) {
             assertThat(piece.x()).as("page %d x", piece.pageIndex()).isCloseTo(COLUMN_LEFT, within(0.01));

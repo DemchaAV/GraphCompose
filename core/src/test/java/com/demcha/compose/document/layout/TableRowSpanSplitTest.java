@@ -177,6 +177,35 @@ class TableRowSpanSplitTest {
     }
 
     /**
+     * The tail of that row-boundary split opens on rows the span covers, which hold no
+     * spanning cell of their own: on the next page it splits again at the last row that
+     * fits, and gives a head rather than moving on as a group that cannot fit anywhere.
+     */
+    @Test
+    void tailOfASpanGroupTallerThanAnEmptyPageSplitsAgainAtARowBoundary() {
+        PreparedNode<TableNode> prepared = prepare(table(0, List.of(
+                List.of(text("A"), text("a")),
+                List.of(text("SPAN").rowSpan(4), text("b1")),
+                List.of(text("b2")),
+                List.of(text("b3")),
+                List.of(text("b4")),
+                List.of(text("C"), text("c")),
+                List.of(text("D"), text("d")))));
+        double row = rowHeight(prepared);
+        double page = row * 3 + row / 2;
+        PreparedNode<TableNode> tail = split(prepared, page, page).tail();
+        assertThat(tail.node().rows()).as("the tail opens on the covered rows b3 and b4").hasSize(4);
+        assertThat(tail.node().rows().get(0)).singleElement()
+                .satisfies(cell -> assertThat(cell.lines()).containsExactly("b3"));
+
+        PreparedSplitResult<TableNode> again = split(tail, page, page);
+
+        assertThat(headRows(again)).isEqualTo(3);
+        assertThat(again.tail().node().rows()).singleElement()
+                .satisfies(cells -> assertThat(cells.get(0).lines()).containsExactly("D"));
+    }
+
+    /**
      * A first group taller than an empty page also keeps the row-boundary split rather
      * than moving the table to a page it cannot fit either.
      */

@@ -111,7 +111,9 @@ final class StackedLayerCompiler {
         }
 
         int endPage = state.pageIndex;
-        double endPageBottomY = placementTopY - naturalMeasure.height() + margin.bottom();
+        // The bands end at the stack's own bottom edge. placementTopY is already below the
+        // top margin, so the bottom margin lies under this edge, outside the band.
+        double endPageBottomY = placementY;
         List<PlacedFragment> decorationFragments = CompositeDecoration.fill(
                 prepared,
                 definition,

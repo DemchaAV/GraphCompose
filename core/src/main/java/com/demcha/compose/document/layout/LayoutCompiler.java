@@ -644,7 +644,9 @@ public final class LayoutCompiler {
         }
 
         int endPage = state.pageIndex;
-        double endPageBottomY = placementTopY - naturalMeasure.height() + margin.bottom();
+        // The band ends at the box's own bottom edge. placementTopY is already below the
+        // top margin, so the bottom margin lies under this edge, outside the band.
+        double endPageBottomY = placementY;
         List<PlacedFragment> decorationFragments = CompositeDecoration.fill(
                 prepared,
                 definition,
@@ -1032,6 +1034,8 @@ public final class LayoutCompiler {
                             ctx);
                 }
 
+                // Both bands end at the box's own bottom edge (placementY); the bottom
+                // margin lies under it, outside the band.
                 List<PlacedFragment> stackDecorations = CompositeDecoration.fill(
                         prepared,
                         definition,
@@ -1041,7 +1045,7 @@ public final class LayoutCompiler {
                         depth,
                         placementX,
                         placementTopY,
-                        placementY + margin.bottom(),
+                        placementY,
                         measure.width(),
                         pageIndex,
                         pageIndex,
@@ -1063,7 +1067,7 @@ public final class LayoutCompiler {
                         depth,
                         placementX,
                         placementTopY,
-                        placementY + margin.bottom(),
+                        placementY,
                         measure.width(),
                         pageIndex,
                         pageIndex,
@@ -1145,7 +1149,8 @@ public final class LayoutCompiler {
                 }
             }
 
-            double endPageBottomY = placementY + margin.bottom();
+            // The band ends at the box's own bottom edge; the bottom margin lies under it.
+            double endPageBottomY = placementY;
             List<PlacedFragment> decorationFragments = CompositeDecoration.fill(
                     prepared,
                     definition,

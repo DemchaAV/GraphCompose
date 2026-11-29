@@ -19,6 +19,7 @@ import org.openxmlformats.schemas.wordprocessingml.x2006.main.STLineSpacingRule;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 /**
  * Text typed at the end of a document stands below a block written over the flow that hangs
@@ -67,21 +68,45 @@ class DocxTypedBelowTheFlowTest {
 
     @Test
     void aBlockWhoseOwnBoxIsDrawnCountsThatBoxToo() throws Exception {
-        // Filled, the container's own box is drawn where the layout places it, which its bottom
-        // margin sets below its band: typed text must clear the box as well.
-        DocumentNode block = filled(banner(HANG, DocumentInsets.bottom(-HANG)));
+        // Filled, the container's own box is drawn too, where the layout places it: its bottom
+        // margin moves neither the box nor its band. Typed text must clear the box as well.
+        DocumentNode block = filled(banner(HANG, DocumentInsets.bottom(-HANG)), HANG);
         long hang;
         try (com.demcha.compose.document.api.DocumentSession session = section(page -> page
                 .addTable(t -> t.autoColumns(2).row("Item", "Amount")).add(block))) {
             com.demcha.compose.document.layout.LayoutGraph graph = session.layoutGraph();
             int last = graph.totalPages() - 1;
-            double box = lowest(graph, last, path -> path.contains("/Banner"));
+            double box = ownBox(graph, last, "Banner");
             double band = lowest(graph, last, path -> path.contains("/BannerBand"));
             double flow = lowest(graph, last, path -> !path.contains("/Banner"));
-            assertThat(box).as("the layout sets the box below its band").isLessThan(band);
+            assertThat(box).as("the layout sets the box on its band").isCloseTo(band, within(1e-6));
             hang = (long) Math.ceil((flow - box) * 20);
         }
         assertThat(spacerTwips(block)).as("an empty line as tall as the box hangs below the table").isEqualTo(hang);
+    }
+
+    @Test
+    void aDrawnBoxReachingBelowWhatItHoldsSetsTheLine() throws Exception {
+        // The box is twice as tall as the band it holds at its top: its fill hangs below the band,
+        // and typed text must clear the fill, not only what the box holds.
+        DocumentNode block = filled(banner(HANG, DocumentInsets.bottom(-HANG)), HANG / 2);
+        long boxHang;
+        long bandHang;
+        try (com.demcha.compose.document.api.DocumentSession session = section(page -> page
+                .addTable(t -> t.autoColumns(2).row("Item", "Amount")).add(block))) {
+            com.demcha.compose.document.layout.LayoutGraph graph = session.layoutGraph();
+            int last = graph.totalPages() - 1;
+            double box = ownBox(graph, last, "Banner");
+            double band = lowest(graph, last, path -> path.contains("/BannerBand"));
+            double flow = lowest(graph, last, path -> !path.contains("/Banner"));
+            assertThat(band - box).as("the box reaches half its height below its band")
+                    .isCloseTo(HANG / 2, within(1e-6));
+            boxHang = (long) Math.ceil((flow - box) * 20);
+            bandHang = (long) Math.ceil((flow - band) * 20);
+        }
+        assertThat(spacerTwips(block)).as("an empty line as tall as the box, not its band, hangs below the table")
+                .isEqualTo(boxHang)
+                .isGreaterThan(bandHang);
     }
 
     @Test
@@ -224,13 +249,29 @@ class DocxTypedBelowTheFlowTest {
                 .mapToDouble(com.demcha.compose.document.layout.PlacedFragment::y).min().orElseThrow();
     }
 
-    private static DocumentNode filled(DocumentNode banner) {
+    /**
+     * The bottom of the drawn fill of the container a test names, on a page: its own fragment, by
+     * its exact path, never what it holds.
+     */
+    private static double ownBox(com.demcha.compose.document.layout.LayoutGraph graph, int page, String name) {
+        String path = graph.nodes().stream()
+                .filter(node -> name.equals(node.semanticName()))
+                .map(com.demcha.compose.document.layout.PlacedNode::path)
+                .findFirst().orElseThrow();
+        return graph.fragments().stream()
+                .filter(f -> f.pageIndex() == page && path.equals(f.path())
+                             && f.payload() instanceof com.demcha.compose.document.layout.payloads.ShapeFragmentPayload)
+                .mapToDouble(com.demcha.compose.document.layout.PlacedFragment::y).min().orElseThrow();
+    }
+
+    /** The banner filled, its band {@code bandHeight} tall at the top of its {@link #HANG}-tall box. */
+    private static DocumentNode filled(DocumentNode banner, double bandHeight) {
         var container = (com.demcha.compose.document.node.ShapeContainerNode) banner;
         return new ShapeContainerBuilder().name("Banner")
                 .rectangle(300, HANG).clipPolicy(ClipPolicy.OVERFLOW_VISIBLE)
                 .margin(container.margin())
                 .fillColor(DocumentColor.rgb(200, 200, 200))
-                .position(new ShapeBuilder().name("BannerBand").size(300, HANG)
+                .position(new ShapeBuilder().name("BannerBand").size(300, bandHeight)
                         .fillColor(DocumentColor.rgb(46, 46, 46)).build(), 0, 0, LayerAlign.TOP_LEFT, 0)
                 .position(new ParagraphBuilder().name("SignOff").text("Thank you").build(),
                         10, 10, LayerAlign.TOP_LEFT, 1)

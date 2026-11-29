@@ -21,6 +21,15 @@ class CompilerStateTest {
     }
 
     @Test
+    void closeBottomSpaceNeverMovesTheCursorBackAboveWhereTheContentEnded() {
+        CompilerState state = state();
+        state.usedHeight = 80.3;            // a block admitted within the capacity tolerance
+        state.closeBottomSpace(16);
+        assertThat(state.usedHeight).isCloseTo(80.3, within(EPS));
+        assertThat(state.pageIndex).isZero();
+    }
+
+    @Test
     void advanceSpaceConsumesHeightWhenItFits() {
         CompilerState state = state();
         state.advanceSpace(30);

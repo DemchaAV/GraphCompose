@@ -463,15 +463,18 @@ public final class LayoutCompiler {
         if (!decorationFragments.isEmpty()) {
             fragments.addAll(decorationInsertIndex, decorationFragments);
         }
-        // A box on one page is recorded as its fill is drawn: where the close stopped at
-        // the page end, its bottom is the content area's bottom, never a point inside the
-        // bottom margin that its natural height would reach.
+        // A box on one page is recorded inside that page's content area where its close
+        // stopped at the page end: its bottom is the content area's bottom, never a point
+        // inside the bottom margin that its natural height would reach. Never above where
+        // its content ended, though: content admitted within the capacity tolerance can
+        // end a hair below the content area, and the box still holds it.
         double recordedY = placementY;
         double recordedHeight = naturalMeasure.height();
-        double contentBottomY = state.pageTop() - state.activeInnerHeight();
-        if (startPage == endPage && placementY < contentBottomY - EPS) {
-            recordedY = contentBottomY;
-            recordedHeight = placementTopY - contentBottomY;
+        double recordedBottomY = Math.min(state.pageTop() - state.activeInnerHeight(),
+                                          endPageBottomY + padding.bottom());
+        if (startPage == endPage && placementY < recordedBottomY - EPS) {
+            recordedY = recordedBottomY;
+            recordedHeight = placementTopY - recordedBottomY;
         }
         nodes.set(nodeIndex, new PlacedNode(
                 path,

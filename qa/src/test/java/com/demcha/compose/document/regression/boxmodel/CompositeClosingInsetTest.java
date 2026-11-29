@@ -65,6 +65,25 @@ class CompositeClosingInsetTest {
     }
 
     @Test
+    void boxHoldingContentAdmittedWithinTheToleranceStillHoldsAllOfIt() {
+        // No inset to close: the box's record follows its content, which the capacity
+        // tolerance lets end a hair below the content area.
+        try (DocumentSession session = session()) {
+            session.pageFlow(flow -> flow.addSection("Box", section -> section
+                    .addRow(row -> row.name("NearlyFull").addSpacer(s -> s.width(100).height(100.3)))));
+
+            LayoutGraph graph = session.layoutGraph();
+            PlacedNode box = node(graph, "Box");
+            PlacedNode row = node(graph, "NearlyFull");
+
+            assertThat(graph.totalPages()).isEqualTo(1);
+            assertThat(box.placementY()).as("the box still holds its row")
+                    .isCloseTo(row.placementY(), within(TOLERANCE));
+            assertThat(box.placementHeight()).isCloseTo(100.3, within(TOLERANCE));
+        }
+    }
+
+    @Test
     void siblingAfterATruncatedCloseStartsAtTheTopOfTheNextPage() {
         try (DocumentSession session = session()) {
             session.pageFlow(flow -> flow

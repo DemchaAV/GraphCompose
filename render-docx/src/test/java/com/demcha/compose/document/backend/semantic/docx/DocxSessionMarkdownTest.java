@@ -93,6 +93,44 @@ class DocxSessionMarkdownTest {
     }
 
     @Test
+    void anOrderedListLineKeepsItsNumberOnThePageAndInTheFile() throws Exception {
+        // Each line opening with a number and "." or ")" is an ordered item the parser reads; the
+        // page and the file both set the number as typed, a list's later items and a list typed
+        // to start past 1 alike, and a typed "- " marker as it always was.
+        String text = "1. **First** step\n2. **Second** step\n3) *third* step\n7. start `here`\n8. no mark\n"
+                      + "- **dash** item";
+        List<String> lines = List.of("1. First step", "2. Second step", "3) third step", "7. start here",
+                "8. no mark", "- dash item");
+        AtomicReference<byte[]> pdf = new AtomicReference<>();
+        Export export = export(true, page -> page.addParagraph(p -> p.name("Steps").text(text)
+                .textStyle(DocumentTextStyle.builder().size(10).build())), pdf);
+
+        assertThat(export.lineTexts("Steps")).as("the lines the page lays out").containsExactlyElementsOf(lines);
+        assertThat(pdfLines(pdf.get())).as("the lines the PDF draws").containsExactlyElementsOf(lines);
+
+        XWPFParagraph paragraph = export.paragraphWith("First");
+        assertThat(paragraph.getText().split("\n")).as("the lines the file writes").containsExactlyElementsOf(lines);
+        assertThat(paragraph.getRuns()).filteredOn(XWPFRun::isBold).extracting(XWPFRun::text)
+                .containsExactly("First", "Second", "dash");
+        assertThat(paragraph.getRuns()).filteredOn(run -> run.text().startsWith("1. "))
+                .singleElement().satisfies(run -> assertThat(run.isBold()).isFalse());
+        assertThat(export.notes("ParagraphNode")).isEmpty();
+
+        // A line that ends at its number is laid out as the number alone, no space measured after
+        // it, as a line of text ending in a space is.
+        assertThat(export(true, page -> page.addParagraph(p -> p.name("Bare").text("9.\n*x*")))
+                .lineTexts("Bare")).containsExactly("9.", "x");
+
+        // A list's items are read the same way: an item typed with its number keeps it.
+        Export list = export(true, page -> page.addList(l -> l.name("Numbered").noMarker()
+                .items("1. **Alpha** one", "2. *Beta* two")));
+        assertThat(list.lineTexts("Numbered")).containsExactly("1. Alpha one", "2. Beta two");
+        assertThat(list.paragraphWith("Alpha").getText()).isEqualTo("1. Alpha one");
+        assertThat(list.paragraphWith("Beta").getText()).isEqualTo("2. Beta two");
+        assertThat(list.notes("ListNode")).isEmpty();
+    }
+
+    @Test
     void aMarkOfDirectionIsWrittenAsThePageKeepsIt() throws Exception {
         Export export = export(true, page -> page.addParagraph("Price‎ **now**"));
         XWPFParagraph paragraph = export.paragraphWith("now");
@@ -422,6 +460,15 @@ class DocxSessionMarkdownTest {
                     .findFirst().orElseThrow(() -> new AssertionError("no paragraph holds " + text));
         }
 
+        /** The text of each line the page lays out the named paragraph in. */
+        List<String> lineTexts(String name) {
+            return fragments.entrySet().stream().filter(entry -> entry.getKey().contains(name))
+                    .flatMap(entry -> entry.getValue().stream())
+                    .map(PlacedFragment::payload).filter(ParagraphFragmentPayload.class::isInstance)
+                    .map(ParagraphFragmentPayload.class::cast)
+                    .flatMap(payload -> payload.lines().stream()).map(line -> line.text()).toList();
+        }
+
         long fragmentsOf(String name) {
             return fragments.entrySet().stream().filter(entry -> entry.getKey().contains(name))
                     .mapToLong(entry -> entry.getValue().size()).sum();
@@ -443,6 +490,12 @@ class DocxSessionMarkdownTest {
     }
 
     private static Export export(boolean markdown, Consumer<PageFlowBuilder> content) throws Exception {
+        return export(markdown, content, null);
+    }
+
+    /** As {@link #export(boolean, Consumer)}, the session's PDF also put in {@code pdf} where it is given. */
+    private static Export export(boolean markdown, Consumer<PageFlowBuilder> content, AtomicReference<byte[]> pdf)
+            throws Exception {
         AtomicReference<DocxExportReport> report = new AtomicReference<>();
         byte[] docx;
         Map<String, List<PlacedFragment>> fragments;
@@ -452,8 +505,22 @@ class DocxSessionMarkdownTest {
             fragments = session.layoutGraph().fragments().stream()
                     .collect(java.util.stream.Collectors.groupingBy(PlacedFragment::path));
             docx = session.export(new DocxSemanticBackend(report::set));
+            if (pdf != null) {
+                pdf.set(session.toPdfBytes());
+            }
         }
         return new Export(new XWPFDocument(new ByteArrayInputStream(docx)), report.get(), fragments);
+    }
+
+    /** The lines of text the PDF draws, in order, blank ones left out. */
+    private static List<String> pdfLines(byte[] pdf) throws Exception {
+        try (org.apache.pdfbox.pdmodel.PDDocument document = org.apache.pdfbox.Loader.loadPDF(pdf)) {
+            org.apache.pdfbox.text.PDFTextStripper stripper = new org.apache.pdfbox.text.PDFTextStripper();
+            stripper.setLineSeparator("\n");
+            stripper.setPageEnd("\n");
+            return java.util.Arrays.stream(stripper.getText(document).split("\n"))
+                    .map(String::strip).filter(line -> !line.isEmpty()).toList();
+        }
     }
 
     private static String partXml(XWPFDocument document, String prefix) throws Exception {

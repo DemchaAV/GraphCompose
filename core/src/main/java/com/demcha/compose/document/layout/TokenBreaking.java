@@ -110,7 +110,8 @@ final class TokenBreaking {
 
     /**
      * Character-level fallback: splits a token into the longest prefixes that each
-     * fit {@code maxWidth}, guaranteeing at least one character per piece.
+     * fit {@code maxWidth}, guaranteeing at least one code point per piece and
+     * never cutting a surrogate pair in two.
      */
     static List<String> splitLongToken(String token,
                                        TextStyle style,
@@ -135,32 +136,60 @@ final class TokenBreaking {
     }
 
     /**
-     * Largest prefix length of {@code text} whose width fits {@code maxWidth},
-     * or 1 (the guaranteed minimum) when not even the first character fits.
+     * Largest prefix length of {@code text}, in UTF-16 units, whose width fits
+     * {@code maxWidth}, or the length of the first code point (the guaranteed
+     * minimum) when not even that fits. The prefix never ends between the two
+     * halves of a surrogate pair, so a code point outside the Basic Multilingual
+     * Plane — an emoji, a historic script — stays whole on one line. The unit is
+     * the code point, not the grapheme cluster: a skin-tone modifier, a ZWJ
+     * sequence or a flag's second regional indicator can still start a piece of
+     * its own.
      */
     static int fitCharacters(String text,
                              TextStyle style,
                              double maxWidth,
                              TextMeasurementSystem measurement) {
-        // Largest prefix length whose width fits. The fit predicate
-        // width(substring(0,n)) <= maxWidth is monotonic in n (each added char
-        // contributes a non-negative glyph advance), so the fitting lengths form
-        // a prefix [1..lastFitting] and a binary search finds the SAME boundary
-        // as the old linear scan — but in O(log n) width calls instead of
-        // measuring every growing prefix (which was O(n) calls and O(n^2)
-        // measured characters for a long unbreakable token).
+        // Largest prefix length whose width fits, found by binary search over
+        // the UTF-16 length n in O(log n) width calls instead of measuring every
+        // growing prefix (O(n) calls and O(n^2) measured characters for a long
+        // unbreakable token). Each probe n is measured at the code point
+        // boundary at or before it, so no probe measures half a character and
+        // the answer is a boundary. That boundary is non-decreasing in n, so
+        // while every added code point has a non-negative advance the predicate
+        // stays monotonic and the search finds the longest fitting prefix.
+        // Tracking more negative than a glyph's advance breaks that; the search
+        // then still returns a prefix it measured as fitting (or the forced
+        // first code point), though not always the longest one.
         int lastFitting = 0;
         int low = 1;
         int high = text.length();
         while (low <= high) {
             int mid = (low + high) >>> 1;
-            if (measurement.textWidth(style, text.substring(0, mid)) <= maxWidth + EPS) {
-                lastFitting = mid;
+            int cut = codePointBoundaryAtOrBefore(text, mid);
+            if (cut == 0 || measurement.textWidth(style, text.substring(0, cut)) <= maxWidth + EPS) {
+                lastFitting = cut;
                 low = mid + 1;
             } else {
                 high = mid - 1;
             }
         }
-        return lastFitting == 0 ? Math.min(1, text.length()) : lastFitting;
+        return lastFitting == 0 ? firstCodePointLength(text) : lastFitting;
+    }
+
+    /**
+     * {@code index} itself, or one unit before it when it falls between a high
+     * and a low surrogate.
+     */
+    private static int codePointBoundaryAtOrBefore(String text, int index) {
+        if (index > 0 && index < text.length()
+                && Character.isHighSurrogate(text.charAt(index - 1))
+                && Character.isLowSurrogate(text.charAt(index))) {
+            return index - 1;
+        }
+        return index;
+    }
+
+    private static int firstCodePointLength(String text) {
+        return text.isEmpty() ? 0 : Character.charCount(text.codePointAt(0));
     }
 }

@@ -5,6 +5,22 @@ follow semantic versioning; release dates are ISO 8601.
 
 ## v2.5.3 — Planned
 
+- **In PowerPoint, a deck's text now sits on the lines the PDF sets it on.** The bytes of every
+  deck that sets text change.
+- **A bold or italic paragraph whose text holds `_`, `*` or a backtick keeps its bold or italic**,
+  in the PDF, PowerPoint and Word. Such a paragraph has lost its face since 1.x, and 2.5.0
+  documented that as the page's behaviour. This changes what the page itself draws.
+- **A text box of several lines that a canvas or an overlay sets in a Word export breaks its lines
+  where the PDF does.**
+- **A canvas that shares its page only with a sidebar laid over the flow keeps its text in Word**,
+  and so does the sidebar.
+- **A canvas whose blocks read down the page sets each block as far across in Word as the PDF
+  does**, except inside a table cell or a painted panel.
+- **A PowerPoint deck no longer carries a font face licensed for preview and print only.** Of the
+  bundled faces, only Zilla Slab Bold Italic is one.
+
+No API changes: a drop-in upgrade from 2.5.2. The entries below give the detail.
+
 ### Fixed
 
 - **Text in a PPTX deck now stands where PowerPoint draws it.**

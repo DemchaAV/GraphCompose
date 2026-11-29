@@ -58,6 +58,9 @@ class CompositeClosingInsetTest {
             assertThat(fill.y()).as("the fill clamps to the content area").isCloseTo(20, within(TOLERANCE));
             assertThat(fill.y()).as("the fill still covers the content").isLessThanOrEqualTo(content.placementY());
             assertThat(fill.y() + fill.height()).isCloseTo(120, within(TOLERANCE));
+            assertThat(box.placementY()).as("the box is recorded as drawn, not inside the bottom margin")
+                    .isCloseTo(fill.y(), within(TOLERANCE));
+            assertThat(box.placementHeight()).isCloseTo(fill.height(), within(TOLERANCE));
         }
     }
 
@@ -102,6 +105,8 @@ class CompositeClosingInsetTest {
                 assertThat(fill.y()).as(box + " clamps to the content area").isCloseTo(20, within(TOLERANCE));
                 assertThat(fill.y()).as(box + " covers the content").isLessThanOrEqualTo(content.placementY());
                 assertThat(fill.y() + fill.height()).as(box).isCloseTo(120, within(TOLERANCE));
+                assertThat(node(graph, box).placementY()).as(box + " is recorded as drawn")
+                        .isCloseTo(20, within(TOLERANCE));
             }
         }
     }

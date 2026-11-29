@@ -199,7 +199,7 @@ final class CompilerState {
     void closeBottomSpace(double amount) {
         if (amount >= EPS) {
             touchPage();
-            usedHeight = Math.min(activeInnerHeight(), usedHeight + amount);
+            usedHeight = Math.max(usedHeight, Math.min(activeInnerHeight(), usedHeight + amount));
         } else if (amount <= -EPS) {
             touchPage();
             usedHeight = Math.max(0.0, usedHeight + amount);

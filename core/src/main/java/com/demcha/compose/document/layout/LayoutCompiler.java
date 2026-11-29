@@ -289,15 +289,18 @@ public final class LayoutCompiler {
         // that would not fit a fresh page either has nothing to gain from the break, so
         // it flows where it stands. A box whose first unit does fit is untouched, which
         // is why this moves no content — the content had already moved.
-        // The fresh page the box would move to is the next one, so that page's height is
-        // the bound — the same landing page admitAtomicBlock checks a leading atomic unit
-        // against. With per-page margins the two pages can differ; without them they are
-        // the same number.
-        double leadingUnit = leadingUnitHeight(node, regionWidth, prepareContext,
-                                               state.activeInnerHeight());
+        // The bound is the one the rule that moves the unit applies, so the box moves
+        // exactly when its unit does: a unit kept whole moves by the keep-together rule
+        // above, which measures it against this page; any other unit lands on the next
+        // page, the page admitAtomicBlock checks a leading atomic unit against. With
+        // per-page margins the two pages can differ; without them they are the same number.
+        LeadingUnit leadingUnit = leadingUnit(node, regionWidth, prepareContext, state.activeInnerHeight());
+        double leadingUnitBound = leadingUnit.keptWhole()
+                ? state.activeInnerHeight()
+                : state.innerHeightForPage(state.pageIndex + 1);
         boolean relocateWithLeadingUnit =
-                leadingUnit > state.remainingHeight() + EPS
-                && leadingUnit <= state.innerHeightForPage(state.pageIndex + 1) + CAPACITY_TOLERANCE;
+                leadingUnit.height() > state.remainingHeight() + EPS
+                && leadingUnit.height() <= leadingUnitBound + CAPACITY_TOLERANCE;
 
         if (keepWhole && outerHeight > state.remainingHeight() + EPS && state.usedHeight > EPS) {
             state.newPage();
@@ -395,8 +398,8 @@ public final class LayoutCompiler {
                                   + toMargin(children.get(k).margin()).vertical()
                                   + layoutSpec.spacing();
                     }
-                    needed += leadingUnitHeight(children.get(runEnd), childRegionWidth, prepareContext,
-                                               state.activeInnerHeight());
+                    needed += leadingUnit(children.get(runEnd), childRegionWidth, prepareContext,
+                                          state.activeInnerHeight()).height();
                     // Relocate only when the run + first line genuinely fits on a fresh
                     // page (EPS, not CAPACITY_TOLERANCE): a run that would still overflow
                     // the next page by a hair should stay put rather than strand there and
@@ -1356,10 +1359,11 @@ public final class LayoutCompiler {
      * @param prepareContext measurement context
      * @param pageInnerHeight the active page's inner height, used to tell a honoured
      *                        keep-together request from one the compiler will ignore
-     * @return the height consumed down to the bottom of the node's first flow line
+     * @return the height consumed down to the bottom of the node's first flow line,
+     *         and whether that unit is a node kept whole by its own request
      */
-    private double leadingUnitHeight(DocumentNode node, double regionWidth, PrepareContext prepareContext,
-                                     double pageInnerHeight) {
+    private LeadingUnit leadingUnit(DocumentNode node, double regionWidth, PrepareContext prepareContext,
+                                    double pageInnerHeight) {
         Margin margin = toMargin(node.margin());
         Padding padding = toPadding(node.padding());
         PreparedNode<DocumentNode> prepared = prepareForRegionWidth(prepareContext, node, regionWidth);
@@ -1374,7 +1378,7 @@ public final class LayoutCompiler {
         // fits", stays put, and is stranded when the whole box moves.
         double outerHeight = prepared.measureResult().height() + margin.vertical();
         if (node.keepTogether() && outerHeight <= pageInnerHeight + CAPACITY_TOLERANCE) {
-            return outerHeight;
+            return new LeadingUnit(outerHeight, true);
         }
 
         if (prepared.isComposite()) {
@@ -1385,12 +1389,12 @@ public final class LayoutCompiler {
             // A horizontal row or layer stack is atomic (never splits) and an empty
             // vertical box has no first line — the whole box is the leading unit.
             if (layoutSpec.axis() != CompositeLayoutSpec.Axis.VERTICAL || children.isEmpty()) {
-                return prepared.measureResult().height() + margin.vertical();
+                return new LeadingUnit(prepared.measureResult().height() + margin.vertical(), false);
             }
             double availableWidth = childAvailableWidth(regionWidth, node);
             double innerRegionWidth = Math.max(0.0, availableWidth - padding.horizontal());
-            return topReservation + leadingUnitHeight(children.get(0), innerRegionWidth, prepareContext,
-                                                      pageInnerHeight);
+            LeadingUnit first = leadingUnit(children.get(0), innerRegionWidth, prepareContext, pageInnerHeight);
+            return new LeadingUnit(topReservation + first.height(), first.keptWhole());
         }
 
         // The leading unit of a splittable leaf is its first slice: a paragraph's
@@ -1401,7 +1405,15 @@ public final class LayoutCompiler {
         // definition instead of special-casing types here.
         @SuppressWarnings("unchecked")
         NodeDefinition<DocumentNode> definition = (NodeDefinition<DocumentNode>) registry.definitionFor(node);
-        return topReservation + definition.firstSliceHeight(prepared);
+        return new LeadingUnit(topReservation + definition.firstSliceHeight(prepared), false);
+    }
+
+    /**
+     * A node's leading unit: the height it takes to place its first flow line, and
+     * whether that unit is a node kept whole by its own keep-together request, which
+     * moves by the keep-together rule rather than by the next page's capacity.
+     */
+    private record LeadingUnit(double height, boolean keptWhole) {
     }
 
     private void addPlacedFragments(List<LayoutFragment> emitted,

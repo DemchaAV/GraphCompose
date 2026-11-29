@@ -14344,7 +14344,7 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         if (!DocxMarkdown.mayRead(node) || markdownWritten.containsKey(node)) {
             return null;
         }
-        // Text the parser reads into nothing — a lone `*`, an empty list item; `***`, a rule; a
+        // Text the parser reads into nothing — a lone `*`, an empty bullet item; `***`, a rule; a
         // line set four spaces in, a block of code it keeps no text of — the page sets as
         // nothing; the file holds it as authored.
         if (!lines.isEmpty() && lines.stream().allMatch(line -> line.text().isBlank()) && !node.text().isBlank()

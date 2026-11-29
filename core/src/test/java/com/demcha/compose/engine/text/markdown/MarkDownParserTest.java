@@ -108,12 +108,65 @@ class MarkDownParserTest {
     }
 
     @Test
-    void anOrderedListLineKeepsTheParagraphsFace() {
-        // The parser reads "1. " as an ordered list item and drops its number; the bullet its
-        // ListItem handler would add does not appear, so that handler is not reached here. What is
-        // left of the line is text in the paragraph's face, with nothing in another face before it.
+    void anOrderedListLineKeepsItsNumberInTheParagraphsFace() {
+        // The parser reads "1. " as an ordered list item; its number is the text the author typed,
+        // so it is set before the item's text in the paragraph's face, as the page sets a typed
+        // "- " marker.
         assertThat(faces("1. a_b", TextDecoration.BOLD))
-                .containsExactly(tuple("a_b", TextDecoration.BOLD));
+                .containsExactly(tuple("1. a_b", TextDecoration.BOLD));
+        assertThat(faces("1. *b* c", TextDecoration.DEFAULT))
+                .containsExactly(tuple("1. ", TextDecoration.DEFAULT), tuple("b", TextDecoration.ITALIC),
+                        tuple(" c", TextDecoration.DEFAULT));
+        assertThat(faces("1. *b*", TextDecoration.UNDERLINE))
+                .as("an underlined paragraph's number is underlined, as its text outside emphasis is")
+                .containsExactly(tuple("1. ", TextDecoration.UNDERLINE), tuple("b", TextDecoration.ITALIC));
+    }
+
+    @Test
+    void anOrderedItemKeepsTheNumberAndDelimiterItWasTyped() {
+        // The number is the characters typed before the item, whatever list the line is in: the
+        // second item of a list keeps its 2, a list typed to start at 3 its 3, a ")" its ")".
+        assertThat(texts("2. **b**")).isEqualTo("2. b");
+        assertThat(texts("3) *c*")).isEqualTo("3) c");
+        assertThat(texts("10. `x` y")).isEqualTo("10. x y");
+        assertThat(texts("01.\t*z*")).as("a leading zero kept, a tab after the marker one space")
+                .isEqualTo("01. z");
+        // Numbers that do not run on are kept as typed too, even read together as one list (the
+        // page hands the parser a line at a time; this shows the marker does not depend on it).
+        assertThat(texts("1. *a*\n1. *b*")).isEqualTo("1. a1. b");
+        assertThat(texts("> 4. *q*")).as("inside a quote").isEqualTo("4. q");
+        assertThat(texts("1.")).as("an empty item keeps its number").isEqualTo("1. ");
+    }
+
+    @Test
+    void theSpaceAfterANumberIsAPieceOfItsOwn() {
+        // As after a typed "- ": a line that ends at its number drops the space when it is laid
+        // out, which it does only for a piece of white space alone.
+        assertThat(read("9.", TextDecoration.DEFAULT)).extracting(TextDataBody::text).containsExactly("9.", " ");
+    }
+
+    @Test
+    void aBulletItemTakesNoMarkerFromTheParser() {
+        // The page keeps a typed "-", "*" or "+" marker itself and hands the parser the rest of the
+        // line; a bullet item the parser reads, as of a marker the page does not take off, is set
+        // as its text alone, as it always was.
+        assertThat(texts("- *a*")).isEqualTo("a");
+        assertThat(texts("+ **b**")).isEqualTo("b");
+    }
+
+    @Test
+    void numberedTextThatIsNoListIsTextAsTyped() {
+        // No delimiter, or more digits than CommonMark reads as a list number: a paragraph.
+        assertThat(texts("1 *a*")).isEqualTo("1 a");
+        assertThat(texts("1234567890. *a*")).isEqualTo("1234567890. a");
+    }
+
+    private static String texts(String text) {
+        StringBuilder joined = new StringBuilder();
+        for (TextDataBody body : read(text, TextDecoration.DEFAULT)) {
+            joined.append(body.text());
+        }
+        return joined.toString();
     }
 
     @Test

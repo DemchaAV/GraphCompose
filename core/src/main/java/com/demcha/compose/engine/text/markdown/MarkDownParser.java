@@ -24,19 +24,17 @@ public class MarkDownParser {
 
         final NodeVisitor[] visitor = new NodeVisitor[1];
         visitor[0] = new NodeVisitor(
-                // 1) List items: add your own prefix (since '-' is not Text)
-                new VisitHandler<>(ListItem.class, node -> {
-                    TextStyle prefixStyle = new TextStyle(style.fontName(), style.size(), TextDecoration.DEFAULT,
-                            style.color(), style.letterSpacing());
-
-                    // New line before each list item (optional; helps readability)
-                    // resultList.add(new TextDataBody("\n", prefixStyle));
-
-                    // Use bullet or dash — your choice:
-                    resultList.add(new TextDataBody("• ", prefixStyle));
-                    // resultList.add(new TextDataBody("- ", prefixStyle));
-
-                    // Continue visiting children so text inside item is collected
+                // 1) Ordered list items keep the number and delimiter typed before them ("1.", "3)"),
+                // which the parser holds as the item's marker, not as text: set before the item's
+                // text in the paragraph's style, as the page sets a typed "- " marker. Handlers
+                // match a node's own class, so a bullet item (BulletListItem) takes none: the page
+                // keeps a typed bullet marker itself and hands the parser the rest of the line.
+                new VisitHandler<>(OrderedListItem.class, node -> {
+                    // The space a body apart, as the page sets a typed marker's: a line that breaks
+                    // after the marker drops it, where it would count a trailing space in a body
+                    // holding letters.
+                    resultList.add(new TextDataBody(node.getOpeningMarker().toString(), style));
+                    resultList.add(new TextDataBody(" ", style));
                     visitor[0].visitChildren(node);
                 }),
 

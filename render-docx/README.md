@@ -24,12 +24,12 @@ the same seating code. Add it only when you export `.docx`. It is **not** includ
 <dependency>
     <groupId>io.github.demchaav</groupId>
     <artifactId>graph-compose-core</artifactId>
-    <version>2.5.2</version>
+    <version>2.5.3</version>
 </dependency>
 <dependency>
     <groupId>io.github.demchaav</groupId>
     <artifactId>graph-compose-render-docx</artifactId>
-    <version>2.5.2</version>
+    <version>2.5.3</version>
 </dependency>
 ```
 
@@ -269,12 +269,12 @@ Same version as the rest of the GraphCompose train (lockstep):
 <dependency>
     <groupId>io.github.demchaav</groupId>
     <artifactId>graph-compose-render-docx</artifactId>
-    <version>2.5.2</version>
+    <version>2.5.3</version>
 </dependency>
 ```
 
 ```kotlin
-dependencies { implementation("io.github.demchaav:graph-compose-render-docx:2.5.2") }
+dependencies { implementation("io.github.demchaav:graph-compose-render-docx:2.5.3") }
 ```
 
 The full "which artifact?" table: [root README → Output formats and optional modules](../README.md#which-artifact).

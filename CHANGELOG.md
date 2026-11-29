@@ -3,7 +3,7 @@
 All notable changes to GraphCompose are documented here. Versions
 follow semantic versioning; release dates are ISO 8601.
 
-## v2.5.3 — Planned
+## v2.5.3 — 2026-11-29
 
 - **In PowerPoint, a deck's text now sits on the lines the PDF sets it on.** The bytes of every
   deck that sets text change.

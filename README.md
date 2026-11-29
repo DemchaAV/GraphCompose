@@ -19,8 +19,8 @@
 </p>
 
 > **Release status** &mdash;
-> 🟢 **Latest stable**: [v2.5.2](https://github.com/DemchaAV/GraphCompose/releases/tag/v2.5.2) &mdash; **PDF, PowerPoint and Word as three full outputs** of one document. New in 2.5.2: **side-by-side text on a simple canvas lands in Word where the PDF puts it**, **large tables export to Word about 1.5× faster**, and PowerPoint's warning about a font the deck does not carry comes once per family. See [CHANGELOG.md](./CHANGELOG.md).
-> &nbsp;·&nbsp; 🟡 **In development**: v2.5.3 on `develop` &mdash; **PDF, PowerPoint and Word as three full outputs** of one document. New in 2.5.3: **a deck's text sits in PowerPoint on the lines the PDF sets it on**, **a bold or italic paragraph holding `_`, `*` or a backtick keeps its bold or italic**, and a text box of several lines on a canvas breaks its lines in Word where the PDF does. See [CHANGELOG.md](./CHANGELOG.md).
+> 🟢 **Latest stable**: [v2.5.3](https://github.com/DemchaAV/GraphCompose/releases/tag/v2.5.3) &mdash; **PDF, PowerPoint and Word as three full outputs** of one document. New in 2.5.3: **a deck's text sits in PowerPoint on the lines the PDF sets it on**, **a bold or italic paragraph holding `_`, `*` or a backtick keeps its bold or italic**, and a text box of several lines on a canvas breaks its lines in Word where the PDF does. See [CHANGELOG.md](./CHANGELOG.md).
+> &nbsp;·&nbsp; 🟡 **In development**: v2.5.4 on `develop` &mdash; see [CHANGELOG.md](./CHANGELOG.md).
 
 <p align="center">
   <img src="./assets/readme/repository_showcase_render.png" alt="Documents rendered with GraphCompose" width="780"/>
@@ -101,14 +101,14 @@ Maven:
 <dependency>
     <groupId>io.github.demchaav</groupId>
     <artifactId>graph-compose</artifactId>
-    <version>2.5.2</version>
+    <version>2.5.3</version>
 </dependency>
 ```
 
 Gradle:
 
 ```kotlin
-dependencies { implementation("io.github.demchaav:graph-compose:2.5.2") }
+dependencies { implementation("io.github.demchaav:graph-compose:2.5.3") }
 ```
 
 The `graph-compose` artifact already includes PDF output.
@@ -213,7 +213,7 @@ Add the testing artifact at test scope:
 <dependency>
     <groupId>io.github.demchaav</groupId>
     <artifactId>graph-compose-testing</artifactId>
-    <version>2.5.2</version>
+    <version>2.5.3</version>
     <scope>test</scope>
 </dependency>
 ```

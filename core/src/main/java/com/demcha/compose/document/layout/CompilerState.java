@@ -184,7 +184,11 @@ final class CompilerState {
 
     /**
      * Closes out a composite's bottom edge. A positive bottom inset advances the
-     * flow as usual; a NEGATIVE one (a negative bottom margin) pulls the following
+     * flow on the page the composite ends on and stops at that page's end: unlike
+     * {@link #advanceSpace} it never opens a page of its own, because a page holding
+     * nothing but the inset of a box that ended on the page before is an empty page.
+     * The following sibling then starts on the next page as it would after any full
+     * page. A NEGATIVE inset (a negative bottom margin) pulls the following
      * sibling up — symmetric with a negative top margin, which already offsets via
      * {@code placementTopY}. The plain {@link #advanceSpace} drops a non-positive
      * amount, so the closing edge needs this dedicated path. The top-of-node
@@ -194,7 +198,8 @@ final class CompilerState {
      */
     void closeBottomSpace(double amount) {
         if (amount >= EPS) {
-            advanceSpace(amount);
+            touchPage();
+            usedHeight = Math.max(usedHeight, Math.min(activeInnerHeight(), usedHeight + amount));
         } else if (amount <= -EPS) {
             touchPage();
             usedHeight = Math.max(0.0, usedHeight + amount);

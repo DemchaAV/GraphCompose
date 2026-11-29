@@ -289,11 +289,18 @@ public final class LayoutCompiler {
         // that would not fit a fresh page either has nothing to gain from the break, so
         // it flows where it stands. A box whose first unit does fit is untouched, which
         // is why this moves no content — the content had already moved.
-        double leadingUnit = leadingUnitHeight(node, regionWidth, prepareContext,
-                                               state.activeInnerHeight());
+        // The bound is the one the rule that moves the unit applies, so the box moves
+        // exactly when its unit does: a unit kept whole moves by the keep-together rule
+        // above, which measures it against this page; any other unit lands on the next
+        // page, the page admitAtomicBlock checks a leading atomic unit against. With
+        // per-page margins the two pages can differ; without them they are the same number.
+        LeadingUnit leadingUnit = leadingUnit(node, regionWidth, prepareContext, state.activeInnerHeight());
+        double leadingUnitBound = leadingUnit.keptWhole()
+                ? state.activeInnerHeight()
+                : state.innerHeightForPage(state.pageIndex + 1);
         boolean relocateWithLeadingUnit =
-                leadingUnit > state.remainingHeight() + EPS
-                && leadingUnit <= state.activeInnerHeight() + CAPACITY_TOLERANCE;
+                leadingUnit.height() > state.remainingHeight() + EPS
+                && leadingUnit.height() <= leadingUnitBound + CAPACITY_TOLERANCE;
 
         if (keepWhole && outerHeight > state.remainingHeight() + EPS && state.usedHeight > EPS) {
             state.newPage();
@@ -391,8 +398,8 @@ public final class LayoutCompiler {
                                   + toMargin(children.get(k).margin()).vertical()
                                   + layoutSpec.spacing();
                     }
-                    needed += leadingUnitHeight(children.get(runEnd), childRegionWidth, prepareContext,
-                                               state.activeInnerHeight());
+                    needed += leadingUnit(children.get(runEnd), childRegionWidth, prepareContext,
+                                          state.activeInnerHeight()).height();
                     // Relocate only when the run + first line genuinely fits on a fresh
                     // page (EPS, not CAPACITY_TOLERANCE): a run that would still overflow
                     // the next page by a hair should stay put rather than strand there and
@@ -421,9 +428,13 @@ public final class LayoutCompiler {
             }
         }
 
-        state.closeBottomSpace(padding.bottom() + margin.bottom());
+        // The band's bottom is read before the close: the content ends at the cursor and
+        // the bottom padding is inside the box. The close itself stops at the page end,
+        // so where the page is too short for the padding the band clamps to the content
+        // area, and the content above it is never cut.
         int endPage = state.pageIndex;
-        double endPageBottomY = state.pageTop() - state.usedHeight + margin.bottom();
+        double endPageBottomY = state.pageTop() - state.usedHeight - padding.bottom();
+        state.closeBottomSpace(padding.bottom() + margin.bottom());
 
         // Content bleed extends the decoration box to the trimmed page edge on the
         // declared edges while children stay in the content region; without bleed the
@@ -452,6 +463,19 @@ public final class LayoutCompiler {
         if (!decorationFragments.isEmpty()) {
             fragments.addAll(decorationInsertIndex, decorationFragments);
         }
+        // A box on one page is recorded inside that page's content area where its close
+        // stopped at the page end: its bottom is the content area's bottom, never a point
+        // inside the bottom margin that its natural height would reach. Never above where
+        // its content ended, though: content admitted within the capacity tolerance can
+        // end a hair below the content area, and the box still holds it.
+        double recordedY = placementY;
+        double recordedHeight = naturalMeasure.height();
+        double recordedBottomY = Math.min(state.pageTop() - state.activeInnerHeight(),
+                                          endPageBottomY + padding.bottom());
+        if (startPage == endPage && placementY < recordedBottomY - EPS) {
+            recordedY = recordedBottomY;
+            recordedHeight = placementTopY - recordedBottomY;
+        }
         nodes.set(nodeIndex, new PlacedNode(
                 path,
                 semanticName,
@@ -461,11 +485,11 @@ public final class LayoutCompiler {
                 depth,
                 depth,
                 placementX,
-                placementY,
+                recordedY,
                 placementX,
-                placementY,
+                recordedY,
                 naturalMeasure.width(),
-                naturalMeasure.height(),
+                recordedHeight,
                 startPage,
                 endPage,
                 naturalMeasure.width(),
@@ -640,7 +664,9 @@ public final class LayoutCompiler {
         }
 
         int endPage = state.pageIndex;
-        double endPageBottomY = placementTopY - naturalMeasure.height() + margin.bottom();
+        // The band ends at the box's own bottom edge. placementTopY is already below the
+        // top margin, so the bottom margin lies under this edge, outside the band.
+        double endPageBottomY = placementY;
         List<PlacedFragment> decorationFragments = CompositeDecoration.fill(
                 prepared,
                 definition,
@@ -1028,6 +1054,8 @@ public final class LayoutCompiler {
                             ctx);
                 }
 
+                // Both bands end at the box's own bottom edge (placementY); the bottom
+                // margin lies under it, outside the band.
                 List<PlacedFragment> stackDecorations = CompositeDecoration.fill(
                         prepared,
                         definition,
@@ -1037,7 +1065,7 @@ public final class LayoutCompiler {
                         depth,
                         placementX,
                         placementTopY,
-                        placementY + margin.bottom(),
+                        placementY,
                         measure.width(),
                         pageIndex,
                         pageIndex,
@@ -1059,7 +1087,7 @@ public final class LayoutCompiler {
                         depth,
                         placementX,
                         placementTopY,
-                        placementY + margin.bottom(),
+                        placementY,
                         measure.width(),
                         pageIndex,
                         pageIndex,
@@ -1141,7 +1169,8 @@ public final class LayoutCompiler {
                 }
             }
 
-            double endPageBottomY = placementY + margin.bottom();
+            // The band ends at the box's own bottom edge; the bottom margin lies under it.
+            double endPageBottomY = placementY;
             List<PlacedFragment> decorationFragments = CompositeDecoration.fill(
                     prepared,
                     definition,
@@ -1343,10 +1372,11 @@ public final class LayoutCompiler {
      * @param prepareContext measurement context
      * @param pageInnerHeight the active page's inner height, used to tell a honoured
      *                        keep-together request from one the compiler will ignore
-     * @return the height consumed down to the bottom of the node's first flow line
+     * @return the height consumed down to the bottom of the node's first flow line,
+     *         and whether that unit is a node kept whole by its own request
      */
-    private double leadingUnitHeight(DocumentNode node, double regionWidth, PrepareContext prepareContext,
-                                     double pageInnerHeight) {
+    private LeadingUnit leadingUnit(DocumentNode node, double regionWidth, PrepareContext prepareContext,
+                                    double pageInnerHeight) {
         Margin margin = toMargin(node.margin());
         Padding padding = toPadding(node.padding());
         PreparedNode<DocumentNode> prepared = prepareForRegionWidth(prepareContext, node, regionWidth);
@@ -1361,7 +1391,7 @@ public final class LayoutCompiler {
         // fits", stays put, and is stranded when the whole box moves.
         double outerHeight = prepared.measureResult().height() + margin.vertical();
         if (node.keepTogether() && outerHeight <= pageInnerHeight + CAPACITY_TOLERANCE) {
-            return outerHeight;
+            return new LeadingUnit(outerHeight, true);
         }
 
         if (prepared.isComposite()) {
@@ -1372,12 +1402,12 @@ public final class LayoutCompiler {
             // A horizontal row or layer stack is atomic (never splits) and an empty
             // vertical box has no first line — the whole box is the leading unit.
             if (layoutSpec.axis() != CompositeLayoutSpec.Axis.VERTICAL || children.isEmpty()) {
-                return prepared.measureResult().height() + margin.vertical();
+                return new LeadingUnit(prepared.measureResult().height() + margin.vertical(), false);
             }
             double availableWidth = childAvailableWidth(regionWidth, node);
             double innerRegionWidth = Math.max(0.0, availableWidth - padding.horizontal());
-            return topReservation + leadingUnitHeight(children.get(0), innerRegionWidth, prepareContext,
-                                                      pageInnerHeight);
+            LeadingUnit first = leadingUnit(children.get(0), innerRegionWidth, prepareContext, pageInnerHeight);
+            return new LeadingUnit(topReservation + first.height(), first.keptWhole());
         }
 
         // The leading unit of a splittable leaf is its first slice: a paragraph's
@@ -1388,7 +1418,15 @@ public final class LayoutCompiler {
         // definition instead of special-casing types here.
         @SuppressWarnings("unchecked")
         NodeDefinition<DocumentNode> definition = (NodeDefinition<DocumentNode>) registry.definitionFor(node);
-        return topReservation + definition.firstSliceHeight(prepared);
+        return new LeadingUnit(topReservation + definition.firstSliceHeight(prepared), false);
+    }
+
+    /**
+     * A node's leading unit: the height it takes to place its first flow line, and
+     * whether that unit is a node kept whole by its own keep-together request, which
+     * moves by the keep-together rule rather than by the next page's capacity.
+     */
+    private record LeadingUnit(double height, boolean keptWhole) {
     }
 
     private void addPlacedFragments(List<LayoutFragment> emitted,
@@ -1418,21 +1456,27 @@ public final class LayoutCompiler {
 
     /**
      * Admits a non-splitting block — a horizontal row band, a layer stack, or an
-     * atomic leaf — onto the page: rejects a block taller than a full page, moves
-     * to a fresh page when it does not fit in the remaining height, and marks the
-     * landing page touched.
+     * atomic leaf — onto the page: picks the page it lands on, rejects a block
+     * taller than that page's content height, and marks the landing page touched.
+     *
+     * <p>The landing page is the current one when the block fits the remaining
+     * height or nothing has been placed on the page yet, otherwise the next page.
+     * The capacity check reads the landing page, not the current one: with
+     * per-page margins the two can differ, and a block checked against the page it
+     * leaves would overflow the shorter page it moves to.</p>
      *
      * @param outerHeight the block's outer (margin-box) height
      * @param path        the block's layout path, for the too-large error message
      * @param state       the compiler cursor (mutated: may advance to a new page)
-     * @throws AtomicNodeTooLargeException if the block cannot fit on a full page
+     * @throws AtomicNodeTooLargeException if the block cannot fit on the page it lands on
      */
     void admitAtomicBlock(double outerHeight, String path, CompilerState state) {
-        double fullPageHeight = state.activeInnerHeight();
-        if (outerHeight > fullPageHeight + CAPACITY_TOLERANCE) {
-            throw AtomicNodeTooLargeException.forNode(path, outerHeight, fullPageHeight);
+        boolean relocate = outerHeight > state.remainingHeight() + EPS && state.usedHeight > EPS;
+        double landingPageHeight = state.innerHeightForPage(relocate ? state.pageIndex + 1 : state.pageIndex);
+        if (outerHeight > landingPageHeight + CAPACITY_TOLERANCE) {
+            throw AtomicNodeTooLargeException.forNode(path, outerHeight, landingPageHeight);
         }
-        if (outerHeight > state.remainingHeight() + EPS && state.usedHeight > EPS) {
+        if (relocate) {
             state.newPage();
         }
         state.touchPage();

@@ -90,7 +90,7 @@ public final class ShapeContainerDefinition implements NodeDefinition<ShapeConta
         double padBottom = node.padding().bottom();
         double width = outline.width();
         double height = outline.height();
-        if (width <= EPS || height <= EPS) {
+        if (isDegenerate(outline)) {
             return List.of();
         }
         Color awtFill = node.fillColor() == null ? null : node.fillColor().color();
@@ -190,7 +190,10 @@ public final class ShapeContainerDefinition implements NodeDefinition<ShapeConta
         ShapeContainerNode node = prepared.node();
         boolean hasClip = node.clipPolicy() != ClipPolicy.OVERFLOW_VISIBLE;
         boolean hasTransform = !node.transform().isIdentity();
-        if (!hasClip && !hasTransform) {
+        // The closing markers pair with the opening ones emitFragments emits, so they
+        // follow the same rule: an outline too small to emit opens nothing, and closing
+        // here would restore a graphics state nothing saved.
+        if ((!hasClip && !hasTransform) || isDegenerate(node.outline())) {
             return List.of();
         }
         List<LayoutFragment> closing = new ArrayList<>(2);
@@ -215,5 +218,13 @@ public final class ShapeContainerDefinition implements NodeDefinition<ShapeConta
                     new TransformEndPayload(placement.path())));
         }
         return List.copyOf(closing);
+    }
+
+    /**
+     * Whether the outline is too small to draw. Both emit methods ask it, so the
+     * opening markers and the closing ones are emitted or skipped together.
+     */
+    private static boolean isDegenerate(ShapeOutline outline) {
+        return outline.width() <= EPS || outline.height() <= EPS;
     }
 }

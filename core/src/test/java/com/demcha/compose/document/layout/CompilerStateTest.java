@@ -21,6 +21,15 @@ class CompilerStateTest {
     }
 
     @Test
+    void closeBottomSpaceNeverMovesTheCursorBackAboveWhereTheContentEnded() {
+        CompilerState state = state();
+        state.usedHeight = 80.3;            // a block admitted within the capacity tolerance
+        state.closeBottomSpace(16);
+        assertThat(state.usedHeight).isCloseTo(80.3, within(EPS));
+        assertThat(state.pageIndex).isZero();
+    }
+
+    @Test
     void advanceSpaceConsumesHeightWhenItFits() {
         CompilerState state = state();
         state.advanceSpace(30);
@@ -57,11 +66,54 @@ class CompilerStateTest {
     }
 
     @Test
-    void closeBottomSpacePositiveAdvancesLikeAdvanceSpace() {
+    void closeBottomSpacePositiveAdvancesWhenItFits() {
         CompilerState state = state();
         state.usedHeight = 10;
         state.closeBottomSpace(20);
         assertThat(state.usedHeight).isCloseTo(30, within(EPS));
+    }
+
+    @Test
+    void closeBottomSpaceStopsAtThePageEndInsteadOfOpeningAPage() {
+        CompilerState state = state();
+        state.usedHeight = 70;              // 10pt left; a 32pt closing inset does not fit
+        state.closeBottomSpace(32);
+        assertThat(state.pageIndex).isZero();
+        assertThat(state.maxTouchedPage).isZero();
+        assertThat(state.usedHeight).isCloseTo(80, within(EPS));
+        assertThat(state.remainingHeight()).isCloseTo(0, within(EPS));
+    }
+
+    @Test
+    void closeBottomSpaceThatExactlyFillsThePageStaysOnIt() {
+        CompilerState state = state();
+        state.usedHeight = 48;
+        state.closeBottomSpace(32);
+        assertThat(state.pageIndex).isZero();
+        assertThat(state.usedHeight).isCloseTo(80, within(EPS));
+    }
+
+    @Test
+    void closeBottomSpaceOnAFullPageLeavesTheNextPageUntouched() {
+        CompilerState state = state();
+        state.usedHeight = 80;
+        state.closeBottomSpace(16);
+        assertThat(state.pageIndex).isZero();
+        assertThat(state.maxTouchedPage).isZero();
+        assertThat(state.usedHeight).isCloseTo(80, within(EPS));
+    }
+
+    @Test
+    void closeBottomSpaceStopsAtTheActivePagesOwnEnd() {
+        // Page 2 on has 30pt top and bottom margins, so 40pt of content height.
+        LayoutCanvas canvas = LayoutCanvas.from(200, 100, Margin.of(10));
+        CompilerState state = new CompilerState(canvas, PageGeometry.of(canvas, java.util.List.of(
+                new PageMarginOverride(1, Integer.MAX_VALUE, new Margin(30, 10, 30, 10)))));
+        state.newPage();
+        state.usedHeight = 30;
+        state.closeBottomSpace(32);
+        assertThat(state.pageIndex).isEqualTo(1);
+        assertThat(state.usedHeight).isCloseTo(40, within(EPS));
     }
 
     @Test

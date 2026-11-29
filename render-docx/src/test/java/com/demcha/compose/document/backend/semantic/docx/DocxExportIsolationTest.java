@@ -2,17 +2,23 @@ package com.demcha.compose.document.backend.semantic.docx;
 
 import com.demcha.compose.GraphCompose;
 import com.demcha.compose.document.api.DocumentSession;
+import com.demcha.compose.document.api.MultiSectionDocument;
 import com.demcha.compose.document.backend.semantic.docx.probe.EditableExportFixtures;
 import com.demcha.compose.document.chart.ChartData;
 import com.demcha.compose.document.chart.ChartSpec;
+import com.demcha.compose.document.dsl.ParagraphBuilder;
+import com.demcha.compose.document.image.DocumentImageData;
 import com.demcha.compose.document.node.DocumentBookmarkOptions;
+import com.demcha.compose.document.output.DocumentPageZone;
 import com.demcha.compose.document.style.DocumentColor;
 import com.demcha.compose.document.style.DocumentCornerRadius;
 import com.demcha.compose.document.style.DocumentInsets;
+import com.demcha.compose.document.style.DocumentTextStyle;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -20,6 +26,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -36,6 +43,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * @author Artem Demchyshyn
  */
 class DocxExportIsolationTest {
+
+    private static final DocumentTextStyle CHIP_TEXT = DocumentTextStyle.builder().size(10).build();
 
     @Test
     void aBackendUsedBeforeExportsTheSameBytesAsAFreshOne() throws Exception {
@@ -70,6 +79,51 @@ class DocxExportIsolationTest {
         byte[] after = exportCorpus(reused);
 
         assertThat(after).isEqualTo(fresh);
+    }
+
+    @Test
+    void anExportAfterOneThatFailedAtAPictureBesideAChipWritesWhatAFreshBackendWrites() throws Exception {
+        // It fails before its section's chips are named, with a chip's run written: the runs of a
+        // document that threw are its own, and the next document's chips and report are a fresh
+        // backend's.
+        Reporting reused = new Reporting();
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> {
+            try (DocumentSession session = chipThenPicture()) {
+                session.export(reused.backend);
+            }
+        }).as("the fixture fails in the backend").satisfies(DocxExportIsolationTest::thrownByTheBackend);
+
+        Exported again = reused.export(DocxExportIsolationTest::chipsInTheFlowAndInAZone);
+        Exported fresh = new Reporting().export(DocxExportIsolationTest::chipsInTheFlowAndInAZone);
+
+        assertThat(again.bytes()).isEqualTo(fresh.bytes());
+        assertThat(again.notes()).isEqualTo(fresh.notes());
+    }
+
+    @Test
+    void aZonesChipIsNamedAfterAnExportThatFailedOnceItsChipsWereNamed() throws Exception {
+        // A section's chips are named once it is written, a page zone's — with no path — once
+        // between them all; the export then fails in the section after it.
+        Reporting reused = new Reporting();
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> {
+            try (MultiSectionDocument document = GraphCompose.documents()
+                    .section(chipsInTheFlowAndInAZone())
+                    .section(chipThenPicture())
+                    .create()) {
+                document.export(reused.backend);
+            }
+        }).as("the fixture fails in the backend").satisfies(DocxExportIsolationTest::thrownByTheBackend);
+
+        Exported again = reused.export(DocxExportIsolationTest::chipsInTheFlowAndInAZone);
+        Exported fresh = new Reporting().export(DocxExportIsolationTest::chipsInTheFlowAndInAZone);
+
+        assertThat(fresh.notes()).as("the fixture names a page zone's chip").anySatisfy(note -> {
+            assertThat(note.subject()).isEqualTo("inline chip");
+            assertThat(note.path()).isNull();
+            assertThat(note.detail()).contains("LibreOffice draws none of them");
+        });
+        assertThat(again.notes()).isEqualTo(fresh.notes());
+        assertThat(again.bytes()).isEqualTo(fresh.bytes());
     }
 
     @Test
@@ -146,6 +200,58 @@ class DocxExportIsolationTest {
                                             .height(20)))));
             session.export(backend);
         }
+    }
+
+    /** A paragraph closed by a chip, then a picture whose bytes no image reader accepts. */
+    private static DocumentSession chipThenPicture() {
+        DocumentSession session = GraphCompose.document().pageSize(300, 300).margin(DocumentInsets.of(20)).create();
+        session.pageFlow(page -> page
+                .addParagraph(p -> p.inlineText("TAG", CHIP_TEXT)
+                        .inlineHighlight("  ", CHIP_TEXT, DocumentColor.rgb(220, 230, 240), 0, DocumentInsets.zero()))
+                .addImage(image -> image.source(DocumentImageData.fromBytes(new byte[] {1, 2, 3, 4, 5, 6, 7, 8}))
+                        .width(40).height(20)));
+        return session;
+    }
+
+    /** A paragraph and a header, each closed by a chip of spaces, which the report names. */
+    private static DocumentSession chipsInTheFlowAndInAZone() {
+        DocumentSession session = GraphCompose.document().pageSize(300, 300).margin(DocumentInsets.of(30)).create();
+        session.chrome().zone(DocumentPageZone.header(24, page -> new ParagraphBuilder()
+                .inlineText("Draft", CHIP_TEXT)
+                .inlineHighlight("  ", CHIP_TEXT, DocumentColor.WHITE, 0, DocumentInsets.zero()).build()));
+        session.pageFlow(page -> page.addParagraph(p -> p.inlineText("HEADING", CHIP_TEXT)
+                .inlineHighlight("   ", CHIP_TEXT, DocumentColor.WHITE, 0, DocumentInsets.zero())));
+        return session;
+    }
+
+    /** Fails unless the backend is among the frames of what was thrown: layout alone writes no chip. */
+    private static void thrownByTheBackend(Throwable thrown) {
+        List<StackTraceElement> frames = new ArrayList<>();
+        for (Throwable cause = thrown; cause != null; cause = cause.getCause()) {
+            frames.addAll(Arrays.asList(cause.getStackTrace()));
+        }
+        assertThat(frames).anySatisfy(frame -> assertThat(frame.getClassName())
+                .isEqualTo(DocxSemanticBackend.class.getName()));
+    }
+
+    /** One deterministic backend, keeping the report of each export that finishes. */
+    private static final class Reporting {
+        private final List<DocxExportReport> reports = new ArrayList<>();
+        private final DocxSemanticBackend backend = DocxSemanticBackend.builder()
+                .deterministic(true).reportSink(reports::add).build();
+
+        Exported export(Supplier<DocumentSession> document) throws Exception {
+            reports.clear();
+            byte[] bytes;
+            try (DocumentSession session = document.get()) {
+                bytes = session.export(backend);
+            }
+            assertThat(reports).hasSize(1);
+            return new Exported(bytes, reports.get(0).notes());
+        }
+    }
+
+    private record Exported(byte[] bytes, List<DocxExportReport.Note> notes) {
     }
 
     private static byte[] exportBusyDocument(DocxSemanticBackend backend) throws Exception {

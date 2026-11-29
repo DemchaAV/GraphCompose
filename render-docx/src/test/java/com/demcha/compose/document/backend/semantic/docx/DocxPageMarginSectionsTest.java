@@ -288,20 +288,31 @@ class DocxPageMarginSectionsTest {
 
     @Test
     void aTableNamedForAPageBeforeASectionItStartsIsNamedForAPageAfterItToo() throws Exception {
-        // Page 2 starts inside a cell spanning two rows, page 3 at a row of its own, and page 4
-        // inside a span again: named for page 2 and split for page 3, the table is named for page 4.
+        // Page 2 starts inside a cell spanning rows, page 3 at a row of its own, and page 4 inside
+        // a span again: named for page 2 and split for page 3, the table is named for page 4.
+        // Each span covers one row more than the page it starts on holds: the layout cuts a table
+        // inside a span only when the rows it holds together would not fit an empty page the size
+        // of the one it starts on either.
         List<PageMarginRule> rules = List.of(PageMarginRule.page(2, new DocumentInsets(36, 36, 136, 36)),
                 PageMarginRule.page(3, new DocumentInsets(36, 36, 126, 36)),
                 PageMarginRule.from(4, new DocumentInsets(36, 36, 116, 36)));
         List<Long> counts = export(rules, page -> page.addTable(table -> rows(table, "Item", 50))).rows();
-        int page2 = counts.get(0).intValue();
-        int page4 = page2 + counts.get(1).intValue() + counts.get(2).intValue();
+        int page3 = counts.get(0).intValue() + counts.get(1).intValue();
+        // Rows 1 to page 2's second, and page 3's second to page 4's second.
+        int first = 1;
+        int firstCovers = counts.get(0).intValue() + 1;
+        int second = page3 + 1;
+        int secondCovers = counts.get(2).intValue() + 1;
+        assertThat(second + secondCovers).as("the premise: both spans end inside the table").isLessThanOrEqualTo(50);
         Exported exported = export(rules, page -> page.addTable(table -> {
             table.columns(DocumentTableColumn.fixed(200), DocumentTableColumn.fixed(100));
             for (int row = 0; row < 50; row++) {
-                if (row + 1 == page2 || row + 1 == page4) {
-                    table.rowCells(DocumentTableCell.text("Span " + row).rowSpan(2), DocumentTableCell.text("$" + row));
-                } else if (row == page2 || row == page4) {
+                if (row == first || row == second) {
+                    int covers = row == first ? firstCovers : secondCovers;
+                    table.rowCells(DocumentTableCell.text("Span " + row).rowSpan(covers),
+                            DocumentTableCell.text("$" + row));
+                } else if ((row > first && row < first + firstCovers)
+                           || (row > second && row < second + secondCovers)) {
                     table.rowCells(DocumentTableCell.text("$" + row));
                 } else {
                     table.row("Item " + row, "$" + row);

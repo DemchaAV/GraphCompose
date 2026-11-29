@@ -521,6 +521,16 @@ public final class NodeDefinitionSupport {
     /**
      * Splits a prepared table while preserving repeated-header semantics.
      *
+     * <p>The cut falls after the last row that fits, unless a {@code rowSpan} cell
+     * crosses that boundary: then it moves up to the last boundary no span crosses, so
+     * a spanning cell is never drawn past the page bottom and the rows it covers never
+     * open the next page without it. When that leaves nothing but the repeated header
+     * rows the split gives no head and the table moves to the next page. A group of
+     * rows held together by spans that would not fit an empty page of this page's
+     * size either keeps the row-boundary cut: moving it gains nothing, and a split
+     * that gives no head on an empty page cannot be placed at all. In that case a
+     * spanning cell the cut crosses still runs past the bottom of the head.</p>
+     *
      * @param prepared prepared table node
      * @param request  split request
      * @return split result
@@ -555,7 +565,8 @@ public final class NodeDefinitionSupport {
             return PreparedSplitResult.whole(prepared);
         }
 
-        if (headerCount > 0 && rowCount <= headerCount) {
+        rowCount = cutOutsideSpanGroups(node, layout.rowHeights(), headerCount, rowCount, request);
+        if (rowCount <= 0 || (headerCount > 0 && rowCount <= headerCount)) {
             return new PreparedSplitResult<>(null, prepared);
         }
 
@@ -568,17 +579,70 @@ public final class NodeDefinitionSupport {
     }
 
     /**
+     * Moves a table cut that a {@code rowSpan} cell crosses up to the last boundary
+     * no span crosses, when the group of rows the spans hold together fits an empty
+     * page of this page's size as the piece that would start it. Returns {@code cut}
+     * unchanged when nothing crosses it, or when the group would not fit there either.
+     *
+     * @param node        the table piece being split
+     * @param rowHeights  the piece's row heights
+     * @param headerCount repeated header rows at the top of the piece
+     * @param cut         the boundary after the last row that fits
+     * @param request     split request, whose page height is an empty page's
+     * @return the boundary to cut at
+     */
+    private static int cutOutsideSpanGroups(TableNode node,
+                                            List<Double> rowHeights,
+                                            int headerCount,
+                                            int cut,
+                                            SplitRequest request) {
+        int groupStart = TableLayoutSupport.lastUncrossedRowBoundary(node, cut);
+        if (groupStart == cut) {
+            return cut;
+        }
+        int groupEnd = TableLayoutSupport.firstUncrossedRowBoundary(node, cut);
+        double needed;
+        double capacity;
+        if (groupStart > headerCount) {
+            // The next page opens with the tail: the repeated header rows, then the
+            // group. A tail keeps no top margin or padding (sliceTablePreparedNode).
+            needed = sumRowHeights(rowHeights, 0, headerCount) + sumRowHeights(rowHeights, groupStart, groupEnd);
+            capacity = request.pageInnerHeight() + node.margin().top() - node.padding().bottom();
+        } else {
+            // No head: this piece moves to the next page as it is.
+            needed = sumRowHeights(rowHeights, 0, groupEnd);
+            capacity = request.pageInnerHeight() - node.padding().vertical();
+        }
+        return needed <= capacity + EPS ? groupStart : cut;
+    }
+
+    private static double sumRowHeights(List<Double> rowHeights, int fromInclusive, int toExclusive) {
+        double sum = 0.0;
+        for (int i = fromInclusive; i < toExclusive; i++) {
+            sum += rowHeights.get(i);
+        }
+        return sum;
+    }
+
+    /**
      * First-slice content height of a prepared table: the repeated header rows
-     * plus the first body row. This mirrors the smallest head {@link #splitTable}
-     * will emit &mdash; a head must carry more than the repeated header rows
-     * ({@code rowCount > headerCount}), so its minimum is the header rows plus
-     * one body row. With no repeated header ({@code repeatedHeaderRowCount == 0})
-     * this is just the first row. Backs
+     * plus the first body row, extended to the end of the group of rows the
+     * {@code rowSpan} cells around it hold together. This mirrors the smallest head
+     * {@link #splitTable} will emit &mdash; a head must carry more than the
+     * repeated header rows ({@code rowCount > headerCount}) and is never cut inside
+     * a span group, so its minimum is the header rows plus the first body group.
+     * With no repeated header ({@code repeatedHeaderRowCount == 0}) and no span
+     * this is just the first row. A first group taller than a page still reports
+     * its whole height, so the page-break lookahead sees a unit no page can hold and
+     * leaves the break alone. That matches the split when the group's first row fits
+     * the space left (it keeps the row-boundary cut there); when not even that row
+     * fits, the table moves on by itself and a {@code keepWithNext} block above it
+     * stays behind. Backs
      * {@link com.demcha.compose.document.layout.definitions.TableDefinition#firstSliceHeight}.
      *
      * @param prepared prepared table node
      * @return the summed height of the repeated header rows and the first body
-     * row, or the whole content height for a table with no rows
+     * group, or the whole content height for a table with no rows
      */
     public static double tableFirstSliceHeight(PreparedNode<TableNode> prepared) {
         TableNode node = prepared.node();
@@ -589,12 +653,9 @@ public final class NodeDefinitionSupport {
             return prepared.measureResult().height();
         }
         int headerCount = Math.min(node.repeatedHeaderRowCount(), rowHeights.size());
-        int sliceRows = Math.min(headerCount + 1, rowHeights.size());
-        double height = 0.0;
-        for (int i = 0; i < sliceRows; i++) {
-            height += rowHeights.get(i);
-        }
-        return height;
+        int sliceRows = TableLayoutSupport.firstUncrossedRowBoundary(
+                node, Math.min(headerCount + 1, rowHeights.size()));
+        return sumRowHeights(rowHeights, 0, sliceRows);
     }
 
     /**

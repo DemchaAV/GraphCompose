@@ -26,7 +26,7 @@ import static org.assertj.core.api.Assertions.within;
  * the rule covers is laid out in that page's column.</p>
  *
  * <p>The page is 400 x 110. Page 1 has no left or right margin: a 400pt column at
- * x 0. Pages 2 on have a 60pt left and a 20pt right margin: a 320pt column at x 60.
+ * x 0. From page 2 on, pages have a 60pt left and a 20pt right margin: a 320pt column at x 60.
  * Both have 20pt top and bottom margins, so every page holds the same 70pt of
  * content.</p>
  */
@@ -74,7 +74,9 @@ class SplitParagraphStartPageColumnTest {
     void leftAlignedContinuationKeepsTheLineBreaksOfItsStartPageColumn() {
         LayoutGraph graph = layout(TextAlign.LEFT);
 
-        PlacedFragment continuation = pieces(graph, "Spanning").get(1);
+        List<PlacedFragment> pieces = pieces(graph, "Spanning");
+        assertThat(pieces).extracting(PlacedFragment::pageIndex).containsExactly(0, 1);
+        PlacedFragment continuation = pieces.get(1);
         ParagraphFragmentPayload payload = (ParagraphFragmentPayload) continuation.payload();
         double widest = payload.lines().stream().mapToDouble(line -> line.width()).max().orElseThrow();
 

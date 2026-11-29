@@ -1440,14 +1440,15 @@ final class DocxLayoutMetrics {
      * paragraph in a cell was written at the height Word gives the face — 13.4pt for a 9pt
      * Gothic A1 line the page sets at 9.1 — and every row of such a table ran taller than the
      * page's. Cells are laid out in order, and so is what each holds, so the paragraphs and lists
-     * are walked in that order. Each paragraph takes the first fragment not yet taken whose text
-     * is its own as authored; those left then take the first whose lines set their markdown as the
-     * page reads it, marks dropped, in its faces and sizes. A paragraph whose text no fragment
-     * carries so is left without one, as before. A list takes the run of lines that holds its items
-     * as the page lays them out, opening at a line no node before it took ({@link #itemFragments}).
-     * The paragraphs left before a list are matched by their markdown before it is: one the page
-     * reads as {@code **0.00**} sets its line as {@code 0.00}, which a list's item of that text
-     * would take first.</p>
+     * are walked in that order, and each takes its fragment in its turn. A paragraph takes the
+     * first fragment not yet taken whose text is its own as authored; where none is, the first
+     * whose lines set its markdown as the page reads it, marks dropped, in its faces and sizes
+     * ({@link #byMarkdown}), or in proportion where it is auto-sized. Were it matched after the
+     * nodes that follow it, its line would go to one whose text is its own with the marks
+     * dropped: a plain {@code Active} after {@code **Active**}, a list's item {@code 0.00} after
+     * {@code **0.00**}. A paragraph whose text no fragment carries so is left without one, as
+     * before. A list takes the run of lines that holds its items as the page lays them out,
+     * opening at a line no node before it took ({@link #itemFragments}).</p>
      */
     private Map<DocumentNode, List<PlacedFragment>> matchComposedText() {
         Map<DocumentNode, List<PlacedFragment>> matched = new IdentityHashMap<>();
@@ -1472,10 +1473,8 @@ final class DocxLayoutMetrics {
                     lines.add(fragment);
                 }
             }
-            List<ParagraphNode> unmatched = new ArrayList<>();
             for (DocumentNode node : composed) {
                 if (node instanceof ListNode list) {
-                    matchByMarkdown(unmatched, lines, matched);
                     List<PlacedFragment> items = itemFragments(list, lines);
                     if (!items.isEmpty()) {
                         items.forEach(lines::take);
@@ -1485,42 +1484,37 @@ final class DocxLayoutMetrics {
                 }
                 ParagraphNode paragraph = (ParagraphNode) node;
                 java.util.ArrayDeque<PlacedFragment> waiting = waitingFor(lines.byText, authoredText(paragraph));
-                if (waiting != null) {
-                    PlacedFragment fragment = waiting.peek();
-                    lines.take(fragment);
-                    matched.put(paragraph, List.of(fragment));
-                } else {
-                    unmatched.add(paragraph);
-                }
-            }
-            matchByMarkdown(unmatched, lines, matched);
-        }
-        return matched;
-    }
-
-    /**
-     * Matches the paragraphs left by their text as the page reads its markdown, where its session
-     * does: marks dropped, and only a fragment whose lines set the pieces as they are read. A
-     * paragraph of the same text as authored may have taken this one's own fragment: the one left
-     * is in another face or size, and taken, its lines would cut this one's letters.
-     *
-     * @param unmatched the paragraphs left, in layout order; emptied
-     */
-    private static void matchByMarkdown(List<ParagraphNode> unmatched, TableLines lines,
-                                        Map<DocumentNode, List<PlacedFragment>> matched) {
-        for (ParagraphNode paragraph : unmatched) {
-            if (DocxMarkdown.mayRead(paragraph) && paragraph.textStyle() != null) {
-                List<DocxMarkdown.Piece> pieces = DocxMarkdown.read(paragraph.text(), paragraph.textStyle());
-                java.util.ArrayDeque<PlacedFragment> waiting = waitingFor(lines.byText, DocxMarkdown.text(pieces));
-                PlacedFragment fragment = waiting == null ? null : waiting.stream()
-                        .filter(candidate -> setsThePieces(paragraph, pieces, candidate)).findFirst().orElse(null);
+                PlacedFragment fragment = waiting != null ? waiting.peek() : byMarkdown(paragraph, lines);
                 if (fragment != null) {
                     lines.take(fragment);
                     matched.put(paragraph, List.of(fragment));
                 }
             }
         }
-        unmatched.clear();
+        return matched;
+    }
+
+    /**
+     * The fragment of a paragraph no line of its text as authored is waiting for, by its text as
+     * the page reads its markdown, where its session does: marks dropped, and only a fragment whose
+     * lines set the pieces as they are read; {@code null} where none is. Matched in its turn, before
+     * the paragraphs after it: a plain one of the same text, marks dropped, would take this one's
+     * line first — {@code **Active**} at 14pt beside {@code Active} at 9pt — and be written at its
+     * height, this one left with no line and its marks written as letters. A fragment of the same
+     * text in another face or size is another paragraph's: taken, its lines would cut this one's
+     * letters. One whose own line holds other letters — a {@code bulletOffset}'s before its text —
+     * finds none of its own waiting here, and takes a later paragraph's line where that sets its
+     * pieces as they are read, in the same faces and sizes, or in proportion where it is
+     * auto-sized.
+     */
+    private static PlacedFragment byMarkdown(ParagraphNode paragraph, TableLines lines) {
+        if (!DocxMarkdown.mayRead(paragraph) || paragraph.textStyle() == null) {
+            return null;
+        }
+        List<DocxMarkdown.Piece> pieces = DocxMarkdown.read(paragraph.text(), paragraph.textStyle());
+        java.util.ArrayDeque<PlacedFragment> waiting = waitingFor(lines.byText, DocxMarkdown.text(pieces));
+        return waiting == null ? null : waiting.stream()
+                .filter(candidate -> setsThePieces(paragraph, pieces, candidate)).findFirst().orElse(null);
     }
 
     /**

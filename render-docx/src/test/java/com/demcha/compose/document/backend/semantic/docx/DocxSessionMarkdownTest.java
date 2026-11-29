@@ -350,24 +350,98 @@ class DocxSessionMarkdownTest {
                 .isEqualTo(org.openxmlformats.schemas.wordprocessingml.x2006.main.STLineSpacingRule.EXACT);
     }
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.EnumSource(Arrangement.class)
+    void aCellReadAsMarkdownKeepsItsLineBesideAPlainCellOfItsText(Arrangement arrangement) throws Exception {
+        // The page sets "**Active**" as a bold "Active" at 14pt and the other cell, "Active" at 9pt,
+        // as itself: the same text, marks dropped. Each keeps its own line, whichever comes first
+        // and in one row or two: the markdown cell is written bold at its 14pt line, the plain one
+        // at its 9pt line, and nothing is named.
+        AtomicReference<byte[]> pdf = new AtomicReference<>();
+        Export export = export(true, page -> page.add(arrangement.table(
+                sized("Status", "**Active**", 14), sized("Note", "Active", 9))), pdf);
+        assertThat(pdfLines(pdf.get())).as("the page sets no marks").noneMatch(line -> line.contains("*"));
+        XWPFParagraph bold = arrangement.cell(export.document(), true);
+        XWPFParagraph plain = arrangement.cell(export.document(), false);
+        assertThat(bold.getRuns()).extracting(XWPFRun::text).containsExactly("Active");
+        assertThat(bold.getRuns().get(0).isBold()).isTrue();
+        assertThat(export.document().getDocument().xmlText()).doesNotContain("**");
+        assertThat(lineOf(bold)).as("the 14pt line")
+                .isNotNull().isEqualTo(lineOf(alone(sized("Status", "**Active**", 14))));
+        assertThat(lineOf(plain)).as("the 9pt line")
+                .isNotNull().isEqualTo(lineOf(alone(sized("Note", "Active", 9))));
+        assertThat(lineOf(bold)).as("the premise, two lines").isNotEqualTo(lineOf(plain));
+        assertThat(export.notes("ParagraphNode")).isEmpty();
+    }
+
     @Test
     void aCellReadAsMarkdownTakesNoLineThatSetsItsPiecesOtherwise() throws Exception {
-        // A paragraph of the same text as authored after it takes its line first; the one left is
-        // in a smaller, regular face, and held to it, its bold letters would be cut. It takes none:
-        // Word's own line, its marks named as not measured.
+        // Laid out with its prefix, the first cell's line reads "• Total", its text neither as
+        // authored nor as the page reads it; the one line of its text marks dropped is the 6pt
+        // regular cell's after it. Held to it, its bold letters would be cut, and the cell after it
+        // would lose its line. It takes none: Word's own line, its marks named as not measured.
         Export export = export(true, page -> page.add(new com.demcha.compose.document.dsl.TableBuilder().name("Sums")
                 .columns(DocumentTableColumn.fixed(110), DocumentTableColumn.fixed(110))
-                .rowCells(DocumentTableCell.node(new ParagraphBuilder().name("Bold").text("**Total**").build()),
+                .rowCells(DocumentTableCell.node(new ParagraphBuilder().name("Bold").text("**Total**").bulletOffset("•")
+                                .indentStrategy(com.demcha.compose.document.style.DocumentTextIndent.FIRST_LINE).build()),
                         DocumentTableCell.node(new ParagraphBuilder().name("Small").text("Total")
                                 .textStyle(DocumentTextStyle.DEFAULT.withSize(6)).build()))
                 .build()));
         XWPFParagraph bold = export.document().getTables().get(0).getRow(0).getCell(0).getParagraphs().get(0);
-        org.openxmlformats.schemas.wordprocessingml.x2006.main.CTPPr properties = bold.getCTP().getPPr();
-        assertThat(properties != null && properties.isSetSpacing() && properties.getSpacing().isSetLineRule()
-                   && properties.getSpacing().getLineRule()
-                      == org.openxmlformats.schemas.wordprocessingml.x2006.main.STLineSpacingRule.EXACT)
-                .as("held to no line of another's").isFalse();
-        assertThat(export.notes("ParagraphNode")).containsExactly("written as a paragraph; its " + MARKS_UNMEASURED);
+        assertThat(lineOf(bold)).as("held to no line of another's").isNull();
+        XWPFParagraph small = export.document().getTables().get(0).getRow(0).getCell(1).getParagraphs().get(0);
+        assertThat(lineOf(small)).as("the 6pt cell keeps its line")
+                .isNotNull().isEqualTo(lineOf(alone(sized("Small", "Total", 6))));
+        assertThat(export.notes("ParagraphNode")).containsExactly("written as a paragraph; its " + MARKS_UNMEASURED
+                                                                  + "; its bulletOffset's letters, \"•\", are not written before its first line");
+    }
+
+    /** Where the markdown cell and the plain one stand in their table. */
+    private enum Arrangement {
+        MARKDOWN_FIRST_IN_A_ROW, PLAIN_FIRST_IN_A_ROW, MARKDOWN_FIRST_IN_TWO_ROWS, PLAIN_FIRST_IN_TWO_ROWS;
+
+        com.demcha.compose.document.node.TableNode table(com.demcha.compose.document.node.ParagraphNode markdown,
+                                                         com.demcha.compose.document.node.ParagraphNode plain) {
+            boolean markdownFirst = this == MARKDOWN_FIRST_IN_A_ROW || this == MARKDOWN_FIRST_IN_TWO_ROWS;
+            DocumentTableCell first = DocumentTableCell.node(markdownFirst ? markdown : plain);
+            DocumentTableCell second = DocumentTableCell.node(markdownFirst ? plain : markdown);
+            com.demcha.compose.document.dsl.TableBuilder table = new com.demcha.compose.document.dsl.TableBuilder().name("Status");
+            return (oneRow() ? table.columns(DocumentTableColumn.fixed(110), DocumentTableColumn.fixed(110))
+                    .rowCells(first, second)
+                    : table.columns(DocumentTableColumn.fixed(110)).rowCells(first).rowCells(second)).build();
+        }
+
+        XWPFParagraph cell(XWPFDocument document, boolean markdown) {
+            boolean markdownFirst = this == MARKDOWN_FIRST_IN_A_ROW || this == MARKDOWN_FIRST_IN_TWO_ROWS;
+            int at = markdown == markdownFirst ? 0 : 1;
+            org.apache.poi.xwpf.usermodel.XWPFTable table = document.getTables().get(0);
+            return (oneRow() ? table.getRow(0).getCell(at) : table.getRow(at).getCell(0)).getParagraphs().get(0);
+        }
+
+        private boolean oneRow() {
+            return this == MARKDOWN_FIRST_IN_A_ROW || this == PLAIN_FIRST_IN_A_ROW;
+        }
+    }
+
+    private static com.demcha.compose.document.node.ParagraphNode sized(String name, String text, double size) {
+        return new ParagraphBuilder().name(name).text(text).textStyle(DocumentTextStyle.DEFAULT.withSize(size)).build();
+    }
+
+    /** The paragraph written for a cell holding the paragraph alone, in a table of one 110pt column. */
+    private static XWPFParagraph alone(com.demcha.compose.document.node.ParagraphNode paragraph) throws Exception {
+        Export export = export(true, page -> page.add(new com.demcha.compose.document.dsl.TableBuilder().name("Alone")
+                .columns(DocumentTableColumn.fixed(110)).rowCells(DocumentTableCell.node(paragraph)).build()));
+        return export.document().getTables().get(0).getRow(0).getCell(0).getParagraphs().get(0);
+    }
+
+    /** The exact line a paragraph is written at, in twips, or {@code null} where it is written at Word's own. */
+    private static String lineOf(XWPFParagraph paragraph) {
+        org.openxmlformats.schemas.wordprocessingml.x2006.main.CTPPr properties = paragraph.getCTP().getPPr();
+        if (properties == null || !properties.isSetSpacing() || !properties.getSpacing().isSetLineRule()
+            || properties.getSpacing().getLineRule() != org.openxmlformats.schemas.wordprocessingml.x2006.main.STLineSpacingRule.EXACT) {
+            return null;
+        }
+        return String.valueOf(properties.getSpacing().getLine());
     }
 
     @Test

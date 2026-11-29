@@ -278,11 +278,12 @@ class DocxComposedCellGeometryTest {
 
     @Test
     void anAlignedParagraphWhoseLinesStandInAnotherCellIsNamedNotHeldIn() throws Exception {
-        // Read as markdown, the first cell's "**Total**" is laid out as "Total": the plain "Total"
-        // after it takes that line, in the first cell, before its own.
+        // Read as markdown, the first cell's list item "**Total**" is laid out as "Total", a line no
+        // list is matched to: the plain "Total" after it takes that line, in the first cell, before
+        // its own.
         Export export = export(page -> page.addTable(table -> table
                         .columns(DocumentTableColumn.fixed(150), DocumentTableColumn.fixed(150))
-                        .rowCells(DocumentTableCell.node(new ParagraphBuilder().text("**Total**").build()),
+                        .rowCells(DocumentTableCell.node(unmatchedTotal()),
                                 DocumentTableCell.node(new AlignNode(new ParagraphBuilder().text("Total").build(),
                                         HorizontalAlign.RIGHT)))),
                 true);
@@ -302,7 +303,7 @@ class DocxComposedCellGeometryTest {
         // The same column, a row apart: the lines are across the cell's width, but not in it.
         Export export = export(page -> page.addTable(table -> table
                         .columns(DocumentTableColumn.fixed(300))
-                        .rowCells(DocumentTableCell.node(new ParagraphBuilder().text("**Total**").build()))
+                        .rowCells(DocumentTableCell.node(unmatchedTotal()))
                         .rowCells(DocumentTableCell.node(new AlignNode(new ParagraphBuilder().text("Total").build(),
                                 HorizontalAlign.RIGHT)))),
                 true);
@@ -318,7 +319,7 @@ class DocxComposedCellGeometryTest {
     void aRowWhoseLinesStandInAnotherCellIsNamed() throws Exception {
         Export export = export(page -> page.addTable(table -> table
                         .columns(DocumentTableColumn.fixed(150), DocumentTableColumn.fixed(150))
-                        .rowCells(DocumentTableCell.node(new ParagraphBuilder().text("**Total**").build()),
+                        .rowCells(DocumentTableCell.node(unmatchedTotal()),
                                 DocumentTableCell.node(new RowBuilder().arrangement(RowArrangement.SPACE_BETWEEN)
                                         .addParagraph("Total").addParagraph("$1").build()))),
                 true);
@@ -388,6 +389,16 @@ class DocxComposedCellGeometryTest {
         } catch (Exception failure) {
             throw new IllegalStateException(failure);
         }
+    }
+
+    /**
+     * A list whose one item, {@code **Total**}, the page reads as markdown and lays out as
+     * {@code Total}: no list is matched to a line its marks were dropped from, so its line waits for
+     * a paragraph of that text in another cell. Should such an item be matched to its line one day,
+     * the tests that use it need another cell whose line waits so.
+     */
+    private static DocumentNode unmatchedTotal() {
+        return new com.demcha.compose.document.dsl.ListBuilder().noMarker().items("**Total**").build();
     }
 
     private static Export inACell(DocumentNode content) throws Exception {

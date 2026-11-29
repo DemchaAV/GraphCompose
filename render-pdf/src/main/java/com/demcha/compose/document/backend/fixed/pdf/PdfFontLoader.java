@@ -10,10 +10,9 @@ import org.apache.pdfbox.pdmodel.font.PDType0Font;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.HashMap;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 @Slf4j
 final class PdfFontLoader {
@@ -26,7 +25,35 @@ final class PdfFontLoader {
      */
     private static final int MAX_TTF_CACHE_ENTRIES = 32;
 
-    private static final Map<String, byte[]> RAW_FONT_CACHE = new ConcurrentHashMap<>();
+    /**
+     * Maximum number of entries in {@link #RAW_FONT_CACHE} and in each thread's
+     * {@link #THREAD_LOCAL_MEASUREMENT_FONT_CACHE}.
+     *
+     * <p>A single thread touches every distinct bundled face when it measures or
+     * previews every family, and the bundled catalog fits under this bound with
+     * room to spare, so a workload of bundled faces never evicts anything. The
+     * bounds bite only once a process loads faces from many distinct custom
+     * sources, such as one font file per tenant.</p>
+     */
+    static final int MAX_FONT_SOURCES = 256;
+
+    /**
+     * Font program bytes by source description, shared by every thread. An
+     * access-order LRU capped at {@link #MAX_FONT_SOURCES}, read only when a
+     * thread has to parse a face it does not hold.
+     *
+     * <p>Evicting an entry touches no face already in use: parsing copies the
+     * bytes into the parsed face. The next parse of an evicted source reads it
+     * again, so a source is expected to keep its content for as long as it keeps
+     * its description.</p>
+     */
+    static final Map<String, byte[]> RAW_FONT_CACHE = Collections.synchronizedMap(
+            new LinkedHashMap<String, byte[]>(16, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, byte[]> eldest) {
+                    return size() > MAX_FONT_SOURCES;
+                }
+            });
 
     /**
      * The one script whose {@code GSUB} substitutions are decoration rather than
@@ -58,27 +85,38 @@ final class PdfFontLoader {
      * parsed {@link TrueTypeFont} (advance widths, descriptor tables, cmap) and do
      * not depend on which document owns the font, so a single reusable owner per
      * thread produces byte-identical metrics to the per-render embed. The document
-     * is never saved, so the deferred subset build never runs; it only accumulates
-     * the bounded set of distinct font faces touched on the thread.</p>
+     * is never saved, so the deferred subset build never runs.</p>
+     *
+     * <p>Loading a subset-embedded font stores nothing in the document — a font
+     * joins the document's subset set only when a content stream of that document
+     * selects it, and nothing draws into this one — so the document does not grow
+     * with the faces loaded into it. It is never closed: every measurement font
+     * references it, including fonts a session still holds after they left
+     * {@link #THREAD_LOCAL_MEASUREMENT_FONT_CACHE}. It lives in memory only, so
+     * staying open holds no file or scratch handle.</p>
      */
-    private static final ThreadLocal<PDDocument> THREAD_LOCAL_MEASUREMENT_DOCUMENT =
+    static final ThreadLocal<PDDocument> THREAD_LOCAL_MEASUREMENT_DOCUMENT =
             ThreadLocal.withInitial(PDDocument::new);
 
     /**
      * Per-thread cache of measurement-only fonts keyed by source description,
-     * bound to {@link #THREAD_LOCAL_MEASUREMENT_DOCUMENT}.
+     * loaded into {@link #THREAD_LOCAL_MEASUREMENT_DOCUMENT}. An access-order LRU
+     * capped at {@link #MAX_FONT_SOURCES}, so the faces a thread keeps using stay
+     * cached while a stream of one-off custom faces passes through.
      *
-     * <p>Deliberately <b>uncapped</b>, unlike {@link #THREAD_LOCAL_TTF_CACHE}.
-     * Evicting an entry would not free anything: the {@link PDType0Font} stays
-     * registered in the never-pruned measurement document, and the next use of
-     * that face would {@code PDType0Font.load} a <em>second</em> copy into the same
-     * document — so an LRU here grows the document on every evict/reload instead of
-     * bounding it. Loading each face exactly once per thread keeps the document at
-     * one font per distinct face, which is the real bound (≈ the bundled face count
-     * plus any custom faces the thread touches).</p>
+     * <p>Evicting an entry takes no font away from anyone. A session keeps the
+     * fonts its font library was handed for as long as it lives and goes on
+     * measuring with them; an evicted font is reclaimed once no session holds it.
+     * The next load of an evicted face makes a new font, which the document does
+     * not retain either.</p>
      */
-    private static final ThreadLocal<Map<String, PDType0Font>> THREAD_LOCAL_MEASUREMENT_FONT_CACHE =
-            ThreadLocal.withInitial(HashMap::new);
+    static final ThreadLocal<Map<String, PDType0Font>> THREAD_LOCAL_MEASUREMENT_FONT_CACHE = ThreadLocal
+            .withInitial(() -> new LinkedHashMap<String, PDType0Font>(16, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, PDType0Font> eldest) {
+                    return size() > MAX_FONT_SOURCES;
+                }
+            });
 
     private PdfFontLoader() {
     }
@@ -107,9 +145,8 @@ final class PdfFontLoader {
      * measurement document. Width, vertical-metric and glyph-coverage answers are
      * derived from the parsed {@link TrueTypeFont} and are therefore byte-identical
      * to the render font, so layout geometry is unchanged; the only difference is
-     * that the embed cost is paid once per thread instead of once per
-     * {@code DocumentSession} (Finding 4: the measurement document was discarded,
-     * so its embed was pure waste).</p>
+     * that the embed cost is paid once per thread for each face it keeps cached,
+     * instead of once per {@code DocumentSession}.</p>
      *
      * @param inputStream       font data stream (closed by this method)
      * @param sourceDescription stable identity used as the cache key
@@ -139,17 +176,9 @@ final class PdfFontLoader {
      * measurement load paths so both observe identical font programs.
      */
     private static TrueTypeFont resolveTrueTypeFont(InputStream streamToClose, String sourceDescription) {
-        byte[] fontBytes = RAW_FONT_CACHE.computeIfAbsent(sourceDescription, key -> {
-            try {
-                return streamToClose.readAllBytes();
-            } catch (IOException e) {
-                throw new RuntimeException(e);
-            }
-        });
-
         return THREAD_LOCAL_TTF_CACHE.get().computeIfAbsent(sourceDescription, key -> {
             try {
-                RandomAccessReadBuffer buffer = new RandomAccessReadBuffer(fontBytes);
+                RandomAccessReadBuffer buffer = new RandomAccessReadBuffer(rawFontBytes(streamToClose, key));
                 TrueTypeFont parsed = new TTFParser().parse(buffer);
                 keepLatinTextSpelled(parsed, sourceDescription);
                 return parsed;
@@ -157,6 +186,26 @@ final class PdfFontLoader {
                 throw new RuntimeException(e);
             }
         });
+    }
+
+    /**
+     * Returns the cached bytes of a source, reading them from {@code stream} on a
+     * miss. The read happens outside the map's lock; when two threads race on one
+     * source, the first array stored wins and both parse from it.
+     */
+    private static byte[] rawFontBytes(InputStream stream, String sourceDescription) {
+        byte[] cached = RAW_FONT_CACHE.get(sourceDescription);
+        if (cached != null) {
+            return cached;
+        }
+        byte[] read;
+        try {
+            read = stream.readAllBytes();
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
+        byte[] stored = RAW_FONT_CACHE.putIfAbsent(sourceDescription, read);
+        return stored != null ? stored : read;
     }
 
     /**

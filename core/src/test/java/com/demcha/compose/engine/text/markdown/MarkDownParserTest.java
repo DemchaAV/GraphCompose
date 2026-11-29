@@ -131,10 +131,18 @@ class MarkDownParserTest {
         assertThat(texts("10. `x` y")).isEqualTo("10. x y");
         assertThat(texts("01.\t*z*")).as("a leading zero kept, a tab after the marker one space")
                 .isEqualTo("01. z");
-        // Numbers that do not run on are kept as typed too, even read together as one list.
+        // Numbers that do not run on are kept as typed too, even read together as one list (the
+        // page hands the parser a line at a time; this shows the marker does not depend on it).
         assertThat(texts("1. *a*\n1. *b*")).isEqualTo("1. a1. b");
         assertThat(texts("> 4. *q*")).as("inside a quote").isEqualTo("4. q");
         assertThat(texts("1.")).as("an empty item keeps its number").isEqualTo("1. ");
+    }
+
+    @Test
+    void theSpaceAfterANumberIsAPieceOfItsOwn() {
+        // As after a typed "- ": a line that ends at its number drops the space when it is laid
+        // out, which it does only for a piece of white space alone.
+        assertThat(read("9.", TextDecoration.DEFAULT)).extracting(TextDataBody::text).containsExactly("9.", " ");
     }
 
     @Test

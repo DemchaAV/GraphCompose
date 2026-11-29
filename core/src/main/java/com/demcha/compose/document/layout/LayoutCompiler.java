@@ -289,11 +289,15 @@ public final class LayoutCompiler {
         // that would not fit a fresh page either has nothing to gain from the break, so
         // it flows where it stands. A box whose first unit does fit is untouched, which
         // is why this moves no content — the content had already moved.
+        // The fresh page the box would move to is the next one, so that page's height is
+        // the bound — the same landing page admitAtomicBlock checks a leading atomic unit
+        // against. With per-page margins the two pages can differ; without them they are
+        // the same number.
         double leadingUnit = leadingUnitHeight(node, regionWidth, prepareContext,
                                                state.activeInnerHeight());
         boolean relocateWithLeadingUnit =
                 leadingUnit > state.remainingHeight() + EPS
-                && leadingUnit <= state.activeInnerHeight() + CAPACITY_TOLERANCE;
+                && leadingUnit <= state.innerHeightForPage(state.pageIndex + 1) + CAPACITY_TOLERANCE;
 
         if (keepWhole && outerHeight > state.remainingHeight() + EPS && state.usedHeight > EPS) {
             state.newPage();
@@ -1418,21 +1422,27 @@ public final class LayoutCompiler {
 
     /**
      * Admits a non-splitting block — a horizontal row band, a layer stack, or an
-     * atomic leaf — onto the page: rejects a block taller than a full page, moves
-     * to a fresh page when it does not fit in the remaining height, and marks the
-     * landing page touched.
+     * atomic leaf — onto the page: picks the page it lands on, rejects a block
+     * taller than that page's content height, and marks the landing page touched.
+     *
+     * <p>The landing page is the current one when the block fits the remaining
+     * height or nothing has been placed on the page yet, otherwise the next page.
+     * The capacity check reads the landing page, not the current one: with
+     * per-page margins the two can differ, and a block checked against the page it
+     * leaves would overflow the shorter page it moves to.</p>
      *
      * @param outerHeight the block's outer (margin-box) height
      * @param path        the block's layout path, for the too-large error message
      * @param state       the compiler cursor (mutated: may advance to a new page)
-     * @throws AtomicNodeTooLargeException if the block cannot fit on a full page
+     * @throws AtomicNodeTooLargeException if the block cannot fit on the page it lands on
      */
     void admitAtomicBlock(double outerHeight, String path, CompilerState state) {
-        double fullPageHeight = state.activeInnerHeight();
-        if (outerHeight > fullPageHeight + CAPACITY_TOLERANCE) {
-            throw AtomicNodeTooLargeException.forNode(path, outerHeight, fullPageHeight);
+        boolean relocate = outerHeight > state.remainingHeight() + EPS && state.usedHeight > EPS;
+        double landingPageHeight = state.innerHeightForPage(relocate ? state.pageIndex + 1 : state.pageIndex);
+        if (outerHeight > landingPageHeight + CAPACITY_TOLERANCE) {
+            throw AtomicNodeTooLargeException.forNode(path, outerHeight, landingPageHeight);
         }
-        if (outerHeight > state.remainingHeight() + EPS && state.usedHeight > EPS) {
+        if (relocate) {
             state.newPage();
         }
         state.touchPage();

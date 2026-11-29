@@ -2,9 +2,16 @@ package com.demcha.compose.document.layout;
 
 import com.demcha.compose.document.dsl.ListBuilder;
 import com.demcha.compose.document.dsl.ParagraphBuilder;
+import com.demcha.compose.document.layout.definitions.PageFieldDefinition;
+import com.demcha.compose.document.layout.definitions.PageReferenceDefinition;
 import com.demcha.compose.document.layout.payloads.ParagraphLine;
+import com.demcha.compose.document.layout.payloads.PreparedListItemLayout;
+import com.demcha.compose.document.layout.payloads.PreparedListLayout;
 import com.demcha.compose.document.layout.payloads.PreparedParagraphLayout;
 import com.demcha.compose.document.node.ListNode;
+import com.demcha.compose.document.node.PageFieldKind;
+import com.demcha.compose.document.node.PageFieldNode;
+import com.demcha.compose.document.node.PageReferenceNode;
 import com.demcha.compose.document.node.ParagraphNode;
 import com.demcha.compose.document.node.TextAlign;
 import com.demcha.compose.document.style.DocumentInsets;
@@ -16,6 +23,7 @@ import com.demcha.compose.engine.measurement.TextMeasurementSystem;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.OptionalInt;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -105,6 +113,71 @@ class LetterSpacingNegativeBoxWidthTest {
         assertThat(split.tail()).isNotNull();
         assertThat(split.head().measureResult().width()).isCloseTo(10.0, within(EPS));
         assertThat(split.tail().measureResult().width()).isCloseTo(10.0, within(EPS));
+    }
+
+    /**
+     * The bullet is one code point, so it measures -1pt. With a 2pt marker gap the
+     * text starts at 2pt and its -3pt line ends before the item does, so the widest
+     * point of the row is nothing and the list is as wide as its padding.
+     */
+    @Test
+    void aHangingIndentListCountsAMarkerNarrowerThanNothingAsNothing() {
+        ListNode node = new ListBuilder()
+                .textStyle(TIGHT)
+                .hangingIndent(true)
+                .markerGap(2.0)
+                .padding(new DocumentInsets(0, 6, 0, 4))
+                .items("abc", "abc")
+                .build();
+
+        PreparedNode<ListNode> prepared = TextFlowSupport.prepareList(
+                node, context(), new BoxConstraints(COLUMN, BoxConstraints.UNBOUNDED_HEIGHT));
+
+        List<PreparedListItemLayout> items = prepared.requirePreparedLayout(PreparedListLayout.class).items();
+        assertThat(items).hasSize(2).allSatisfy(item -> {
+            assertThat(item.geometry().measuredMarkerWidth()).isCloseTo(0.0, within(EPS));
+            assertThat(item.geometry().contentX()).isCloseTo(2.0, within(EPS));
+        });
+        assertThat(prepared.measureResult().width()).isCloseTo(10.0, within(EPS));
+    }
+
+    /**
+     * Page 12 at -6pt tracking measures -2pt, and the 1pt the box adds against
+     * float rounding used to leave an unpadded reference -1pt wide. The box counts
+     * the number as nothing, so it is as wide as its padding.
+     */
+    @Test
+    void aPageReferenceNarrowerThanNothingIsAsWideAsItsPadding() {
+        PrepareContext ctx = context();
+        when(ctx.resolvedPage("target")).thenReturn(OptionalInt.of(12));
+        PageReferenceDefinition definition = new PageReferenceDefinition();
+        BoxConstraints column = new BoxConstraints(COLUMN, BoxConstraints.UNBOUNDED_HEIGHT);
+
+        PreparedNode<PageReferenceNode> bare = definition.prepare(
+                new PageReferenceNode("target", TIGHT, TextAlign.LEFT), ctx, column);
+        PreparedNode<PageReferenceNode> padded = definition.prepare(
+                new PageReferenceNode("", "target", TIGHT, TextAlign.LEFT, "",
+                        new DocumentInsets(0, 6, 0, 4), DocumentInsets.zero()), ctx, column);
+
+        assertThat(bare.measureResult().width()).isCloseTo(0.0, within(EPS));
+        assertThat(padded.measureResult().width()).isCloseTo(10.0, within(EPS));
+    }
+
+    @Test
+    void aPageFieldNarrowerThanNothingIsAsWideAsItsPadding() {
+        PrepareContext ctx = context();
+        when(ctx.resolvedPage(PageFieldDefinition.NUMBER_KEY)).thenReturn(OptionalInt.of(12));
+        PageFieldDefinition definition = new PageFieldDefinition();
+        BoxConstraints column = new BoxConstraints(COLUMN, BoxConstraints.UNBOUNDED_HEIGHT);
+
+        PreparedNode<PageFieldNode> bare = definition.prepare(
+                new PageFieldNode(PageFieldKind.NUMBER, TIGHT), ctx, column);
+        PreparedNode<PageFieldNode> padded = definition.prepare(
+                new PageFieldNode("", PageFieldKind.NUMBER, TIGHT, TextAlign.LEFT,
+                        new DocumentInsets(0, 6, 0, 4), DocumentInsets.zero()), ctx, column);
+
+        assertThat(bare.measureResult().width()).isCloseTo(0.0, within(EPS));
+        assertThat(padded.measureResult().width()).isCloseTo(10.0, within(EPS));
     }
 
     private static PreparedNode<ParagraphNode> prepareParagraph(ParagraphNode node) {

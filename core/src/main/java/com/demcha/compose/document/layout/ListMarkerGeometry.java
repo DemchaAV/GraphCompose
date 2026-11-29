@@ -95,14 +95,21 @@ final class ListMarkerGeometry {
                 markerWidth = markerWidths.computeIfAbsent(spec.markerText(),
                         text -> measurement.textWidth(style, text));
             }
+            // Tracking is added once per code point, so a negative value larger
+            // than a narrow marker's advance measures it narrower than nothing.
+            // The marker column counts that as nothing: the text starts the gap
+            // after markerX, and the marker is still drawn from markerX. Its
+            // fragment and its line take the clamped width too; the marker is
+            // always left-aligned, so nothing places it by where it ends.
+            markerWidth = Math.max(0.0, markerWidth);
             double gap = hasMarker ? node.markerGap() : 0.0;
             double contentX = markerX + markerWidth + gap;
             // Floored at the width the text pipeline already treats as its
             // minimum, so a marker column wider than its container overflows the
             // way an over-long word does — rather than dropping to the engine's
             // zero-width behaviour, which renders an empty line and loses the
-            // text. The marker itself is placed at markerX and drawn at its
-            // measured width either way; nothing here clips it.
+            // text. The marker itself is placed at markerX either way; nothing
+            // here clips it.
             double contentWidth = Math.max(
                     ParagraphWrapping.MIN_TEXT_WIDTH, availableItemWidth - contentX);
 

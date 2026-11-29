@@ -9,6 +9,7 @@ import com.demcha.compose.document.layout.PlacedFragment;
 import com.demcha.compose.document.layout.PlacedNode;
 import com.demcha.compose.document.layout.payloads.ParagraphFragmentPayload;
 import com.demcha.compose.document.node.TextAlign;
+import com.demcha.compose.document.output.DocumentPageZone;
 import com.demcha.compose.document.style.DocumentInsets;
 import com.demcha.compose.document.style.DocumentLetterSpacing;
 import com.demcha.compose.document.style.DocumentTextStyle;
@@ -17,6 +18,7 @@ import com.demcha.compose.document.table.DocumentTableColumn;
 import com.demcha.compose.document.table.DocumentTableStyle;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.text.PDFTextStripper;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -43,6 +45,9 @@ class NegativeTrackingBoxWidthTest {
     private static final DocumentTextStyle TIGHT = DocumentTextStyle.DEFAULT
             .withSize(10)
             .withLetterSpacing(DocumentLetterSpacing.points(-4.0));
+    private static final DocumentTextStyle TIGHTER = DocumentTextStyle.DEFAULT
+            .withSize(10)
+            .withLetterSpacing(DocumentLetterSpacing.points(-8.0));
 
     @Test
     void aLeftAlignedParagraphNarrowerThanNothingMeasuresAsWideAsItsPadding() {
@@ -137,6 +142,78 @@ class NegativeTrackingBoxWidthTest {
     }
 
     /**
+     * The bullet at 10pt is 3.5pt of glyph and -4pt of tracking. The marker column
+     * counts it as nothing, so the marker is drawn from the item's start and the text
+     * starts the marker gap after it.
+     */
+    @Test
+    void aHangingIndentListWithAMarkerNarrowerThanNothingLaysOutAndRenders() throws Exception {
+        Consumer<PageFlowBuilder> content = flow -> flow.addList(list -> list
+                .name("TightList")
+                .textStyle(TIGHT)
+                .hangingIndent(true)
+                .markerGap(2.0)
+                .items("ill", "ill"));
+        LayoutGraph graph = layout(400, 300, content);
+
+        assertThat(graph.totalPages()).isEqualTo(1);
+        PlacedNode list = node(graph, "TightList");
+        List<PlacedFragment> pieces = paragraphFragments(graph);
+        assertThat(pieces).as("a marker and a text fragment per item").hasSize(4);
+        assertThat(pieces).allSatisfy(piece -> assertThat(piece.width()).isNotNegative());
+        assertThat(pieces.stream().mapToDouble(piece -> piece.x() - list.placementX()).min().orElseThrow())
+                .as("the marker is drawn from the item's start")
+                .isCloseTo(0.0, within(EPS));
+        assertThat(pieces.stream().mapToDouble(piece -> piece.x() - list.placementX()).max().orElseThrow())
+                .as("the text column starts the 2pt gap after the marker's start")
+                .isCloseTo(2.0, within(EPS));
+        assertThat(renderedPages(400, 300, content)).isEqualTo(1);
+    }
+
+    /**
+     * "1" at 10pt with -8pt tracking measures -2.44pt, and the 1pt the box adds against
+     * float rounding used to leave it -1.44pt wide.
+     */
+    @Test
+    void aPageReferenceNarrowerThanNothingMeasuresAsNothingAndRenders() throws Exception {
+        Consumer<PageFlowBuilder> content = flow -> flow
+                .addParagraph(p -> p.text("Target").anchor("target"))
+                .addPageReference("target", TIGHTER, TextAlign.LEFT);
+        LayoutGraph graph = layout(400, 300, content);
+
+        assertThat(graph.totalPages()).isEqualTo(1);
+        assertThat(graph.nodes().stream()
+                .filter(node -> "PageReferenceNode".equals(node.nodeKind()))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("no page reference"))
+                .placementWidth())
+                .isCloseTo(0.0, within(EPS));
+        assertThat(renderedPages(400, 300, content)).isEqualTo(1);
+    }
+
+    /**
+     * A page number in a footer goes through its own definition, which built its box
+     * the same way as a page reference.
+     */
+    @Test
+    void aPageNumberNarrowerThanNothingRendersInAFooter() throws Exception {
+        try (DocumentSession session = GraphCompose.document()
+                .pageSize(400, 300)
+                .margin(DocumentInsets.of(20))
+                .create()) {
+            session.chrome().zone(DocumentPageZone.footer(30, page -> page.pageNumber(TIGHTER)));
+            session.pageFlow(flow -> flow.addParagraph(p -> p.text("Body copy.")));
+
+            try (PDDocument document = Loader.loadPDF(session.toPdfBytes())) {
+                assertThat(document.getNumberOfPages()).isEqualTo(1);
+                assertThat(new PDFTextStripper().getText(document))
+                        .as("the footer still draws the number")
+                        .contains("1");
+            }
+        }
+    }
+
+    /**
      * The zero-width boxes reach the PDF writer, which draws each line where its pen
      * starts.
      */
@@ -165,6 +242,19 @@ class NegativeTrackingBoxWidthTest {
                 .create()) {
             session.pageFlow(content);
             return session.layoutGraph();
+        }
+    }
+
+    private static int renderedPages(double width, double height, Consumer<PageFlowBuilder> content)
+            throws Exception {
+        try (DocumentSession session = GraphCompose.document()
+                .pageSize(width, height)
+                .margin(DocumentInsets.of(20))
+                .create()) {
+            session.pageFlow(content);
+            try (PDDocument document = Loader.loadPDF(session.toPdfBytes())) {
+                return document.getNumberOfPages();
+            }
         }
     }
 

@@ -34,8 +34,8 @@ final class DocxTableSplit {
     private static final String W =
             "declare namespace w='http://schemas.openxmlformats.org/wordprocessingml/2006/main' ";
 
-    // A drawing, whose id names one drawing: a panel's copy of the header rows leaves it out
-    // (splitInItsPanel).
+    // A drawing, whose id names one drawing: a copy of the header rows leaves it out (split,
+    // splitInItsPanel).
     private static final List<String> DRAWINGS = List.of("drawing", "pict", "object");
 
     // A bookmark, whose name marks one place: a copy of the header rows leaves it out (split,
@@ -108,10 +108,14 @@ final class DocxTableSplit {
      * table of their own after it, under copies of its header rows, and a paragraph is put between
      * the two.
      *
-     * <p>The copy of the header rows holds no bookmark. Where the split is decided, they hold none
-     * ({@link #rowStarting}); one the export puts in them after that, at their section's end — a
-     * block of drawings alone, marked in the paragraph its first drawing is anchored in — marks the
-     * table's first page, and stays in the first part. Copied with its name and its id, both copies
+     * <p>The copy of the header rows holds no drawing and no bookmark. Where the split is decided,
+     * they hold none ({@link #rowStarting}). A drawing the export anchors in them after that, at
+     * their section's end, is a shape of the table's first page that no paragraph of the body there
+     * carries — one a header cell draws among them — left in the first cell paragraph written on
+     * that page. It is that page's, and stays in the first part: copied, the file held its id twice,
+     * and Word drew it again on every page the second part runs onto. So does a bookmark the export
+     * puts there for a block of drawings alone, marked in the paragraph its first drawing is
+     * anchored in, which marks the table's first page. Copied with its name and its id, both copies
      * went when the export kept one bookmark of each name.</p>
      *
      * @param document the document the table is in the body of
@@ -123,6 +127,7 @@ final class DocxTableSplit {
         XWPFTable second = copyAfter(document, table);
         keepTheRowsBefore(table, row);
         keepTheRowsFrom(second, row);
+        drop(second, headerRows(second), DRAWINGS);
         drop(second, headerRows(second), BOOKMARKS);
         try (XmlCursor before = second.getCTTbl().newCursor()) {
             return document.insertNewParagraph(before);

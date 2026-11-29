@@ -1,5 +1,13 @@
 package com.demcha.compose.document.backend.semantic.docx;
 
+import com.demcha.compose.GraphCompose;
+import com.demcha.compose.document.api.DocumentSession;
+import com.demcha.compose.document.api.PageMarginRule;
+import com.demcha.compose.document.dsl.SectionBuilder;
+import com.demcha.compose.document.style.DocumentColor;
+import com.demcha.compose.document.style.DocumentInsets;
+import com.demcha.compose.document.table.DocumentTableCell;
+import com.demcha.compose.document.table.DocumentTableColumn;
 import org.apache.poi.xwpf.usermodel.IBodyElement;
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.apache.poi.xwpf.usermodel.XWPFParagraph;
@@ -121,6 +129,75 @@ class DocxTableSplitTest {
                 assertThat(drawings(inner.getRow(0))).as("the first part's header row").isEqualTo(1);
             }
         }
+    }
+
+    @Test
+    void aTablesPartAfterASplitCopiesItsHeaderRowsWithoutTheirDrawings() throws Exception {
+        // A shape the export anchors in a header row once a split is decided is the table's first
+        // page's: the first part keeps it, and the copy of the row opening the next part has none.
+        try (XWPFDocument document = new XWPFDocument()) {
+            XWPFTable table = table(document, 1, 4);
+            table.getRow(0).getCell(0).getParagraphs().get(0).createRun().getCTR().addNewDrawing();
+
+            DocxTableSplit.split(document, table, 3);
+
+            XWPFTable second = document.getTables().get(1);
+            assertThat(texts(second)).containsExactly("Header", "Row 3", "Row 4");
+            assertThat(drawings(second.getRow(0))).as("the copy of the header row").isZero();
+            assertThat(drawings(table.getRow(0))).as("the first part's header row").isEqualTo(1);
+        }
+    }
+
+    @Test
+    void aTableSplitForItsPagesMarginsHoldsItsHeaderCellsDrawingOnce() throws Exception {
+        // The header cell draws a shape on each page the table runs onto. The table opens page 2, which
+        // has no paragraph of the body, so page 2's shape is anchored in the header row once the split
+        // where page 3 starts — its margins differ — is decided. Copied into the second part, the file
+        // held its drawing id twice and Word drew it again on every page that part runs onto.
+        byte[] docx;
+        try (DocumentSession session = GraphCompose.document().pageSize(400, 300).margin(DocumentInsets.of(20))
+                .create()) {
+            session.pageMargins(List.of(PageMarginRule.from(3, new DocumentInsets(45, 20, 34, 20))));
+            session.pageFlow(page -> {
+                page.addParagraph("Before");
+                page.addPageBreak(b -> { });
+                page.addTable(table -> {
+                    table.columns(DocumentTableColumn.fixed(200), DocumentTableColumn.fixed(100))
+                            .headerCells(DocumentTableCell.node(new SectionBuilder()
+                                            .addShape(120, 14, DocumentColor.rgb(26, 86, 148)).build()),
+                                    DocumentTableCell.text("Amount"))
+                            .repeatHeader();
+                    for (int row = 1; row <= 30; row++) {
+                        table.rowCells(DocumentTableCell.text("Row " + row), DocumentTableCell.text(String.valueOf(row)));
+                    }
+                });
+                page.addParagraph("After the table");
+            });
+            docx = session.export(new DocxSemanticBackend());
+        }
+        try (XWPFDocument document = new XWPFDocument(new ByteArrayInputStream(docx))) {
+            List<XWPFTable> parts = document.getTables();
+            assertThat(parts).as("the premise: the table split where page 3 starts").hasSize(2);
+            assertThat(drawings(parts.get(0).getRow(0))).as("the premise: page 2's shape in the header row")
+                    .isEqualTo(1);
+            assertThat(drawings(parts.get(1).getRow(0))).as("the copy of the header row").isZero();
+            List<String> ids = drawingIds(document);
+            assertThat(ids).as("a drawing for each page the table stands on").hasSize(4);
+            assertThat(ids).as("each drawing's id").doesNotHaveDuplicates();
+        }
+    }
+
+    /** The id of every drawing in the document part, in the file's order. */
+    private static List<String> drawingIds(XWPFDocument document) {
+        List<String> ids = new java.util.ArrayList<>();
+        for (org.apache.xmlbeans.XmlObject found : document.getDocument().selectPath(
+                "declare namespace wp='http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing' "
+                + ".//wp:docPr")) {
+            try (XmlCursor cursor = found.newCursor()) {
+                ids.add(cursor.getAttributeText(new javax.xml.namespace.QName("id")));
+            }
+        }
+        return ids;
     }
 
     @Test

@@ -425,9 +425,13 @@ public final class LayoutCompiler {
             }
         }
 
-        state.closeBottomSpace(padding.bottom() + margin.bottom());
+        // The band's bottom is read before the close: the content ends at the cursor and
+        // the bottom padding is inside the box. The close itself stops at the page end,
+        // so where the page is too short for the padding the band clamps to the content
+        // area, and the content above it is never cut.
         int endPage = state.pageIndex;
-        double endPageBottomY = state.pageTop() - state.usedHeight + margin.bottom();
+        double endPageBottomY = state.pageTop() - state.usedHeight - padding.bottom();
+        state.closeBottomSpace(padding.bottom() + margin.bottom());
 
         // Content bleed extends the decoration box to the trimmed page edge on the
         // declared edges while children stay in the content region; without bleed the

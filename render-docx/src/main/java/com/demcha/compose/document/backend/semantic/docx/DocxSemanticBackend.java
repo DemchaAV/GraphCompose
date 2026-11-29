@@ -1340,6 +1340,51 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         shapeContainerWarned.set(false);
         chartWarned.set(false);
         containerRadiusWarned.set(false);
+        // Every field holding what an export has written is set here, as in every export, or in
+        // beginSection before the section is written: an export that threw leaves its fields
+        // where it stopped, and the next export would otherwise take them over — a page zone's
+        // chips, already named, would go unnamed. A field added for an export is reset here too.
+        // The line set high goes before forgetTheHang, which settles it.
+        lineToLower = null;
+        lowerFrom = null;
+        lowerFromBelow = false;
+        chipsWritten.clear();
+        chipsNamed.clear();
+        pathlessChipsNamed.clear();
+        standIns.clear();
+        spaceAboveInItsCanvas.clear();
+        edgesInItsCanvas.clear();
+        writingAChartsTable = false;
+        writingAZoneLine = false;
+        reportingAZoneLine = false;
+        cellOverhang = 0;
+        linesRoundingPage = -1;
+        resumeSpacing = Double.NaN;
+        sectionFirstElement = 0;
+        drawingCell = null;
+        drewInCell = false;
+        drawingFor = null;
+        badgeText = null;
+        badgeRise = 0;
+        badgeLine = 0;
+        panelLinesPast = 0;
+        blocksWritten = 0;
+        pageOfTheRoomLine = -1;
+        borderBelowCell = null;
+        carriedBorder = 0;
+        carriedBorderCell = null;
+        listLineGap = 0;
+        listOpensItsPage = false;
+        listOnOnePage = false;
+        itemPage = -1;
+        itemsLowered = new java.util.ArrayDeque<>();
+        listTextLeft = Double.NaN;
+        listPath = null;
+        listItemsMatched = false;
+        listItemLines = new java.util.ArrayDeque<>();
+        listItemsWritten = new ArrayList<>();
+        tableCloser = null;
+        leftMarginInCell = null;
         warnedNodeKinds.clear();
         lineStartHyphens.clear();
         rowLifts.clear();
@@ -1595,9 +1640,6 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
                 DocxPageMarginSections.apply(document, margins);
                 dropTheGapWhereASectionOpens(document);
             }
-            chipsWritten.clear();
-            chipsNamed.clear();
-            pathlessChipsNamed.clear();
             // Every bookmark is written now, those a reference on an earlier page reads included.
             nameTheBlocksNoBookmarkMarks();
             keepTheLastBookmarkOfEachAnchor(document);

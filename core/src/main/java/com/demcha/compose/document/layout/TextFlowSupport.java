@@ -121,8 +121,11 @@ public final class TextFlowSupport {
             return PreparedSplitResult.whole(prepared);
         }
 
-        PreparedNode<ParagraphNode> head = sliceParagraphPreparedNode(node, layout, 0, maxLines, true, false);
-        PreparedNode<ParagraphNode> tail = sliceParagraphPreparedNode(node, layout, maxLines, layout.visualLines().size(), false, true);
+        double wholeWidth = prepared.measureResult().width();
+        PreparedNode<ParagraphNode> head = sliceParagraphPreparedNode(
+                node, layout, wholeWidth, 0, maxLines, true, false);
+        PreparedNode<ParagraphNode> tail = sliceParagraphPreparedNode(
+                node, layout, wholeWidth, maxLines, layout.visualLines().size(), false, true);
         return new PreparedSplitResult<>(head, tail);
     }
 
@@ -811,8 +814,14 @@ public final class TextFlowSupport {
                 .mapToDouble(ParagraphLine::width)
                 .max()
                 .orElse(0.0);
-        double totalHeight = source.lineHeight() * lines.size()
-                             + Math.max(0, lines.size() - 1) * source.lineGap();
+        // Summed line by line, as the whole item was: a line holding a larger run is
+        // taller than the style's line height, and the split already counted it so
+        // when it decided how many lines fit.
+        double totalHeight = 0.0;
+        for (ParagraphLine line : lines) {
+            totalHeight += line.lineHeight();
+        }
+        totalHeight += Math.max(0, lines.size() - 1) * source.lineGap();
         PreparedParagraphLayout layout = new PreparedParagraphLayout(
                 logicalLines,
                 lines,
@@ -1016,8 +1025,21 @@ public final class TextFlowSupport {
                 node.anchor() != null);
     }
 
+    /**
+     * One page's worth of a paragraph's visual lines, as a paragraph of its own.
+     *
+     * <p>A slice is placed into the box its lines are aligned in, so it keeps the
+     * width the whole paragraph was measured with whenever that width is not its
+     * text's: a right-aligned or centred paragraph — an RTL one included, which the
+     * builder resolves to {@link TextAlign#RIGHT} unless the caller chose an
+     * alignment — fills the column, and so does every page of it. Measuring the
+     * slice by its own widest line would leave each page's lines aligned to a
+     * narrower box, pinned at the column's left edge. A left-aligned slice is still
+     * as wide as its widest line.</p>
+     */
     private static PreparedNode<ParagraphNode> sliceParagraphPreparedNode(ParagraphNode source,
                                                                           PreparedParagraphLayout layout,
+                                                                          double wholeWidth,
                                                                           int fromInclusive,
                                                                           int toExclusive,
                                                                           boolean keepTopInsets,
@@ -1076,8 +1098,11 @@ public final class TextFlowSupport {
                 keepTopInsets && layout.emitBookmark(),
                 keepTopInsets && layout.emitAnchor());
 
+        double width = source.align() == TextAlign.LEFT
+                ? maxLineWidth + fragmentNode.padding().horizontal()
+                : wholeWidth;
         MeasureResult measure = new MeasureResult(
-                maxLineWidth + fragmentNode.padding().horizontal(),
+                width,
                 totalHeight + fragmentNode.padding().vertical());
         return PreparedNode.leaf(fragmentNode, measure, fragmentLayout);
     }

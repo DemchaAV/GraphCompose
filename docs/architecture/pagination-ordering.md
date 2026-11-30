@@ -104,6 +104,6 @@ When debugging a pagination tree:
 If step 3 shows the parent finalized first, the bug is ordering. If step 4 shows an
 atomic leaf that, with its own top and bottom margins, is taller than the content height of
 the page it lands on, it is a sizing problem and surfaces as `AtomicNodeTooLargeException`
-rather than a silent misplacement. It lands on
-the current page when it fits the space left there or the page is still empty, and on the
-next page otherwise; with per-page margins the two can differ in height.
+rather than a silent misplacement. The leaf lands on the current page when it fits the space
+left there or the page is still empty, and on the next page otherwise; with per-page margins
+the two can differ in height.

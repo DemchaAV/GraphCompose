@@ -18,14 +18,17 @@ follow semantic versioning; release dates are ISO 8601.
 - **A numbered line such as `1. **First** step` keeps its number** in text read as markdown.
 - **A service that loads many custom font files no longer grows the PDF font caches without limit.**
 
-No API changes, and no code to change when you upgrade from 2.5.3, with one kind of document to
-check. A document with per-page margins (`DocumentSession.pageMargins`) can now throw
-`AtomicNodeTooLargeException` in two cases:
+No API changes, and no code to change when you upgrade from 2.5.3. Check two kinds of document
+that can now throw `AtomicNodeTooLargeException`:
 
-- A block that cannot break moves to a shorter page that cannot hold it with its own top and bottom
-  margins.
-- Table rows that `rowSpan` holds together move to a shorter page that cannot hold the repeated
-  header rows and the first of those rows.
+- **A document with per-page margins** (`DocumentSession.pageMargins`). It throws when a block that
+  cannot break moves to a shorter page that cannot hold it with its own top and bottom margins. It
+  also throws when table rows that `rowSpan` holds together move to a shorter page that cannot hold
+  the repeated header rows and the first of those rows, with the table's padding and margins that
+  apply there.
+- **A document where a row, a layer stack or a shape container nearly fills a page and holds
+  numbered lines read as markdown.** Such a line now keeps its number, so it can wrap onto one more
+  line and make the block too tall for the page.
 
 In the other direction, a block that threw because it was taller than a short page already in use
 now moves to the next page, if that page can hold it. The entries below give the detail. Where one
@@ -63,13 +66,13 @@ applies to a document, its pages and its layout snapshots can change.
 
 - **A bottom margin no longer cuts or shifts a box's fill, border and clip.**
   - In some boxes the painted area stopped above the box's bottom edge, short by the bottom margin:
-    a row, a layer stack or a shape container in the flow, and a layer stack, a shape container, a
-    section or another vertical box in a fixed slot such as a row's column. A fill and border lost
-    that much height. The outline and clip of a shape container, and the clip of a layer stack,
-    moved up by it. A box whose bottom margin reached its height lost them all. With a negative
-    bottom margin they reached, or moved, below the box instead.
+    a row, a layer stack or a shape container in the flow, and any of these, a section or another
+    vertical box in a fixed slot, such as a row's column, a stack's layer or a composed table cell.
+    A fill and border lost that much height. The outline and clip of a shape container, and the
+    clip of a layer stack, moved up by it. A box whose bottom margin reached its height lost them
+    all. With a negative bottom margin they reached, or moved, below the box instead.
   - The painted area now ends at the box's own bottom edge. A box with no bottom margin does not
-    change, and nor do sections and containers in the flow, which were already right.
+    change. Nor does a section in the flow, which was already right.
 - **A shape container too small to draw no longer upsets what the page draws next.** An outline a
   millionth of a point or less across or high draws nothing, but a padded container with one still
   closed the clip and the transform it had never opened. In the PDF that restored a graphics state
@@ -83,6 +86,8 @@ applies to a document, its pages and its layout snapshots can change.
     starts on the next page, as after any full page. The fill covers as much of the padding as
     fits. Where the padding is cut short, the layout graph and its snapshots record a box on one
     page as ending where its fill does. A negative bottom margin still pulls the next block up.
+  - Later content can move up a page. With per-page margins, a block that cannot break can then
+    start on a shorter page, and the layout throws if that page cannot hold it.
 - **A page break no longer cuts through a table cell that spans rows.**
   - A table was cut after the last row that fitted, even inside a `rowSpan` cell. The cell was drawn
     at its full height on the first page, past the bottom margin, and the next page opened with an
@@ -101,8 +106,9 @@ applies to a document, its pages and its layout snapshots can change.
     the page before, with none of the table beside it.
   - Known limits with per-page margins: a group is measured against the page it is on, not the next
     one. It can still be cut on a shorter next page, or stay cut where a taller next page would hold
-    it. If it moves to a page that cannot hold the repeated header rows and its first row, the
-    layout throws `AtomicNodeTooLargeException`. 2.5.3 could cut such a group and lay it out.
+    it. If it moves to a page that cannot hold the repeated header rows and its first row, with
+    the table's padding and margins that apply there, the layout throws
+    `AtomicNodeTooLargeException`. 2.5.3 could cut such a group and lay it out.
 - **A paragraph that is not left-aligned keeps its column's width on every page.**
   - When a page break split a right-aligned or centred paragraph, or a right-to-left one that sets
     no alignment of its own, each piece was only as wide as its own widest line and stood at the
@@ -152,8 +158,8 @@ applies to a document, its pages and its layout snapshots can change.
   default when its text holds `*`, `_` or a backtick. In such a paragraph `1. **First** step` came
   out as `First step` on the page and in Word, and a numbered line with no marks lost its number
   too. The number and the character after it are now kept as typed (`1.`, `3)`, `01.`), in the
-  paragraph's own style. A list item typed with its number keeps it as well. Bullet lines do not
-  change.
+  paragraph's own style. A list item typed with its number keeps it as well. The line is wider, so it
+  can wrap onto one more line. Bullet lines do not change.
 - **A markdown cell in a DOCX table keeps its line beside a plain cell of the same text.**
   - This concerns composed cells, such as `**Active**` at 14pt followed by a plain `Active` at 9pt.
     The page set both as it should. The export wrote the first with its asterisks as letters, and

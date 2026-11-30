@@ -252,8 +252,9 @@ table moves to the next page. Two cases are left:
 - With per-page margins the group is measured against the page it is on,
   not the next one. It can still be cut on a shorter next page, or stay
   cut where a taller next page would hold it. If it moves to a page that
-  cannot hold the repeated header rows and its first row, the layout
-  throws `AtomicNodeTooLargeException`.
+  cannot hold the repeated header rows and its first row, with the
+  table's padding and margins that apply there, the layout throws
+  `AtomicNodeTooLargeException`.
 
 ## Put it all together
 

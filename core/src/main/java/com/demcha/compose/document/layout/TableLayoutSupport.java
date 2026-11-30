@@ -293,9 +293,10 @@ final class TableLayoutSupport {
                                                           int fromInclusive,
                                                           int toExclusive,
                                                           boolean keepTopInsets,
-                                                          boolean keepBottomInsets) {
+                                                          boolean keepBottomInsets,
+                                                          boolean movesSpanGroups) {
         return sliceTablePreparedNode(source, layout, Map.of(), fromInclusive, toExclusive,
-                keepTopInsets, keepBottomInsets, 0);
+                keepTopInsets, keepBottomInsets, 0, movesSpanGroups);
     }
 
     /**
@@ -309,9 +310,10 @@ final class TableLayoutSupport {
                                                           int toExclusive,
                                                           boolean keepTopInsets,
                                                           boolean keepBottomInsets,
-                                                          int prependHeaderRowCount) {
+                                                          int prependHeaderRowCount,
+                                                          boolean movesSpanGroups) {
         return sliceTablePreparedNode(source, layout, Map.of(), fromInclusive, toExclusive,
-                keepTopInsets, keepBottomInsets, prependHeaderRowCount);
+                keepTopInsets, keepBottomInsets, prependHeaderRowCount, movesSpanGroups);
     }
 
     /**
@@ -323,7 +325,8 @@ final class TableLayoutSupport {
      *
      * <p>Used by {@code TableDefinition.split} to repeat the leading
      * header rows at the top of every continuation page when the table
-     * has {@code repeatedHeaderRowCount > 0}.</p>
+     * has {@code repeatedHeaderRowCount > 0}. {@code movesSpanGroups} is the source
+     * table's own, so every piece of a table follows one rule.</p>
      */
     static PreparedNode<TableNode> sliceTablePreparedNode(TableNode source,
                                                           ResolvedTableLayout layout,
@@ -332,7 +335,8 @@ final class TableLayoutSupport {
                                                           int toExclusive,
                                                           boolean keepTopInsets,
                                                           boolean keepBottomInsets,
-                                                          int prependHeaderRowCount) {
+                                                          int prependHeaderRowCount,
+                                                          boolean movesSpanGroups) {
         List<List<TableResolvedCell>> bodyRows = layout.rows().subList(fromInclusive, toExclusive);
         List<Double> bodyHeights = layout.rowHeights().subList(fromInclusive, toExclusive);
         List<List<DocumentTableCell>> bodySource = source.rows().subList(fromInclusive, toExclusive);
@@ -418,7 +422,8 @@ final class TableLayoutSupport {
         Map<CellKey, PreparedNode<?>> sliceContents = sliceComposedCellContents(
                 preparedContents, fromInclusive, toExclusive, prependHeaderRowCount);
         return PreparedNode.leaf(fragmentNode, measure,
-                new PreparedTableLayout(fragmentLayout, keepTopInsets, keepTopInsets, sliceContents));
+                new PreparedTableLayout(fragmentLayout, keepTopInsets, keepTopInsets, sliceContents,
+                        movesSpanGroups));
     }
 
     /**
@@ -888,12 +893,20 @@ final class TableLayoutSupport {
      * {@code DocumentTableCell} authored via {@link DocumentTableCell#node(DocumentNode)};
      * keyed by the cell's logical {@code (startRow, startColumn)} and
      * empty for tables that contain only plain-text cells.</p>
+     *
+     * <p>{@code movesSpanGroups} says how {@link NodeDefinitionSupport#splitTable} cuts
+     * the table. {@code true}, where every page has the same margin
+     * ({@link PageGeometry#hasUniformMargin()}) or there is no page geometry, lets it
+     * move rows held together by {@code rowSpan} cells to the next page; {@code false}
+     * cuts after the last row that fits. It is set once, when the table is prepared,
+     * and its pieces keep it.</p>
      */
     record PreparedTableLayout(
             ResolvedTableLayout resolvedLayout,
             boolean emitBookmark,
             boolean emitAnchor,
-            Map<CellKey, PreparedNode<?>> preparedContents
+            Map<CellKey, PreparedNode<?>> preparedContents,
+            boolean movesSpanGroups
     ) implements PreparedNodeLayout {
         PreparedTableLayout {
             preparedContents = preparedContents == null ? Map.of() : Map.copyOf(preparedContents);

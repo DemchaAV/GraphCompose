@@ -14,7 +14,8 @@ import static org.assertj.core.api.Assertions.within;
 
 /**
  * Where {@link NodeDefinitionSupport#splitTable} may cut a table that holds
- * {@code rowSpan} cells, and the first-slice height that mirrors its smallest head.
+ * {@code rowSpan} cells, and the first-slice height that mirrors its smallest head,
+ * where every page has the same margin.
  *
  * <p>A cut never falls between two rows a spanning cell covers: the boundary moves up
  * to the last row no span crosses, and when that leaves nothing but the repeated header
@@ -379,7 +380,7 @@ class TableRowSpanSplitTest {
         TableLayoutSupport.ResolvedTableLayout layout = TableLayoutSupport.resolveTableLayout(
                 node, null, new FixedWidthMeasurement(10.0), 1000).layout();
         return PreparedNode.leaf(node, new MeasureResult(layout.finalWidth(), layout.totalHeight()),
-                new TableLayoutSupport.PreparedTableLayout(layout, false, false, Map.of()));
+                new TableLayoutSupport.PreparedTableLayout(layout, false, false, Map.of(), true));
     }
 
     private static PreparedSplitResult<TableNode> split(PreparedNode<TableNode> prepared,

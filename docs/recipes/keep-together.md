@@ -71,7 +71,8 @@ the **first slice** of the following block, not the whole body — so it works e
 when the body spans several pages.
 
 The **first slice** is the first line when the following block is a paragraph, the
-repeated header rows plus the first body row when it is a table, and the first item
+repeated header rows plus the first body row when it is a table (with `rowSpan`, plus
+every row its spanning cells hold together with that one), and the first item
 when it is a list — so the heading is kept with the *start* of a page-spanning table
 or list, not just prose. When the following block is a truly indivisible unit (an
 image, a chart, a horizontal row), the whole unit is that first slice and the heading

@@ -3,6 +3,165 @@
 All notable changes to GraphCompose are documented here. Versions
 follow semantic versioning; release dates are ISO 8601.
 
+## v2.5.4 — Planned
+
+- **A bottom margin no longer cuts or shifts the fill, border or clip** of a row or a shape
+  container, or the fill and border of a section in a row's column.
+- **Behaviour change: with per-page margins, a block that cannot break and is too tall for the page
+  it moves to now throws `AtomicNodeTooLargeException`.** It used to run past the foot of that page.
+- **A page break no longer cuts through a table cell that spans rows**, as long as the rows it
+  holds together, the repeated header rows and the table's padding fit on one page. With per-page
+  margins it still can (see the entry below).
+- **A right-aligned, centred or right-to-left paragraph keeps to its column on every page it runs
+  over.**
+- **A numbered line such as `1. **First** step` keeps its number** in text read as markdown.
+- **A service that loads many custom font files no longer grows the PDF font caches without limit.**
+
+No API changes, and no code to change when you upgrade from 2.5.3, with one case to check. A
+document with per-page margins (`DocumentSession.pageMargins`) that ran a block that cannot break
+past the foot of a shorter page now throws. In the other direction, a block that threw because it
+was taller than a short page already in use now moves to the next page, if that page can hold it.
+The entries below give the detail. Where one applies to a document, its pages and its layout
+snapshots can change.
+
+### Changed
+
+- **A block that cannot break is checked against the page it lands on, not the page it leaves.**
+  - This covers rows, layer stacks, canvases, shape containers, and single blocks such as a
+    picture, a shape or a barcode. Such a block was compared with the height of the page it was
+    leaving and then moved without a second check. With per-page margins the next page can be
+    shorter: a 220pt block passed page 1's 360pt, moved to a page 2 with 100pt of room, and ran
+    120pt past its bottom margin.
+  - **Behaviour change:** the layout now throws `AtomicNodeTooLargeException` there, naming the
+    block and that page's height. To lay the document out again, make the block fit that page,
+    split it into smaller blocks, or give the page smaller margins. Differences under 0.5pt are
+    still tolerated.
+  - A block taller than a short page that already holds something, but not taller than the next
+    page, used to throw. It now moves to the next page. On a short page that is still empty it
+    throws, as before.
+  - A box whose first block moves this way opens on the page the block lands on, if that page also
+    has room for the box's top margin and padding. Its fill is then not left on the page before,
+    beside nothing. A first block kept whole by `keepTogether()` is still measured against the page
+    it leaves.
+  - Without per-page margins every page has the same height, and this rule changes nothing.
+- **Under negative letter spacing, a padded block is at least as wide as its padding.** Tight
+  spacing can measure a short line as narrower than nothing, and a left-aligned paragraph or list,
+  a page reference or a page number then took that off its padding: a -3pt line in 10pt of padding
+  gave a box 7pt wide. It is now 10pt wide. Right-aligned and centred paragraphs and lists already
+  took the column's width and do not change. No bundled template or example sets letter spacing
+  that tight.
+
+### Fixed
+
+- **A bottom margin no longer cuts or shifts a box's fill, border and clip.**
+  - In some boxes the painted area stopped above the box's bottom edge, short by the bottom margin:
+    a row, a layer stack or a shape container in the flow, and a layer stack, a shape container, a
+    section or another vertical box in a fixed slot such as a row's column. A fill and border lost
+    that much height. The outline and clip of a shape container, and the clip of a layer stack,
+    moved up by it. A box whose bottom margin reached its height lost them all. With a negative
+    bottom margin they reached, or moved, below the box instead.
+  - The painted area now ends at the box's own bottom edge. A box with no bottom margin does not
+    change, and nor do sections and containers in the flow, which were already right.
+- **A shape container too small to draw no longer upsets what the page draws next.** An outline a
+  millionth of a point or less across or high draws nothing, but a padded container with one still
+  closed the clip and the transform it had never opened. In the PDF that restored a graphics state
+  nothing had saved. The opening and closing markers are now written together or not at all.
+- **A box's bottom padding and margin no longer open a page of their own.**
+  - When they did not fit the rest of the last page, the box opened a new page for them. At the end
+    of a document that page held nothing but the padding; otherwise the next block started that far
+    down it. A box whose content ended 10pt above the foot of the page, with 16pt of each, came out
+    this way.
+  - In that case they now stop at the foot of the page the content ends on, and the next block
+    starts on the next page, as after any full page. The fill covers as much of the padding as
+    fits. Where the padding is cut short, the layout graph and its snapshots record a box on one
+    page as ending where its fill does. A negative bottom margin still pulls the next block up.
+- **A page break no longer cuts through a table cell that spans rows.**
+  - A table was cut after the last row that fitted, even inside a `rowSpan` cell. The cell was drawn
+    at its full height on the first page, past the bottom margin, and the next page opened with an
+    empty slot where its column was.
+  - The cut now moves up to the last row boundary that no such cell crosses. Cells whose spans
+    overlap hold their rows together as one group. Where no body row is left above the cut, the
+    table moves to the next page. A table without `rowSpan` breaks where it did.
+  - When `keepWithNext()` looks for room after a heading, it now counts the table's whole first
+    group and not only its first row. So does a box that opens with the table.
+  - Known limits: a group that does not fit on one page with the table's repeated header rows and
+    padding still splits at a row boundary, and its spanning cell still runs past the bottom margin.
+    With per-page margins a group is measured against the page it is on, not the next one. It can
+    still be cut on a shorter next page, or stay cut where a taller next page would hold it.
+- **A paragraph that is not left-aligned keeps its column's width on every page.**
+  - When a page break split a right-aligned or centred paragraph, or a right-to-left one that sets
+    no alignment of its own, each piece was only as wide as its own widest line and stood at the
+    left edge of the column. Its lines were aligned inside that narrower box. In a 360pt column,
+    right-aligned pieces came out 2 to 3pt narrow. In another document, the one-line last piece of a
+    right-to-left paragraph stood at the left margin.
+  - Each piece now keeps the width of the whole paragraph. A left-aligned piece is still as wide as
+    its widest line. The committed preview `arabic-article.pdf` is re-rendered: three lines move to
+    the right edge of the column, and no line changes its text or its baseline.
+- **A list item split across pages is as tall as its own lines.** Each piece was measured at the
+  list style's line height, although a line holding larger text is taller: a piece with 51.8pt of
+  lines had a 38.85pt box. The split already counted the real line heights when it decided which
+  lines fit.
+- **A word cut across lines no longer splits a code point in half.**
+  - A word too wide for its column is cut between characters. A cut could fall inside a code point
+    stored as two halves (a surrogate pair), as most emoji are, and no font draws either half. A cut
+    now always falls between whole code points. Text without such pairs breaks where it did.
+  - Known limit: the unit is the code point, not the character a reader sees (the grapheme cluster).
+    A skin-tone modifier, part of a joined emoji or the second half of a flag can still start a line
+    of its own.
+- **Tight letter spacing no longer stops a narrow block from laying out.**
+  - Letter spacing is added after every character, so a negative value can measure a line as
+    narrower than nothing: "ill" at 10pt with -4pt spacing measures -5.34pt. The layout threw when a
+    left-aligned paragraph or list, a piece of one split across pages, or a paragraph in an
+    auto-width table cell took its width from such a line and had too little padding to make up for
+    it. It also threw for a marker column that narrow in a hanging-indent list, and for a page
+    reference or page number that narrow.
+  - Such a width now counts as zero when the box is sized. A paragraph's line keeps its measured
+    width, so a right-aligned line still ends at the edge of its column. DOCX and PPTX exports of
+    these blocks are not covered by tests.
+- **A page reference in a table cell prints its page even when it is the document's only one.** A
+  reference in a composed cell (`DocumentTableCell.node(...)`) printed its placeholder unless the
+  body also held one outside its tables' cells. It now resolves on its own, including in a table
+  inside a cell. The DOCX export is unchanged: it still writes such a reference as a field that
+  holds no page number until an editor updates it.
+- **The PDF font caches no longer grow without limit.**
+  - Two caches kept an entry for every font source a process had ever loaded: the font files' bytes,
+    shared by all threads, and the fonts each thread measures text with. A service that registers a
+    font file per tenant kept them all until the JVM stopped. Each cache now keeps the 256 sources
+    used most recently. The per-thread cache of parsed fonts was already limited, to 32.
+  - A session keeps the fonts it has already loaded, even after a cache drops them. The 130 bundled
+    faces fit within the limit, so a process that uses only them never drops one.
+  - The limit counts fonts, not bytes. A font file must not change while its path stays the same: a
+    file dropped from the cache is read again, so text could be measured with one version and drawn
+    with another.
+- **A numbered line keeps its number in text read as markdown.** A paragraph is read as markdown by
+  default when its text holds `*`, `_` or a backtick. In such a paragraph `1. **First** step` came
+  out as `First step` on the page and in Word, and a numbered line with no marks lost its number
+  too. The number and the character after it are now kept as typed (`1.`, `3)`, `01.`), in the
+  paragraph's own style. A list item typed with its number keeps it as well. Bullet lines do not
+  change.
+- **A markdown cell in a DOCX table keeps its line beside a plain cell of the same text.**
+  - This concerns composed cells, such as `**Active**` at 14pt followed by a plain `Active` at 9pt.
+    The page set both as it should. The export wrote the first with its asterisks as letters, and
+    gave the second the first one's line height. Each paragraph is now matched to its line in its
+    own turn, before the ones after it.
+  - Known limit: a markdown cell with a `bulletOffset` before its text is still not matched to its
+    own line. It can now take the line of a later cell that sets the same text in the same faces and
+    sizes, or, where the markdown cell is auto-sized, at sizes in the same proportion. That cell
+    kept its line before.
+- **A `DocxSemanticBackend` reused after an export that threw now reports what a new one would.**
+  Some state survived the failed export. The next export on the same instance could leave an inline
+  chip in a page header or footer out of its report. All of an export's state is now reset when the
+  next one starts. This covers exports one after another: an instance is still not for two threads
+  at once.
+- **A DOCX table split for its pages' margins no longer repeats a drawing from its header row.**
+  - Where a page with other margins starts among a table's rows, the export splits the table, and
+    the second part opens with copies of the header rows. A shape anchored in a header row was
+    copied too. The file then held its drawing id twice, and Word 16 drew it again on every page of
+    the second part.
+  - The copies now leave the drawing out, and the first part keeps it. In the document measured,
+    Word 16 now draws one shape on each of the table's pages, as the PDF does. It drew two on each
+    page of the second part before.
+
 ## v2.5.3 — 2026-11-29
 
 - **In PowerPoint, a deck's text now sits on the lines the PDF sets it on.** The bytes of every

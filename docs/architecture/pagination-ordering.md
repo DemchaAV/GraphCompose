@@ -102,5 +102,7 @@ When debugging a pagination tree:
    page too early" is usually an atomic leaf that cannot divide, not an ordering bug
 
 If step 3 shows the parent finalized first, the bug is ordering. If step 4 shows an
-atomic leaf taller than the usable page height, it is a sizing problem and surfaces as
-`AtomicNodeTooLargeException` rather than a silent misplacement.
+atomic leaf taller than the content height of the page it lands on, it is a sizing problem
+and surfaces as `AtomicNodeTooLargeException` rather than a silent misplacement. It lands on
+the current page when it fits the space left there or the page is still empty, and on the
+next page otherwise; with per-page margins the two can differ in height.

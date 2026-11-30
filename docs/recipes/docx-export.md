@@ -270,11 +270,13 @@ A page that starts inside any other block — the lines of a paragraph, a panel 
 does not start a section. Nor does a page that starts at a table's row where a cell spans rows
 across it, where
 only the header rows stand above it, or where a header row holds a bookmark or a drawing, which
-the file can hold only once, or a numbered list item, which its copy would number on. A bookmark
-the export puts in a header row once the split is decided — a block of drawings alone, marked in
-the paragraph holding its first drawing — stays in the first part, and the copy of the row leaves
-it out. Nor where a header row or a row from that one on holds a page
-reference, which the export settles in the paragraph it wrote it in once the body is written. A
+the file can hold only once, or a numbered list item, which its copy would number on. A drawing
+or a bookmark the export puts in a header row once the split is decided stays in the first part,
+and the copy of the row leaves it out: a drawing no body paragraph on the table's first page
+carries, such as a shape a header cell draws, or the bookmark of a block of drawings alone, marked
+in the paragraph holding its first drawing. Nor does a page start a section at a table's row where
+a header row or a row from that one on holds a page reference, which the export settles in the
+paragraph it wrote it in once the body is written. A
 page after one whose content reaches its foot, under a table or in its rows, starts none either,
 as the line that would end the section has no room. Neither does a page of a
 document of several sections whose header or footer counts its section's pages: Word would count
@@ -828,8 +830,8 @@ pieces, as Arabic, or where the parser reads the marker of a tree's item as mark
 `*a*`; the report names it where the page drops a mark from it. An item the parser reads into
 nothing, as `***`, is written as authored, and named as an item the page sets none of the text
 of. An item written as authored whose marks the page keeps all of is not named where the page
-changes only its face — `node_js` in a bold list in a table cell, set regular — or letters no
-mark is made of, as an ordered item's number, `1.`; nor is a paragraph's.
+drops letters no mark is made of, as it drops a named HTML entity — the `&amp;` of
+`R&amp;D node_js` in a list in a table cell; nor is a paragraph's.
 
 ## What a panel keeps and loses
 

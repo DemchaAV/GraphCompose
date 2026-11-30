@@ -7,22 +7,29 @@ follow semantic versioning; release dates are ISO 8601.
 
 - **A bottom margin no longer cuts or shifts the fill, border or clip** of a row or a shape
   container, or the fill and border of a section in a row's column.
-- **Behaviour change: with per-page margins, a block that cannot break and is too tall for the page
-  it moves to now throws `AtomicNodeTooLargeException`.** It used to run past the foot of that page.
+- **Behaviour change: with per-page margins, a block that cannot break now throws
+  `AtomicNodeTooLargeException` when the page it moves to cannot hold it with its own top and
+  bottom margins.** 2.5.3 placed it there anyway, even past the foot of the page.
 - **A page break no longer cuts through a table cell that spans rows**, as long as the rows it
-  holds together, the repeated header rows and the table's padding fit on one page. With per-page
-  margins it still can (see the entry below).
+  holds together, the repeated header rows and the table's padding and margins fit on one page.
+  With per-page margins it still can, and in one case the layout now throws (see the entry below).
 - **A right-aligned, centred or right-to-left paragraph keeps to its column on every page it runs
   over.**
 - **A numbered line such as `1. **First** step` keeps its number** in text read as markdown.
 - **A service that loads many custom font files no longer grows the PDF font caches without limit.**
 
-No API changes, and no code to change when you upgrade from 2.5.3, with one case to check. A
-document with per-page margins (`DocumentSession.pageMargins`) that ran a block that cannot break
-past the foot of a shorter page now throws. In the other direction, a block that threw because it
-was taller than a short page already in use now moves to the next page, if that page can hold it.
-The entries below give the detail. Where one applies to a document, its pages and its layout
-snapshots can change.
+No API changes, and no code to change when you upgrade from 2.5.3, with one kind of document to
+check. A document with per-page margins (`DocumentSession.pageMargins`) can now throw
+`AtomicNodeTooLargeException` in two cases:
+
+- A block that cannot break moves to a shorter page that cannot hold it with its own top and bottom
+  margins.
+- Table rows that `rowSpan` holds together move to a shorter page that cannot hold the repeated
+  header rows and the first of those rows.
+
+In the other direction, a block that threw because it was taller than a short page already in use
+now moves to the next page, if that page can hold it. The entries below give the detail. Where one
+applies to a document, its pages and its layout snapshots can change.
 
 ### Changed
 
@@ -31,7 +38,8 @@ snapshots can change.
     picture, a shape or a barcode. Such a block was compared with the height of the page it was
     leaving and then moved without a second check. With per-page margins the next page can be
     shorter: a 220pt block passed page 1's 360pt, moved to a page 2 with 100pt of room, and ran
-    120pt past its bottom margin.
+    120pt past that page's bottom margin. The height compared includes the block's own top and
+    bottom margins, so a block can now throw even where only its bottom margin did not fit.
   - **Behaviour change:** the layout now throws `AtomicNodeTooLargeException` there, naming the
     block and that page's height. To lay the document out again, make the block fit that page,
     split it into smaller blocks, or give the page smaller margins. Differences under 0.5pt are
@@ -84,10 +92,17 @@ snapshots can change.
     table moves to the next page. A table without `rowSpan` breaks where it did.
   - When `keepWithNext()` looks for room after a heading, it now counts the table's whole first
     group and not only its first row. So does a box that opens with the table.
-  - Known limits: a group that does not fit on one page with the table's repeated header rows and
-    padding still splits at a row boundary, and its spanning cell still runs past the bottom margin.
-    With per-page margins a group is measured against the page it is on, not the next one. It can
-    still be cut on a shorter next page, or stay cut where a taller next page would hold it.
+  - Known limit: a group that does not fit on one page with the table's repeated header rows,
+    padding and margins can still split at a row boundary, and its spanning cell then runs past the
+    bottom margin.
+  - Known limit: where a heading and the first group do not fit on one page together, the heading
+    stays where it is, even if the table moves to the next page. In 2.5.3 the heading could move
+    with the table's first row. A box that opens with such a table can likewise leave its fill on
+    the page before, with none of the table beside it.
+  - Known limits with per-page margins: a group is measured against the page it is on, not the next
+    one. It can still be cut on a shorter next page, or stay cut where a taller next page would hold
+    it. If it moves to a page that cannot hold the repeated header rows and its first row, the
+    layout throws `AtomicNodeTooLargeException`. 2.5.3 could cut such a group and lay it out.
 - **A paragraph that is not left-aligned keeps its column's width on every page.**
   - When a page break split a right-aligned or centred paragraph, or a right-to-left one that sets
     no alignment of its own, each piece was only as wide as its own widest line and stood at the
@@ -116,8 +131,8 @@ snapshots can change.
     it. It also threw for a marker column that narrow in a hanging-indent list, and for a page
     reference or page number that narrow.
   - Such a width now counts as zero when the box is sized. A paragraph's line keeps its measured
-    width, so a right-aligned line still ends at the edge of its column. DOCX and PPTX exports of
-    these blocks are not covered by tests.
+    width, so a right-aligned line still ends at the edge of its column. Known limit: DOCX and
+    PPTX exports of these blocks are not covered by tests.
 - **A page reference in a table cell prints its page even when it is the document's only one.** A
   reference in a composed cell (`DocumentTableCell.node(...)`) printed its placeholder unless the
   body also held one outside its tables' cells. It now resolves on its own, including in a table

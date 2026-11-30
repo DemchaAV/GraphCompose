@@ -235,9 +235,9 @@ addTable(table -> {
 });
 ```
 
-`repeatHeader(0)` is the default and behaves exactly like a v1.4
-table — the second page starts directly with whatever data row the
-split landed on. Authors opting into the feature only pay for it when
+`repeatHeader(0)` is the default and repeats no header row — the
+second page starts directly with whatever data row the split landed
+on. Authors opting into the feature only pay for it when
 they explicitly call the method.
 
 ## Page breaks and row span
@@ -247,11 +247,13 @@ together. It moves up to the last row boundary no span crosses, or the
 table moves to the next page. Two cases are left:
 
 - A group of rows that does not fit on one page with the table's
-  repeated header rows and padding still splits at a row boundary, and
-  its spanning cell runs past the bottom margin.
+  repeated header rows, padding and margins can still split at a row
+  boundary, and its spanning cell then runs past the bottom margin.
 - With per-page margins the group is measured against the page it is on,
   not the next one. It can still be cut on a shorter next page, or stay
-  cut where a taller next page would hold it.
+  cut where a taller next page would hold it. If it moves to a page that
+  cannot hold the repeated header rows and its first row, the layout
+  throws `AtomicNodeTooLargeException`.
 
 ## Put it all together
 

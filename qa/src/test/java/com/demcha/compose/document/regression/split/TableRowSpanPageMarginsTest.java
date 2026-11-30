@@ -29,9 +29,9 @@ import static org.assertj.core.api.Assertions.within;
 
 /**
  * Where page margins differ, a table is cut after the last row that fits, even inside a
- * {@code rowSpan} group, and lays out as it did in 2.5.3. Moved to the next page, the
- * group could meet a page that cannot hold it, or push a later row onto one that cannot
- * hold that row. The spanning cell can then run past the bottom margin, as it did then.
+ * {@code rowSpan} group, as it was in 2.5.3. Moved to the next page, the group could
+ * meet a page that cannot hold it, or push a later row onto one that cannot hold that
+ * row. A spanning cell that is cut can run past the bottom margin, as it did then.
  *
  * <p>Where every page has the same margin, a group that fits a page still moves whole.
  * Margins are the ones the pages end up with, not the ones the rules name, and a page

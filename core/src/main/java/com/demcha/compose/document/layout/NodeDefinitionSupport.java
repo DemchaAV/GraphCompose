@@ -529,8 +529,9 @@ public final class NodeDefinitionSupport {
      * bottom and the rows it covers do not open the next page without it. When that
      * leaves nothing but the repeated header rows the split gives no head and the table
      * moves to the next page. A group of rows held together by spans that would not fit
-     * an empty page either keeps the row-boundary cut: moving it gains nothing, and a
-     * split that gives no head on an empty page cannot be placed at all.</p>
+     * an empty page either, below any repeated header rows, keeps the row-boundary cut:
+     * moving it gains nothing, and a split that gives no head on an empty page cannot be
+     * placed at all.</p>
      *
      * <p>Where page margins differ, the cut falls after the last row that fits: a group
      * that moves can land on a page that cannot hold it, or send a later row to one that
@@ -644,13 +645,13 @@ public final class NodeDefinitionSupport {
      * plus the first body row, extended to the end of the group of rows the
      * {@code rowSpan} cells around it hold together. A head of {@link #splitTable}
      * must carry more than the repeated header rows ({@code rowCount > headerCount}).
-     * Where every page has the same margin, a first group that fits an empty page is
-     * not cut either, so this is the smallest head. Where page margins differ, the
-     * split can cut inside that group, so its smallest head can be shorter than this:
-     * a heading or an enclosing box can then move to the next page although the table
-     * could start on this one, or stay on this one although the table moves. With no
-     * repeated header ({@code repeatedHeaderRowCount == 0}) and no span this is just
-     * the first row.
+     * Where every page has the same margin, a first group that fits an empty page below
+     * those header rows is not cut either, so this is the smallest head. Where page
+     * margins differ, the split can cut inside that group, so its smallest head can be
+     * shorter than this: a heading or an enclosing box can then move to the next page
+     * although the table could start on this one, or stay on this one although the
+     * table moves. With no repeated header ({@code repeatedHeaderRowCount == 0}) and no
+     * span this is just the first row.
      *
      * <p>A first slice taller than every page still reports its whole height, so the
      * page-break lookahead sees a unit no page can hold and leaves the break alone.

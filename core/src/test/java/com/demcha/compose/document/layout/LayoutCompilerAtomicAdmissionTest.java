@@ -20,8 +20,9 @@ import static org.mockito.Mockito.mock;
 
 /**
  * Unit coverage for {@link LayoutCompiler#admitAtomicBlock}: the capacity check reads
- * the page the block lands on, and a deferred refusal keeps the block there. A 200×400 canvas with 20pt margins gives page 1 a
- * 360pt content height; from page 2 on, 150pt top and bottom margins leave 100pt.
+ * the page the block lands on, and a deferred refusal keeps the block there. A 200×400
+ * canvas with 20pt margins gives page 1 a 360pt content height; from page 2 on, 150pt
+ * top and bottom margins leave 100pt.
  */
 class LayoutCompilerAtomicAdmissionTest {
 

@@ -130,7 +130,7 @@ class SplittableLeafCompilerTest {
             Answer<PreparedSplitResult<DocumentNode>> unplaceable, double refusedHeight) {
         CapacityRefusals refusals = deferRefusals();
         emitOneBandPerPiece();
-        state.usedHeight = 50; // 30pt left: the leaf first leaves this page, where it would only be split.
+        state.usedHeight = 50; // 30pt left: the leaf moves on first, as only an empty page refuses it.
         when(definition.split(any(), any())).thenAnswer(unplaceable);
 
         compile(leaf(200));

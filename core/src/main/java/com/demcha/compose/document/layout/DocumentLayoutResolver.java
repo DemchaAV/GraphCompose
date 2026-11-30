@@ -17,8 +17,9 @@ import java.util.Objects;
  * repeated passes: page references resolve their numbers, and per-page margins
  * resolve which page each top-level block begins on. A pass feeds both back; the
  * layout is settled once neither changes, capped at {@link #MAX_PASSES} recompiles
- * so a document that never converges still returns its last (best) layout. A
- * document with neither compiles exactly once and is byte-identical to before.</p>
+ * so a document that never converges still returns its last (best) layout, unless
+ * that layout refuses a block. A document with neither compiles exactly once and is
+ * byte-identical to before.</p>
  *
  * <p>A pass that meets a block too tall for its page keeps the refusal
  * ({@link CapacityRefusals}), places the block on that page past its bottom, and goes

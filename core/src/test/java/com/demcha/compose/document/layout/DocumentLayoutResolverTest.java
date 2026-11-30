@@ -259,7 +259,7 @@ class DocumentLayoutResolverTest {
     @Test
     void aPassThatFailsAfterARefusalThrowsTheRefusal() {
         documentSettlingInThreePasses();
-        IllegalStateException failure = new IllegalStateException("too wide");
+        RuntimeException failure = new IllegalArgumentException("any failure");
         when(compiler.compile(any(), any(), any(), any())).thenAnswer(inv -> {
             inv.getArgument(3, CapacityRefusals.class).refuse("Block[0]", 220, 100);
             throw failure;

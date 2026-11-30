@@ -35,7 +35,8 @@ import static org.assertj.core.api.Assertions.within;
  * <p>In the documents below that lay out, the first pass sets the caption in page 1's
  * narrower column, although it lands on page 2. It is taller there than it ends up, and
  * sends the block after it, or a table's last row, on to page 3, which cannot hold it.
- * The next pass sets the caption in page 2's column, and all of it fits page 2.</p>
+ * The next pass sets the caption in page 2's column, and the block or the whole table
+ * fits under it.</p>
  */
 class MultiPassCapacityRefusalTest {
 

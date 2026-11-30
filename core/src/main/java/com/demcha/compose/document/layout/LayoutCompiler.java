@@ -315,8 +315,11 @@ public final class LayoutCompiler {
         // above, which measures it against this page; any other unit lands on the next
         // page, the page admitAtomicBlock checks a leading atomic unit against. With
         // per-page margins the two pages can differ; without them they are the same number.
-        // The exception is a deferred refusal: a unit too tall for the next page, atomic or
-        // the first piece of a split, still moves there, and the box stays.
+        // There are two exceptions. With a deferred refusal, a unit too tall for the next
+        // page, atomic or the first piece of a split, still moves there, and the box stays.
+        // Where page margins differ, a table that opens with a rowSpan group counts the whole
+        // group here, but the split can cut inside it: the box can move, and take the table
+        // along, although the table could start on this page.
         LeadingUnit leadingUnit = leadingUnit(node, regionWidth, prepareContext, state.activeInnerHeight());
         double leadingUnitBound = leadingUnit.keptWhole()
                 ? state.activeInnerHeight()

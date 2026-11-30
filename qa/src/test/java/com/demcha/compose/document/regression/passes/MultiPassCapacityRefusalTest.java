@@ -34,9 +34,9 @@ import static org.assertj.core.api.Assertions.within;
  *
  * <p>In the documents below that lay out, the first pass sets the caption in page 1's
  * narrower column, although it lands on page 2. It is taller there than it ends up, and
- * sends the block after it, or a table's last row, on to page 3, which cannot hold it.
- * The next pass sets the caption in page 2's column, and the block or the whole table
- * fits under it.</p>
+ * sends the block after it, the table or the table's last row on to page 3. Page 3
+ * cannot hold it, except where a test says otherwise. The next pass sets the caption in
+ * page 2's column, and the block or the whole table fits under it.</p>
  */
 class MultiPassCapacityRefusalTest {
 
@@ -99,6 +99,10 @@ class MultiPassCapacityRefusalTest {
         }
     }
 
+    /**
+     * Page margins differ, so the first pass cuts the group, and page 3 holds its second
+     * row. Nothing is refused.
+     */
     @Test
     void aSpanGroupThatFitsItsFinalPageIsLaidOutWhole() {
         try (DocumentSession session = smallWithALargePageTwo()) {
@@ -115,6 +119,30 @@ class MultiPassCapacityRefusalTest {
             assertThat(graph.totalPages()).isEqualTo(2);
             assertPlaced(graph, "Caption", 2, 351.15, 38.85);
             assertPlaced(graph, "Table", 2, 95.15, 256);
+            assertThat(tableRowPages(graph)).containsExactly(1, 1);
+        }
+    }
+
+    /**
+     * In the first pass page 2 has no room for the group's first row, and the table is
+     * refused on page 3 before any of it is placed.
+     */
+    @Test
+    void aSpanGroupWhoseTableIsRefusedOnlyInTheFirstPassIsLaidOutWhole() {
+        try (DocumentSession session = smallWithALargePageTwo()) {
+            session.pageFlow(flow -> flow
+                    .addSpacer(s -> s.width(5).height(98))
+                    .addParagraph(p -> p.name("Caption").text(CAPTION))
+                    .addTable(table -> table.name("Table")
+                            .columns(DocumentTableColumn.fixed(50), DocumentTableColumn.fixed(45))
+                            .rowCells(DocumentTableCell.text("Span").rowSpan(2), DocumentTableCell.node(spacer(230)))
+                            .rowCells(DocumentTableCell.node(spacer(70)))));
+
+            LayoutGraph graph = session.layoutGraph();
+
+            assertThat(graph.totalPages()).isEqualTo(2);
+            assertPlaced(graph, "Caption", 2, 351.15, 38.85);
+            assertPlaced(graph, "Table", 2, 35.15, 316);
             assertThat(tableRowPages(graph)).containsExactly(1, 1);
         }
     }

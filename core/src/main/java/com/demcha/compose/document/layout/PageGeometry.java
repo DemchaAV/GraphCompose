@@ -78,6 +78,38 @@ public final class PageGeometry {
     }
 
     /**
+     * Whether every page has the same margin: each page the overrides cover, reached by
+     * the document or not, and each page they leave to the canvas. It compares the
+     * margins the pages end up with, not the overrides. An override that changes
+     * nothing does not count, and neither does one that a later override covers
+     * completely or one that gives every page the same new margin. All four sides have
+     * to be equal numbers, without a tolerance; {@code -0.0} equals {@code 0.0}.
+     *
+     * @return {@code true} when no page's margin differs from the first page's
+     */
+    boolean hasUniformMargin() {
+        // The margin can change only on a page where an override starts and on the page
+        // after it ends. An end of Integer.MAX_VALUE is the end of the document, not a page.
+        Margin first = marginForPage(0);
+        for (PageMarginOverride override : overrides) {
+            if (!sameSides(first, marginForPage(override.fromPageIndex()))) {
+                return false;
+            }
+            int afterEnd = override.toPageIndexExclusive();
+            if (afterEnd != Integer.MAX_VALUE && !sameSides(first, marginForPage(afterEnd))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Compares numbers: {@code Margin.equals} tells {@code -0.0} from {@code 0.0}. */
+    private static boolean sameSides(Margin a, Margin b) {
+        return a.top() == b.top() && a.right() == b.right()
+               && a.bottom() == b.bottom() && a.left() == b.left();
+    }
+
+    /**
      * Equal to another resolver of the same canvas and overrides, as the layout graph that
      * carries it is equal to one laid out alike.
      */

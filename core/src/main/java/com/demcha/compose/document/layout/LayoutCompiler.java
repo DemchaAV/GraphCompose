@@ -64,16 +64,37 @@ public final class LayoutCompiler {
      * @return fixed-layout graph ready for rendering or snapshot extraction
      */
     public LayoutGraph compile(DocumentGraph graph, PrepareContext prepareContext, FragmentContext fragmentContext) {
+        return compile(graph, prepareContext, fragmentContext, CapacityRefusals.strict());
+    }
+
+    /**
+     * Compiles semantic roots, handing every block that cannot fit its page to
+     * {@code capacityRefusals}.
+     *
+     * @param graph            semantic document graph
+     * @param prepareContext   node preparation context
+     * @param fragmentContext  fragment emission context
+     * @param capacityRefusals what to do with a block that cannot fit its page; with a
+     *                         deferring instance the graph can hold blocks past a page's bottom
+     * @return the compiled graph
+     * @throws AtomicNodeTooLargeException if a block cannot fit its page and
+     *                                     {@code capacityRefusals} is strict
+     */
+    LayoutGraph compile(DocumentGraph graph,
+                        PrepareContext prepareContext,
+                        FragmentContext fragmentContext,
+                        CapacityRefusals capacityRefusals) {
         Objects.requireNonNull(graph, "graph");
         Objects.requireNonNull(prepareContext, "prepareContext");
         Objects.requireNonNull(fragmentContext, "fragmentContext");
+        Objects.requireNonNull(capacityRefusals, "capacityRefusals");
 
         long startNanos = System.nanoTime();
         LayoutCanvas canvas = prepareContext.canvas();
         LAYOUT_LOG.debug("layout.compile.start roots={} canvas={}x{}", graph.roots().size(), Math.round(canvas.width()), Math.round(canvas.height()));
         PAGINATION_LOG.debug("pagination.compile.start roots={} innerHeight={}", graph.roots().size(), Math.round(canvas.innerHeight()));
         PageGeometry pageGeometry = prepareContext.pageGeometry();
-        CompilerState state = new CompilerState(canvas, pageGeometry);
+        CompilerState state = new CompilerState(canvas, pageGeometry, capacityRefusals);
         List<PlacedNode> nodes = new ArrayList<>();
         List<PlacedFragment> fragments = new ArrayList<>();
 
@@ -294,6 +315,8 @@ public final class LayoutCompiler {
         // above, which measures it against this page; any other unit lands on the next
         // page, the page admitAtomicBlock checks a leading atomic unit against. With
         // per-page margins the two pages can differ; without them they are the same number.
+        // The exception is a deferred refusal: an atomic unit too tall for the next page
+        // still moves there, and the box stays.
         LeadingUnit leadingUnit = leadingUnit(node, regionWidth, prepareContext, state.activeInnerHeight());
         double leadingUnitBound = leadingUnit.keptWhole()
                 ? state.activeInnerHeight()
@@ -1456,8 +1479,10 @@ public final class LayoutCompiler {
 
     /**
      * Admits a non-splitting block — a horizontal row band, a layer stack, or an
-     * atomic leaf — onto the page: picks the page it lands on, rejects a block
+     * atomic leaf — onto the page: picks the page it lands on, refuses a block
      * taller than that page's content height, and marks the landing page touched.
+     * A deferred refusal ({@link CapacityRefusals}) does not change the page the
+     * block lands on: it is placed there, past the page's bottom.
      *
      * <p>The landing page is the current one when the block fits the remaining
      * height or nothing has been placed on the page yet, otherwise the next page.
@@ -1469,12 +1494,13 @@ public final class LayoutCompiler {
      * @param path        the block's layout path, for the too-large error message
      * @param state       the compiler cursor (mutated: may advance to a new page)
      * @throws AtomicNodeTooLargeException if the block cannot fit on the page it lands on
+     *                                     and the compile's refusals are strict
      */
     void admitAtomicBlock(double outerHeight, String path, CompilerState state) {
         boolean relocate = outerHeight > state.remainingHeight() + EPS && state.usedHeight > EPS;
         double landingPageHeight = state.innerHeightForPage(relocate ? state.pageIndex + 1 : state.pageIndex);
         if (outerHeight > landingPageHeight + CAPACITY_TOLERANCE) {
-            throw AtomicNodeTooLargeException.forNode(path, outerHeight, landingPageHeight);
+            state.capacityRefusals.refuse(path, outerHeight, landingPageHeight);
         }
         if (relocate) {
             state.newPage();

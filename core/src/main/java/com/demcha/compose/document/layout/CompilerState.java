@@ -25,6 +25,8 @@ import static com.demcha.compose.document.layout.NodeDefinitionSupport.EPS;
 final class CompilerState {
     final LayoutCanvas canvas;
     private final PageGeometry geometry;
+    /** What this compile does with a block that cannot fit its page; strict by default. */
+    final CapacityRefusals capacityRefusals;
     int pageIndex;
     double usedHeight;
     int maxTouchedPage = -1;
@@ -46,8 +48,13 @@ final class CompilerState {
     }
 
     CompilerState(LayoutCanvas canvas, PageGeometry geometry) {
+        this(canvas, geometry, CapacityRefusals.strict());
+    }
+
+    CompilerState(LayoutCanvas canvas, PageGeometry geometry, CapacityRefusals capacityRefusals) {
         this.canvas = canvas;
         this.geometry = geometry;
+        this.capacityRefusals = capacityRefusals;
     }
 
     /**
@@ -168,8 +175,10 @@ final class CompilerState {
     /**
      * Advances the flow by {@code amount}, spilling to a fresh page first when the
      * amount does not fit in the remaining height (and the page has already been
-     * used). A non-positive amount is dropped; the used height never exceeds the
-     * active page's content height.
+     * used). A non-positive amount is dropped. The advance never takes the used height
+     * past the active page's content height. A block placed within the capacity
+     * tolerance or after a deferred refusal can leave it there; the next positive
+     * advance then opens a page.
      */
     void advanceSpace(double amount) {
         if (amount <= EPS) {

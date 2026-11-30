@@ -20,6 +20,11 @@ import java.util.Objects;
  * so a document that never converges still returns its last (best) layout. A
  * document with neither compiles exactly once and is byte-identical to before.</p>
  *
+ * <p>A pass that meets a block too tall for its page keeps the refusal
+ * ({@link CapacityRefusals}), places the block on that page past its bottom, and goes
+ * on. Only the last pass's refusal is thrown: that of the layout that would be
+ * returned, or that of a pass another exception stops after it.</p>
+ *
  * <p>Everything the loop needs is read through the small {@link Context} interface
  * that {@code DocumentSession} implements internally — including the inputs that
  * derive from canonical/debug types (page geometry, page-reference resolution),
@@ -60,21 +65,29 @@ public final class DocumentLayoutResolver {
      * Returns the resolved layout graph <em>before</em> any page-background fills
      * are spliced in — the session applies those around this result. A document
      * that does not settle within {@link #MAX_PASSES} passes returns its last
-     * iteration, unless {@link #FAIL_ON_UNCONVERGED_PROPERTY} is set.
+     * iteration, unless {@link #FAIL_ON_UNCONVERGED_PROPERTY} is set or that
+     * iteration refuses a block.
      *
      * @return the settled (or last, if uncapped) layout graph
      * @throws IllegalStateException if the layout never converges and
      *                               {@link #FAIL_ON_UNCONVERGED_PROPERTY} is set
+     * @throws com.demcha.compose.document.exceptions.AtomicNodeTooLargeException if a block
+     *                               cannot fit its page in the layout that would be returned,
+     *                               or in a pass that another exception then stops
      */
     public LayoutGraph resolve() {
         PageGeometry geometry = context.pageGeometry();
         boolean hasMargins = geometry != null;
         boolean hasPageReference = context.hasPageReference();
 
-        LayoutGraph graph = compilePass(Map.of(), geometry, Map.of());
         if (!hasMargins && !hasPageReference) {
-            return graph;
+            return compilePass(Map.of(), geometry, Map.of(), CapacityRefusals.strict());
         }
+        // Each pass keeps its own refusals, and only the last pass's are thrown. An
+        // earlier pass can send a block to a page it does not reach once the start pages
+        // and page numbers settle.
+        CapacityRefusals refusals = CapacityRefusals.deferring();
+        LayoutGraph graph = compilePass(Map.of(), geometry, Map.of(), refusals);
         // Two coupled fixed points share one loop: page references resolve their
         // numbers, and per-page margins resolve which page each top-level block
         // begins on (its content width). A pass feeds back both; the layout is
@@ -82,10 +95,12 @@ public final class DocumentLayoutResolver {
         Map<String, Integer> resolved = hasPageReference ? context.resolvePageNumbers(graph) : Map.of();
         Map<String, Integer> startPages = hasMargins ? nodeStartPages(graph) : Map.of();
         for (int pass = 0; pass < MAX_PASSES; pass++) {
-            graph = compilePass(resolved, geometry, startPages);
+            refusals = CapacityRefusals.deferring();
+            graph = compilePass(resolved, geometry, startPages, refusals);
             Map<String, Integer> renderedPages = hasPageReference ? context.resolvePageNumbers(graph) : Map.of();
             Map<String, Integer> renderedStarts = hasMargins ? nodeStartPages(graph) : Map.of();
             if (renderedPages.equals(resolved) && renderedStarts.equals(startPages)) {
+                refusals.throwIfRefused();
                 return graph;
             }
             resolved = renderedPages;
@@ -98,12 +113,14 @@ public final class DocumentLayoutResolver {
                             + " fixed point did not settle.");
         }
         LIFECYCLE_LOG.debug("document.layout.unconverged sessionId={} passes={}", context.sessionId(), MAX_PASSES);
+        refusals.throwIfRefused();
         return graph;
     }
 
     private LayoutGraph compilePass(Map<String, Integer> resolvedPages,
                                     PageGeometry geometry,
-                                    Map<String, Integer> nodeStartPages) {
+                                    Map<String, Integer> nodeStartPages,
+                                    CapacityRefusals refusals) {
         DocumentLayoutPassContext passContext = new DocumentLayoutPassContext(
                 context.registry(),
                 context.canvas(),
@@ -111,7 +128,13 @@ public final class DocumentLayoutResolver {
                 context.measurementResources().textMeasurementSystem(),
                 context.markdown(),
                 resolvedPages, geometry, nodeStartPages);
-        return context.compiler().compile(context.documentGraph(), passContext, passContext);
+        try {
+            return context.compiler().compile(context.documentGraph(), passContext, passContext, refusals);
+        } catch (RuntimeException failure) {
+            // No pass follows this one, so a block it refused counts. The failure can be a
+            // consequence of it: what follows a block past the page's bottom moves on.
+            throw refusals.refusalOr(failure);
+        }
     }
 
     private static Map<String, Integer> nodeStartPages(LayoutGraph graph) {

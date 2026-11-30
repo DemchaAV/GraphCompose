@@ -18,6 +18,10 @@ import static com.demcha.compose.document.layout.DocumentNodeAdapters.toPadding;
  * needed, until the tail is exhausted. A single {@link PlacedNode} spanning the
  * first to the last touched page is recorded for the whole leaf.
  *
+ * <p>Where an empty page cannot hold a piece, the leaf is refused. If the refusal is
+ * deferred ({@link CapacityRefusals}), everything still unplaced goes on that page in one
+ * piece, past its bottom.</p>
+ *
  * <p>The compiler cursor ({@link CompilerState}) is mutated as pages advance;
  * the caller owns the {@code nodes} / {@code fragments} lists this appends to.
  * Package-private — engine surface, not public API.</p>
@@ -45,7 +49,8 @@ final class SplittableLeafCompiler {
      * @param regionX         the content region's left edge
      * @param availableWidth  the content width available to the leaf
      * @param ctx             the cursor + emission context (mutated as pages advance)
-     * @throws AtomicNodeTooLargeException if a piece cannot fit on an empty page
+     * @throws AtomicNodeTooLargeException if a piece cannot fit on an empty page and the
+     *                                     compile's refusals are strict
      */
     static void compile(PreparedNode<DocumentNode> prepared,
                         NodeDefinition<DocumentNode> definition,
@@ -71,6 +76,8 @@ final class SplittableLeafCompiler {
         double firstPlacementY = Double.NaN;
         int startPage = -1;
         int endPage = -1;
+        // Set by a deferred refusal: the rest is placed whole where it stands.
+        boolean refused = false;
 
         while (current != null) {
             DocumentNode currentNode = current.node();
@@ -80,7 +87,7 @@ final class SplittableLeafCompiler {
             double pieceOuterHeight = pieceMeasure.height() + currentMargin.vertical();
             double fullPageOuterHeight = state.activeInnerHeight();
 
-            if (pieceOuterHeight <= state.remainingHeight() + EPS) {
+            if (refused || pieceOuterHeight <= state.remainingHeight() + EPS) {
                 state.touchPage();
                 if (startPage < 0) {
                     startPage = state.pageIndex;
@@ -134,7 +141,9 @@ final class SplittableLeafCompiler {
                     state.newPage();
                     continue;
                 }
-                throw AtomicNodeTooLargeException.forNode(path, pieceOuterHeight, fullPageOuterHeight);
+                state.capacityRefusals.refuse(path, pieceOuterHeight, fullPageOuterHeight);
+                refused = true;
+                continue;
             }
             if (tail != null && tail.equals(current)) {
                 throw new IllegalStateException("Split did not make progress for node '" + path
@@ -153,7 +162,9 @@ final class SplittableLeafCompiler {
                     state.newPage();
                     continue;
                 }
-                throw AtomicNodeTooLargeException.forNode(path, headOuterHeight, fullPageOuterHeight);
+                state.capacityRefusals.refuse(path, headOuterHeight, fullPageOuterHeight);
+                refused = true;
+                continue;
             }
 
             state.touchPage();

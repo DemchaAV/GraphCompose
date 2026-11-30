@@ -1,6 +1,7 @@
 package com.demcha.compose.document.layout;
 
 import com.demcha.compose.document.backend.fixed.MeasurementResources;
+import com.demcha.compose.document.exceptions.AtomicNodeTooLargeException;
 import com.demcha.compose.engine.components.style.Margin;
 import com.demcha.compose.engine.components.style.Padding;
 import com.demcha.compose.engine.measurement.TextMeasurementSystem;
@@ -10,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -71,12 +73,12 @@ class DocumentLayoutResolverTest {
         LayoutGraph only = graph();
         when(context.pageGeometry()).thenReturn(null);
         when(context.hasPageReference()).thenReturn(false);
-        when(compiler.compile(any(), any(), any())).thenReturn(only);
+        when(compiler.compile(any(), any(), any(), any())).thenReturn(only);
 
         LayoutGraph result = new DocumentLayoutResolver(context).resolve();
 
         assertThat(result).isSameAs(only);
-        verify(compiler, times(1)).compile(any(), any(), any());
+        verify(compiler, times(1)).compile(any(), any(), any(), any());
         verify(context, never()).resolvePageNumbers(any());
     }
 
@@ -86,14 +88,14 @@ class DocumentLayoutResolverTest {
         LayoutGraph settled = graph();
         when(context.pageGeometry()).thenReturn(null);
         when(context.hasPageReference()).thenReturn(true);
-        when(compiler.compile(any(), any(), any())).thenReturn(first, settled);
+        when(compiler.compile(any(), any(), any(), any())).thenReturn(first, settled);
         // Same resolved numbers on both reads → the layout settles after one recompile.
         when(context.resolvePageNumbers(any())).thenReturn(Map.of("intro", 1));
 
         LayoutGraph result = new DocumentLayoutResolver(context).resolve();
 
         assertThat(result).isSameAs(settled);
-        verify(compiler, times(2)).compile(any(), any(), any());
+        verify(compiler, times(2)).compile(any(), any(), any(), any());
     }
 
     @Test
@@ -102,14 +104,14 @@ class DocumentLayoutResolverTest {
         LayoutGraph settled = graphWith(placed("body", 0));
         when(context.pageGeometry()).thenReturn(mock(PageGeometry.class));
         when(context.hasPageReference()).thenReturn(false);
-        when(compiler.compile(any(), any(), any())).thenReturn(first, settled);
+        when(compiler.compile(any(), any(), any(), any())).thenReturn(first, settled);
 
         LayoutGraph result = new DocumentLayoutResolver(context).resolve();
 
         // Same node start-pages on both reads → the margin fixed point settles after
         // one recompile, with no page-reference resolution involved.
         assertThat(result).isSameAs(settled);
-        verify(compiler, times(2)).compile(any(), any(), any());
+        verify(compiler, times(2)).compile(any(), any(), any(), any());
         verify(context, never()).resolvePageNumbers(any());
     }
 
@@ -120,7 +122,7 @@ class DocumentLayoutResolverTest {
         LayoutGraph pass2 = graphWith(placed("body", 1));
         when(context.pageGeometry()).thenReturn(mock(PageGeometry.class));
         when(context.hasPageReference()).thenReturn(true);
-        when(compiler.compile(any(), any(), any())).thenReturn(pass0, pass1, pass2);
+        when(compiler.compile(any(), any(), any(), any())).thenReturn(pass0, pass1, pass2);
         // Page numbers are stable from the first read; only the start-pages keep
         // moving, so the loop must NOT settle until the margin fixed point also does.
         when(context.resolvePageNumbers(any())).thenReturn(Map.of("intro", 1));
@@ -128,7 +130,7 @@ class DocumentLayoutResolverTest {
         LayoutGraph result = new DocumentLayoutResolver(context).resolve();
 
         assertThat(result).isSameAs(pass2);
-        verify(compiler, times(3)).compile(any(), any(), any());
+        verify(compiler, times(3)).compile(any(), any(), any(), any());
     }
 
     @Test
@@ -138,7 +140,7 @@ class DocumentLayoutResolverTest {
         // A distinct graph per compile so we can assert the LAST one is returned.
         LayoutGraph[] graphs = new LayoutGraph[1 + DocumentLayoutResolver.MAX_PASSES];
         Arrays.setAll(graphs, i -> graph());
-        when(compiler.compile(any(), any(), any()))
+        when(compiler.compile(any(), any(), any(), any()))
                 .thenReturn(graphs[0], Arrays.copyOfRange(graphs, 1, graphs.length));
         // Numbers never repeat → the loop never settles and runs to the cap.
         AtomicInteger tick = new AtomicInteger();
@@ -147,14 +149,14 @@ class DocumentLayoutResolverTest {
         LayoutGraph result = new DocumentLayoutResolver(context).resolve();
 
         assertThat(result).isSameAs(graphs[graphs.length - 1]);
-        verify(compiler, times(1 + DocumentLayoutResolver.MAX_PASSES)).compile(any(), any(), any());
+        verify(compiler, times(1 + DocumentLayoutResolver.MAX_PASSES)).compile(any(), any(), any(), any());
     }
 
     @Test
     void nonConvergingDocumentThrowsWhenFailOnUnconvergedPropertyIsSet() {
         when(context.pageGeometry()).thenReturn(null);
         when(context.hasPageReference()).thenReturn(true);
-        when(compiler.compile(any(), any(), any())).thenReturn(graph());
+        when(compiler.compile(any(), any(), any(), any())).thenReturn(graph());
         // Numbers never repeat → the loop runs to the cap without settling.
         AtomicInteger tick = new AtomicInteger();
         when(context.resolvePageNumbers(any())).thenAnswer(inv -> Map.of("intro", tick.incrementAndGet()));
@@ -174,5 +176,166 @@ class DocumentLayoutResolverTest {
                 System.setProperty(property, previous);
             }
         }
+    }
+
+    // ── Capacity refusals: only the returned layout's refusal is thrown ──────
+
+    @Test
+    void aRefusalInEarlierPassesOnlyDoesNotStopTheSettledLayout() {
+        LayoutGraph[] graphs = documentSettlingInThreePasses();
+        compileRefusing(graphs, 740.0, 730.0, null);
+
+        LayoutGraph result = new DocumentLayoutResolver(context).resolve();
+
+        assertThat(result).isSameAs(graphs[2]);
+        verify(compiler, times(3)).compile(any(), any(), any(), any());
+    }
+
+    @Test
+    void theSettledPassRefusalIsThrownAfterTheSamePasses() {
+        LayoutGraph[] graphs = documentSettlingInThreePasses();
+        compileRefusing(graphs, 740.0, null, 220.0);
+
+        assertThatThrownBy(() -> new DocumentLayoutResolver(context).resolve())
+                .isInstanceOf(AtomicNodeTooLargeException.class)
+                .hasMessageContaining("'Block[2]' requires outer height 220.0");
+        verify(compiler, times(3)).compile(any(), any(), any(), any());
+    }
+
+    @Test
+    void pageReferenceDocumentThrowsTheSettledPassRefusal() {
+        when(context.pageGeometry()).thenReturn(null);
+        when(context.hasPageReference()).thenReturn(true);
+        when(context.resolvePageNumbers(any())).thenReturn(Map.of("intro", 1));
+        compileRefusing(new LayoutGraph[]{graph(), graph()}, 361.0, 361.0);
+
+        assertThatThrownBy(() -> new DocumentLayoutResolver(context).resolve())
+                .isInstanceOf(AtomicNodeTooLargeException.class)
+                .hasMessageContaining("'Block[1]' requires outer height 361.0");
+        verify(compiler, times(2)).compile(any(), any(), any(), any());
+    }
+
+    @Test
+    void anUnsettledDocumentThrowsTheRefusalOfItsLastLayout() {
+        compileRefusing(documentThatNeverSettles(), 740.0, null, null, null, null, 220.0);
+
+        assertThatThrownBy(() -> new DocumentLayoutResolver(context).resolve())
+                .isInstanceOf(AtomicNodeTooLargeException.class)
+                .hasMessageContaining("'Block[5]' requires outer height 220.0");
+        verify(compiler, times(1 + DocumentLayoutResolver.MAX_PASSES)).compile(any(), any(), any(), any());
+    }
+
+    @Test
+    void anUnsettledDocumentReturnsItsLastLayoutWhenOnlyEarlierPassesRefused() {
+        LayoutGraph[] graphs = documentThatNeverSettles();
+        compileRefusing(graphs, 740.0, 740.0, 740.0, 740.0, 740.0, null);
+
+        LayoutGraph result = new DocumentLayoutResolver(context).resolve();
+
+        assertThat(result).isSameAs(graphs[graphs.length - 1]);
+        verify(compiler, times(1 + DocumentLayoutResolver.MAX_PASSES)).compile(any(), any(), any(), any());
+    }
+
+    @Test
+    void theUnconvergedFailureComesBeforeTheRefusalOfTheLastLayout() {
+        compileRefusing(documentThatNeverSettles(), null, null, null, null, null, 220.0);
+
+        String property = DocumentLayoutResolver.FAIL_ON_UNCONVERGED_PROPERTY;
+        String previous = System.getProperty(property);
+        System.setProperty(property, "true");
+        try {
+            assertThatThrownBy(() -> new DocumentLayoutResolver(context).resolve())
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("did not converge");
+        } finally {
+            if (previous == null) {
+                System.clearProperty(property);
+            } else {
+                System.setProperty(property, previous);
+            }
+        }
+    }
+
+    @Test
+    void aPassThatFailsAfterARefusalThrowsTheRefusal() {
+        documentSettlingInThreePasses();
+        RuntimeException failure = new IllegalArgumentException("any failure");
+        when(compiler.compile(any(), any(), any(), any())).thenAnswer(inv -> {
+            inv.getArgument(3, CapacityRefusals.class).refuse("Block[0]", 220, 100);
+            throw failure;
+        });
+
+        assertThatThrownBy(() -> new DocumentLayoutResolver(context).resolve())
+                .isInstanceOf(AtomicNodeTooLargeException.class)
+                .hasMessageContaining("'Block[0]' requires outer height 220.0")
+                .hasSuppressedException(failure);
+        verify(compiler, times(1)).compile(any(), any(), any(), any());
+    }
+
+    @Test
+    void aLaterPassThatFailsWithoutARefusalThrowsItsOwnFailure() {
+        LayoutGraph first = documentSettlingInThreePasses()[0];
+        IllegalStateException failure = new IllegalStateException("too wide");
+        when(compiler.compile(any(), any(), any(), any()))
+                .thenAnswer(inv -> {
+                    inv.getArgument(3, CapacityRefusals.class).refuse("Block[0]", 220, 100);
+                    return first;
+                })
+                .thenThrow(failure);
+
+        assertThatThrownBy(() -> new DocumentLayoutResolver(context).resolve()).isSameAs(failure);
+        verify(compiler, times(2)).compile(any(), any(), any(), any());
+    }
+
+    @Test
+    void aPlainDocumentIsRefusedInsideItsOnlyCompile() {
+        when(context.pageGeometry()).thenReturn(null);
+        when(context.hasPageReference()).thenReturn(false);
+        AtomicBoolean wentOnAfterTheRefusal = new AtomicBoolean();
+        when(compiler.compile(any(), any(), any(), any())).thenAnswer(inv -> {
+            inv.getArgument(3, CapacityRefusals.class).refuse("Block[0]", 361, 360);
+            wentOnAfterTheRefusal.set(true);
+            return graph();
+        });
+
+        assertThatThrownBy(() -> new DocumentLayoutResolver(context).resolve())
+                .isInstanceOf(AtomicNodeTooLargeException.class)
+                .hasMessageContaining("requires outer height 361.0 but page capacity is 360.0");
+        assertThat(wentOnAfterTheRefusal).isFalse();
+        verify(compiler, times(1)).compile(any(), any(), any(), any());
+    }
+
+    /** Per-page margins: the block starts on page 3 in the first pass, then on page 2. */
+    private LayoutGraph[] documentSettlingInThreePasses() {
+        when(context.pageGeometry()).thenReturn(mock(PageGeometry.class));
+        when(context.hasPageReference()).thenReturn(false);
+        return new LayoutGraph[]{
+                graphWith(placed("body", 2)), graphWith(placed("body", 1)), graphWith(placed("body", 1))};
+    }
+
+    /** A page reference whose number changes in every pass, with one graph per compile. */
+    private LayoutGraph[] documentThatNeverSettles() {
+        when(context.pageGeometry()).thenReturn(null);
+        when(context.hasPageReference()).thenReturn(true);
+        AtomicInteger tick = new AtomicInteger();
+        when(context.resolvePageNumbers(any())).thenAnswer(inv -> Map.of("intro", tick.incrementAndGet()));
+        LayoutGraph[] graphs = new LayoutGraph[1 + DocumentLayoutResolver.MAX_PASSES];
+        Arrays.setAll(graphs, i -> graph());
+        return graphs;
+    }
+
+    /**
+     * Compile N returns graph N, and refuses {@code Block[N]} when
+     * {@code refusedHeights[N]} is not null.
+     */
+    private void compileRefusing(LayoutGraph[] graphs, Double... refusedHeights) {
+        AtomicInteger compiles = new AtomicInteger();
+        when(compiler.compile(any(), any(), any(), any())).thenAnswer(inv -> {
+            int pass = compiles.getAndIncrement();
+            if (refusedHeights[pass] != null) {
+                inv.getArgument(3, CapacityRefusals.class).refuse("Block[" + pass + "]", refusedHeights[pass], 100);
+            }
+            return graphs[pass];
+        });
     }
 }

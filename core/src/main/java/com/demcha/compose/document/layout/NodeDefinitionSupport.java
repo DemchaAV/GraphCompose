@@ -648,15 +648,16 @@ public final class NodeDefinitionSupport {
      * not cut either, so this is the smallest head. Where page margins differ, the
      * split can cut inside that group, so its smallest head can be shorter than this:
      * a heading or an enclosing box can then move to the next page although the table
-     * could start on this one. With no repeated header
-     * ({@code repeatedHeaderRowCount == 0}) and no span this is just the first row.
+     * could start on this one, or stay on this one although the table moves. With no
+     * repeated header ({@code repeatedHeaderRowCount == 0}) and no span this is just
+     * the first row.
      *
      * <p>A first slice taller than every page still reports its whole height, so the
      * page-break lookahead sees a unit no page can hold and leaves the break alone.
      * That matches the split when the repeated header rows and the group's first row
      * fit the space left (it keeps the row-boundary cut there); when they do not, the
-     * table moves on by itself and a {@code keepWithNext} block above it stays behind.
-     * Backs
+     * table moves on by itself, and a {@code keepWithNext} block above it or a box
+     * around it stays behind. Backs
      * {@link com.demcha.compose.document.layout.definitions.TableDefinition#firstSliceHeight}.</p>
      *
      * @param prepared prepared table node

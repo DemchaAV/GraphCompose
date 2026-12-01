@@ -4,10 +4,13 @@ import com.demcha.compose.GraphCompose;
 import com.demcha.compose.document.api.DocumentSession;
 import com.demcha.compose.document.api.PageMarginRule;
 import com.demcha.compose.document.dsl.PageFlowBuilder;
+import com.demcha.compose.document.dsl.RowBuilder;
 import com.demcha.compose.document.layout.BoxConstraints;
 import com.demcha.compose.document.layout.CompositeLayoutSpec;
 import com.demcha.compose.document.layout.FragmentContext;
 import com.demcha.compose.document.layout.FragmentPlacement;
+import com.demcha.compose.document.layout.HorizontalBandContentNode;
+import com.demcha.compose.document.layout.HorizontalBandsNode;
 import com.demcha.compose.document.layout.LayoutFragment;
 import com.demcha.compose.document.layout.LayoutGraph;
 import com.demcha.compose.document.layout.MeasureResult;
@@ -44,8 +47,8 @@ import static org.assertj.core.api.Assertions.within;
  * <p>These tests count the calls custom definitions receive over a whole layout, every
  * pass included. Pages are 400 x 400 with a 20pt margin, which leaves 360pt. Unless a
  * test says otherwise, page 2 alone holds 100pt, and a 300pt spacer leaves 60pt on page
- * 1. The documents here with per-page margins take two passes, and the one with a second
- * root three; one without takes one.</p>
+ * 1. The documents here with per-page margins take two passes, and the one whose block is
+ * a leaf in one column and a box in another three; one without takes one.</p>
  */
 class BoxMovePaginationPolicyCallsTest {
 
@@ -207,6 +210,57 @@ class BoxMovePaginationPolicyCallsTest {
     }
 
     @Test
+    void aSplittableBlockThatPrepareCopiesCanBeAskedOnceMorePerPassWhenItsBoxMovesToAnotherColumn() {
+        // A second root: page 1's column is 350pt, page 2's is 170pt and 100pt tall. The root
+        // box's unit is its 5pt padding and X's 101pt row: page 1 holds it and page 2 does not.
+        // In the first pass the box asks about the copy prepared in page 1's column, moves to
+        // page 2, and there the copy prepared in page 2's column is placed and asked about.
+        // The next pass prepares X in page 2's column only, and asks once. A root box with a
+        // fixed 250pt width measures X at 240pt on page 1 and is held to page 2's column there.
+        List<PageMarginRule> narrowPageTwo = List.of(PageMarginRule.page(2, new DocumentInsets(150, 110, 150, 110)));
+        for (double fixedWidth : new double[]{0, 250}) {
+            LayoutGraph graph = layout(narrowPageTwo, 330, flow -> {
+            }, session -> session.pageFlow(flow -> {
+                flow.spacing(0).padding(DocumentInsets.of(5));
+                if (fixedWidth > 0) {
+                    flow.fixedWidth(fixedWidth);
+                }
+                flow.add(new CopiedCut("X", 1, 101));
+            }));
+
+            String pageOneWidth = fixedWidth > 0 ? "240" : "350";
+            assertThat(graph.totalPages()).isEqualTo(3);
+            assertThat(prepareAndPolicyCalls()).as("fixed width " + fixedWidth).containsExactly(
+                    "prepare X " + pageOneWidth, "policy X'", "prepare X 170", "policy X'",
+                    "prepare X 170", "policy X'");
+            calls.clear();
+        }
+    }
+
+    @Test
+    void aSplittableBlockThatPrepareCopiesInABandColumnCanBeAskedOnceMoreInEveryPass() {
+        // Page 1 is 180pt wide and holds 100pt; page 2 holds 360pt. A band row of a 60pt and a
+        // 120pt column sits on page 1, and Sec's unit is its 5pt padding and X's 101pt row:
+        // page 2 holds it and page 1 does not, so Sec stays. The box measures X in its own
+        // 170pt column, the band places it at 120pt, and prepare returns a new copy at each
+        // width, so both copies are asked about, in every pass.
+        Object band = new Object();
+        LayoutGraph graph = layout(List.of(PageMarginRule.page(1, new DocumentInsets(150, 110, 150, 110))), 20,
+                flow -> flow
+                        .add(new HorizontalBandsNode("", band, new RowBuilder().weights(1, 2).gap(0)
+                                .addSection(column -> column.addSpacer(spacer -> spacer.width(5).height(10)))
+                                .addSection(column -> column.addSpacer(spacer -> spacer.width(5).height(10)))
+                                .build()))
+                        .addSection("Sec", section -> section.padding(DocumentInsets.of(5))
+                                .add(new HorizontalBandContentNode("", band, 1, new CopiedCut("X", 1, 101)))));
+
+        assertPlaced(graph, "Sec", 0, 1, 109);
+        assertThat(prepareAndPolicyCalls()).containsExactly(
+                "prepare X 170", "policy X'", "prepare X 120", "policy X'",
+                "prepare X 170", "policy X'", "prepare X 120", "policy X'");
+    }
+
+    @Test
     void aPassThatAnotherErrorStopsCanAskBeforeTheBlockIsPlaced() {
         for (boolean splittable : new boolean[]{true, false}) {
             DocumentNode tooWide = splittable ? new Cut("X", 1, 95, 500) : new Solid("X", 95, 500);
@@ -239,6 +293,7 @@ class BoxMovePaginationPolicyCallsTest {
             session.registerNodeDefinition(new CutDefinition())
                     .registerNodeDefinition(new SolidDefinition())
                     .registerNodeDefinition(new CopiedDefinition())
+                    .registerNodeDefinition(new CopiedCutDefinition())
                     .registerNodeDefinition(new FreshChildrenDefinition())
                     .registerNodeDefinition(new WidthDependentDefinition());
             if (!rules.isEmpty()) {
@@ -290,6 +345,12 @@ class BoxMovePaginationPolicyCallsTest {
                 .toList();
     }
 
+    private List<String> prepareAndPolicyCalls() {
+        return calls.stream()
+                .filter(call -> call.startsWith("prepare ") || call.startsWith("policy "))
+                .toList();
+    }
+
     private static DocumentInsets topAndBottom(double value) {
         return new DocumentInsets(value, 20, value, 20);
     }
@@ -320,6 +381,10 @@ class BoxMovePaginationPolicyCallsTest {
 
     /** An atomic block whose prepare returns a copy of the node. */
     record Copied(String name, double height) implements DocumentNode {
+    }
+
+    /** A block of equal rows whose prepare returns a copy of the node. */
+    record CopiedCut(String name, int rows, double rowHeight) implements DocumentNode {
     }
 
     /** A box whose children are new objects every time they are asked for. */
@@ -436,6 +501,54 @@ class BoxMovePaginationPolicyCallsTest {
 
         @Override
         public List<LayoutFragment> emitFragments(PreparedNode<Copied> prepared, FragmentContext ctx,
+                                                  FragmentPlacement placement) {
+            return List.of();
+        }
+    }
+
+    private final class CopiedCutDefinition implements NodeDefinition<CopiedCut> {
+        @Override
+        public Class<CopiedCut> nodeType() {
+            return CopiedCut.class;
+        }
+
+        @Override
+        public PreparedNode<CopiedCut> prepare(CopiedCut node, PrepareContext ctx, BoxConstraints constraints) {
+            calls.add("prepare " + node.name() + " " + Math.round(constraints.availableWidth()));
+            return rows(new CopiedCut(node.name() + "'", node.rows(), node.rowHeight()), node.rows());
+        }
+
+        @Override
+        public PaginationPolicy paginationPolicy(CopiedCut node) {
+            calls.add("policy " + node.name());
+            return PaginationPolicy.SPLITTABLE;
+        }
+
+        @Override
+        public double firstSliceHeight(PreparedNode<CopiedCut> prepared) {
+            return prepared.node().rowHeight();
+        }
+
+        @Override
+        public PreparedSplitResult<CopiedCut> split(PreparedNode<CopiedCut> prepared, SplitRequest request) {
+            CopiedCut node = prepared.node();
+            int fit = (int) Math.floor((request.remainingHeight() + 1e-6) / node.rowHeight());
+            if (fit <= 0) {
+                return new PreparedSplitResult<>(null, prepared);
+            }
+            if (fit >= node.rows()) {
+                return PreparedSplitResult.whole(prepared);
+            }
+            return new PreparedSplitResult<>(rows(node, fit), rows(node, node.rows() - fit));
+        }
+
+        private PreparedNode<CopiedCut> rows(CopiedCut node, int count) {
+            CopiedCut part = new CopiedCut(node.name(), count, node.rowHeight());
+            return PreparedNode.leaf(part, new MeasureResult(60, count * node.rowHeight()));
+        }
+
+        @Override
+        public List<LayoutFragment> emitFragments(PreparedNode<CopiedCut> prepared, FragmentContext ctx,
                                                   FragmentPlacement placement) {
             return List.of();
         }

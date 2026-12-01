@@ -118,17 +118,18 @@ public interface NodeDefinition<E extends DocumentNode> {
      * which the caller adds. The default returns the whole measured content
      * height, so an atomic leaf, which has no smaller unit, is kept whole.
      *
-     * <p>Consumed only by the opt-in
+     * <p>Consumed by {@code LayoutCompiler} in two places: the opt-in
      * {@link com.demcha.compose.document.node.DocumentNode#keepWithNext()}
-     * lookahead in {@code LayoutCompiler}, so the heading stays with the start
-     * of its body rather than the whole (possibly page-spanning) block. The
-     * value gates a page-break decision, never any geometry, so it is
-     * deliberately approximate: a small over- or under-estimate only shifts a
-     * cosmetic page break by one line. In particular the default's whole
-     * content box already includes the leaf's own padding, so the caller's
-     * added top reservation slightly over-reserves for a padded atomic leaf
-     * &mdash; harmless, since it only makes an already-indivisible block a touch
-     * more eager to relocate.</p>
+     * lookahead, so the heading stays with the start of its body rather than
+     * the whole (possibly page-spanning) block, and the rule that moves a box
+     * to the next page with its first unit when that unit does not fit the
+     * space left. The value gates a page-break decision, never any geometry.
+     * For a block that opens a box it decides whether the box moves, so an
+     * estimate that differs from the real first slice can move a box that did
+     * not need to move, or keep one that did. The default's whole content box
+     * already includes the leaf's own padding, so the caller's added top
+     * reservation slightly over-reserves for a padded atomic leaf, which only
+     * makes an already-indivisible block a touch more eager to relocate.</p>
      *
      * @param prepared prepared node whose first slice is being measured
      * @return the first slice's height in points

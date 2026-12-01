@@ -100,7 +100,7 @@ class SplittableFirstBlockBoxMoveTest {
     }
 
     @Test
-    void aFirstBlockNoLaterPageCanHoldIsStillRefused() {
+    void aFirstBlockThatCannotFitThePageItLandsOnIsStillRefused() {
         assertRefused(SHORT_FROM_PAGE_TWO, flow -> flow
                 .addSection("Section", section -> table(section.padding(DocumentInsets.of(10)), "Table", 228)), 228);
         assertRefused(SHORT_PAGE_TWO, flow -> flow

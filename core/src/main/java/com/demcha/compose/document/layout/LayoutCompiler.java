@@ -1509,7 +1509,7 @@ public final class LayoutCompiler {
      * the keep-together rule rather than by the next page's capacity, and the leaf the
      * unit ends in, as prepared at the width the unit was measured at. The leaf is
      * {@code null} for a unit kept whole, a row, a layer stack, an empty box and a page
-     * break, none of which can split.
+     * break, none of which the box asks about.
      */
     private record LeadingUnit(double height, boolean keptWhole, DocumentNode leaf) {
     }

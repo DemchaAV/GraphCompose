@@ -47,8 +47,9 @@ import static org.assertj.core.api.Assertions.within;
  * <p>These tests count the calls custom definitions receive over a whole layout, every
  * pass included. Pages are 400 x 400 with a 20pt margin, which leaves 360pt. Unless a
  * test says otherwise, page 2 alone holds 100pt, and a 300pt spacer leaves 60pt on page
- * 1. The documents here with per-page margins take two passes, and the one whose block is
- * a leaf in one column and a box in another three; one without takes one.</p>
+ * 1. The documents here with per-page margins take two passes, except the one whose block
+ * is a leaf in one column and a box in another, which takes three; one without per-page
+ * margins takes one.</p>
  */
 class BoxMovePaginationPolicyCallsTest {
 
@@ -210,7 +211,7 @@ class BoxMovePaginationPolicyCallsTest {
     }
 
     @Test
-    void aSplittableBlockThatPrepareCopiesCanBeAskedOnceMorePerPassWhenItsBoxMovesToAnotherColumn() {
+    void aSplittableBlockThatPrepareCopiesIsAskedOnceMoreInTheFirstPassWhenItsBoxMovesToAnotherColumn() {
         // A second root: page 1's column is 350pt, page 2's is 170pt and 100pt tall. The root
         // box's unit is its 5pt padding and X's 101pt row: page 1 holds it and page 2 does not.
         // In the first pass the box asks about the copy prepared in page 1's column, moves to

@@ -670,21 +670,23 @@ final class ParagraphWrapping {
                     continue;
                 }
                 TextStyle style = textRun.textStyle() == null ? defaultStyle : toTextStyle(textRun.textStyle());
-                // Direction marks survive into the tokens so the directional pass can
-                // read them; they are zero-width and the glyph seam drops them, so
-                // they never reach a width or the page.
-                String normalized = TextControlSanitizer.removeExceptFormattingControls(
-                        textRun.text().replace("\r\n", "\n").replace('\r', '\n'));
-                String[] parts = normalized.split("\n", -1);
+                // Split at the line breaks before removing control characters: a line
+                // break is one of them, so cleaning first would delete it before the
+                // split could see it. Each part is cleaned on its own, as the plain-text
+                // path cleans each of its lines. Direction marks survive into the tokens
+                // so the directional pass can read them; they are zero-width and the
+                // glyph seam drops them, so they never reach a width or the page.
+                String[] parts = textRun.text().replace("\r\n", "\n").replace('\r', '\n').split("\n", -1);
                 for (int partIndex = 0; partIndex < parts.length; partIndex++) {
                     if (partIndex > 0) {
                         lines.add(List.copyOf(currentLine));
                         currentLine = new ArrayList<>();
                     }
-                    if (parts[partIndex].isEmpty()) {
+                    String part = TextControlSanitizer.removeExceptFormattingControls(parts[partIndex]);
+                    if (part.isEmpty()) {
                         continue;
                     }
-                    for (String token : tokenize(parts[partIndex])) {
+                    for (String token : tokenize(part)) {
                         currentLine.add(InlineTextToken.of(token, style, textRun.linkTarget(), measurement));
                     }
                 }

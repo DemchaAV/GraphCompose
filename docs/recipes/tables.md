@@ -30,7 +30,7 @@ Start there. Add style or pagination behaviour only when the document needs it.
 
 The rest of this page builds on that basic table. The features compose: one table
 can contain structured cells, spans, zebra rows, a branded total, and a header
-repeated on every continuation page.
+repeated across page breaks.
 
 ## Cell content — one line, several lines, or a node
 
@@ -217,6 +217,12 @@ regardless of parity.
 
 `repeatHeader()` repeats the first row at the top of every
 continuation page when the table is split across pages.
+The exception is a body row that does not fit on an empty page
+together with the header rows: the table splits there as it would
+without `repeatHeader()`, a page that opens with such a row carries
+no copy of the header, and the header comes back on the next page
+whose first row fits under it. Where page margins differ, a later
+page with more room can still hold the copy above that row.
 `repeatHeader(int)` repeats N leading rows — useful when you have
 both a title row AND a column-header row that should both repeat.
 
@@ -291,6 +297,8 @@ The table regression suite pins five invariants:
 4. **Header repeats on every continuation page** —
    `TableBuilderRepeatHeaderTest` walks all pages of a 60-row table
    and asserts every page's first row is the configured header.
+   `TableRepeatHeaderOversizedRowTest` pins the exception for a row
+   that does not fit on an empty page with the header.
 5. **Default repeat-header = 0** — tables with neither a
    `repeatHeader()` call nor a `rowSpan` cell paginate exactly as they
    did in v1.4, so those layouts stay byte-stable.

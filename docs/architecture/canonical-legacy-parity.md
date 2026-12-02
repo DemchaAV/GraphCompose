@@ -81,7 +81,7 @@ reaching into engine internals.
 | Row span | Done | `DocumentTableCell.text(...).rowSpan(int)` merges cells vertically. The layout layer skips occupied grid positions so authors only specify the cells that aren't covered by a prior spanning cell. Composes with `colSpan`. |
 | Zebra rows | Done | `TableBuilder.zebra(odd, even)` (style or colour overload) alternates row fills. Applied lazily at `build()`; explicit `rowStyle(idx, ...)` always wins. |
 | Totals row | Done | `TableBuilder.totalRow(values)` appends a row with a default bold + subtle-fill style. `totalRow(style, values)` for a custom look. |
-| Repeated header on page break | Done | `TableBuilder.repeatHeader()` repeats the first row at the top of every continuation page; `repeatHeader(int n)` for multi-row headers. |
+| Repeated header on page break | Done | `TableBuilder.repeatHeader()` repeats the first row at the top of every continuation page, except a page that opens with a body row that does not fit on an empty page with the header; `repeatHeader(int n)` for multi-row headers. |
 | Complex cell composition | Done | New `TableCellContent.NodeContent(DocumentNode child)` variant + `DocumentTableCell.node(DocumentNode)` factory. Two-pass cell measurement preserves row pagination behaviour. |
 
 ## PDF Output

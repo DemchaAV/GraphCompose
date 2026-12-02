@@ -46,8 +46,9 @@ error if it refused none.
 
 In the other direction, a block that threw because it was taller than a short page already in use
 now moves to the next page, if that page can hold it, and a document that 2.5.3 refused only in a
-pass before the last now lays out. The entries below give the detail. Where one applies to a
-document, its pages and its layout snapshots can change.
+pass before the last now lays out. So does a table with repeated header rows that threw because
+its header rows and a body row did not fit on an empty page together. The entries below give
+the detail. Where one applies to a document, its pages and its layout snapshots can change.
 
 ### Changed
 
@@ -155,6 +156,25 @@ document, its pages and its layout snapshots can change.
     box's top margin and padding, stays where it is, and the group moves on alone. The box leaves
     its fill on the page before, with none of the table beside it. 2.5.3 started the table on that
     page and cut the group there.
+- **A table with a repeated header no longer fails on a row that cannot share a page with it.**
+  - Where the repeated header rows and the next body row did not fit on an empty page together,
+    the layout threw `AtomicNodeTooLargeException`, naming the height of the whole table where it
+    started, or of the rest of it further down. Without `repeatHeader()` the same table split.
+  - It now splits at that row as it would without `repeatHeader()`: the table's own header rows
+    can end a page by themselves, a page that opens with such a row carries no copy of the
+    header, and the header comes back on the next page whose first row fits under it. A table
+    that 2.5.3 laid out does not change.
+  - Where page margins differ, a table with something above it on its page moves to the next page
+    first, as before. At the top of a page it ends that page with its header, and a later, taller
+    page that holds the header and the row together opens with a copy of the header above it.
+  - A header, or a single body row, taller than a page by itself still throws, and so does a copy
+    of the header taller than a later, shorter page.
+  - Known limit: a `keepWithNext()` heading above such a table can be left alone at the bottom of
+    a page, with the table starting on the next. Without `repeatHeader()` the heading moves with
+    the table. 2.5.3 threw instead.
+  - Known limit: the DOCX export still marks the header rows to repeat on every page and to stay
+    with the row under them, so the Word file does not leave the copy out. 2.5.3 exported such a
+    document without its page layout.
 - **A paragraph that is not left-aligned keeps its column's width on every page.**
   - When a page break split a right-aligned or centred paragraph, or a right-to-left one that sets
     no alignment of its own, each piece was only as wide as its own widest line and stood at the

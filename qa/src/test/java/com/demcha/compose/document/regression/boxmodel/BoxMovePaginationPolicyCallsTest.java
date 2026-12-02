@@ -140,6 +140,23 @@ class BoxMovePaginationPolicyCallsTest {
     }
 
     @Test
+    void theBoxDoesNotAskWhenTheUnitFitsBothPages() {
+        // Outer's unit is 90pt: 60pt are left, and both page 1 and page 2 hold it.
+        layout(SHORT_PAGE_TWO, flow -> nested(flow, new Cut("X", 1, 80)));
+
+        assertThat(sliceAndPolicyCalls()).containsExactly("slice", "slice", "policy", "slice", "slice", "policy");
+    }
+
+    @Test
+    void theBoxDoesNotAskWhenTheUnitFitsNeitherPage() {
+        // Outer's unit is 410pt, taller than page 1's 360pt and page 2's 100pt.
+        assertThatThrownBy(() -> layout(SHORT_PAGE_TWO, flow -> nested(flow, new Cut("X", 1, 400))))
+                .hasMessageContaining("requires outer height 400.0");
+
+        assertThat(sliceAndPolicyCalls()).containsExactly("slice", "slice", "policy", "slice", "slice", "policy");
+    }
+
+    @Test
     void theBoxDoesNotAskWhenItsFirstUnitIsNotALeaf() {
         // The stack's 105pt unit fits page 1 and not page 2; a stack never splits.
         LayoutGraph graph = layout(SHORT_PAGE_TWO, flow -> flow.addSection("Sec", section -> section

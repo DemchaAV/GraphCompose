@@ -46,12 +46,15 @@ public interface NodeDefinition<E extends DocumentNode> {
      * Declares the pagination behavior for the supplied semantic node.
      *
      * <p>The compiler asks this about a node that {@code prepare} returned as a
-     * leaf, at most once per node object in one layout pass: it keeps the answer
-     * by node identity, and a layout can take more than one pass. It can ask
-     * before the node is placed. When a box's first unit ends in a leaf and does
-     * not fit the space left on a page that already holds content, the box asks
-     * about that leaf if the unit fits only one of this page and the next. It
-     * asks about the leaf it finds when it prepares that unit at its own width.
+     * leaf, at most once per node object in one compile: it keeps the answer by
+     * node identity. A compile is one layout pass over the body, and a layout
+     * can take more than one pass; each page's header or footer zone is a
+     * compile of its own. It can ask before the node is placed. When a box's
+     * first unit ends in a leaf, is not kept whole by a keep-together request,
+     * and does not fit the space left on a page that already holds content,
+     * the box asks about that leaf if the unit fits only one of this page and
+     * the next. It asks about the leaf it finds when it prepares that unit at
+     * its own width.
      * Placement may then place another object, place the leaf where it is not
      * asked about, or not place it in that pass. Examples: a copy
      * {@code prepare} returns at another width, a node that is a leaf at one

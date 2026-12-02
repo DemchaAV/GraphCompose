@@ -227,9 +227,9 @@ class DocxSemanticBackendTest {
             // A marker written as text keeps the colour it was given, because a
             // run colour is something Word holds.
             XWPFParagraph coloured = paragraphs.get(1);
-            assertThat(coloured.getText()).isEqualTo("• Coloured marker item");
+            assertThat(coloured.getText()).isEqualTo("•\tColoured marker item");
             assertThat(coloured.getRuns().stream().map(XWPFRun::text).toList())
-                    .containsExactly("", "•", " ", "Coloured marker item");
+                    .containsExactly("", "•", "\t", "Coloured marker item");
             assertThat(coloured.getRuns().get(1).getColor())
                     .as("the marker's own colour")
                     .isEqualTo("008888");

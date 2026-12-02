@@ -6943,7 +6943,7 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         }
         java.util.OptionalDouble toText = layout.markerToText(list, letters);
         if (toText.isEmpty()
-            || !(toText.getAsDouble() > wordsMarkerWidth(list, letters, list.textStyle()) + MARKER_TEXT_CLEARANCE)) {
+            || !(toText.getAsDouble() > wordsMarkerWidth(list, letters) + MARKER_TEXT_CLEARANCE)) {
             return 0;
         }
         return Math.round(toText.getAsDouble() * POINT_TO_TWIP);
@@ -8120,7 +8120,8 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
      * that draws a disc or an icon is written as the picture it draws, the way a
      * shape or an icon in a line is, rather than as a glyph the author did not ask
      * for — and is followed by that tab, or, where the layout measured no column or the
-     * picture reaches the stop, by the same space as a text marker.</p>
+     * picture reaches the stop, by a space, as a marker of text the layout set in no column
+     * the gap covers is.</p>
      *
      * @param measured the list the item's marker column is measured from, or {@code null}
      *                 when it is not this item's — a nested item, or one with a marker of
@@ -8159,14 +8160,14 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         // in the page's face where the export embeds it or names a standard one set in the same
         // widths, and the half point of clearance for the rest. Panel's skills,
         // wrapped back under their bullets, stood 7.8pt left of the page's on their second line.
+        // A marker made of runs of text alone is one too, each run at its own size: a numbered
+        // list whose numbers were runs kept a space, its text 3.3pt left of the page's and its
+        // wrapped lines back under the number.
         boolean textTab = measured != null && depth == 0 && setInAColumn(measured, marker);
-        String letters = marker.isRich() ? "" : marker.prefix().stripTrailing();
+        String letters = markerLetters(marker);
         leading.setText((atItsText ? "" : "  ".repeat(depth)) + (marker.isRich() ? "" : textTab ? letters : marker.prefix()));
-        if (textTab) {
-            XWPFRun gap = para.createRun();
-            applyStyle(gap, style);
-            gap.addTab();
-            hangFrom(para, layout.markerToText(measured, letters).getAsDouble());
+        if (textTab && !marker.isRich()) {
+            tabToTheMarkerColumn(para, style, measured, letters);
         }
         java.util.OptionalDouble markerToText = measured != null && depth == 0 && !nestsBesideItsText(measured)
                 ? layout.markerToText(measured) : java.util.OptionalDouble.empty();
@@ -8174,12 +8175,14 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         PictureReach pictures = PictureReach.NONE;
         if (marker.isRich()) {
             pictures = writeInlineTextRuns(para, style, marker.runs(), path, line);
-            // A space is what separates a marker of text from its item, as on the text path:
-            // Word sets the marker in its own widths. A marker that drew a picture is followed
-            // by a tab where the layout measured its gap; one whose picture had no data drew
-            // nothing, and gets no space either.
+            // A space is what separates a marker of text from its item where the layout set it in
+            // no column the gap covers, as on the text path. A marker that drew a picture is
+            // followed by a tab where the layout measured its gap; one whose picture had no data
+            // drew nothing, and gets no space either.
             boolean drawnOnly = com.demcha.compose.document.node.InlineRun.plainText(marker.runs()).isBlank();
-            if (!drawnOnly || pictures.reach() > 0) {
+            if (textTab) {
+                tabToTheMarkerColumn(para, style, measured, letters);
+            } else if (!drawnOnly || pictures.reach() > 0) {
                 XWPFRun gap = para.createRun();
                 applyStyle(gap, style);
                 // A picture alone: a blank run beside it is no text the page keeps — the layout
@@ -8222,6 +8225,18 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         return atItsText || textTab || pictureTab || depth == 0 && drawsNoMarker(marker);
     }
 
+    /**
+     * Follows a list's marker of text with a tab to the column the layout set it in, and hangs
+     * the item's lines there ({@link #setInAColumn}).
+     */
+    private void tabToTheMarkerColumn(XWPFParagraph para, DocumentTextStyle style,
+                                      com.demcha.compose.document.node.ListNode list, String letters) {
+        XWPFRun gap = para.createRun();
+        applyStyle(gap, style);
+        gap.addTab();
+        hangFrom(para, layout.markerToText(list, letters).getAsDouble());
+    }
+
     /** How far past a list marker's picture its tab stop must stand for the tab to reach it, in points. */
     private static final double MARKER_TAB_CLEARANCE = 0.1;
 
@@ -8241,19 +8256,20 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
     }
 
     /**
-     * Whether a list's marker of text stands in a column the layout set, which its item's text
-     * is tabbed to (see {@link #writeRichListLine}).
+     * Whether a list's marker of text — given as text, or made of runs of text alone
+     * ({@link #markerLetters}) — stands in a column the layout set, which its item's text is
+     * tabbed to (see {@link #writeRichListLine}).
      */
     private boolean setInAColumn(com.demcha.compose.document.node.ListNode list,
                                  com.demcha.compose.document.node.ListMarker marker) {
-        if (marker.isRich() || nestsBesideItsText(list)) {
+        if (nestsBesideItsText(list)) {
             return false;
         }
-        String letters = marker.prefix().stripTrailing();
+        String letters = markerLetters(marker);
         java.util.OptionalDouble toText = letters.isEmpty()
                 ? java.util.OptionalDouble.empty() : layout.markerToText(list, letters);
         return toText.isPresent()
-               && toText.getAsDouble() > wordsMarkerWidth(list, letters, list.textStyle()) + MARKER_TEXT_CLEARANCE;
+               && toText.getAsDouble() > wordsMarkerWidth(list, letters) + MARKER_TEXT_CLEARANCE;
     }
 
     /**
@@ -8300,16 +8316,45 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
     private static final double MARKER_TEXT_CLEARANCE = 0.5;
 
     /**
-     * How wide Word may set a list's marker of text: the page's width grown to the size Word
-     * sets it in, to the half point. It holds where the export embeds the page's face or names a
+     * How wide Word may set a list's marker of text: the page's width, each piece of it grown to
+     * the size Word sets that piece in, to the half point — a marker of runs may set its pieces
+     * in sizes of their own. It holds where the export embeds the page's face or names a
      * standard one set in the same widths; a face it may not embed is Word's to substitute, and
      * only {@link #MARKER_TEXT_CLEARANCE} covers that.
      */
-    private double wordsMarkerWidth(com.demcha.compose.document.node.ListNode list, String letters,
-                                    DocumentTextStyle style) {
-        double width = layout.markerWidth(list, letters).orElse(Double.POSITIVE_INFINITY);
-        double size = style != null && style.size() > 0 ? style.size() : Double.NaN;
-        return Double.isFinite(size) ? width * Math.max(1, wordsSize(size) / size) : width;
+    private double wordsMarkerWidth(com.demcha.compose.document.node.ListNode list, String letters) {
+        java.util.Optional<com.demcha.compose.document.layout.payloads.ParagraphLine> line =
+                layout.markerLine(list, letters);
+        if (line.isEmpty()) {
+            return Double.POSITIVE_INFINITY;
+        }
+        double asked = 0;
+        double set = 0;
+        for (var span : line.get().spans()) {
+            if (span instanceof com.demcha.compose.document.layout.payloads.ParagraphTextSpan text) {
+                double size = text.textStyle().size();
+                asked += text.width();
+                set += size > 0 ? text.width() * Math.max(1, wordsSize(size) / size) : text.width();
+            }
+        }
+        return asked > 0 ? line.get().width() * set / asked : line.get().width();
+    }
+
+    /**
+     * The letters of a list's marker of text: a marker given as text, or one made of runs that
+     * are text alone — no picture, no chip, no space at either end, which Word would set ahead of
+     * the tab. Empty for any other marker: a picture beside text is not set in widths the page's
+     * can stand for.
+     */
+    private static String markerLetters(com.demcha.compose.document.node.ListMarker marker) {
+        if (!marker.isRich()) {
+            return marker.prefix().stripTrailing();
+        }
+        if (!marker.runs().stream().allMatch(run -> run instanceof InlineTextRun)) {
+            return "";
+        }
+        String letters = com.demcha.compose.document.node.InlineRun.plainText(marker.runs());
+        return letters.equals(letters.strip()) ? letters : "";
     }
 
     /**

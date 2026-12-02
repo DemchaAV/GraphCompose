@@ -1,6 +1,7 @@
 package com.demcha.compose.document.layout;
 
 import com.demcha.compose.document.exceptions.AtomicNodeTooLargeException;
+import com.demcha.compose.document.layout.definitions.TableDefinition;
 import com.demcha.compose.document.layout.payloads.PreparedStackLayout;
 import com.demcha.compose.document.node.DocumentNode;
 import com.demcha.compose.document.node.LayerStackNode;
@@ -164,6 +165,7 @@ public final class LayoutCompiler {
         String path = pathFor(node, parentPath, childIndex);
         String semanticName = semanticName(node);
         double availableWidth = childAvailableWidth(regionWidth, node);
+        boolean introducedByHeadingRun = state.takeIntroducedByHeadingRun();
 
         if (node instanceof PageBreakNode) {
             compilePageBreak(path, semanticName, parentPath, childIndex, depth, regionX, state, nodes);
@@ -199,13 +201,14 @@ public final class LayoutCompiler {
 
         if (prepared.isComposite()) {
             compileComposite(prepared, definition, path, semanticName, parentPath, childIndex, depth, regionX, regionWidth,
-                    state, prepareContext, fragmentContext, nodes, fragments);
+                    introducedByHeadingRun, state, prepareContext, fragmentContext, nodes, fragments);
             return;
         }
 
         if (canSplit(node, state)) {
             SplittableLeafCompiler.compile(prepared, definition, path, semanticName, parentPath, childIndex, depth, regionX,
-                    availableWidth, new CompileContext(state, prepareContext, fragmentContext, nodes, fragments));
+                    availableWidth, introducedByHeadingRun,
+                    new CompileContext(state, prepareContext, fragmentContext, nodes, fragments));
             return;
         }
 
@@ -260,6 +263,7 @@ public final class LayoutCompiler {
                                   int depth,
                                   double regionX,
                                   double regionWidth,
+                                  boolean introducedByHeadingRun,
                                   CompilerState state,
                                   PrepareContext prepareContext,
                                   FragmentContext fragmentContext,
@@ -328,16 +332,25 @@ public final class LayoutCompiler {
         // the block moves on.
         // There are other exceptions. With a deferred refusal, an atomic unit too tall for
         // the next page still moves there, and so does the first piece of a split too tall
-        // for both pages; the box stays. And a table that opens with a rowSpan group counts
-        // the whole group here, but the split can cut inside it. Where page margins differ,
-        // the box can then move, and take the table along, although the table could start
-        // on this page. A group taller than this page leaves the box here, even when the
-        // table moves on by itself.
+        // for both pages; the box stays. A table that opens with a rowSpan group counts
+        // the whole group here where every page has the same margin, because the split
+        // moves such a group whole; a group taller than this page then leaves the box
+        // here, even when the table moves on by itself. Where page margins differ, the
+        // split cuts inside the group, and the unit is the header rows and the first body
+        // row, as in 2.5.3. And a box that a keepWithNext run standing at the top of this page introduces does not
+        // move away from the run when its first unit is such a group and the table's
+        // header rows and first body row, with its bottom insets, fit the space left: the
+        // group is cut under the run instead (see the keepWithNext lookahead below).
         LeadingUnit leadingUnit = leadingUnit(node, regionWidth, prepareContext, state.activeInnerHeight());
         boolean relocateWithLeadingUnit =
                 leadingUnit.height() > state.remainingHeight() + EPS
                 && state.usedHeight > EPS
+                && !(introducedByHeadingRun && leadingUnit.smallestHeadFits(state))
                 && leadingUnitFitsItsPage(leadingUnit, state);
+        // The page of the keepWithNext run this box is introduced by. It is handed on to
+        // the first child, which leads to the table whose group is cut under the run, and
+        // reaches it only while the box has not left that page.
+        int headingRunPageAbove = introducedByHeadingRun && leadingUnit.smallestHeadFits(state) ? state.pageIndex : -1;
 
         if (keepWhole && outerHeight > state.remainingHeight() + EPS && state.usedHeight > EPS) {
             state.newPage();
@@ -356,7 +369,7 @@ public final class LayoutCompiler {
         int nodeIndex = nodes.size();
         nodes.add(null);
 
-        state.advanceSpace(startReservation);
+        state.advanceBlankSpace(startReservation);
         List<DocumentNode> children = definition.children(node);
         double childRegionX = placementX + padding.left();
         // A fixed-width box seats its children inside the width it was MEASURED at,
@@ -375,6 +388,10 @@ public final class LayoutCompiler {
         // keep their parent-allocated geometry. With no per-page margins both branches
         // resolve to the same width, so the layout is byte-identical.
         boolean pageColumn = depth == 1 && state.hasPageGeometry();
+        // The child a keepWithNext run standing at the top of its page introduces, and
+        // that page; -1 while there is none.
+        int headingRunEnd = -1;
+        int headingRunPage = -1;
 
         for (int index = 0; index < children.size(); index++) {
             DocumentNode child = children.get(index);
@@ -418,34 +435,42 @@ public final class LayoutCompiler {
             // run plus one line cannot fit even on a fresh page — matching
             // keepTogether's fallback. Gated on keepWithNext(), so layouts that do not
             // opt in are byte-identical.
+            //
+            // A table whose split moves a rowSpan group whole (every page has the same
+            // margin) and that opens with one introduces its run with that group, so the
+            // check also counts the table's bottom insets, which the split counts. When
+            // the run and the group do not fit one page together, the group is cut under
+            // the run (keepWithNextMoves), and the split is told so when the run stands at
+            // the top of its page (SplittableLeafCompiler).
             if (child.keepWithNext()
-                && (index == 0 || !children.get(index - 1).keepWithNext())
-                && state.usedHeight > EPS) {
+                && (index == 0 || !children.get(index - 1).keepWithNext())) {
                 int runEnd = index;
                 while (runEnd < children.size() && children.get(runEnd).keepWithNext()) {
                     runEnd++;
                 }
-                if (runEnd < children.size()) {
-                    double needed = 0.0;
+                if (runEnd < children.size() && state.usedHeight > EPS) {
+                    double run = 0.0;
                     for (int k = index; k < runEnd; k++) {
                         PreparedNode<DocumentNode> memberPrepared = k == index
                                 ? childPrepared
                                 : prepareForRegionWidth(prepareContext, children.get(k), childRegionWidth);
-                        needed += memberPrepared.measureResult().height()
-                                  + toMargin(children.get(k).margin()).vertical()
-                                  + layoutSpec.spacing();
+                        run += memberPrepared.measureResult().height()
+                               + toMargin(children.get(k).margin()).vertical()
+                               + layoutSpec.spacing();
                     }
-                    needed += leadingUnit(children.get(runEnd), childRegionWidth, prepareContext,
-                                          state.activeInnerHeight()).height();
-                    // Relocate only when the run + first line genuinely fits on a fresh
-                    // page (EPS, not CAPACITY_TOLERANCE): a run that would still overflow
-                    // the next page by a hair should stay put rather than strand there and
-                    // waste this page too.
-                    if (needed > state.remainingHeight() + EPS
-                        && needed <= state.activeInnerHeight() + EPS) {
+                    LeadingUnit introduced = leadingUnit(children.get(runEnd), childRegionWidth, prepareContext,
+                                                         state.activeInnerHeight());
+                    if (keepWithNextMoves(run, introduced, state)) {
                         state.newPage();
                     }
                 }
+                headingRunEnd = runEnd < children.size() && state.atTopOfPage() ? runEnd : -1;
+                headingRunPage = state.pageIndex;
+            }
+            if (index == headingRunEnd) {
+                state.introducedByHeadingRun(headingRunPage);
+            } else if (index == 0 && headingRunPageAbove >= 0) {
+                state.introducedByHeadingRun(headingRunPageAbove);
             }
 
             compileNode(
@@ -461,7 +486,7 @@ public final class LayoutCompiler {
                     nodes,
                     fragments);
             if (index < children.size() - 1) {
-                state.advanceSpace(layoutSpec.spacing());
+                state.advanceBlankSpace(layoutSpec.spacing());
             }
         }
 
@@ -1429,7 +1454,7 @@ public final class LayoutCompiler {
         // fits", stays put, and is stranded when the whole box moves.
         double outerHeight = prepared.measureResult().height() + margin.vertical();
         if (node.keepTogether() && outerHeight <= pageInnerHeight + CAPACITY_TOLERANCE) {
-            return new LeadingUnit(outerHeight, true, null);
+            return LeadingUnit.of(outerHeight, true, null);
         }
 
         if (prepared.isComposite()) {
@@ -1440,12 +1465,13 @@ public final class LayoutCompiler {
             // A horizontal row or layer stack is atomic (never splits) and an empty
             // vertical box has no first line — the whole box is the leading unit.
             if (layoutSpec.axis() != CompositeLayoutSpec.Axis.VERTICAL || children.isEmpty()) {
-                return new LeadingUnit(prepared.measureResult().height() + margin.vertical(), false, null);
+                return LeadingUnit.of(prepared.measureResult().height() + margin.vertical(), false, null);
             }
             double availableWidth = childAvailableWidth(regionWidth, node);
             double innerRegionWidth = Math.max(0.0, availableWidth - padding.horizontal());
             LeadingUnit first = leadingUnit(children.get(0), innerRegionWidth, prepareContext, pageInnerHeight);
-            return new LeadingUnit(topReservation + first.height(), first.keptWhole(), first.leaf());
+            return new LeadingUnit(topReservation + first.height(), first.keptWhole(), first.leaf(),
+                    topReservation + first.smallestHeight(), first.bottomInsets(), first.groupHeight());
         }
 
         // The leading unit of a splittable leaf is its first slice: a paragraph's
@@ -1461,7 +1487,68 @@ public final class LayoutCompiler {
         // is this width both read one saved answer. A page break is placed without
         // asking, so it carries none.
         DocumentNode leaf = node instanceof PageBreakNode ? null : prepared.node();
-        return new LeadingUnit(topReservation + definition.firstSliceHeight(prepared), false, leaf);
+        double height = topReservation + definition.firstSliceHeight(prepared);
+        // A built-in table that opens with a rowSpan group its split moves whole: the
+        // group is the first slice, and the header rows plus the first body row are what
+        // is left of it if the group is cut. Only the built-in definition is read this
+        // way, so no other definition's prepared layout is taken for a table's.
+        double smallestHead = definition.getClass() == TableDefinition.class
+                              ? NodeDefinitionSupport.tableSmallestHeadHeight(prepared)
+                              : Double.NaN;
+        if (Double.isNaN(smallestHead)) {
+            return LeadingUnit.of(height, false, leaf);
+        }
+        double bottomInsets = margin.bottom() + padding.bottom();
+        return new LeadingUnit(height, false, leaf, topReservation + smallestHead, bottomInsets,
+                height + bottomInsets);
+    }
+
+    /**
+     * Whether a {@code keepWithNext} run with something already above it on the page
+     * moves to the next one, so that it shares a page with the leading unit of the
+     * block it introduces.
+     *
+     * <p>The run moves when it and the unit fit a fresh page together but not the space
+     * left. For a table that opens with a rowSpan group its split moves whole, the unit
+     * is that group, and the table's bottom insets count too, as the split counts them.
+     * When the run and the group do not fit one page together, the group is cut under
+     * the run, so the run needs only the table's smallest head below it (its header rows
+     * and first body row, with its bottom insets), and both have to fit a fresh page:</p>
+     * <ul>
+     *   <li>a group the table's split would not move, because with the table's own
+     *       insets it is taller than a page, is cut wherever it starts, so the run moves
+     *       only when that head does not fit under it here, as in 2.5.3 but counting the
+     *       table's bottom insets, as the split does;</li>
+     *   <li>a group a page could hold by itself moves the run to a fresh page whenever
+     *       something other than blank space (boxes' opening insets, the spacing between
+     *       children) stands above it, so that as much of the group as possible stays
+     *       together under it. With only blank space above, the run moves only when that
+     *       head does not fit under it here: moving would gain little and leave the
+     *       boxes around it behind.</li>
+     * </ul>
+     *
+     * @param run        the run's height, with its members' margins and the spacing after each
+     * @param introduced the leading unit of the block after the run
+     * @param state      the current page-flow state
+     * @return whether to start a new page before the run
+     */
+    private boolean keepWithNextMoves(double run, LeadingUnit introduced, CompilerState state) {
+        double page = state.activeInnerHeight();
+        double withUnit = run + introduced.height() + introduced.bottomInsets();
+        // Relocate only when the run + first line genuinely fits on a fresh page (EPS,
+        // not CAPACITY_TOLERANCE): a run that would still overflow the next page by a
+        // hair should stay put rather than strand there and waste this page too.
+        if (withUnit <= page + EPS || !introduced.opensWithSpanGroup()) {
+            return withUnit > state.remainingHeight() + EPS && withUnit <= page + EPS;
+        }
+        double withSmallestHead = run + introduced.smallestHeight() + introduced.bottomInsets();
+        if (withSmallestHead > page + EPS) {
+            return false;
+        }
+        if (introduced.groupHeight() > page + EPS) {
+            return withSmallestHead > state.remainingHeight() + EPS;
+        }
+        return !state.atTopOfPage() || withSmallestHead > state.remainingHeight() + EPS;
     }
 
     /**
@@ -1510,8 +1597,34 @@ public final class LayoutCompiler {
      * unit ends in, as prepared at the width the unit was measured at. The leaf is
      * {@code null} for a unit kept whole, a row, a layer stack, an empty box and a page
      * break, none of which the box asks about.
+     *
+     * <p>Where the unit ends in a built-in table whose split moves a rowSpan group whole
+     * and that opens with one, {@code smallestHeight} is the same unit with the table's
+     * header rows and first body row in place of the group, {@code bottomInsets} the
+     * table's bottom margin and padding, and {@code groupHeight} the group with the
+     * table's own insets, without any enclosing box's, the height the split compares with
+     * a page. Otherwise {@code smallestHeight} equals {@code height}, {@code bottomInsets}
+     * is zero and {@code groupHeight} is not read.</p>
      */
-    private record LeadingUnit(double height, boolean keptWhole, DocumentNode leaf) {
+    private record LeadingUnit(double height, boolean keptWhole, DocumentNode leaf,
+                               double smallestHeight, double bottomInsets, double groupHeight) {
+
+        static LeadingUnit of(double height, boolean keptWhole, DocumentNode leaf) {
+            return new LeadingUnit(height, keptWhole, leaf, height, 0.0, height);
+        }
+
+        /** Whether the unit is a table's rowSpan group that the table's split moves whole. */
+        boolean opensWithSpanGroup() {
+            return smallestHeight < height;
+        }
+
+        /**
+         * Whether the unit is such a group and the table's smallest head, with the table's
+         * bottom insets, fits the space left: the group can be cut here.
+         */
+        boolean smallestHeadFits(CompilerState state) {
+            return opensWithSpanGroup() && smallestHeight + bottomInsets <= state.remainingHeight() + EPS;
+        }
     }
 
     private void addPlacedFragments(List<LayoutFragment> emitted,

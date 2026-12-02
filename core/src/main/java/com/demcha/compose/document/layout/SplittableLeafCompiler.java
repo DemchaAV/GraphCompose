@@ -1,6 +1,7 @@
 package com.demcha.compose.document.layout;
 
 import com.demcha.compose.document.exceptions.AtomicNodeTooLargeException;
+import com.demcha.compose.document.layout.definitions.TableDefinition;
 import com.demcha.compose.document.node.DocumentNode;
 import com.demcha.compose.engine.components.style.Margin;
 import com.demcha.compose.engine.components.style.Padding;
@@ -17,6 +18,12 @@ import static com.demcha.compose.document.layout.DocumentNodeAdapters.toPadding;
  * each piece is emitted on the page it lands on, advancing the page cursor as
  * needed, until the tail is exhausted. A single {@link PlacedNode} spanning the
  * first to the last touched page is recorded for the whole leaf.
+ *
+ * <p>A built-in table that a {@code keepWithNext} run standing at the top of the page introduces,
+ * and whose split moves its first {@code rowSpan} group whole and so gives no head
+ * there, is split a second time with that group cut after the last row that fits
+ * ({@link NodeDefinitionSupport#withSpanGroupMoves}). Only the first piece is split
+ * twice, and the rest of the table moves its later groups whole again.</p>
  *
  * <p>Where an empty page cannot hold a piece, the leaf is refused. If the refusal is
  * deferred ({@link CapacityRefusals}), everything still unplaced goes on that page in one
@@ -48,6 +55,9 @@ final class SplittableLeafCompiler {
      * @param depth           the leaf's tree depth
      * @param regionX         the content region's left edge
      * @param availableWidth  the content width available to the leaf
+     * @param introducedByHeadingRun whether the leaf follows a {@code keepWithNext} run that
+     *                        stands at the top of this page, directly or as the first
+     *                        block of the box the run introduces
      * @param ctx             the cursor + emission context (mutated as pages advance)
      * @throws AtomicNodeTooLargeException if a piece cannot fit on an empty page and the
      *                                     compile's refusals are strict
@@ -61,6 +71,7 @@ final class SplittableLeafCompiler {
                         int depth,
                         double regionX,
                         double availableWidth,
+                        boolean introducedByHeadingRun,
                         CompileContext ctx) {
         CompilerState state = ctx.state();
         PrepareContext prepareContext = ctx.prepareContext();
@@ -135,6 +146,26 @@ final class SplittableLeafCompiler {
             PreparedSplitResult<DocumentNode> splitResult = definition.split(current, splitRequest);
             PreparedNode<DocumentNode> head = splitResult.head();
             PreparedNode<DocumentNode> tail = splitResult.tail();
+
+            if (head == null && introducedByHeadingRun && current == prepared && state.usedHeight > EPS
+                && definition.getClass() == TableDefinition.class) {
+                // A built-in table whose first rowSpan group moves whole would leave the run
+                // above it alone on this page. Its group is cut here instead, after the last
+                // row that fits, and the rest of the table moves its later groups again.
+                PreparedNode<DocumentNode> cutting = NodeDefinitionSupport.withSpanGroupMoves(current, false);
+                if (cutting != null && cutting != current) {
+                    PreparedSplitResult<DocumentNode> cut = definition.split(cutting, splitRequest);
+                    if (cut.head() != null) {
+                        head = cut.head();
+                        tail = cut.tail();
+                        PreparedNode<DocumentNode> moving =
+                                tail == null ? null : NodeDefinitionSupport.withSpanGroupMoves(tail, true);
+                        if (moving != null) {
+                            tail = moving;
+                        }
+                    }
+                }
+            }
 
             if (head == null) {
                 if (state.usedHeight > EPS) {

@@ -48,6 +48,22 @@ final class CompilerState {
      */
     final IdentityHashMap<DocumentNode, Boolean> splittableLeaves = new IdentityHashMap<>();
 
+    /**
+     * The used height at the top of the current page that only blank space takes up:
+     * boxes' opening insets (their top margin and padding) and the spacing between a
+     * box's children. Nothing else has been placed above it on this page. Reset by
+     * {@link #newPage()}. A {@code keepWithNext} run whose cursor is not below it stands
+     * at the top of its page.
+     */
+    private double blankTopHeight;
+
+    /**
+     * The page a {@code keepWithNext} run that stands at the top of its page was placed
+     * on, set just before the node it introduces is compiled and taken back as that node
+     * starts; {@code -1} otherwise.
+     */
+    private int headingRunPage = -1;
+
     /** The key the next row to be compiled publishes under, set by the wrapper around it. */
     private Object expectedBandKey;
 
@@ -173,7 +189,48 @@ final class CompilerState {
     void newPage() {
         pageIndex++;
         usedHeight = 0.0;
+        blankTopHeight = 0.0;
         touchPage();
+    }
+
+    /** Whether nothing but blank space stands above the cursor on this page. */
+    boolean atTopOfPage() {
+        return usedHeight <= blankTopHeight + EPS;
+    }
+
+    /**
+     * Advances the flow by blank space, a box's opening inset or the spacing between
+     * its children, as {@link #advanceSpace} does. Where nothing but blank space stood
+     * above it, or where the space opens a page, the cursor still stands at the top of
+     * its page afterwards.
+     */
+    void advanceBlankSpace(double amount) {
+        boolean atTop = atTopOfPage();
+        int page = pageIndex;
+        advanceSpace(amount);
+        if (atTop || pageIndex != page) {
+            blankTopHeight = usedHeight;
+        }
+    }
+
+    /**
+     * Marks the node about to be compiled as introduced by a {@code keepWithNext} run on
+     * {@code page} standing at the top of that page: the node after the run, or the
+     * first child of a box that is.
+     */
+    void introducedByHeadingRun(int page) {
+        headingRunPage = page;
+    }
+
+    /**
+     * Whether the node now being compiled is introduced by a {@code keepWithNext} run
+     * that stands at the top of this page. The mark is cleared as it is read, so it
+     * reaches only the node compiled right after it was set.
+     */
+    boolean takeIntroducedByHeadingRun() {
+        boolean introduced = headingRunPage == pageIndex;
+        headingRunPage = -1;
+        return introduced;
     }
 
     void touchPage() {

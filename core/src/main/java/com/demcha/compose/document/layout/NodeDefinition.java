@@ -54,7 +54,7 @@ public interface NodeDefinition<E extends DocumentNode> {
      * and does not fit the space left on a page that already holds content,
      * the box asks about that leaf if the unit fits only one of this page and
      * the next. It asks about the leaf it finds when it prepares that unit at
-     * its own width.
+     * its own width, and never about a box or a page break.
      * Placement may then place another object, place the leaf where it is not
      * asked about, or not place it in that pass. Examples: a copy
      * {@code prepare} returns at another width, a node that is a leaf at one

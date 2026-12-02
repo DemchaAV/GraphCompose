@@ -157,6 +157,19 @@ class BoxMovePaginationPolicyCallsTest {
     }
 
     @Test
+    void theNextPageKeepsItsToleranceBothForTheMoveAndForAsking() {
+        // A 100.3pt unit fits page 2's 100pt within the tolerance, so it fits both pages.
+        LayoutGraph graph = layout(SHORT_PAGE_TWO, flow -> flow.addSection("Sec", section -> section
+                .padding(DocumentInsets.of(5)).add(new Solid("X", 95.3))));
+        assertThat(graph.totalPages()).isEqualTo(3);
+        assertThat(node(graph, "Sec").startPage()).as("the atomic unit moves the box").isEqualTo(1);
+        assertThat(takePolicyCalls()).containsExactly("X", "X");
+
+        layout(SHORT_PAGE_TWO, flow -> nested(flow, new Cut("X", 1, 90.3)));
+        assertThat(sliceAndPolicyCalls()).containsExactly("slice", "slice", "policy", "slice", "slice", "policy");
+    }
+
+    @Test
     void theBoxDoesNotAskWhenItsFirstUnitIsNotALeaf() {
         // The stack's 105pt unit fits page 1 and not page 2; a stack never splits.
         LayoutGraph graph = layout(SHORT_PAGE_TWO, flow -> flow.addSection("Sec", section -> section
@@ -338,9 +351,7 @@ class BoxMovePaginationPolicyCallsTest {
         assertThat(graph.totalPages()).isEqualTo(2);
         assertPlaced(graph, "R", 1, 1, 255);
         assertPlaced(graph, "L", 1, 1, 255);
-        assertThat(prepareAndPolicyCalls()).containsExactly(
-                "prepare R 350", "policy L", "prepare R 170",
-                "prepare R 170");
+        assertThat(prepareAndPolicyCalls()).containsExactly("prepare R 350", "policy L", "prepare R 170", "prepare R 170");
     }
 
     @Test
@@ -357,9 +368,21 @@ class BoxMovePaginationPolicyCallsTest {
 
         assertThat(graph.totalPages()).isEqualTo(2);
         assertPlaced(graph, "R", 1, 1, 255);
-        assertThat(prepareAndPolicyCalls()).containsExactly(
-                "prepare R 170", "prepare R 350", "policy L",
-                "prepare R 350", "policy L");
+        assertThat(prepareAndPolicyCalls())
+                .containsExactly("prepare R 170", "prepare R 350", "policy L", "prepare R 350", "policy L");
+    }
+
+    @Test
+    void theBoxNeverAsksAboutAColumnThatOpensWithARow() {
+        // X is a column in Sec's 180pt column, and it opens with a row: the unit is Sec's
+        // 10pt padding and the 95pt row, which page 1 holds and page 2 does not.
+        LayoutGraph graph = layout(SHORT_PAGE_TWO, flow -> flow.addSection("Sec", section -> section
+                .padding(new DocumentInsets(10, 90, 10, 90))
+                .add(new WidthDependent("X", 95, List.of(new RowBuilder().name("Row")
+                        .addSpacer(spacer -> spacer.width(10).height(95)).build())))));
+
+        assertThat(graph.totalPages()).isEqualTo(2);
+        assertThat(policyCalls()).isEmpty();
     }
 
     @Test
@@ -458,11 +481,15 @@ class BoxMovePaginationPolicyCallsTest {
         return new DocumentInsets(value, 20, value, 20);
     }
 
-    private static void assertPlaced(LayoutGraph graph, String name, int startPage, int endPage, double y) {
-        PlacedNode placed = graph.nodes().stream()
+    private static PlacedNode node(LayoutGraph graph, String name) {
+        return graph.nodes().stream()
                 .filter(node -> name.equals(node.semanticName()))
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("no node named " + name));
+    }
+
+    private static void assertPlaced(LayoutGraph graph, String name, int startPage, int endPage, double y) {
+        PlacedNode placed = node(graph, name);
         assertThat(placed.startPage()).as(name + " start page").isEqualTo(startPage);
         assertThat(placed.endPage()).as(name + " end page").isEqualTo(endPage);
         assertThat(placed.placementY()).as(name + " y").isCloseTo(y, within(EPS));

@@ -242,19 +242,25 @@ they explicitly call the method.
 
 ## Page breaks and row span
 
-A page break does not fall between rows that spanning cells hold
-together. It moves up to the last row boundary no span crosses, or the
-table moves to the next page. Two cases are left:
+Where every page has the same margins, a page break does not fall
+between rows that spanning cells hold together. It moves up to the last
+row boundary no span crosses, or the table moves to the next page. Two
+cases are left:
 
 - A group of rows that does not fit on one page with the table's
   repeated header rows, padding and margins can still split at a row
   boundary, and its spanning cell then runs past the bottom margin.
-- With per-page margins the group is measured against the page it is on,
-  not the next one. It can still be cut on a shorter next page, or stay
-  cut where a taller next page would hold it. If it moves to a page that
-  cannot hold the repeated header rows and its first row, with the
-  table's padding and margins that apply there, the layout throws
-  `AtomicNodeTooLargeException`.
+- Under a `keepWithNext()` heading, a group that fits a page by itself
+  but not with the heading is cut: the heading starts a new page with
+  the table, unless only boxes' top margins and padding or the spacing
+  between blocks stand above it, and the group is cut under it. Its
+  spanning cell can then run past the bottom margin (see
+  [keep-together](keep-together.md)).
+
+With per-page margins (`DocumentSession.pageMargins`) that leave any
+page, even one the document does not reach, with other margins than the
+rest, every table is cut after the last row that fits, as before 2.5.4,
+and a spanning cell can run past the bottom of the page.
 
 ## Put it all together
 

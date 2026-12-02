@@ -71,8 +71,7 @@ the **first slice** of the following block, not the whole body — so it works e
 when the body spans several pages.
 
 The **first slice** is the first line when the following block is a paragraph, the
-repeated header rows plus the first body row when it is a table (with `rowSpan`, plus
-every row its spanning cells hold together with that one), and the first item
+repeated header rows plus the first body row when it is a table, and the first item
 when it is a list — so the heading is kept with the *start* of a page-spanning table
 or list, not just prose. When the following block is a truly indivisible unit (an
 image, a chart, a horizontal row), the whole unit is that first slice and the heading
@@ -87,5 +86,21 @@ Two boundaries, mirroring `keepTogether()`:
 - **Best-effort.** If the heading plus the first slice cannot share a page
   at all, the heading flows in place rather than jumping to a page it still
   cannot share with its body.
+
+A table that opens with `rowSpan` cells, in a document whose pages all have the
+same margins, is measured by its first group instead: the header rows and every
+row the spanning cells hold together with the first body row, plus the table's
+bottom margin and padding, since the table moves a group that fits a page to
+the next page whole rather than cut it. When the heading and that group do not
+fit on one page together, but the group fits a page by itself, the heading
+starts a new page with the table and the group is cut under it after the last
+row that fits. A heading with nothing above it on its page but boxes' top
+margins and padding, or the spacing between blocks, stays when the header rows
+and the first body row, with the table's bottom margin and padding, fit under
+it, and the group is cut there. Either way the cut can leave a spanning cell
+running past the bottom margin. With per-page margins that differ, tables cut
+such groups anyway, and the heading is measured by the header rows and the
+first body row. A rule that changes nothing, or gives every page the same new
+margins, does not make the margins differ.
 
 Default off — sections without the opt-in flow exactly as before.

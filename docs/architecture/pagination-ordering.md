@@ -106,4 +106,7 @@ atomic leaf that, with its own top and bottom margins, is taller than the conten
 the page it lands on, it is a sizing problem and surfaces as `AtomicNodeTooLargeException`
 rather than a silent misplacement. The leaf lands on the current page when it fits the space
 left there or the page is still empty, and on the next page otherwise; with per-page margins
-the two can differ in height.
+the two can differ in height. A document with per-page margins or page references is laid out
+in several passes, so the logs show a `pagination.compile.start` for each pass. Only the last
+pass throws: an earlier one places a refused block on the page it was checked against, past
+that page's bottom, and goes on.

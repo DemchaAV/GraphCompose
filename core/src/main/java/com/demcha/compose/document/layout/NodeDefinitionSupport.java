@@ -590,6 +590,41 @@ public final class NodeDefinitionSupport {
     }
 
     /**
+     * A copy of a prepared table whose split moves {@code rowSpan} groups, or cuts
+     * after the last row that fits, as {@code movesSpanGroups} says. Nothing else
+     * changes: the copy keeps the node, its measurement and its resolved rows.
+     *
+     * <p>The compiler uses it to cut a table's first group under a {@code keepWithNext}
+     * heading that stands at the top of its page, and to give the rest of the table its
+     * moves back. A prepared node that does not carry a table's prepared layout gives
+     * {@code null}, and so is never split this way.</p>
+     *
+     * @param prepared        any prepared node
+     * @param movesSpanGroups whether the copy's split moves span groups
+     * @param <E>             node type
+     * @return the copy, the same node when it already answers so, or {@code null}
+     */
+    static <E extends DocumentNode> PreparedNode<E> withSpanGroupMoves(PreparedNode<E> prepared,
+                                                                       boolean movesSpanGroups) {
+        if (!(prepared.preparedLayout() instanceof TableLayoutSupport.PreparedTableLayout preparedTable)) {
+            return null;
+        }
+        if (preparedTable.movesSpanGroups() == movesSpanGroups) {
+            return prepared;
+        }
+        return new PreparedNode<>(
+                prepared.node(),
+                prepared.measureResult(),
+                new TableLayoutSupport.PreparedTableLayout(
+                        preparedTable.resolvedLayout(),
+                        preparedTable.emitBookmark(),
+                        preparedTable.emitAnchor(),
+                        preparedTable.preparedContents(),
+                        movesSpanGroups),
+                prepared.compositeLayout());
+    }
+
+    /**
      * Moves a table cut that a {@code rowSpan} cell crosses up to the last boundary
      * no span crosses, when the group of rows the spans hold together fits an empty
      * page as the piece that would start it. Returns {@code cut} unchanged when page
@@ -641,29 +676,31 @@ public final class NodeDefinitionSupport {
     }
 
     /**
-     * First-slice content height of a prepared table: the repeated header rows
-     * plus the first body row, extended to the end of the group of rows the
-     * {@code rowSpan} cells around it hold together. A head of {@link #splitTable}
-     * must carry more than the repeated header rows ({@code rowCount > headerCount}).
-     * Where every page has the same margin, a first group that fits an empty page below
-     * those header rows is not cut either, so this is the smallest head. Where page
-     * margins differ, the split can cut inside that group, so its smallest head can be
-     * shorter than this: a heading or an enclosing box can then move to the next page
-     * although the table could start on this one, or stay on this one although the
-     * table moves. With no repeated header ({@code repeatedHeaderRowCount == 0}) and no
-     * span this is just the first row.
+     * First-slice content height of a prepared table: the repeated header rows and the
+     * first body row, which a head of {@link #splitTable} must carry at least
+     * ({@code rowCount > headerCount}), extended to the end of the first body row's
+     * {@code rowSpan} group where every page has the same margin.
      *
-     * <p>A first slice taller than every page still reports its whole height, so the
-     * page-break lookahead sees a unit no page can hold and leaves the break alone.
-     * That matches the split when the repeated header rows and the group's first row
-     * fit the space left (it keeps the row-boundary cut there); when they do not, the
-     * table moves on by itself, and a {@code keepWithNext} block above it or a box
-     * around it stays behind. Backs
+     * <p>Where every page has the same margin, the split does not cut a group of rows
+     * that {@code rowSpan} cells hold together and that fits an empty page, so for such
+     * a group this is the smallest head. Where page margins differ, the split cuts after
+     * the last row that fits, so the first slice is the header rows plus the first body
+     * row whatever spans it. With no repeated header ({@code repeatedHeaderRowCount == 0})
+     * and no span this is just the first row.</p>
+     *
+     * <p>Where every page has the same margin, a first group taller than every page still
+     * reports its whole height, although the split cuts it, so a box
+     * that opens with the table sees a unit no page can hold and does not move. That
+     * matches the split when the repeated header rows and the group's first row fit the
+     * space left (it keeps the row-boundary cut there); when they do not, the table
+     * moves on by itself, and the box stays behind. The {@code keepWithNext} lookahead
+     * reads {@link #tableSmallestHeadHeight} for such a group as well. Backs
      * {@link com.demcha.compose.document.layout.definitions.TableDefinition#firstSliceHeight}.</p>
      *
      * @param prepared prepared table node
      * @return the summed height of the repeated header rows and the first body
-     * group, or the whole content height for a table with no rows
+     * group (where page margins differ, the first body row), or the whole content
+     * height for a table with no rows
      */
     public static double tableFirstSliceHeight(PreparedNode<TableNode> prepared) {
         TableNode node = prepared.node();
@@ -674,9 +711,44 @@ public final class NodeDefinitionSupport {
             return prepared.measureResult().height();
         }
         int headerCount = Math.min(node.repeatedHeaderRowCount(), rowHeights.size());
-        int sliceRows = TableLayoutSupport.firstUncrossedRowBoundary(
-                node, Math.min(headerCount + 1, rowHeights.size()));
+        int firstRowEnd = Math.min(headerCount + 1, rowHeights.size());
+        int sliceRows = preparedTable.movesSpanGroups()
+                        ? TableLayoutSupport.firstUncrossedRowBoundary(node, firstRowEnd)
+                        : firstRowEnd;
         return sumRowHeights(rowHeights, 0, sliceRows);
+    }
+
+    /**
+     * The smallest head a prepared table that opens with a {@code rowSpan} group
+     * could give if that group were cut: its repeated header rows plus its first body
+     * row. The {@code keepWithNext} lookahead reads it when a heading and the table's
+     * whole first group do not fit one page together.
+     *
+     * <p>Answers only for a table whose split moves span groups (every page has the
+     * same margin) and whose first body row is held together with the rows below it.
+     * Anything else, including any node that does not carry a table's prepared layout,
+     * gives {@code NaN}: the first slice is then already the smallest head. Reads the
+     * prepared layout only and calls no node definition.</p>
+     *
+     * @param prepared any prepared node
+     * @return the header rows plus the first body row, or {@code NaN}
+     */
+    static double tableSmallestHeadHeight(PreparedNode<?> prepared) {
+        if (!(prepared.preparedLayout() instanceof TableLayoutSupport.PreparedTableLayout preparedTable)
+            || !preparedTable.movesSpanGroups()
+            || !(prepared.node() instanceof TableNode node)) {
+            return Double.NaN;
+        }
+        List<Double> rowHeights = preparedTable.resolvedLayout().rowHeights();
+        int headerCount = Math.min(node.repeatedHeaderRowCount(), rowHeights.size());
+        if (headerCount >= rowHeights.size()) {
+            return Double.NaN;
+        }
+        int firstRowEnd = headerCount + 1;
+        if (TableLayoutSupport.firstUncrossedRowBoundary(node, firstRowEnd) == firstRowEnd) {
+            return Double.NaN;
+        }
+        return sumRowHeights(rowHeights, 0, firstRowEnd);
     }
 
     /**

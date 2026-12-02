@@ -24,7 +24,8 @@ import static org.mockito.Mockito.mock;
  * A table moves rows held together by {@code rowSpan} cells to the next page only where
  * every page has the same margin. Where page margins differ it is cut after the last row
  * that fits. The table reads this when it is prepared, and its heads and tails keep it:
- * the split requests here carry no context to read it from.
+ * the split requests here carry no context to read it from. The first-slice height
+ * follows the same rule, and a copy of a prepared table can be told the other one.
  *
  * <p>Every row is one line of one height, and a page holds ten rows, so every group fits
  * an empty page and only the page margins decide whether it moves.</p>
@@ -114,6 +115,80 @@ class TableSpanGroupPageMarginsTest {
                 .containsExactly("SPAN2", "y2", "y3");
         assertThat(bodyCells(split(differTail.tail(), headers + 3.5).head(), headers))
                 .containsExactly("y2", "y3", "SPAN3");
+    }
+
+    /**
+     * The first slice is the smallest head the split gives: the whole first group where
+     * it moves the group, the header rows and the first body row where it cuts it.
+     */
+    @ParameterizedTest
+    @ValueSource(ints = {0, 1})
+    void theFirstSliceIsTheSmallestHeadOfTheSplitTheTableGets(int headers) {
+        TableNode table = table(headers, List.of(
+                List.of(text("SPAN").rowSpan(3), text("a1")),
+                List.of(text("a2")),
+                List.of(text("a3")),
+                List.of(text("B"), text("b"))));
+        PreparedNode<TableNode> same = prepare(table, null);
+        PreparedNode<TableNode> differ = prepare(table, DIFFERENT_MARGINS);
+
+        assertThat(NodeDefinitionSupport.tableFirstSliceHeight(same))
+                .isCloseTo(rowHeight(same) * (headers + 3), within(0.01));
+        assertThat(NodeDefinitionSupport.tableFirstSliceHeight(differ))
+                .isCloseTo(rowHeight(differ) * (headers + 1), within(0.01));
+        assertThat(firstCells(split(differ, headers + 1.5).head())).hasSize(headers + 1);
+    }
+
+    /**
+     * The smallest head a keepWithNext heading can keep under it if the first group is
+     * cut. Only a table whose split moves that group has one to give.
+     */
+    @ParameterizedTest
+    @ValueSource(ints = {0, 1})
+    void onlyATableThatMovesItsFirstGroupHasASmallerHead(int headers) {
+        PreparedNode<TableNode> moving = prepare(oneGroup(headers), null);
+        TableNode opensWithGroup = table(headers, List.of(
+                List.of(text("SPAN").rowSpan(2), text("a1")),
+                List.of(text("a2")),
+                List.of(text("B"), text("b"))));
+
+        assertThat(NodeDefinitionSupport.tableSmallestHeadHeight(prepare(opensWithGroup, null)))
+                .isCloseTo(rowHeight(moving) * (headers + 1), within(0.01));
+        assertThat(NodeDefinitionSupport.tableSmallestHeadHeight(prepare(opensWithGroup, DIFFERENT_MARGINS)))
+                .as("the split already cuts the group").isNaN();
+        assertThat(NodeDefinitionSupport.tableSmallestHeadHeight(moving))
+                .as("a plain first row").isNaN();
+        PreparedNode<TableNode> prepared = prepare(opensWithGroup, null);
+        assertThat(NodeDefinitionSupport.tableSmallestHeadHeight(
+                PreparedNode.leaf(prepared.node(), prepared.measureResult())))
+                .as("not a table's prepared layout").isNaN();
+    }
+
+    /**
+     * A copy told to cut gives the head the moving table would not, keeps the node, its
+     * measurement and its rows, and its tail can be given its moves back.
+     */
+    @ParameterizedTest
+    @ValueSource(ints = {0, 1})
+    void aCopyToldToCutCutsTheGroupAndItsTailMovesAgain(int headers) {
+        PreparedNode<TableNode> moving = prepare(threeGroups(headers), null);
+        PreparedNode<TableNode> opening = split(moving, headers + 1.5).tail();
+        assertThat(split(opening, headers + 1.5).head()).as("the group moves whole").isNull();
+
+        PreparedNode<TableNode> cutting = NodeDefinitionSupport.withSpanGroupMoves(opening, false);
+        assertThat(cutting.node()).isSameAs(opening.node());
+        assertThat(cutting.measureResult()).isEqualTo(opening.measureResult());
+        PreparedSplitResult<TableNode> cut = split(cutting, headers + 1.5);
+        assertThat(bodyCells(cut.head(), headers)).containsExactly("SPAN1");
+
+        PreparedNode<TableNode> tail = NodeDefinitionSupport.withSpanGroupMoves(cut.tail(), true);
+        assertThat(bodyCells(split(tail, headers + 3.5).head(), headers)).containsExactly("x2", "B");
+        assertThat(bodyCells(split(cut.tail(), headers + 3.5).head(), headers)).containsExactly("x2", "B", "SPAN2");
+
+        assertThat(NodeDefinitionSupport.withSpanGroupMoves(moving, true)).isSameAs(moving);
+        assertThat(NodeDefinitionSupport.withSpanGroupMoves(
+                PreparedNode.leaf(opening.node(), opening.measureResult()), false))
+                .as("not a table's prepared layout").isNull();
     }
 
     private static TableNode oneGroup(int headers) {

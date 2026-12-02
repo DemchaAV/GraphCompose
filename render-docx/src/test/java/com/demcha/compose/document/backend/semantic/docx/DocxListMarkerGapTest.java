@@ -16,7 +16,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * gap asked for: {@code TealPulse}'s skills and highlights, a 3.2pt dot and a 9.2pt gap, stood
  * 6.3 to 6.7pt left of the page's in both editors. Word draws a picture at the size it is written, so
  * a tab to a stop there puts the text in place — where the picture, its edges included, clears
- * the stop; a marker of text, which Word sets in its own widths, keeps its space.</p>
+ * the stop; a marker of text, which Word sets in its own widths, stands there where the gap
+ * covers what Word may set it wider, and a picture beside text keeps its space.</p>
  */
 class DocxListMarkerGapTest {
 
@@ -134,14 +135,31 @@ class DocxListMarkerGapTest {
     }
 
     @Test
-    void aRichMarkerOfTextKeepsItsSpace() throws Exception {
-        // Word sets a text marker in its own widths: a stop past it could fall short of it.
+    void aRichMarkerOfTextStandsInTheColumnTheLayoutSetsIt() throws Exception {
+        // Its letters are a marker of text in a colour: Word sets them at their size to the half
+        // point, which the gap covers, as it does a marker given as text.
         try (XWPFDocument document = DocxExports.withLayout(400, 300, 20, page -> page
                 .addList(list -> list.marker(m -> m.color("•", DocumentColor.rgb(0, 128, 128)))
                         .markerGap(GAP).hangingIndent(true).addItem("Patient Assessment")))) {
             XWPFParagraph paragraph = item(document, "Patient Assessment");
 
-            assertThat(paragraph.getText()).isEqualTo("• Patient Assessment");
+            assertThat(paragraph.getText()).isEqualTo("•\tPatient Assessment");
+            assertThat(firstLineStart(paragraph)).isZero();
+            assertThat(leftIndent(paragraph)).as("its lines hang at its text").isEqualTo(tabStop(paragraph))
+                    .isGreaterThan(Math.round(GAP * 20));
+        }
+    }
+
+    @Test
+    void aRichMarkerOfAPictureAndTextKeepsItsSpace() throws Exception {
+        // Word sets the letters in its own widths and the picture at its size: a stop past the
+        // two could fall short of them.
+        try (XWPFDocument document = DocxExports.withLayout(400, 300, 20, page -> page
+                .addList(list -> list.marker(m -> m.dot(DOT, DocumentColor.rgb(0, 128, 128)).plain("1."))
+                        .markerGap(GAP).hangingIndent(true).addItem("Patient Assessment")))) {
+            XWPFParagraph paragraph = item(document, "Patient Assessment");
+
+            assertThat(paragraph.getText()).isEqualTo("1. Patient Assessment");
             assertThat(paragraph.getCTP().getPPr() == null || !paragraph.getCTP().getPPr().isSetTabs()).isTrue();
         }
     }

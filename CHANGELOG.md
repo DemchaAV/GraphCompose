@@ -16,7 +16,8 @@ follow semantic versioning; release dates are ISO 8601.
   needs the room.
 - **A right-aligned, centred or right-to-left paragraph keeps to its column on every page it runs
   over.**
-- **A numbered line such as `1. **First** step` keeps its number** in text read as markdown.
+- **A numbered line such as `1. **First** step` keeps its number** in text read as markdown, and
+  **a line break inside a rich-text run breaks the line** in PDF and PPTX.
 - **A service that loads many custom font files no longer grows the PDF font caches without limit.**
 
 No API changes, and no code to change when you upgrade from 2.5.3. Check two kinds of document
@@ -32,8 +33,9 @@ that can now fail to lay out:
     table in the box can be too wide for it and throw `IllegalStateException`, or its text can
     wrap onto more lines and make a block in it too tall for the page.
 - **A document where a row, a layer stack, a shape container or a table row with a composed cell
-  nearly fills a page and holds numbered lines read as markdown.** Such a line now keeps its
-  number, so it can wrap onto one more line and make the block too tall for the page: it throws
+  nearly fills a page and holds numbered lines read as markdown, or a line break inside a rich-text
+  run.** A numbered line now keeps its number, so it can wrap onto one more line, and a line break
+  in a run now starts a new line. Either can make the block too tall for the page: it throws
   `AtomicNodeTooLargeException`.
 
 A document with per-page margins or page references is laid out in several passes, and only the
@@ -204,6 +206,22 @@ document, its pages and its layout snapshots can change.
   too. The number and the character after it are now kept as typed (`1.`, `3)`, `01.`), in the
   paragraph's own style. A list item typed with its number keeps it as well. The line is wider, so
   it can wrap onto one more line. Bullet lines do not change.
+- **A line break inside a rich-text run breaks the line.**
+  - A `\n`, `\r\n` or `\r` inside a run of a rich paragraph was removed before the line was set,
+    so `rich(r -> r.plain("First.\nSecond."))` came out as one line, `First.Second.`, on the page
+    and in PowerPoint. Word already broke the line. The paragraph now breaks there as `text(...)`
+    does with the same characters, and the run's style and link carry on both sides of the break.
+    Runs without a line break do not change, and a highlight chip still turns a line break into a
+    space. The committed preview `world-scripts.pdf` is re-rendered: the Arabic card's caption now
+    puts its font name on a line of its own under `Arabic`, as the other four cards do.
+  - Auto-size counts such a paragraph as more than one line at every size, as it does plain text,
+    so it takes its smallest size: under `autoSize(24, 8)`, `rich(r -> r.plain("Short\nShort"))`
+    is now set at 8pt on two lines, as `text("Short\nShort")` is. The DOCX export writes it at that
+    size too, since it takes the size from the page's lines.
+  - Template text written in inline Markdown becomes rich-text runs, so a cover-letter paragraph, or
+    CV text such as a summary, a bullet or an entry body, with a line break in it now breaks there
+    and can grow taller. A single newline in such text is a hard break. CommonMark reads it as a
+    soft break, shown as a space; before, the two lines ran together.
 - **A markdown cell in a DOCX table keeps its line beside a plain cell of the same text.**
   - This concerns composed cells, such as `**Active**` at 14pt followed by a plain `Active` at 9pt.
     The page set both as it should. The export wrote the first with its asterisks as letters, and

@@ -3,10 +3,12 @@ package com.demcha.compose.document.backend.semantic.docx;
 import com.demcha.compose.document.dsl.ListBuilder;
 import com.demcha.compose.document.dsl.PageFlowBuilder;
 import com.demcha.compose.document.dsl.RichText;
+import com.demcha.compose.document.node.ListMarker;
 import com.demcha.compose.document.style.DocumentColor;
 import com.demcha.compose.document.style.DocumentTextStyle;
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.apache.poi.xwpf.usermodel.XWPFParagraph;
+import org.apache.poi.xwpf.usermodel.XWPFRun;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -66,6 +68,35 @@ class DocxListTextMarkerIndentTest {
 
         assertThat(runs.getText()).startsWith("10.\tMARK");
         assertThat(leftIndent(runs)).isEqualTo(tabStop(runs)).isGreaterThan(Math.round(6 * 20));
+        // Each run keeps its own style ahead of the tab.
+        assertThat(runs.getRuns().stream().limit(4).map(XWPFRun::text).toList())
+                .containsExactly("", "10", ".", "\t");
+        assertThat(runs.getRuns().get(1).getFontSizeAsDouble()).as("the number's own size").isEqualTo(12.0);
+        assertThat(runs.getRuns().get(2).getColor()).as("the stop's own colour").isEqualTo("008080");
+    }
+
+    @Test
+    void aMarkerOfRunsInANestingListKeepsItsSpace() throws Exception {
+        // Its nested levels are not measured, as for a marker given as text: a top level at the
+        // page's column could stand right of the text of the items nested under it. A list that
+        // declares depth hands its top level to the depth cascade unless markerFor(0, …) says.
+        ListMarker number = ListMarker.ofRuns(RichText.empty().style("10.", BODY).runs());
+        XWPFParagraph parent = item(document(l -> l.marker(number).markerFor(0, number)
+                .markerGap(6).hangingIndent(true).textStyle(BODY)
+                .addItem((RichText t) -> t.style(LONG, BODY), child -> child.addItem("Child"))));
+
+        assertThat(parent.getText()).startsWith("10. MARK").doesNotContain("\t");
+        assertThat(parent.getCTP().getPPr() == null || !parent.getCTP().getPPr().isSetTabs()).isTrue();
+    }
+
+    @Test
+    void aMarkerOfRunsStartingWithASpaceKeepsItsSpace() throws Exception {
+        // The layout's marker line does not hold a space ahead of its letters, which Word sets.
+        XWPFParagraph paragraph = item(document(l -> l.marker((RichText m) -> m.style(" 10.", BODY))
+                .markerGap(12).hangingIndent(true).textStyle(BODY).addItem((RichText t) -> t.style(LONG, BODY))));
+
+        assertThat(paragraph.getText()).doesNotContain("\t");
+        assertThat(paragraph.getCTP().getPPr() == null || !paragraph.getCTP().getPPr().isSetTabs()).isTrue();
     }
 
     @Test

@@ -1128,7 +1128,7 @@ final class DocxLayoutMetrics {
     /**
      * The line a list's first item's marker of the text given is set in, as the page sets it
      * (see {@link #markerToText(DocumentNode, String)}): its width, and the pieces of it in the
-     * sizes they are set in.
+     * sizes they are set in. A marker the layout matched is a fragment of one line.
      */
     java.util.Optional<ParagraphLine> markerLine(DocumentNode list, String markerText) {
         List<PlacedFragment> own = textFragmentsOf(list);

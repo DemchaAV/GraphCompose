@@ -55,8 +55,9 @@ final class SplittableLeafCompiler {
      * @param depth           the leaf's tree depth
      * @param regionX         the content region's left edge
      * @param availableWidth  the content width available to the leaf
-     * @param introducedByHeadingRun whether the leaf directly follows a {@code keepWithNext}
-     *                        run that stands at the top of this page
+     * @param introducedByHeadingRun whether the leaf follows a {@code keepWithNext} run that
+     *                        stands at the top of this page, directly or as the first
+     *                        block of the box the run introduces
      * @param ctx             the cursor + emission context (mutated as pages advance)
      * @throws AtomicNodeTooLargeException if a piece cannot fit on an empty page and the
      *                                     compile's refusals are strict

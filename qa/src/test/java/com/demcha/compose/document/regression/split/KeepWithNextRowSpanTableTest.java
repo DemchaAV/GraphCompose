@@ -269,6 +269,26 @@ class KeepWithNextRowSpanTableTest {
     }
 
     /**
+     * The flow's 30pt spacing does not fit the 20pt left on page 1 and opens page 2
+     * itself. It is blank space too, so the heading stays at the top of page 2 and the
+     * group is cut under it: 2.5.3's layout.
+     */
+    @Test
+    void spacingThatOpensAPageIsNotSomethingAboveTheHeading() {
+        LayoutGraph graph = layout(flow -> {
+            flow.spacing(30).addSpacer(s -> s.width(5).height(742));
+            heading(flow, 20);
+            flow.addTable(table -> table(table, 0, 36, 0));
+        });
+
+        assertThat(graph.totalPages()).isEqualTo(3);
+        assertPlaced(graph, "Heading", 2, 2, 752);
+        assertRowPages(graph, 2, 32, 3, 4);
+        assertFirstRows(graph, 701.05, 781.05);
+        assertSpanBottom(graph, -32.20);
+    }
+
+    /**
      * A 700pt heading under a section's 60pt padding has no room for the first row below
      * it, but would on a fresh page: it moves there, as in 2.5.3, and the group is cut
      * under it. The rows are where 2.5.3 puts them.
@@ -291,7 +311,7 @@ class KeepWithNextRowSpanTableTest {
      * A 754.2pt group fits a page by itself, though not with the 15pt top padding of the
      * section around it. The table's split compares the group with its own insets only,
      * and moves it whole, so the heading check does too: the heading moves to a fresh
-     * page and the group is cut under it, with the section, where develop left the
+     * page and the group is cut under it, with the section, where the whole-group check left the
      * heading and the section's padding on page 1.
      */
     @Test
@@ -364,8 +384,8 @@ class KeepWithNextRowSpanTableTest {
     /**
      * A table definition registered in place of the built-in one is asked as before:
      * its first slice, and one split for each piece, never a second split with a copy of
-     * its prepared table. Its first group moves whole, and the heading stays behind, as
-     * on develop, whether something stands above the heading or it opens the page.
+     * its prepared table. Its first group moves whole, and the heading stays behind,
+     * as with the whole-group check, whether something stands above the heading or it opens the page.
      */
     @Test
     void aCustomTableDefinitionIsNotAskedToSplitTwice() {

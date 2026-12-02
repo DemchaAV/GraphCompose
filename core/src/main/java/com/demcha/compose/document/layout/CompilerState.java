@@ -214,8 +214,9 @@ final class CompilerState {
     }
 
     /**
-     * Marks the node about to be compiled as the one a {@code keepWithNext} run on
-     * {@code page} introduces, the run standing at the top of that page.
+     * Marks the node about to be compiled as introduced by a {@code keepWithNext} run on
+     * {@code page} standing at the top of that page: the node after the run, or the
+     * first child of a box that is.
      */
     void introducedByHeadingRun(int page) {
         headingRunPage = page;

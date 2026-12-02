@@ -336,8 +336,8 @@ public final class LayoutCompiler {
         // the whole group here where every page has the same margin, because the split
         // moves such a group whole; a group taller than this page then leaves the box
         // here, even when the table moves on by itself. Where page margins differ, the
-        // split cuts inside the group, and the unit is the first row, as in 2.5.3. And a
-        // box that a keepWithNext run standing at the top of this page introduces does not
+        // split cuts inside the group, and the unit is the header rows and the first body
+        // row, as in 2.5.3. And a box that a keepWithNext run standing at the top of this page introduces does not
         // move away from the run when its first unit is such a group and the table's
         // header rows and first body row, with its bottom insets, fit the space left: the
         // group is cut under the run instead (see the keepWithNext lookahead below).
@@ -1603,8 +1603,8 @@ public final class LayoutCompiler {
      * header rows and first body row in place of the group, {@code bottomInsets} the
      * table's bottom margin and padding, and {@code groupHeight} the group with the
      * table's own insets, without any enclosing box's, the height the split compares with
-     * a page. Otherwise {@code smallestHeight} and {@code groupHeight} equal
-     * {@code height} and {@code bottomInsets} is zero.</p>
+     * a page. Otherwise {@code smallestHeight} equals {@code height}, {@code bottomInsets}
+     * is zero and {@code groupHeight} is not read.</p>
      */
     private record LeadingUnit(double height, boolean keptWhole, DocumentNode leaf,
                                double smallestHeight, double bottomInsets, double groupHeight) {

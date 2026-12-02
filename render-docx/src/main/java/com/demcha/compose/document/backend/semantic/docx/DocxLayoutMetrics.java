@@ -1126,16 +1126,17 @@ final class DocxLayoutMetrics {
     }
 
     /**
-     * How wide a list's first item's marker is as the page sets it, the marker drawn or of the
-     * text given (see {@link #markerToText(DocumentNode, String)}).
+     * The line a list's first item's marker of the text given is set in, as the page sets it
+     * (see {@link #markerToText(DocumentNode, String)}): its width, and the pieces of it in the
+     * sizes they are set in.
      */
-    OptionalDouble markerWidth(DocumentNode list, String markerText) {
+    java.util.Optional<ParagraphLine> markerLine(DocumentNode list, String markerText) {
         List<PlacedFragment> own = textFragmentsOf(list);
         int index = markerFragment(own, markerText);
         if (index < 0 || !(own.get(index).payload() instanceof ParagraphFragmentPayload marker)) {
-            return OptionalDouble.empty();
+            return java.util.Optional.empty();
         }
-        return OptionalDouble.of(marker.lines().stream().mapToDouble(ParagraphLine::width).max().orElse(0));
+        return java.util.Optional.of(marker.lines().get(0));
     }
 
     /** Where among a list's fragments its first marker beside its text is, or -1. */

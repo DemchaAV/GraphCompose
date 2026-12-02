@@ -307,7 +307,7 @@ class TableRepeatHeaderOversizedRowTest {
         return DocumentTableCell.lines(lines);
     }
 
-    /** {@code headers} repeated header rows (0 or 1) over {@code rows}. */
+    /** The first {@code headers} of {@code rows} as repeated header rows (none when 0). */
     private static TableNode table(int headers, List<Row> rows) {
         return table(headers, rows, new DocumentInsets[] {DocumentInsets.zero(), DocumentInsets.zero()});
     }

@@ -545,11 +545,13 @@ public final class NodeDefinitionSupport {
      * page of this size together, the table splits there as it would without repeated
      * header rows. The table's own header rows end a page by themselves, and a page that
      * opens with such a row carries no copy of them: it holds that row and the rows that
-     * fit after it, and the copy comes back from the next page on. On a page that already
-     * holds something, the header rows end it only where every page has the same margin;
-     * where margins differ, the table moves to the next page first, as a page with more
-     * room could hold the header and the row together. A header, or a body row, that does
-     * not fit an empty page by itself still gives no head there.</p>
+     * fit after it, and the copy comes back from the next page on. A {@code rowSpan} group
+     * that crosses the cut on such a page moves only where it fits below the copy on the
+     * next page. On a page that already holds something, the header rows end it only
+     * where every page has the same margin; where margins differ, the table moves to the
+     * next page first, as a page with more room could hold the header and the row
+     * together. A header, a copy of it, or a body row, that does not fit an empty page by
+     * itself still gives no head there.</p>
      *
      * @param prepared prepared table node
      * @param request  split request
@@ -648,6 +650,9 @@ public final class NodeDefinitionSupport {
      * group that crosses the cut moves to the next page as in any other piece, where it
      * fits there below the copy; the rest follows below a copy of the header again. Gives
      * no head where the first body row does not fit by itself.
+     *
+     * <p>Such a piece is only ever split at the top of a fresh page: the compiler opens
+     * a new page before every piece that continues a table.</p>
      */
     private static PreparedSplitResult<TableNode> splitWithoutHeaderCopy(PreparedNode<TableNode> prepared,
                                                                        SplitRequest request,

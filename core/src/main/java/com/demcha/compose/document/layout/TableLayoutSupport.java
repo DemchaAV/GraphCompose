@@ -914,8 +914,8 @@ final class TableLayoutSupport {
      * are a copy a split put above the rows that continue the table, not the table's
      * own header. The split prints the table's own header alone on a page when the
      * header and the next body row do not fit an empty page of that size together, but
-     * leaves a copy out
-     * instead: printing the copy alone would place no row of the table.</p>
+     * leaves a copy out instead: printing the copy alone would place no row of the
+     * table.</p>
      */
     record PreparedTableLayout(
             ResolvedTableLayout resolvedLayout,

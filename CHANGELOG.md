@@ -18,6 +18,7 @@ follow semantic versioning; release dates are ISO 8601.
   over.**
 - **A numbered line such as `1. **First** step` keeps its number** in text read as markdown, and
   **a line break inside a rich-text run breaks the line** in PDF and PPTX.
+- **A table with a repeated header no longer fails on a row that cannot share a page with it.**
 - **A service that loads many custom font files no longer grows the PDF font caches without limit.**
 
 No API changes, and no code to change when you upgrade from 2.5.3. Check two kinds of document

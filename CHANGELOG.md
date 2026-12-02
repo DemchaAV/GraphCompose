@@ -47,8 +47,9 @@ error if it refused none.
 In the other direction, a block that threw because it was taller than a short page already in use
 now moves to the next page, if that page can hold it, and a document that 2.5.3 refused only in a
 pass before the last now lays out. So does a table with repeated header rows that threw because
-its header rows and a body row did not fit on an empty page together. The entries below give
-the detail. Where one applies to a document, its pages and its layout snapshots can change.
+its header rows and a body row, each short enough for a page by itself, did not fit on an empty
+page together. The entries below give the detail. Where one applies to a document, its pages
+and its layout snapshots can change.
 
 ### Changed
 

@@ -220,8 +220,9 @@ document, its pages and its layout snapshots can change.
     size too, since it takes the size from the page's lines.
   - Template text written in inline Markdown becomes rich-text runs, so a cover-letter paragraph, or
     CV text such as a summary, a bullet or an entry body, with a line break in it now breaks there
-    and can grow taller. A single newline in such text is a hard break. CommonMark reads it as a
-    soft break, shown as a space; before, the two lines ran together.
+    and can grow taller. A preset that already splits such text at its line breaks before setting it
+    does not change. A single newline in such text is a hard break. CommonMark reads it as a soft
+    break, shown as a space; before, the two lines ran together.
 - **A markdown cell in a DOCX table keeps its line beside a plain cell of the same text.**
   - This concerns composed cells, such as `**Active**` at 14pt followed by a plain `Active` at 9pt.
     The page set both as it should. The export wrote the first with its asterisks as letters, and

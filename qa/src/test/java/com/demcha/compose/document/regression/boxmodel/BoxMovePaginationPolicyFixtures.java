@@ -45,7 +45,8 @@ final class BoxMovePaginationPolicyFixtures {
                 .registerNodeDefinition(new CopiedCutDefinition())
                 .registerNodeDefinition(new FreshChildrenDefinition())
                 .registerNodeDefinition(new CopyingBoxDefinition())
-                .registerNodeDefinition(new WidthDependentDefinition());
+                .registerNodeDefinition(new WidthDependentDefinition())
+                .registerNodeDefinition(new AxisSwitchingDefinition());
     }
 
     /** The built-in page break, with its pagination policy counted. */
@@ -109,6 +110,13 @@ final class BoxMovePaginationPolicyFixtures {
 
     /** A leaf in a column wider than 200pt, a box in a narrower one. */
     record WidthDependent(String name, double height, List<DocumentNode> children) implements DocumentNode {
+    }
+
+    /**
+     * A box that stacks its {@link Solid} children in a column wider than 200pt and lays
+     * them out in a row in a narrower one. Prepare returns the same node at both widths.
+     */
+    record AxisSwitching(String name, List<DocumentNode> children) implements DocumentNode {
     }
 
     private final class CutDefinition implements NodeDefinition<Cut> {
@@ -343,6 +351,39 @@ final class BoxMovePaginationPolicyFixtures {
 
         @Override
         public List<LayoutFragment> emitFragments(PreparedNode<WidthDependent> prepared, FragmentContext ctx,
+                                                  FragmentPlacement placement) {
+            return List.of();
+        }
+    }
+
+    private final class AxisSwitchingDefinition implements NodeDefinition<AxisSwitching> {
+        @Override
+        public Class<AxisSwitching> nodeType() {
+            return AxisSwitching.class;
+        }
+
+        @Override
+        public PreparedNode<AxisSwitching> prepare(AxisSwitching node, PrepareContext ctx,
+                                                   BoxConstraints constraints) {
+            calls.add("prepare " + node.name() + " " + Math.round(constraints.availableWidth()));
+            boolean column = constraints.availableWidth() > 200;
+            double height = 0;
+            for (DocumentNode child : node.children()) {
+                double childHeight = ((Solid) child).height();
+                height = column ? height + childHeight : Math.max(height, childHeight);
+            }
+            return PreparedNode.composite(node, new MeasureResult(60, height), new CompositeLayoutSpec(0,
+                    column ? CompositeLayoutSpec.Axis.VERTICAL : CompositeLayoutSpec.Axis.HORIZONTAL));
+        }
+
+        @Override
+        public PaginationPolicy paginationPolicy(AxisSwitching node) {
+            calls.add("policy " + node.name());
+            return PaginationPolicy.ATOMIC;
+        }
+
+        @Override
+        public List<LayoutFragment> emitFragments(PreparedNode<AxisSwitching> prepared, FragmentContext ctx,
                                                   FragmentPlacement placement) {
             return List.of();
         }

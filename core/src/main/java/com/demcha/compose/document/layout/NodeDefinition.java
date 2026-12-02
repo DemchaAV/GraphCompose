@@ -46,15 +46,20 @@ public interface NodeDefinition<E extends DocumentNode> {
      * Declares the pagination behavior for the supplied semantic node.
      *
      * <p>The compiler asks this about a node that {@code prepare} returned as a
-     * leaf, and keeps the answer for one layout pass by node identity; a layout
-     * can take more than one pass. It can ask before the node is placed: a box
-     * that opens with the node asks when the answer decides whether the box moves
-     * to the next page. So it can also ask about a node that is never placed,
-     * such as a copy {@code prepare} returned at another width, a child that a box
-     * makes anew at each call, or the child of a box whose {@code prepare} returns
-     * a copy with new children, and in a pass that a later error stops. The
-     * answer must therefore depend only on the node, not on when or how often it
-     * is asked.</p>
+     * leaf, at most once per node object in one layout pass: it keeps the answer
+     * by node identity, and a layout can take more than one pass. It can ask
+     * before the node is placed. When a box's first unit ends in a leaf and does
+     * not fit the space left on a page that already holds content, the box asks
+     * about that leaf if the unit fits only one of this page and the next. It
+     * asks about the leaf it finds when it prepares that unit at its own width.
+     * Placement may then place another object, place the leaf where it is not
+     * asked about, or not place it in that pass. Examples: a copy
+     * {@code prepare} returns at another width, a node that is a leaf at one
+     * width and a box at another, a child that a box makes anew at each call,
+     * the child of a box whose {@code prepare} returns a copy with new
+     * children, a leaf in a box that is a column at one width and a row at
+     * another, and a pass that a later error stops. The answer must therefore
+     * depend only on the node, not on when or how often it is asked.</p>
      *
      * @param node semantic node instance
      * @return pagination policy used by the compiler

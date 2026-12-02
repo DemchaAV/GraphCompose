@@ -10,6 +10,7 @@ import com.demcha.compose.document.layout.HorizontalBandsNode;
 import com.demcha.compose.document.layout.LayoutGraph;
 import com.demcha.compose.document.layout.PlacedNode;
 import com.demcha.compose.document.node.DocumentNode;
+import com.demcha.compose.document.regression.boxmodel.BoxMovePaginationPolicyFixtures.AxisSwitching;
 import com.demcha.compose.document.regression.boxmodel.BoxMovePaginationPolicyFixtures.Copied;
 import com.demcha.compose.document.regression.boxmodel.BoxMovePaginationPolicyFixtures.CopiedCut;
 import com.demcha.compose.document.regression.boxmodel.BoxMovePaginationPolicyFixtures.CopyingBox;
@@ -33,9 +34,18 @@ import static org.assertj.core.api.Assertions.within;
  * and only the leaf's definition knows: a custom splittable block is measured against the
  * page the box leaves, a custom atomic one against the next page. The box asks the
  * definition's {@code paginationPolicy} before the leaf is placed, but only
- * when the answer can change the move: the unit does not fit the space left, the page
- * already holds something, the unit fits exactly one of the two pages, and it ends in a
- * leaf. The answer is kept for the pass by node identity, and placing the leaf reads it.
+ * when the two pages give different answers: the unit does not fit the space left, the
+ * page already holds something, the unit fits exactly one of the two pages, and it ends
+ * in a leaf. A box whose top margin and padding alone do not fit the space left moves
+ * whatever the answer. The answer is kept for the pass by node identity, and placing the
+ * leaf reads it.
+ *
+ * <p>The box asks about the leaf it finds when it prepares its first unit at its own
+ * width. Placement can then place another object, place the leaf where it is not asked
+ * about, or not place it in that pass, so a pass can ask about an object it does not
+ * place. Three things hold all the same: no object is asked about twice in a pass, the
+ * box asks only under the conditions above, and it asks only about that leaf, never
+ * about a box or a page break.</p>
  *
  * <p>These tests count the calls custom definitions receive over a whole layout, every
  * pass included. Pages are 400 x 400 with a 20pt margin, which leaves 360pt. Unless a
@@ -293,6 +303,46 @@ class BoxMovePaginationPolicyCallsTest {
         assertThat(prepareAndPolicyCalls()).containsExactly(
                 "prepare X 170", "policy X'", "prepare X 120", "policy X'",
                 "prepare X 170", "policy X'", "prepare X 120", "policy X'");
+    }
+
+    @Test
+    void aBlockInABoxThatIsAColumnWhereTheBoundMeasuresItAndARowWhereItIsPlacedIsAskedInTheFirstPassOnly() {
+        // A second root: page 1 is 360pt wide and holds 100pt, page 2 is 180pt wide and holds
+        // 360pt. R is a column in page 1's 350pt column and a row in page 2's 170pt one. The
+        // root box's unit is its 5pt padding and L's 120pt: page 2 holds it and page 1 does
+        // not, so the box asks about L and moves. On page 2, R is a row, and a row places L
+        // without asking. The next pass prepares R in page 2's column only and asks nothing.
+        List<PageMarginRule> wideThenNarrow = List.of(PageMarginRule.page(1, new DocumentInsets(150, 20, 150, 20)),
+                PageMarginRule.page(2, new DocumentInsets(20, 110, 20, 110)));
+        LayoutGraph graph = layout(wideThenNarrow, 20, flow -> {
+        }, session -> session.pageFlow(flow -> flow.spacing(0).padding(DocumentInsets.of(5))
+                .add(new AxisSwitching("R", List.of(new Solid("L", 120, 60))))));
+
+        assertThat(graph.totalPages()).isEqualTo(2);
+        assertPlaced(graph, "R", 1, 1, 255);
+        assertPlaced(graph, "L", 1, 1, 255);
+        assertThat(prepareAndPolicyCalls()).containsExactly(
+                "prepare R 350", "policy L", "prepare R 170",
+                "prepare R 170");
+    }
+
+    @Test
+    void theBoxNeverAsksAboutABoxItsUnitEndsIn() {
+        // The same box with the pages' widths swapped: R is a row in page 1's 170pt column,
+        // so the unit is the whole row, 125pt with the padding, and holds no leaf. Page 2
+        // holds it and page 1 does not; the box moves without asking about R. L is asked
+        // about where page 2's column places it, once in each pass.
+        List<PageMarginRule> narrowThenWide = List.of(PageMarginRule.page(1, new DocumentInsets(150, 110, 150, 110)),
+                PageMarginRule.page(2, DocumentInsets.of(20)));
+        LayoutGraph graph = layout(narrowThenWide, 20, flow -> {
+        }, session -> session.pageFlow(flow -> flow.spacing(0).padding(DocumentInsets.of(5))
+                .add(new AxisSwitching("R", List.of(new Solid("L", 120, 60))))));
+
+        assertThat(graph.totalPages()).isEqualTo(2);
+        assertPlaced(graph, "R", 1, 1, 255);
+        assertThat(prepareAndPolicyCalls()).containsExactly(
+                "prepare R 170", "prepare R 350", "policy L",
+                "prepare R 350", "policy L");
     }
 
     @Test

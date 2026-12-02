@@ -1,0 +1,227 @@
+{
+  "formatVersion" : "2.0",
+  "canvas" : {
+    "pageWidth" : 300.0,
+    "pageHeight" : 330.0,
+    "innerWidth" : 264.0,
+    "innerHeight" : 294.0,
+    "margin" : {
+      "top" : 18.0,
+      "right" : 18.0,
+      "bottom" : 18.0,
+      "left" : 18.0
+    }
+  },
+  "totalPages" : 1,
+  "nodes" : [ {
+    "path" : "RichTextNewlineSheet[0]",
+    "entityName" : "RichTextNewlineSheet",
+    "entityKind" : "ContainerNode",
+    "parentPath" : null,
+    "childIndex" : 0,
+    "depth" : 1,
+    "layer" : 1,
+    "computedX" : 18.0,
+    "computedY" : 64.4,
+    "placementX" : 18.0,
+    "placementY" : 64.4,
+    "placementWidth" : 264.0,
+    "placementHeight" : 247.6,
+    "startPage" : 0,
+    "endPage" : 0,
+    "contentWidth" : 264.0,
+    "contentHeight" : 247.6,
+    "margin" : {
+      "top" : 0.0,
+      "right" : 0.0,
+      "bottom" : 0.0,
+      "left" : 0.0
+    },
+    "padding" : {
+      "top" : 0.0,
+      "right" : 0.0,
+      "bottom" : 0.0,
+      "left" : 0.0
+    }
+  }, {
+    "path" : "RichTextNewlineSheet[0]/OwnRun[0]",
+    "entityName" : "OwnRun",
+    "entityKind" : "ParagraphNode",
+    "parentPath" : "RichTextNewlineSheet[0]",
+    "childIndex" : 0,
+    "depth" : 2,
+    "layer" : 2,
+    "computedX" : 18.0,
+    "computedY" : 285.6,
+    "placementX" : 18.0,
+    "placementY" : 285.6,
+    "placementWidth" : 80.212,
+    "placementHeight" : 26.4,
+    "startPage" : 0,
+    "endPage" : 0,
+    "contentWidth" : 80.212,
+    "contentHeight" : 26.4,
+    "margin" : {
+      "top" : 0.0,
+      "right" : 0.0,
+      "bottom" : 0.0,
+      "left" : 0.0
+    },
+    "padding" : {
+      "top" : 0.0,
+      "right" : 0.0,
+      "bottom" : 0.0,
+      "left" : 0.0
+    }
+  }, {
+    "path" : "RichTextNewlineSheet[0]/InsideARun[1]",
+    "entityName" : "InsideARun",
+    "entityKind" : "ParagraphNode",
+    "parentPath" : "RichTextNewlineSheet[0]",
+    "childIndex" : 1,
+    "depth" : 2,
+    "layer" : 2,
+    "computedX" : 18.0,
+    "computedY" : 236.0,
+    "placementX" : 18.0,
+    "placementY" : 236.0,
+    "placementWidth" : 89.177,
+    "placementHeight" : 39.6,
+    "startPage" : 0,
+    "endPage" : 0,
+    "contentWidth" : 89.177,
+    "contentHeight" : 39.6,
+    "margin" : {
+      "top" : 0.0,
+      "right" : 0.0,
+      "bottom" : 0.0,
+      "left" : 0.0
+    },
+    "padding" : {
+      "top" : 0.0,
+      "right" : 0.0,
+      "bottom" : 0.0,
+      "left" : 0.0
+    }
+  }, {
+    "path" : "RichTextNewlineSheet[0]/EmptyLine[2]",
+    "entityName" : "EmptyLine",
+    "entityKind" : "ParagraphNode",
+    "parentPath" : "RichTextNewlineSheet[0]",
+    "childIndex" : 2,
+    "depth" : 2,
+    "layer" : 2,
+    "computedX" : 18.0,
+    "computedY" : 186.4,
+    "placementX" : 18.0,
+    "placementY" : 186.4,
+    "placementWidth" : 95.843,
+    "placementHeight" : 39.6,
+    "startPage" : 0,
+    "endPage" : 0,
+    "contentWidth" : 95.843,
+    "contentHeight" : 39.6,
+    "margin" : {
+      "top" : 0.0,
+      "right" : 0.0,
+      "bottom" : 0.0,
+      "left" : 0.0
+    },
+    "padding" : {
+      "top" : 0.0,
+      "right" : 0.0,
+      "bottom" : 0.0,
+      "left" : 0.0
+    }
+  }, {
+    "path" : "RichTextNewlineSheet[0]/StyleAndLink[3]",
+    "entityName" : "StyleAndLink",
+    "entityKind" : "ParagraphNode",
+    "parentPath" : "RichTextNewlineSheet[0]",
+    "childIndex" : 3,
+    "depth" : 2,
+    "layer" : 2,
+    "computedX" : 18.0,
+    "computedY" : 123.6,
+    "placementX" : 18.0,
+    "placementY" : 123.6,
+    "placementWidth" : 57.607,
+    "placementHeight" : 52.8,
+    "startPage" : 0,
+    "endPage" : 0,
+    "contentWidth" : 57.607,
+    "contentHeight" : 52.8,
+    "margin" : {
+      "top" : 0.0,
+      "right" : 0.0,
+      "bottom" : 0.0,
+      "left" : 0.0
+    },
+    "padding" : {
+      "top" : 0.0,
+      "right" : 0.0,
+      "bottom" : 0.0,
+      "left" : 0.0
+    }
+  }, {
+    "path" : "RichTextNewlineSheet[0]/Chip[4]",
+    "entityName" : "Chip",
+    "entityKind" : "ParagraphNode",
+    "parentPath" : "RichTextNewlineSheet[0]",
+    "childIndex" : 4,
+    "depth" : 2,
+    "layer" : 2,
+    "computedX" : 18.0,
+    "computedY" : 100.4,
+    "placementX" : 18.0,
+    "placementY" : 100.4,
+    "placementWidth" : 156.643,
+    "placementHeight" : 13.2,
+    "startPage" : 0,
+    "endPage" : 0,
+    "contentWidth" : 156.643,
+    "contentHeight" : 13.2,
+    "margin" : {
+      "top" : 0.0,
+      "right" : 0.0,
+      "bottom" : 0.0,
+      "left" : 0.0
+    },
+    "padding" : {
+      "top" : 0.0,
+      "right" : 0.0,
+      "bottom" : 0.0,
+      "left" : 0.0
+    }
+  }, {
+    "path" : "RichTextNewlineSheet[0]/RightToLeft[5]",
+    "entityName" : "RightToLeft",
+    "entityKind" : "ParagraphNode",
+    "parentPath" : "RichTextNewlineSheet[0]",
+    "childIndex" : 5,
+    "depth" : 2,
+    "layer" : 2,
+    "computedX" : 18.0,
+    "computedY" : 64.4,
+    "placementX" : 18.0,
+    "placementY" : 64.4,
+    "placementWidth" : 264.0,
+    "placementHeight" : 26.0,
+    "startPage" : 0,
+    "endPage" : 0,
+    "contentWidth" : 264.0,
+    "contentHeight" : 26.0,
+    "margin" : {
+      "top" : 0.0,
+      "right" : 0.0,
+      "bottom" : 0.0,
+      "left" : 0.0
+    },
+    "padding" : {
+      "top" : 0.0,
+      "right" : 0.0,
+      "bottom" : 0.0,
+      "left" : 0.0
+    }
+  } ]
+}

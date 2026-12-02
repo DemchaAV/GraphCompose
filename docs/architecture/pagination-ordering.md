@@ -108,5 +108,6 @@ rather than a silent misplacement. The leaf lands on the current page when it fi
 left there or the page is still empty, and on the next page otherwise; with per-page margins
 the two can differ in height. A document with per-page margins or page references is laid out
 in several passes, so the logs show a `pagination.compile.start` for each pass. Only the last
-pass throws: an earlier one places a refused block on the page it was checked against, past
-that page's bottom, and goes on.
+pass throws a refusal: an earlier one places a refused block on the page it was checked
+against, past that page's bottom, and goes on. An earlier pass that then stops on another
+error throws the exception for the first block it refused, or that error if it refused none.

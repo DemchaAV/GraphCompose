@@ -22,14 +22,15 @@ follow semantic versioning; release dates are ISO 8601.
 No API changes, and no code to change when you upgrade from 2.5.3. Check two kinds of document
 that can now fail to lay out:
 
-- **A document with per-page margins** (`DocumentSession.pageMargins`). It throws
-  `AtomicNodeTooLargeException` when a block that cannot break ends up on a shorter page that
-  cannot hold it with its own top and bottom margins, and when a table whose first row does not fit
-  such a page starts there because the box before it no longer opens a page for its bottom padding
-  or margin. A box placed directly in the page flow that opens with a block that cannot break now
-  moves with it to the page it lands on, and takes that page's column. Where side margins differ,
-  a table in the box can be too wide for it and throw `IllegalStateException`, or its text can
-  wrap onto more lines and make a block in it too tall for the page.
+- **A document with per-page margins** (`DocumentSession.pageMargins`):
+  - it throws `AtomicNodeTooLargeException` when a block that cannot break ends up on a shorter
+    page that cannot hold it with its own top and bottom margins;
+  - it throws the same when a table whose first row does not fit such a page starts there, because
+    the box before it no longer opens a page for its bottom padding or margin;
+  - a box placed directly in the page flow that opens with a block that cannot break now moves
+    with it to the page it lands on, and takes that page's column. Where side margins differ, a
+    table in the box can be too wide for it and throw `IllegalStateException`, or its text can
+    wrap onto more lines and make a block in it too tall for the page.
 - **A document where a row, a layer stack, a shape container or a table row with a composed cell
   nearly fills a page and holds numbered lines read as markdown.** Such a line now keeps its
   number, so it can wrap onto one more line and make the block too tall for the page: it throws
@@ -37,8 +38,9 @@ that can now fail to lay out:
 
 A document with per-page margins or page references is laid out in several passes, and only the
 layout it ends with is checked now. One that cannot fit throws when its passes are done, so the
-message can name another block or page than 2.5.3's. A pass that stops on another error before it
-refuses a block, such as a table too wide for its column, throws that error instead.
+message can name another block or page than 2.5.3's. A pass that stops on another error, such as
+a table too wide for its column, throws the exception for the first block it refused, or that
+error if it refused none.
 
 In the other direction, a block that threw because it was taller than a short page already in use
 now moves to the next page, if that page can hold it, and a document that 2.5.3 refused only in a
@@ -73,15 +75,15 @@ document, its pages and its layout snapshots can change.
   - Only the layout a document ends with is checked. With per-page margins or page references the
     layout runs in passes, and a pass before the last can put a block on a page it does not end
     up on. Such a pass now places the block there, past the page's bottom, and goes on; 2.5.3
-    threw.
+    threw. If that pass then stops on another error, it throws the refusal.
   - Known limit: in a document with per-page margins whose passes never settle on one layout, a box
     that opens with a block that cannot break can be left outside its page's column. 2.5.3 settled
     some of these documents.
 - **For a custom `NodeDefinition`, `paginationPolicy` can now be asked before its node is placed.**
   A box whose first block is not kept whole by `keepTogether()`, and does not fit the rest of a
   page that already holds something, asks whether that block can split when it fits only one of
-  this page and the next. It asks about the leaf `prepare` returns at the box's own width, never
-  about a box or a page break, and at most once per node object in a pass. Placement may then
+  this page and the next. It asks about the leaf `prepare` returns at the width the box gives it,
+  never about a box or a page break, and at most once per node object in a pass. Placement may then
   place another object, place that leaf where it is not asked about, or not place it in that pass,
   which can also be one that then fails. The answer must therefore depend only on the node. The
   built-in definitions give a fixed answer for their type.
@@ -132,14 +134,14 @@ document, its pages and its layout snapshots can change.
     after the last row that fits, as in 2.5.3, and a spanning cell can still run past the bottom of
     the page. A rule that changes nothing, or gives every page the same new margins, does not count.
   - Where every page has the same margins, `keepWithNext()` after a heading counts the table's
-    whole first group, with the table's bottom margin and padding, and not only its first row. A
-    box that opens with the table also counts the whole group. When the heading and the group do
-    not fit on one page together, while the group fits a page by itself, the heading starts a new
-    page with the table, and the group is cut there under it. A heading with nothing above it on its
-    page but boxes' top margins and padding, or the spacing between blocks, stays if the header
-    rows and the first row, with the table's bottom margin and padding, fit under it, and the group
-    is cut under it. Where margins differ, the heading counts the header rows and the first row, as
-    in 2.5.3.
+    whole first group, with the table's bottom margin and padding, and not only its header rows
+    and first body row. A box that opens with the table also counts the whole group. When the
+    heading and the group do not fit on one page together, while the group fits a page by itself,
+    the heading starts a new page with the table, and the group is cut there under it. A heading
+    with nothing above it on its page but boxes' top margins and padding, or the spacing between
+    blocks, stays if the header rows and the first row, with the table's bottom margin and padding,
+    fit under it, and the group is cut under it. Where margins differ, the heading counts the
+    header rows and the first row, as in 2.5.3.
   - Known limit: a group that does not fit on one page with the table's repeated header rows,
     padding and margins can still split at a row boundary, and its spanning cell then runs past the
     bottom margin.
@@ -149,7 +151,8 @@ document, its pages and its layout snapshots can change.
     where it stood.
   - Known limit: a box that opens with such a table, where the group fits a page but not with the
     box's top margin and padding, stays where it is, and the group moves on alone. The box leaves
-    its fill on the page before, with none of the table beside it.
+    its fill on the page before, with none of the table beside it. 2.5.3 started the table on that
+    page and cut the group there.
 - **A paragraph that is not left-aligned keeps its column's width on every page.**
   - When a page break split a right-aligned or centred paragraph, or a right-to-left one that sets
     no alignment of its own, each piece was only as wide as its own widest line and stood at the

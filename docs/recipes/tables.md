@@ -252,9 +252,11 @@ cases are left:
   boundary, and its spanning cell then runs past the bottom margin.
 - Under a `keepWithNext()` heading, a group that fits a page by itself
   but not with the heading is cut: the heading starts a new page with
-  the table, unless only boxes' top margins and padding or the spacing
-  between blocks stand above it, and the group is cut under it. Its
-  spanning cell can then run past the bottom margin (see
+  the table, and the group is cut under it. A heading with only boxes'
+  top margins and padding or the spacing between blocks above it stays
+  instead, if the header rows and the first body row, with the table's
+  bottom margin and padding, fit under it, and the group is cut there.
+  Either way its spanning cell can then run past the bottom margin (see
   [keep-together](keep-together.md)).
 
 With per-page margins (`DocumentSession.pageMargins`) that leave any

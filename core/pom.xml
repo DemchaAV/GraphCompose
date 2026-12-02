@@ -54,7 +54,7 @@
         <!-- Test dependencies -->
         <assertj.version>3.27.7</assertj.version>
         <junit.bom.version>6.1.3</junit.bom.version>
-        <mockito.version>5.24.0</mockito.version>
+        <mockito.version>5.25.0</mockito.version>
         <byteBuddy.version>1.18.17</byteBuddy.version>
         <archunit.version>1.5.1</archunit.version>
         <jqwik.version>1.10.2</jqwik.version>

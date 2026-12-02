@@ -20,7 +20,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
 /**
- * A table that breaks across pages keeps every {@code rowSpan} cell whole on one page.
+ * Where every page has the same margin, a table that breaks across pages keeps a
+ * {@code rowSpan} cell whole on one page, if its rows fit a page.
  *
  * <p>Cutting between two rows a spanning cell covers drew the cell from its first row
  * down past the bottom margin, and started the next page with the covered rows and an

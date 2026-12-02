@@ -45,6 +45,25 @@ public interface NodeDefinition<E extends DocumentNode> {
     /**
      * Declares the pagination behavior for the supplied semantic node.
      *
+     * <p>The compiler asks this about a node that {@code prepare} returned as a
+     * leaf, at most once per node object in one compile: it keeps the answer by
+     * node identity. A compile is one layout pass over the body, and a layout
+     * can take more than one pass; each page's header or footer zone is a
+     * compile of its own. It can ask before the node is placed. When a box's
+     * first unit ends in a leaf, is not kept whole by a keep-together request,
+     * and does not fit the space left on a page that already holds content,
+     * the box asks about that leaf if the unit fits only one of this page and
+     * the next. It asks about the leaf it finds when it prepares that unit at
+     * its own width, and never about a box or a page break.
+     * Placement may then place another object, place the leaf where it is not
+     * asked about, or not place it in that pass. Examples: a copy
+     * {@code prepare} returns at another width, a node that is a leaf at one
+     * width and a box at another, a child that a box makes anew at each call,
+     * the child of a box whose {@code prepare} returns a copy with new
+     * children, a leaf in a box that is a column at one width and a row at
+     * another, and a pass that a later error stops. The answer must therefore
+     * depend only on the node, not on when or how often it is asked.</p>
+     *
      * @param node semantic node instance
      * @return pagination policy used by the compiler
      */
@@ -110,7 +129,7 @@ public interface NodeDefinition<E extends DocumentNode> {
 
     /**
      * Returns the height of the node's first indivisible pagination slice, as a
-     * hint for the keep-with-next heading lookahead. An overriding splittable
+     * hint for the two page-break decisions described below. An overriding splittable
      * leaf returns the inner height of its first slice measured from the top of
      * its content region &mdash; a paragraph its first visual line, a table its
      * repeated header rows plus first body row, a list its first item &mdash;
@@ -118,17 +137,18 @@ public interface NodeDefinition<E extends DocumentNode> {
      * which the caller adds. The default returns the whole measured content
      * height, so an atomic leaf, which has no smaller unit, is kept whole.
      *
-     * <p>Consumed only by the opt-in
+     * <p>Consumed by {@code LayoutCompiler} in two places: the opt-in
      * {@link com.demcha.compose.document.node.DocumentNode#keepWithNext()}
-     * lookahead in {@code LayoutCompiler}, so the heading stays with the start
-     * of its body rather than the whole (possibly page-spanning) block. The
-     * value gates a page-break decision, never any geometry, so it is
-     * deliberately approximate: a small over- or under-estimate only shifts a
-     * cosmetic page break by one line. In particular the default's whole
-     * content box already includes the leaf's own padding, so the caller's
-     * added top reservation slightly over-reserves for a padded atomic leaf
-     * &mdash; harmless, since it only makes an already-indivisible block a touch
-     * more eager to relocate.</p>
+     * lookahead, so the heading stays with the start of its body rather than
+     * the whole (possibly page-spanning) block, and the rule that moves a box
+     * to the next page with its first unit when that unit does not fit the
+     * space left. The value gates a page-break decision, never any geometry.
+     * For a block that opens a box it decides whether the box moves, so an
+     * estimate that differs from the real first slice can move a box that did
+     * not need to move, or keep one that did. The default's whole content box
+     * already includes the leaf's own padding, so the caller's added top
+     * reservation slightly over-reserves for a padded atomic leaf, which only
+     * makes an already-indivisible block a touch more eager to relocate.</p>
      *
      * @param prepared prepared node whose first slice is being measured
      * @return the first slice's height in points

@@ -30,7 +30,7 @@ Start there. Add style or pagination behaviour only when the document needs it.
 
 The rest of this page builds on that basic table. The features compose: one table
 can contain structured cells, spans, zebra rows, a branded total, and a header
-repeated on every continuation page.
+repeated across page breaks.
 
 ## Cell content — one line, several lines, or a node
 
@@ -127,7 +127,7 @@ addTable(table -> table
 Row span composes with `colSpan` — a single cell can be both
 `colSpan(2).rowSpan(3)` to merge a 2x3 block. The layout layer raises
 a precise diagnostic if a span overlaps another cell, exceeds the
-remaining rows / columns, or leaves a gap.
+remaining rows / columns, or leaves a gap. See also [page breaks](#page-breaks-and-row-span).
 
 ## Zebra — alternating row fills
 
@@ -217,6 +217,12 @@ regardless of parity.
 
 `repeatHeader()` repeats the first row at the top of every
 continuation page when the table is split across pages.
+The exception is a body row that does not fit on an empty page
+together with the header rows: the table splits there as it would
+without `repeatHeader()`, a page that opens with such a row carries
+no copy of the header, and the header comes back on the next page
+whose first row fits under it. Where page margins differ, a later
+page with more room can still hold the copy above that row.
 `repeatHeader(int)` repeats N leading rows — useful when you have
 both a title row AND a column-header row that should both repeat.
 
@@ -235,10 +241,34 @@ addTable(table -> {
 });
 ```
 
-`repeatHeader(0)` is the default and behaves exactly like a v1.4
-table — the second page starts directly with whatever data row the
-split landed on. Authors opting into the feature only pay for it when
+`repeatHeader(0)` is the default and repeats no header row — the
+second page starts directly with whatever data row the split landed
+on. Authors opting into the feature only pay for it when
 they explicitly call the method.
+
+## Page breaks and row span
+
+Where every page has the same margins, a page break does not fall
+between rows that spanning cells hold together. It moves up to the last
+row boundary no span crosses, or the table moves to the next page. Two
+cases are left:
+
+- A group of rows that does not fit on one page with the table's
+  repeated header rows, padding and margins can still split at a row
+  boundary, and its spanning cell then runs past the bottom margin.
+- Under a `keepWithNext()` heading, a group that fits a page by itself
+  but not with the heading is cut: the heading starts a new page with
+  the table, and the group is cut under it. A heading with only boxes'
+  top margins and padding or the spacing between blocks above it stays
+  instead, if the header rows and the first body row, with the table's
+  bottom margin and padding, fit under it, and the group is cut there.
+  Either way its spanning cell can then run past the bottom margin (see
+  [keep-together](keep-together.md)).
+
+With per-page margins (`DocumentSession.pageMargins`) that leave any
+page, even one the document does not reach, with other margins than the
+rest, every table is cut after the last row that fits, as before 2.5.4,
+and a spanning cell can run past the bottom of the page.
 
 ## Put it all together
 
@@ -267,9 +297,11 @@ The table regression suite pins five invariants:
 4. **Header repeats on every continuation page** —
    `TableBuilderRepeatHeaderTest` walks all pages of a 60-row table
    and asserts every page's first row is the configured header.
-5. **Default repeat-header = 0** — tables without a `repeatHeader()`
-   call paginate exactly as they did in v1.4, so existing layouts
-   stay byte-stable.
+   `TableRepeatHeaderOversizedRowTest` pins the exception for a row
+   that does not fit on an empty page with the header.
+5. **Default repeat-header = 0** — tables with neither a
+   `repeatHeader()` call nor a `rowSpan` cell paginate exactly as they
+   did in v1.4, so those layouts stay byte-stable.
 
 ## See also
 

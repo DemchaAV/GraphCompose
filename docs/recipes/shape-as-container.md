@@ -109,7 +109,9 @@ import com.demcha.compose.document.style.ClipPolicy;
 ### Outline larger than the page
 
 A `ShapeContainerNode` is `SHAPE_ATOMIC`: the outline plus every layer
-stays on one page. A container too tall to fit on a single page raises
+stays on one page. A container that, with its own top and bottom margins,
+is taller than the content height of the page it lands on — with per-page
+margins, that can be a shorter page than the one it moves from — raises
 `AtomicNodeTooLargeException` with the offending semantic name so the
 caller can either shrink the outline or pick `OVERFLOW_VISIBLE`.
 

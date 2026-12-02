@@ -102,7 +102,8 @@ It is off by default and stays off; existing lists are untouched.
 > stand where the page puts them — where the gap covers what Word may set the
 > marker wider, by half a point past it — the default 4pt gap does after a
 > bullet. A list that nests items, and a marker the gap does not clear, keep a stated
-> column. See [DOCX export](docx-export.md).
+> column, and a marker that holds a chip, draws a picture beside its text, or has a
+> space at either end keeps a space after it. See [DOCX export](docx-export.md).
 
 ## Nested lists
 

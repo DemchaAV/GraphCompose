@@ -227,7 +227,8 @@ remaining space but would fit on a fresh one — timelines taller than a page st
 Same semantics as the section-level controls in the [keep-together recipe](keep-together.md).
 
 Only an entry's marker-plus-title row is atomic, so `AtomicNodeTooLargeException` is reachable
-only in the degenerate case of a single marker row taller than a whole page.
+only in the degenerate case of a single marker row taller than the content height of the page
+it lands on.
 
 ## Backends
 

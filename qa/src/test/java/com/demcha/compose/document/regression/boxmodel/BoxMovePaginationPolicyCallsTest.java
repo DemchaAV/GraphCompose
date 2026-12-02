@@ -5,25 +5,18 @@ import com.demcha.compose.document.api.DocumentSession;
 import com.demcha.compose.document.api.PageMarginRule;
 import com.demcha.compose.document.dsl.PageFlowBuilder;
 import com.demcha.compose.document.dsl.RowBuilder;
-import com.demcha.compose.document.layout.BoxConstraints;
-import com.demcha.compose.document.layout.CompositeLayoutSpec;
-import com.demcha.compose.document.layout.FragmentContext;
-import com.demcha.compose.document.layout.FragmentPlacement;
 import com.demcha.compose.document.layout.HorizontalBandContentNode;
 import com.demcha.compose.document.layout.HorizontalBandsNode;
-import com.demcha.compose.document.layout.LayoutFragment;
 import com.demcha.compose.document.layout.LayoutGraph;
-import com.demcha.compose.document.layout.MeasureResult;
-import com.demcha.compose.document.layout.NodeDefinition;
-import com.demcha.compose.document.layout.PaginationPolicy;
 import com.demcha.compose.document.layout.PlacedNode;
-import com.demcha.compose.document.layout.PrepareContext;
-import com.demcha.compose.document.layout.PreparedNode;
-import com.demcha.compose.document.layout.PreparedSplitResult;
-import com.demcha.compose.document.layout.SplitRequest;
-import com.demcha.compose.document.layout.definitions.PageBreakDefinition;
 import com.demcha.compose.document.node.DocumentNode;
-import com.demcha.compose.document.node.PageBreakNode;
+import com.demcha.compose.document.regression.boxmodel.BoxMovePaginationPolicyFixtures.Copied;
+import com.demcha.compose.document.regression.boxmodel.BoxMovePaginationPolicyFixtures.CopiedCut;
+import com.demcha.compose.document.regression.boxmodel.BoxMovePaginationPolicyFixtures.CopyingBox;
+import com.demcha.compose.document.regression.boxmodel.BoxMovePaginationPolicyFixtures.Cut;
+import com.demcha.compose.document.regression.boxmodel.BoxMovePaginationPolicyFixtures.FreshChildren;
+import com.demcha.compose.document.regression.boxmodel.BoxMovePaginationPolicyFixtures.Solid;
+import com.demcha.compose.document.regression.boxmodel.BoxMovePaginationPolicyFixtures.WidthDependent;
 import com.demcha.compose.document.style.DocumentInsets;
 import org.junit.jupiter.api.Test;
 
@@ -47,9 +40,9 @@ import static org.assertj.core.api.Assertions.within;
  * <p>These tests count the calls custom definitions receive over a whole layout, every
  * pass included. Pages are 400 x 400 with a 20pt margin, which leaves 360pt. Unless a
  * test says otherwise, page 2 alone holds 100pt, and a 300pt spacer leaves 60pt on page
- * 1. The documents here with per-page margins take two passes, except the one whose block
- * is a leaf in one column and a box in another, which takes three; one without per-page
- * margins takes one.</p>
+ * 1. A document here with per-page margins takes two passes, unless an error stops the
+ * first; the one whose block is a leaf in one column and a box in another takes three.
+ * A document without per-page margins takes one.</p>
  */
 class BoxMovePaginationPolicyCallsTest {
 
@@ -58,6 +51,7 @@ class BoxMovePaginationPolicyCallsTest {
             List.of(PageMarginRule.page(2, topAndBottom(150)));
 
     private final List<String> calls = new ArrayList<>();
+    private final BoxMovePaginationPolicyFixtures fixtures = new BoxMovePaginationPolicyFixtures(calls);
 
     @Test
     void aBoxOpeningWithACustomSplittableBlockIsMeasuredAgainstThePageItLeaves() {
@@ -91,7 +85,7 @@ class BoxMovePaginationPolicyCallsTest {
             assertThat(takePolicyCalls()).as("three boxes deep").containsExactly("X", "X");
 
             layout(SHORT_PAGE_TWO, flow -> flow.add(leaf(splittable, 95)));
-            assertThat(takePolicyCalls()).as("not in a box").containsExactly("X", "X");
+            assertThat(takePolicyCalls()).as("not opening a box").containsExactly("X", "X");
 
             assertThatThrownBy(() -> layout(List.of(PageMarginRule.from(2, topAndBottom(150))),
                     flow -> section(flow, leaf(splittable, 228))))
@@ -149,11 +143,11 @@ class BoxMovePaginationPolicyCallsTest {
     @Test
     void theBoxNeverAsksAboutAPageBreak() {
         // The 120pt top padding is the unit: it fits page 1 and not page 2.
-        layout(SHORT_PAGE_TWO, flow -> flow.addSection("Sec", section -> section
+        layout(SHORT_PAGE_TWO, 300, flow -> flow.addSection("Sec", section -> section
                 .padding(new DocumentInsets(120, 0, 0, 0))
                 .addPageBreak(pageBreak -> {
                 })
-                .add(new Cut("X", 1, 50))), new CountingPageBreakDefinition());
+                .add(new Cut("X", 1, 50))), session -> session.registerNodeDefinition(fixtures.countingPageBreak()));
 
         assertThat(policyCalls()).containsExactly("X", "X");
     }
@@ -195,6 +189,46 @@ class BoxMovePaginationPolicyCallsTest {
 
         assertPlaced(graph, "F", 1, 2, 135);
         assertThat(policyCalls()).containsExactly("F.child", "F.child", "F.child", "F.child");
+    }
+
+    @Test
+    void aBoxWhosePrepareReturnsACopyWithNewChildrenIsAskedOnceMorePerPass() {
+        // Sec holds B, a box whose prepare returns a copy, B', holding new child objects
+        // equal to B's. Sec's bound reads the block B holds; placement places a block that
+        // a copy holds. The 95pt block fits page 1 and not page 2, so the bound asks, and
+        // each pass asks about both objects. Sec moves to page 2 and holds only its padding
+        // there; B' and its block go on to page 3.
+        Cut block = new Cut("K", 1, 95);
+        LayoutGraph graph = layout(SHORT_PAGE_TWO, flow -> section(flow, new CopyingBox("B", List.of(block))));
+
+        assertThat(graph.totalPages()).isEqualTo(3);
+        assertPlaced(graph, "Sec", 1, 2, 135);
+        assertPlaced(graph, "B'", 2, 2, 285);
+        assertPlaced(graph, "K", 2, 2, 285);
+        assertThat(prepareAndPolicyCalls()).containsExactly(
+                "prepare B 340", "policy K", "prepare B' 340", "policy K",
+                "prepare B 340", "policy K", "prepare B' 340", "policy K");
+        assertAskedAboutTheBlockAndThenACopyInEachPass(block);
+
+        fixtures.clear();
+        layout(SHORT_PAGE_TWO, flow -> section(flow, new CopyingBox("B", List.of(new Cut("K", 1, 50)))));
+        assertThat(policyCalls()).as("a block that fits the space left, once per pass").containsExactly("K", "K");
+    }
+
+    @Test
+    void aBoxWhosePrepareReturnsACopyWithNewChildrenLaysOutABlockTallerThanTheShortPage() {
+        // The same box with a 101pt block: Sec's 111pt unit fits page 1 and not page 2, so
+        // Sec moves to page 2 with B', and the block, too tall for what is left there, goes
+        // on to page 3. Each pass asks about the block B holds and about a copy's.
+        Cut block = new Cut("K", 1, 101);
+        LayoutGraph graph = layout(SHORT_PAGE_TWO, flow -> section(flow, new CopyingBox("B", List.of(block))));
+
+        assertThat(graph.totalPages()).isEqualTo(3);
+        assertPlaced(graph, "Sec", 1, 2, 129);
+        assertPlaced(graph, "B'", 1, 2, 139);
+        assertPlaced(graph, "K", 2, 2, 279);
+        assertThat(policyCalls()).containsExactly("K", "K", "K", "K");
+        assertAskedAboutTheBlockAndThenACopyInEachPass(block);
     }
 
     @Test
@@ -276,10 +310,6 @@ class BoxMovePaginationPolicyCallsTest {
         return layout(rules, 300, body);
     }
 
-    private LayoutGraph layout(List<PageMarginRule> rules, Consumer<PageFlowBuilder> body, NodeDefinition<?> extra) {
-        return layout(rules, 300, body, session -> session.registerNodeDefinition(extra));
-    }
-
     private LayoutGraph layout(List<PageMarginRule> rules, double used, Consumer<PageFlowBuilder> body) {
         return layout(rules, used, body, session -> {
         });
@@ -291,12 +321,7 @@ class BoxMovePaginationPolicyCallsTest {
                 .pageSize(400, 400)
                 .margin(DocumentInsets.of(20))
                 .create()) {
-            session.registerNodeDefinition(new CutDefinition())
-                    .registerNodeDefinition(new SolidDefinition())
-                    .registerNodeDefinition(new CopiedDefinition())
-                    .registerNodeDefinition(new CopiedCutDefinition())
-                    .registerNodeDefinition(new FreshChildrenDefinition())
-                    .registerNodeDefinition(new WidthDependentDefinition());
+            fixtures.register(session);
             if (!rules.isEmpty()) {
                 session.pageMargins(rules);
             }
@@ -352,6 +377,16 @@ class BoxMovePaginationPolicyCallsTest {
                 .toList();
     }
 
+    /** Two passes: each asks first about the block itself, then about a new copy of it. */
+    private void assertAskedAboutTheBlockAndThenACopyInEachPass(Cut block) {
+        List<DocumentNode> asked = fixtures.askedNodes();
+        assertThat(asked).hasSize(4);
+        assertThat(asked.get(0)).isSameAs(block);
+        assertThat(asked.get(2)).isSameAs(block);
+        assertThat(asked.get(1)).isEqualTo(block).isNotSameAs(block);
+        assertThat(asked.get(3)).isEqualTo(block).isNotSameAs(block).isNotSameAs(asked.get(1));
+    }
+
     private static DocumentInsets topAndBottom(double value) {
         return new DocumentInsets(value, 20, value, 20);
     }
@@ -364,274 +399,5 @@ class BoxMovePaginationPolicyCallsTest {
         assertThat(placed.startPage()).as(name + " start page").isEqualTo(startPage);
         assertThat(placed.endPage()).as(name + " end page").isEqualTo(endPage);
         assertThat(placed.placementY()).as(name + " y").isCloseTo(y, within(EPS));
-    }
-
-    /** A block of equal rows that splits between them. */
-    record Cut(String name, int rows, double rowHeight, double width) implements DocumentNode {
-        Cut(String name, int rows, double rowHeight) {
-            this(name, rows, rowHeight, 100);
-        }
-    }
-
-    /** A block that never splits. */
-    record Solid(String name, double height, double width) implements DocumentNode {
-        Solid(String name, double height) {
-            this(name, height, 100);
-        }
-    }
-
-    /** An atomic block whose prepare returns a copy of the node. */
-    record Copied(String name, double height) implements DocumentNode {
-    }
-
-    /** A block of equal rows whose prepare returns a copy of the node. */
-    record CopiedCut(String name, int rows, double rowHeight) implements DocumentNode {
-    }
-
-    /** A box whose children are new objects every time they are asked for. */
-    record FreshChildren(String name, double height) implements DocumentNode {
-        @Override
-        public DocumentInsets padding() {
-            return DocumentInsets.of(10);
-        }
-
-        @Override
-        public List<DocumentNode> children() {
-            return List.of(new Cut(name + ".child", 1, height));
-        }
-    }
-
-    /** A leaf in a column wider than 200pt, a box in a narrower one. */
-    record WidthDependent(String name, double height, List<DocumentNode> children) implements DocumentNode {
-    }
-
-    private final class CutDefinition implements NodeDefinition<Cut> {
-        @Override
-        public Class<Cut> nodeType() {
-            return Cut.class;
-        }
-
-        @Override
-        public PreparedNode<Cut> prepare(Cut node, PrepareContext ctx, BoxConstraints constraints) {
-            return PreparedNode.leaf(node, new MeasureResult(node.width(), node.rows() * node.rowHeight()));
-        }
-
-        @Override
-        public PaginationPolicy paginationPolicy(Cut node) {
-            calls.add("policy " + node.name());
-            return PaginationPolicy.SPLITTABLE;
-        }
-
-        @Override
-        public double firstSliceHeight(PreparedNode<Cut> prepared) {
-            calls.add("slice " + prepared.node().name());
-            return prepared.node().rowHeight();
-        }
-
-        @Override
-        public PreparedSplitResult<Cut> split(PreparedNode<Cut> prepared, SplitRequest request) {
-            Cut node = prepared.node();
-            int fit = (int) Math.floor((request.remainingHeight() + 1e-6) / node.rowHeight());
-            if (fit <= 0) {
-                return new PreparedSplitResult<>(null, prepared);
-            }
-            if (fit >= node.rows()) {
-                return PreparedSplitResult.whole(prepared);
-            }
-            return new PreparedSplitResult<>(rows(node, fit), rows(node, node.rows() - fit));
-        }
-
-        private PreparedNode<Cut> rows(Cut node, int count) {
-            Cut part = new Cut(node.name(), count, node.rowHeight(), node.width());
-            return PreparedNode.leaf(part, new MeasureResult(node.width(), count * node.rowHeight()));
-        }
-
-        @Override
-        public List<LayoutFragment> emitFragments(PreparedNode<Cut> prepared, FragmentContext ctx,
-                                                  FragmentPlacement placement) {
-            return List.of();
-        }
-    }
-
-    private final class SolidDefinition implements NodeDefinition<Solid> {
-        @Override
-        public Class<Solid> nodeType() {
-            return Solid.class;
-        }
-
-        @Override
-        public PreparedNode<Solid> prepare(Solid node, PrepareContext ctx, BoxConstraints constraints) {
-            return PreparedNode.leaf(node, new MeasureResult(node.width(), node.height()));
-        }
-
-        @Override
-        public PaginationPolicy paginationPolicy(Solid node) {
-            calls.add("policy " + node.name());
-            return PaginationPolicy.ATOMIC;
-        }
-
-        @Override
-        public double firstSliceHeight(PreparedNode<Solid> prepared) {
-            calls.add("slice " + prepared.node().name());
-            return prepared.measureResult().height();
-        }
-
-        @Override
-        public List<LayoutFragment> emitFragments(PreparedNode<Solid> prepared, FragmentContext ctx,
-                                                  FragmentPlacement placement) {
-            return List.of();
-        }
-    }
-
-    private final class CopiedDefinition implements NodeDefinition<Copied> {
-        @Override
-        public Class<Copied> nodeType() {
-            return Copied.class;
-        }
-
-        @Override
-        public PreparedNode<Copied> prepare(Copied node, PrepareContext ctx, BoxConstraints constraints) {
-            return PreparedNode.leaf(new Copied(node.name() + "'", node.height()), new MeasureResult(60, node.height()));
-        }
-
-        @Override
-        public PaginationPolicy paginationPolicy(Copied node) {
-            calls.add("policy " + node.name());
-            return PaginationPolicy.ATOMIC;
-        }
-
-        @Override
-        public List<LayoutFragment> emitFragments(PreparedNode<Copied> prepared, FragmentContext ctx,
-                                                  FragmentPlacement placement) {
-            return List.of();
-        }
-    }
-
-    private final class CopiedCutDefinition implements NodeDefinition<CopiedCut> {
-        @Override
-        public Class<CopiedCut> nodeType() {
-            return CopiedCut.class;
-        }
-
-        @Override
-        public PreparedNode<CopiedCut> prepare(CopiedCut node, PrepareContext ctx, BoxConstraints constraints) {
-            calls.add("prepare " + node.name() + " " + Math.round(constraints.availableWidth()));
-            return rows(new CopiedCut(node.name() + "'", node.rows(), node.rowHeight()), node.rows());
-        }
-
-        @Override
-        public PaginationPolicy paginationPolicy(CopiedCut node) {
-            calls.add("policy " + node.name());
-            return PaginationPolicy.SPLITTABLE;
-        }
-
-        @Override
-        public double firstSliceHeight(PreparedNode<CopiedCut> prepared) {
-            return prepared.node().rowHeight();
-        }
-
-        @Override
-        public PreparedSplitResult<CopiedCut> split(PreparedNode<CopiedCut> prepared, SplitRequest request) {
-            CopiedCut node = prepared.node();
-            int fit = (int) Math.floor((request.remainingHeight() + 1e-6) / node.rowHeight());
-            if (fit <= 0) {
-                return new PreparedSplitResult<>(null, prepared);
-            }
-            if (fit >= node.rows()) {
-                return PreparedSplitResult.whole(prepared);
-            }
-            return new PreparedSplitResult<>(rows(node, fit), rows(node, node.rows() - fit));
-        }
-
-        private PreparedNode<CopiedCut> rows(CopiedCut node, int count) {
-            CopiedCut part = new CopiedCut(node.name(), count, node.rowHeight());
-            return PreparedNode.leaf(part, new MeasureResult(60, count * node.rowHeight()));
-        }
-
-        @Override
-        public List<LayoutFragment> emitFragments(PreparedNode<CopiedCut> prepared, FragmentContext ctx,
-                                                  FragmentPlacement placement) {
-            return List.of();
-        }
-    }
-
-    private final class FreshChildrenDefinition implements NodeDefinition<FreshChildren> {
-        @Override
-        public Class<FreshChildren> nodeType() {
-            return FreshChildren.class;
-        }
-
-        @Override
-        public PreparedNode<FreshChildren> prepare(FreshChildren node, PrepareContext ctx, BoxConstraints constraints) {
-            return PreparedNode.composite(node, new MeasureResult(120, node.height() + 20),
-                    new CompositeLayoutSpec(0, CompositeLayoutSpec.Axis.VERTICAL));
-        }
-
-        @Override
-        public PaginationPolicy paginationPolicy(FreshChildren node) {
-            calls.add("policy " + node.name());
-            return PaginationPolicy.SPLITTABLE;
-        }
-
-        @Override
-        public List<LayoutFragment> emitFragments(PreparedNode<FreshChildren> prepared, FragmentContext ctx,
-                                                  FragmentPlacement placement) {
-            return List.of();
-        }
-    }
-
-    private final class WidthDependentDefinition implements NodeDefinition<WidthDependent> {
-        @Override
-        public Class<WidthDependent> nodeType() {
-            return WidthDependent.class;
-        }
-
-        @Override
-        public PreparedNode<WidthDependent> prepare(WidthDependent node, PrepareContext ctx,
-                                                    BoxConstraints constraints) {
-            MeasureResult measure = new MeasureResult(60, node.height());
-            return constraints.availableWidth() > 200
-                    ? PreparedNode.leaf(node, measure)
-                    : PreparedNode.composite(node, measure, new CompositeLayoutSpec(0, CompositeLayoutSpec.Axis.VERTICAL));
-        }
-
-        @Override
-        public PaginationPolicy paginationPolicy(WidthDependent node) {
-            calls.add("policy " + node.name());
-            return PaginationPolicy.ATOMIC;
-        }
-
-        @Override
-        public List<LayoutFragment> emitFragments(PreparedNode<WidthDependent> prepared, FragmentContext ctx,
-                                                  FragmentPlacement placement) {
-            return List.of();
-        }
-    }
-
-    /** The built-in page break, with its pagination policy counted. */
-    private final class CountingPageBreakDefinition implements NodeDefinition<PageBreakNode> {
-        private final PageBreakDefinition delegate = new PageBreakDefinition();
-
-        @Override
-        public Class<PageBreakNode> nodeType() {
-            return PageBreakNode.class;
-        }
-
-        @Override
-        public PreparedNode<PageBreakNode> prepare(PageBreakNode node, PrepareContext ctx, BoxConstraints constraints) {
-            return delegate.prepare(node, ctx, constraints);
-        }
-
-        @Override
-        public PaginationPolicy paginationPolicy(PageBreakNode node) {
-            calls.add("policy page-break");
-            return delegate.paginationPolicy(node);
-        }
-
-        @Override
-        public List<LayoutFragment> emitFragments(PreparedNode<PageBreakNode> prepared, FragmentContext ctx,
-                                                  FragmentPlacement placement) {
-            return delegate.emitFragments(prepared, ctx, placement);
-        }
     }
 }

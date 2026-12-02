@@ -45,6 +45,17 @@ public interface NodeDefinition<E extends DocumentNode> {
     /**
      * Declares the pagination behavior for the supplied semantic node.
      *
+     * <p>The compiler asks this about a node that {@code prepare} returned as a
+     * leaf, and keeps the answer for one layout pass by node identity; a layout
+     * can take more than one pass. It can ask before the node is placed: a box
+     * that opens with the node asks when the answer decides whether the box moves
+     * to the next page. So it can also ask about a node that is never placed,
+     * such as a copy {@code prepare} returned at another width, a child that a box
+     * makes anew at each call, or the child of a box whose {@code prepare} returns
+     * a copy with new children, and in a pass that a later error stops. The
+     * answer must therefore depend only on the node, not on when or how often it
+     * is asked.</p>
+     *
      * @param node semantic node instance
      * @return pagination policy used by the compiler
      */
@@ -110,7 +121,7 @@ public interface NodeDefinition<E extends DocumentNode> {
 
     /**
      * Returns the height of the node's first indivisible pagination slice, as a
-     * hint for the keep-with-next heading lookahead. An overriding splittable
+     * hint for the two page-break decisions described below. An overriding splittable
      * leaf returns the inner height of its first slice measured from the top of
      * its content region &mdash; a paragraph its first visual line, a table its
      * repeated header rows plus first body row, a list its first item &mdash;

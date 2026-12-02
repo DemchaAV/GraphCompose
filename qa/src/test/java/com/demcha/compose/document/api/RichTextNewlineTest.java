@@ -162,6 +162,23 @@ class RichTextNewlineTest {
         assertThat(rich.rows()).hasSize(2);
     }
 
+    @Test
+    void autoSizeGivesABrokenRunTheSizePlainTextGets() throws Exception {
+        // Auto-size picks the largest size at which the paragraph is one line. A line
+        // break makes it two lines at every size, so both take the smallest size.
+        Laid plain = laid(136, 200, BODY, null, p -> p.autoSize(24, 8).text("Short\nShort"));
+        Laid rich = laid(136, 200, BODY, null, p -> p.autoSize(24, 8).rich(r -> r.plain("Short\nShort")));
+
+        assertThat(plain.spanSizes()).as("plain text").containsExactly(8.0, 8.0);
+        assertThat(rich.spanSizes()).as("rich text").containsExactly(8.0, 8.0);
+        assertThat(rich.fragmentHeights()).as("the paragraph's height")
+                .usingElementComparator((a, b) -> Math.abs(a - b) <= EPS ? 0 : Double.compare(a, b))
+                .isEqualTo(plain.fragmentHeights());
+        assertThat(rich.rows()).extracting(Row::y)
+                .usingElementComparator((a, b) -> Math.abs(a - b) <= EPS ? 0 : Double.compare(a, b))
+                .isEqualTo(plain.rows().stream().map(Row::y).toList());
+    }
+
     // --- what plain text cannot say -----------------------------------------
 
     @Test
@@ -437,6 +454,22 @@ class RichTextNewlineTest {
                             .filter(span -> !span.text().isBlank())
                             .toList())
                     .toList();
+        }
+
+        /** The font size each laid-out line is drawn at: its first text span's, else its paragraph's. */
+        List<Double> spanSizes() {
+            List<Double> sizes = new ArrayList<>();
+            for (PlacedFragment fragment : fragments) {
+                ParagraphFragmentPayload payload = (ParagraphFragmentPayload) fragment.payload();
+                for (ParagraphLine line : payload.lines()) {
+                    sizes.add(line.spans().stream()
+                            .filter(ParagraphTextSpan.class::isInstance)
+                            .map(span -> ((ParagraphTextSpan) span).textStyle().size())
+                            .findFirst()
+                            .orElse(payload.textStyle().size()));
+                }
+            }
+            return sizes;
         }
 
         List<Double> fragmentHeights() {

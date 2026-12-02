@@ -930,6 +930,12 @@ public final class TextFlowSupport {
             double width = 0.0;
             for (InlineRun run : node.inlineRuns()) {
                 if (run instanceof InlineTextRun textRun) {
+                    // A line break in a run starts a new line, so the paragraph is not
+                    // a single line at any size — the plain-text branch below says the
+                    // same through its logical-line count.
+                    if (containsLineBreak(textRun.text())) {
+                        return false;
+                    }
                     width += measurement.textWidth(engineStyle, ArabicShaper.shape(textRun.text()));
                 } else if (run instanceof InlineImageRun imageRun) {
                     width += imageRun.width();
@@ -1166,6 +1172,10 @@ public final class TextFlowSupport {
             sanitized.add(TextControlSanitizer.removeExceptFormattingControls(logicalLine));
         }
         return List.copyOf(sanitized);
+    }
+
+    private static boolean containsLineBreak(String text) {
+        return text != null && (text.indexOf('\n') >= 0 || text.indexOf('\r') >= 0);
     }
 
     private static int maxLinesThatFit(List<ParagraphLine> lines, double lineGap, double availableHeight) {

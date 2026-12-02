@@ -1,5 +1,6 @@
 package com.demcha.compose.document.layout;
 
+import com.demcha.compose.document.node.DocumentNode;
 import com.demcha.compose.engine.components.style.Margin;
 
 import java.util.IdentityHashMap;
@@ -39,6 +40,13 @@ final class CompilerState {
      * their columns alike are still two features.</p>
      */
     private final IdentityHashMap<Object, List<ResolvedHorizontalBand>> bands = new IdentityHashMap<>();
+
+    /**
+     * Whether each leaf can split, as its definition's pagination policy answered, by node
+     * identity: a box's bound can ask before the leaf is placed, and placing it reads the
+     * same answer. Local to one compile, like the bands.
+     */
+    final IdentityHashMap<DocumentNode, Boolean> splittableLeaves = new IdentityHashMap<>();
 
     /** The key the next row to be compiled publishes under, set by the wrapper around it. */
     private Object expectedBandKey;

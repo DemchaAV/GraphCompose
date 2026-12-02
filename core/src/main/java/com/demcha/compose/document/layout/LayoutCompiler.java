@@ -203,7 +203,7 @@ public final class LayoutCompiler {
             return;
         }
 
-        if (definition.paginationPolicy(node) == PaginationPolicy.SPLITTABLE) {
+        if (canSplit(node, state)) {
             SplittableLeafCompiler.compile(prepared, definition, path, semanticName, parentPath, childIndex, depth, regionX,
                     availableWidth, new CompileContext(state, prepareContext, fragmentContext, nodes, fragments));
             return;
@@ -310,28 +310,38 @@ public final class LayoutCompiler {
         // that would not fit a fresh page either has nothing to gain from the break, so
         // it flows where it stands. A box whose first unit does fit is untouched, which
         // is why this moves no content — the content had already moved.
-        // The bound is the one the rule that moves the unit applies, so the box moves
-        // exactly when its unit does: a unit kept whole moves by the keep-together rule
-        // above, which measures it against this page; any other unit lands on the next
-        // page, the page admitAtomicBlock checks a leading atomic unit against. With
-        // per-page margins the two pages can differ; without them they are the same number.
-        // There are exceptions. With a deferred refusal, a unit too tall for the next page,
-        // atomic or the first piece of a split, still moves there, and the box stays. And a
-        // table that opens with a rowSpan group counts the whole group here, but the split can
-        // cut inside it. Where page margins differ, the box can then move, and take the table
-        // along, although the table could start on this page. A group taller than the bound
-        // leaves the box here, even when the table moves on by itself.
+        //
+        // Which page counts as fresh depends on what the unit is. With per-page margins
+        // this page and the next can differ; without them they are the same number, and
+        // every bound below is too. A unit kept whole moves by the keep-together rule
+        // above, which measures it against this page. An atomic unit (an indivisible
+        // leaf, a row, a layer stack, an empty box) lands on the next page, the page
+        // admitAtomicBlock checks a leading atomic unit against, so the box moves exactly
+        // when the unit does. The first slice of a block that can split is measured
+        // against this page, as 2.5.3 measured every unit, because the split places that
+        // block wherever it fits. The two bounds give different answers only when the
+        // unit fits one page and not the other, and only then is the block's pagination
+        // policy asked (leadingUnitFitsItsPage). So a box that opens with such a block
+        // does not always move with it. When the first slice fits only the next page, the
+        // box stays, and holds nothing on this page but its padding and fill. When it fits
+        // only this page, the box moves, and can again hold only its padding there while
+        // the block moves on.
+        // There are other exceptions. With a deferred refusal, an atomic unit too tall for
+        // the next page still moves there, and so does the first piece of a split too tall
+        // for both pages; the box stays. And a table that opens with a rowSpan group counts
+        // the whole group here, but the split can cut inside it. Where page margins differ,
+        // the box can then move, and take the table along, although the table could start
+        // on this page. A group taller than this page leaves the box here, even when the
+        // table moves on by itself.
         LeadingUnit leadingUnit = leadingUnit(node, regionWidth, prepareContext, state.activeInnerHeight());
-        double leadingUnitBound = leadingUnit.keptWhole()
-                ? state.activeInnerHeight()
-                : state.innerHeightForPage(state.pageIndex + 1);
         boolean relocateWithLeadingUnit =
                 leadingUnit.height() > state.remainingHeight() + EPS
-                && leadingUnit.height() <= leadingUnitBound + CAPACITY_TOLERANCE;
+                && state.usedHeight > EPS
+                && leadingUnitFitsItsPage(leadingUnit, state);
 
         if (keepWhole && outerHeight > state.remainingHeight() + EPS && state.usedHeight > EPS) {
             state.newPage();
-        } else if (relocateWithLeadingUnit && state.usedHeight > EPS) {
+        } else if (relocateWithLeadingUnit) {
             state.newPage();
         } else if (startReservation > state.remainingHeight() + EPS && state.usedHeight > EPS) {
             state.newPage();
@@ -1388,19 +1398,20 @@ public final class LayoutCompiler {
      * first visual line for a paragraph, or the whole outer height for any other
      * leaf or an atomic (row / stack) composite that cannot split.
      *
-     * <p>Used only by the opt-in {@link DocumentNode#keepWithNext()} lookahead to
-     * decide whether a heading would strand apart from the block it introduces. A
-     * small over- or under-estimate only shifts a cosmetic page break by one line;
-     * it can never affect placement correctness, since the value gates a
-     * {@code newPage()} decision, not any geometry.</p>
+     * <p>Used by the opt-in {@link DocumentNode#keepWithNext()} lookahead to decide
+     * whether a heading would strand apart from the block it introduces, and by
+     * {@code compileComposite} to decide whether a box moves to the next page with its
+     * first unit. Either way the value gates a {@code newPage()} decision, not any
+     * geometry.</p>
      *
-     * @param node           the following sibling whose first line anchors the heading
-     * @param regionWidth    the content-region width the sibling is measured at
+     * @param node           the node whose first flow line is measured
+     * @param regionWidth    the content-region width the node is measured at
      * @param prepareContext measurement context
      * @param pageInnerHeight the active page's inner height, used to tell a honoured
      *                        keep-together request from one the compiler will ignore
      * @return the height consumed down to the bottom of the node's first flow line,
-     *         and whether that unit is a node kept whole by its own request
+     *         whether that unit is a node kept whole by its own request, and the leaf
+     *         the unit ends in
      */
     private LeadingUnit leadingUnit(DocumentNode node, double regionWidth, PrepareContext prepareContext,
                                     double pageInnerHeight) {
@@ -1418,7 +1429,7 @@ public final class LayoutCompiler {
         // fits", stays put, and is stranded when the whole box moves.
         double outerHeight = prepared.measureResult().height() + margin.vertical();
         if (node.keepTogether() && outerHeight <= pageInnerHeight + CAPACITY_TOLERANCE) {
-            return new LeadingUnit(outerHeight, true);
+            return new LeadingUnit(outerHeight, true, null);
         }
 
         if (prepared.isComposite()) {
@@ -1429,12 +1440,12 @@ public final class LayoutCompiler {
             // A horizontal row or layer stack is atomic (never splits) and an empty
             // vertical box has no first line — the whole box is the leading unit.
             if (layoutSpec.axis() != CompositeLayoutSpec.Axis.VERTICAL || children.isEmpty()) {
-                return new LeadingUnit(prepared.measureResult().height() + margin.vertical(), false);
+                return new LeadingUnit(prepared.measureResult().height() + margin.vertical(), false, null);
             }
             double availableWidth = childAvailableWidth(regionWidth, node);
             double innerRegionWidth = Math.max(0.0, availableWidth - padding.horizontal());
             LeadingUnit first = leadingUnit(children.get(0), innerRegionWidth, prepareContext, pageInnerHeight);
-            return new LeadingUnit(topReservation + first.height(), first.keptWhole());
+            return new LeadingUnit(topReservation + first.height(), first.keptWhole(), first.leaf());
         }
 
         // The leading unit of a splittable leaf is its first slice: a paragraph's
@@ -1445,15 +1456,62 @@ public final class LayoutCompiler {
         // definition instead of special-casing types here.
         @SuppressWarnings("unchecked")
         NodeDefinition<DocumentNode> definition = (NodeDefinition<DocumentNode>) registry.definitionFor(node);
-        return new LeadingUnit(topReservation + definition.firstSliceHeight(prepared), false);
+        // The leaf is the prepared node, which prepare can return as a copy: compileNode
+        // asks about the node prepared at the width it places the leaf at, so where that
+        // is this width both read one saved answer. A page break is placed without
+        // asking, so it carries none.
+        DocumentNode leaf = node instanceof PageBreakNode ? null : prepared.node();
+        return new LeadingUnit(topReservation + definition.firstSliceHeight(prepared), false, leaf);
     }
 
     /**
-     * A node's leading unit: the height it takes to place its first flow line, and
-     * whether that unit is a node kept whole by its own keep-together request, which
-     * moves by the keep-together rule rather than by the next page's capacity.
+     * Whether a box's leading unit fits the page that bounds it, the page
+     * {@code compileComposite} compares it with. A unit kept whole is measured
+     * against this page, as the keep-together rule measures it. The first slice of a
+     * leaf that can split is measured against this page too; any other unit against
+     * the next page, where an atomic unit lands. The leaf's pagination policy is asked
+     * only when the two pages give different answers.
+     *
+     * @param unit  the box's leading unit, which does not fit the space left
+     * @param state the current page-flow state
+     * @return whether the unit fits the page that bounds it
      */
-    private record LeadingUnit(double height, boolean keptWhole) {
+    private boolean leadingUnitFitsItsPage(LeadingUnit unit, CompilerState state) {
+        boolean fitsCurrentPage = unit.height() <= state.activeInnerHeight() + CAPACITY_TOLERANCE;
+        if (unit.keptWhole()) {
+            return fitsCurrentPage;
+        }
+        boolean fitsNextPage =
+                unit.height() <= state.innerHeightForPage(state.pageIndex + 1) + CAPACITY_TOLERANCE;
+        if (fitsCurrentPage == fitsNextPage || unit.leaf() == null) {
+            return fitsNextPage;
+        }
+        return canSplit(unit.leaf(), state) ? fitsCurrentPage : fitsNextPage;
+    }
+
+    /**
+     * Whether a leaf's definition places it as a block that can split. The answer is
+     * saved by node identity for this pass, so the box bound and {@code compileNode}
+     * ask the definition once between them about the same node object.
+     */
+    private boolean canSplit(DocumentNode leaf, CompilerState state) {
+        return state.splittableLeaves.computeIfAbsent(leaf, node -> {
+            @SuppressWarnings("unchecked")
+            NodeDefinition<DocumentNode> definition =
+                    (NodeDefinition<DocumentNode>) registry.definitionFor(node);
+            return definition.paginationPolicy(node) == PaginationPolicy.SPLITTABLE;
+        });
+    }
+
+    /**
+     * A node's leading unit: the height it takes to place its first flow line, whether
+     * that unit is a node kept whole by its own keep-together request, which moves by
+     * the keep-together rule rather than by the next page's capacity, and the leaf the
+     * unit ends in, as prepared at the width the unit was measured at. The leaf is
+     * {@code null} for a unit kept whole, a row, a layer stack, an empty box and a page
+     * break, none of which the box asks about.
+     */
+    private record LeadingUnit(double height, boolean keptWhole, DocumentNode leaf) {
     }
 
     private void addPlacedFragments(List<LayoutFragment> emitted,

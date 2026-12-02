@@ -769,7 +769,8 @@ the marker wider.) A Word list's top level then takes that column as its indent 
 a list that is not one — rich items, a drawn marker — writes the marker, a tab to a stop
 there, and hangs the item's lines there, so its wrapped lines stand under its text as on the
 page. A marker made of runs of text alone takes that column too, each run weighed at its own
-size; one that holds a chip, or draws a picture beside its text, keeps its space.
+size; one that holds a chip, draws a picture beside its text, or has a space at either end
+keeps its space.
 
 A Word list without `hangingIndent` takes the page's column too. The page sets its first line
 as the marker, a space and the text, and every wrapped line after the spaces that cover the

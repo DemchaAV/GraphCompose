@@ -296,7 +296,7 @@ final class TableLayoutSupport {
                                                           boolean keepBottomInsets,
                                                           boolean movesSpanGroups) {
         return sliceTablePreparedNode(source, layout, Map.of(), fromInclusive, toExclusive,
-                keepTopInsets, keepBottomInsets, 0, movesSpanGroups);
+                keepTopInsets, keepBottomInsets, 0, movesSpanGroups, false);
     }
 
     /**
@@ -313,7 +313,7 @@ final class TableLayoutSupport {
                                                           int prependHeaderRowCount,
                                                           boolean movesSpanGroups) {
         return sliceTablePreparedNode(source, layout, Map.of(), fromInclusive, toExclusive,
-                keepTopInsets, keepBottomInsets, prependHeaderRowCount, movesSpanGroups);
+                keepTopInsets, keepBottomInsets, prependHeaderRowCount, movesSpanGroups, false);
     }
 
     /**
@@ -327,6 +327,11 @@ final class TableLayoutSupport {
      * header rows at the top of every continuation page when the table
      * has {@code repeatedHeaderRowCount > 0}. {@code movesSpanGroups} is the source
      * table's own, so every piece of a table follows one rule.</p>
+     *
+     * <p>A slice that starts with the source's first row keeps its header rows, and
+     * {@code sourceHeaderRowsRepeated} says whether those are a copy; a slice with
+     * prepended header rows starts with a copy. A slice that starts below the first row
+     * and gets no header rows has none: its {@code repeatedHeaderRowCount} is zero.</p>
      */
     static PreparedNode<TableNode> sliceTablePreparedNode(TableNode source,
                                                           ResolvedTableLayout layout,
@@ -336,7 +341,8 @@ final class TableLayoutSupport {
                                                           boolean keepTopInsets,
                                                           boolean keepBottomInsets,
                                                           int prependHeaderRowCount,
-                                                          boolean movesSpanGroups) {
+                                                          boolean movesSpanGroups,
+                                                          boolean sourceHeaderRowsRepeated) {
         List<List<TableResolvedCell>> bodyRows = layout.rows().subList(fromInclusive, toExclusive);
         List<Double> bodyHeights = layout.rowHeights().subList(fromInclusive, toExclusive);
         List<List<DocumentTableCell>> bodySource = source.rows().subList(fromInclusive, toExclusive);
@@ -377,6 +383,8 @@ final class TableLayoutSupport {
             rowHeights = bodyHeights;
             fragmentSourceRows = bodySource;
         }
+        boolean startsWithHeader = prependHeaderRowCount > 0 || fromInclusive == 0;
+        boolean headerRowsRepeated = prependHeaderRowCount > 0 || (fromInclusive == 0 && sourceHeaderRowsRepeated);
         double totalHeight = rowHeights.stream().mapToDouble(Double::doubleValue).sum();
         var fixedColumns = layout.columnWidths().stream()
                 .map(com.demcha.compose.document.table.DocumentTableColumn::fixed)
@@ -402,10 +410,11 @@ final class TableLayoutSupport {
                         source.margin().right(),
                         keepBottomInsets ? source.margin().bottom() : 0.0,
                         source.margin().left()),
-                // Continuation slices retain the same repeat-header
-                // contract — the prepended header rows live at indices
-                // [0, repeatedHeaderRowCount) of fragmentSourceRows.
-                source.repeatedHeaderRowCount(),
+                // A slice that starts with header rows (its own or prepended ones)
+                // keeps the repeat-header contract: they live at indices
+                // [0, repeatedHeaderRowCount) of fragmentSourceRows. A slice that
+                // starts below them without a copy has none.
+                startsWithHeader ? source.repeatedHeaderRowCount() : 0,
                 keepTopInsets ? source.anchor() : null);
 
         ResolvedTableLayout fragmentLayout = new ResolvedTableLayout(
@@ -423,7 +432,7 @@ final class TableLayoutSupport {
                 preparedContents, fromInclusive, toExclusive, prependHeaderRowCount);
         return PreparedNode.leaf(fragmentNode, measure,
                 new PreparedTableLayout(fragmentLayout, keepTopInsets, keepTopInsets, sliceContents,
-                        movesSpanGroups));
+                        movesSpanGroups, headerRowsRepeated));
     }
 
     /**
@@ -900,16 +909,35 @@ final class TableLayoutSupport {
      * move rows held together by {@code rowSpan} cells to the next page; {@code false}
      * cuts after the last row that fits. It is set once, when the table is prepared,
      * and its pieces keep it.</p>
+     *
+     * <p>{@code headerRowsRepeated} says that the piece's leading repeated header rows
+     * are a copy a split put above the rows that continue the table, not the table's
+     * own header. The split prints the table's own header alone on a page when the
+     * header and the next body row do not fit an empty page of that size together, but
+     * leaves a copy out
+     * instead: printing the copy alone would place no row of the table.</p>
      */
     record PreparedTableLayout(
             ResolvedTableLayout resolvedLayout,
             boolean emitBookmark,
             boolean emitAnchor,
             Map<CellKey, PreparedNode<?>> preparedContents,
-            boolean movesSpanGroups
+            boolean movesSpanGroups,
+            boolean headerRowsRepeated
     ) implements PreparedNodeLayout {
         PreparedTableLayout {
             preparedContents = preparedContents == null ? Map.of() : Map.copyOf(preparedContents);
+        }
+
+        /**
+         * A prepared layout whose header rows, if any, are the table's own.
+         */
+        PreparedTableLayout(ResolvedTableLayout resolvedLayout,
+                            boolean emitBookmark,
+                            boolean emitAnchor,
+                            Map<CellKey, PreparedNode<?>> preparedContents,
+                            boolean movesSpanGroups) {
+            this(resolvedLayout, emitBookmark, emitAnchor, preparedContents, movesSpanGroups, false);
         }
     }
 

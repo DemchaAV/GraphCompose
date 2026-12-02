@@ -541,6 +541,16 @@ public final class NodeDefinitionSupport {
      * head, and can run past the bottom margin. The rest of the rows it covers open the
      * next page without it, below any repeated header rows.</p>
      *
+     * <p>Where the repeated header rows and the body row after them do not fit an empty
+     * page of this size together, the table splits there as it would without repeated
+     * header rows. The table's own header rows end a page by themselves, and a page that
+     * opens with such a row carries no copy of them: it holds that row and the rows that
+     * fit after it, and the copy comes back from the next page on. On a page that already
+     * holds something, the header rows end it only where every page has the same margin;
+     * where margins differ, the table moves to the next page first, as a page with more
+     * room could hold the header and the row together. A header, or a body row, that does
+     * not fit an empty page by itself still gives no head there.</p>
+     *
      * @param prepared prepared table node
      * @param request  split request
      * @return split result
@@ -575,18 +585,119 @@ public final class NodeDefinitionSupport {
             return PreparedSplitResult.whole(prepared);
         }
 
+        if (headerCount > 0 && rowCount <= headerCount
+            && !headerFitsWithNextRow(layout.rowHeights(), headerCount,
+                Math.max(0.0, request.pageInnerHeight() - node.padding().vertical()))) {
+            if (rowCount < headerCount) {
+                // The header rows do not all fit the space left: the piece moves on, or,
+                // on an empty page, is refused, as before.
+                return new PreparedSplitResult<>(null, prepared);
+            }
+            return preparedTable.headerRowsRepeated()
+                   ? splitWithoutHeaderCopy(prepared, request, headerCount, innerAvailableHeight)
+                   : splitAfterOwnHeader(prepared, request, headerCount);
+        }
+
         rowCount = cutOutsideSpanGroups(node, preparedTable, headerCount, rowCount, request);
         if (rowCount <= 0 || (headerCount > 0 && rowCount <= headerCount)) {
             return new PreparedSplitResult<>(null, prepared);
         }
 
-        PreparedNode<TableNode> head = TableLayoutSupport.sliceTablePreparedNode(
-                node, layout, preparedTable.preparedContents(),
-                0, rowCount, true, false, 0, preparedTable.movesSpanGroups());
-        PreparedNode<TableNode> tail = TableLayoutSupport.sliceTablePreparedNode(
-                node, layout, preparedTable.preparedContents(),
-                rowCount, totalRows, false, true, headerCount, preparedTable.movesSpanGroups());
-        return new PreparedSplitResult<>(head, tail);
+        return new PreparedSplitResult<>(
+                slice(prepared, 0, rowCount, true, false, 0),
+                slice(prepared, rowCount, totalRows, false, true, headerCount));
+    }
+
+    /**
+     * Whether a table's repeated header rows and the body row after them fit together
+     * in {@code capacity}. A table with no body row after its header rows answers
+     * {@code true}: there is no such pair.
+     */
+    private static boolean headerFitsWithNextRow(List<Double> rowHeights, int headerCount, double capacity) {
+        if (headerCount >= rowHeights.size()) {
+            return true;
+        }
+        return sumRowHeights(rowHeights, 0, headerCount + 1) <= capacity + EPS;
+    }
+
+    /**
+     * Splits a table whose own header rows and first body row do not fit an empty page
+     * of this size together, where the header rows fit the space left: they end this page
+     * by themselves, as they would without repeating, and the rest of the table follows
+     * below a copy of them ({@link #splitWithoutHeaderCopy} leaves the copy out on a page
+     * of the same size). Gives no head on a page that already holds something where page
+     * margins differ, so the table first moves to a page that may hold the pair.
+     */
+    private static PreparedSplitResult<TableNode> splitAfterOwnHeader(PreparedNode<TableNode> prepared,
+                                                                    SplitRequest request,
+                                                                    int headerCount) {
+        boolean emptyPage = request.remainingHeight() >= request.pageInnerHeight() - EPS;
+        if (!emptyPage && !everyPageHasSameMargin(request)) {
+            return new PreparedSplitResult<>(null, prepared);
+        }
+        int totalRows = prepared.node().rows().size();
+        return new PreparedSplitResult<>(
+                slice(prepared, 0, headerCount, true, false, 0),
+                slice(prepared, headerCount, totalRows, false, true, headerCount));
+    }
+
+    /**
+     * Splits a piece that opens with a copy of the header rows, where the copy and the
+     * piece's first body row do not fit an empty page of this size together: this page
+     * leaves the copy out and takes the body rows that fit from the top. A {@code rowSpan}
+     * group that crosses the cut moves to the next page as in any other piece, where it
+     * fits there below the copy; the rest follows below a copy of the header again. Gives
+     * no head where the first body row does not fit by itself.
+     */
+    private static PreparedSplitResult<TableNode> splitWithoutHeaderCopy(PreparedNode<TableNode> prepared,
+                                                                       SplitRequest request,
+                                                                       int headerCount,
+                                                                       double innerAvailableHeight) {
+        TableNode node = prepared.node();
+        TableLayoutSupport.PreparedTableLayout preparedTable = prepared
+                .requirePreparedLayout(TableLayoutSupport.PreparedTableLayout.class);
+        List<Double> rowHeights = preparedTable.resolvedLayout().rowHeights();
+        int totalRows = node.rows().size();
+        int cut = headerCount;
+        double consumed = 0.0;
+        while (cut < totalRows && consumed + rowHeights.get(cut) <= innerAvailableHeight + EPS) {
+            consumed += rowHeights.get(cut);
+            cut++;
+        }
+        if (cut == headerCount) {
+            return new PreparedSplitResult<>(null, prepared);
+        }
+        if (cut >= totalRows) {
+            return new PreparedSplitResult<>(slice(prepared, headerCount, totalRows, false, true, 0), null);
+        }
+        // A rowSpan group that opens this page and crosses the cut keeps the row cut:
+        // moving it would leave the page empty.
+        int spanCut = cutOutsideSpanGroups(node, preparedTable, headerCount, cut, request);
+        if (spanCut > headerCount) {
+            cut = spanCut;
+        }
+        return new PreparedSplitResult<>(
+                slice(prepared, headerCount, cut, false, false, 0),
+                slice(prepared, cut, totalRows, false, true, headerCount));
+    }
+
+    private static boolean everyPageHasSameMargin(SplitRequest request) {
+        PageGeometry pageGeometry = request.context() == null ? null : request.context().pageGeometry();
+        return pageGeometry == null || pageGeometry.hasUniformMargin();
+    }
+
+    private static PreparedNode<TableNode> slice(PreparedNode<TableNode> prepared,
+                                                 int fromInclusive,
+                                                 int toExclusive,
+                                                 boolean keepTopInsets,
+                                                 boolean keepBottomInsets,
+                                                 int prependHeaderRowCount) {
+        TableLayoutSupport.PreparedTableLayout preparedTable = prepared
+                .requirePreparedLayout(TableLayoutSupport.PreparedTableLayout.class);
+        return TableLayoutSupport.sliceTablePreparedNode(
+                prepared.node(), preparedTable.resolvedLayout(), preparedTable.preparedContents(),
+                fromInclusive, toExclusive, keepTopInsets, keepBottomInsets, prependHeaderRowCount,
+                preparedTable.movesSpanGroups(), preparedTable.headerRowsRepeated());
     }
 
     /**
@@ -620,7 +731,8 @@ public final class NodeDefinitionSupport {
                         preparedTable.emitBookmark(),
                         preparedTable.emitAnchor(),
                         preparedTable.preparedContents(),
-                        movesSpanGroups),
+                        movesSpanGroups,
+                        preparedTable.headerRowsRepeated()),
                 prepared.compositeLayout());
     }
 

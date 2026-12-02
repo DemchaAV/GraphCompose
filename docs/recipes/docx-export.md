@@ -748,7 +748,8 @@ changing what was asked for:
   `hangingIndent(true)` list whose marker is a picture alone is followed by a tab to a stop
   where the layout starts its text, its lines hanging there — the picture's width and
   `markerGap` past the item's start, where the picture, its edges included, clears that stop,
-  as Word draws a picture at the size it is written; any other drawn marker by a space.
+  as Word draws a picture at the size it is written. A marker made of runs of text alone takes
+  the column a marker of text takes (see below); any other drawn marker is followed by a space.
 - **A list whose siblings at one depth carry different markers.** A Word list definition
   names one marker per level, and silently replacing one of them with the other would be
   worse than writing both as text.
@@ -761,12 +762,14 @@ The marker column of a list's top level is the page's when the layout set the ma
 column of its own — a `hangingIndent(true)` list — and the gap after it covers what Word may
 set the marker wider: the marker's width and `markerGap`. Word sets a marker of text at its
 size to the half point, in the page's face where the export embeds it or in a standard face
-set in the same widths, so that is a few hundredths at most; the gap must leave half a point
-past it. (A face the export may not embed is the reader's editor's to substitute, and may set
+set in the same widths, so that is nothing at a size on the half-point grid and a fraction of
+a point otherwise (`10.` at 10.25pt is set a third of a point wider); the gap must leave half
+a point past it. (A face the export may not embed is the reader's editor's to substitute, and may set
 the marker wider.) A Word list's top level then takes that column as its indent and hanging;
 a list that is not one — rich items, a drawn marker — writes the marker, a tab to a stop
 there, and hangs the item's lines there, so its wrapped lines stand under its text as on the
-page. A marker made of runs keeps its space.
+page. A marker made of runs of text alone takes that column too, each run weighed at its own
+size; one that holds a chip, or draws a picture beside its text, keeps its space.
 
 A Word list without `hangingIndent` takes the page's column too. The page sets its first line
 as the marker, a space and the text, and every wrapped line after the spaces that cover the

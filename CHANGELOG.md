@@ -49,7 +49,7 @@ now moves to the next page, if that page can hold it, and a document that 2.5.3 
 pass before the last now lays out. So does a table with repeated header rows that threw because
 its header rows and a body row, each short enough for a page by itself, did not fit on an empty
 page together. The entries below give the detail. Where one applies to a document, its pages
-and its layout snapshots can change.
+and layout snapshots, or its DOCX export, can change.
 
 ### Changed
 
@@ -253,6 +253,19 @@ and its layout snapshots can change.
     own line. It can now take the line of a later cell that sets the same text in the same faces and
     sizes, or, where the markdown cell is auto-sized, at sizes in the same proportion. That cell
     kept its line before.
+- **A DOCX list whose marker is made of runs of text hangs its items where the PDF does.**
+  - In a `hangingIndent(true)` list whose marker is given as runs of text alone, such as
+    `marker(m -> m.style("10.", style))` or `marker(m -> m.color("•", color))`, the export wrote
+    the marker, a space and the item. In the document measured, Word set the text 3.3pt left of
+    the page's and wrapped its lines back under the number.
+  - The top-level marker is now followed by a tab to the column the page sets the text in, and
+    the item's lines hang there, as after a marker given as plain text. The same check applies:
+    the gap must leave half a point past the width Word may set the marker in, each run weighed
+    at its own size. The export report no longer counts these items as standing at a stated
+    column.
+  - A marker whose gap is too small for that, such as `markerGap(0)`, one that holds a chip or
+    draws a picture beside its text, one with a space at either end, and the marker of a list
+    that nests items keep the space.
 - **A `DocxSemanticBackend` reused after an export that threw now reports what a new one would.**
   Some state survived the failed export. The next export on the same instance could leave an inline
   chip in a page header or footer out of its report. All of an export's state is now reset when the

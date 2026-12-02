@@ -4,6 +4,7 @@ import com.demcha.compose.document.dsl.ParagraphBuilder;
 import com.demcha.compose.document.layout.payloads.ParagraphLine;
 import com.demcha.compose.document.layout.payloads.PreparedParagraphLayout;
 import com.demcha.compose.document.node.ParagraphNode;
+import com.demcha.compose.document.style.DocumentColor;
 import com.demcha.compose.document.style.DocumentTextStyle;
 import com.demcha.compose.engine.components.content.text.TextStyle;
 import com.demcha.compose.engine.components.geometry.ContentSize;
@@ -48,6 +49,19 @@ class TextFlowSupportAutoSizeTest {
     void runsWithoutALineBreakStillGrowToTheLargestSizeThatFits() {
         assertThat(lineHeights(p -> p.rich(r -> r.plain("Short").bold("Sh")))).containsExactly(24.0);
         assertThat(lineHeights(p -> p.text("ShortSh"))).containsExactly(24.0);
+    }
+
+    @Test
+    void aChipWithALineBreakIsSizedAsTheChipWithASpace() {
+        // A chip stays on one line, its break drawn as a space, so the break does not
+        // send the paragraph to the smallest size.
+        DocumentColor ink = DocumentColor.rgb(28, 32, 44);
+        DocumentColor paper = DocumentColor.rgb(230, 232, 240);
+        List<Double> withBreak = lineHeights(p -> p.rich(r -> r.plain("St ").chip("in\nrev", ink, paper)));
+        List<Double> withSpace = lineHeights(p -> p.rich(r -> r.plain("St ").chip("in rev", ink, paper)));
+
+        assertThat(withBreak).hasSize(1).isEqualTo(withSpace);
+        assertThat(withBreak.get(0)).as("larger than the smallest size").isGreaterThan(8.0);
     }
 
     private static List<Double> lineHeights(Consumer<ParagraphBuilder> content) {

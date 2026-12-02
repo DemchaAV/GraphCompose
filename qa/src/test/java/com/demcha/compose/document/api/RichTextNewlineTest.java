@@ -15,6 +15,7 @@ import com.demcha.compose.document.node.TextDirection;
 import com.demcha.compose.document.style.DocumentColor;
 import com.demcha.compose.document.style.DocumentInsets;
 import com.demcha.compose.document.style.DocumentTextDecoration;
+import com.demcha.compose.document.style.DocumentTextIndent;
 import com.demcha.compose.document.style.DocumentTextStyle;
 import com.demcha.compose.engine.components.content.text.TextDecoration;
 import com.demcha.compose.font.FontName;
@@ -160,6 +161,20 @@ class RichTextNewlineTest {
 
         assertThat(rich.lineTexts()).containsExactly("שלום עולם", "שנה טובה");
         assertThat(rich.rows()).hasSize(2);
+    }
+
+    @Test
+    void theLineAfterABreakTakesTheIndentOfALineAfterABreakInPlainText() throws Exception {
+        // A bulleted paragraph: the line after the break is a new logical line, and the
+        // indent strategy decides whether it opens under the bullet's text.
+        for (DocumentTextIndent indent : List.of(DocumentTextIndent.FROM_SECOND_LINE, DocumentTextIndent.ALL_LINES)) {
+            Laid rich = assertSameAsPlainText("First.\nSecond.", 300, 200, BODY, null, true,
+                    p -> p.bulletOffset("• ").indentStrategy(indent),
+                    r -> r.plain("First.").plain("\n").plain("Second."));
+
+            assertThat(rich.rows()).as("%s", indent).hasSize(2);
+            assertThat(rich.rows().get(1).text()).as("%s", indent).endsWith("Second.");
+        }
     }
 
     @Test
@@ -324,8 +339,19 @@ class RichTextNewlineTest {
                                               DocumentTextStyle style, TextDirection direction,
                                               boolean drawnInOrder,
                                               Consumer<RichText> rich) throws Exception {
-        Laid expected = laid(width, height, style, direction, p -> p.text(plain));
-        Laid actual = laid(width, height, style, direction, p -> p.rich(rich));
+        return assertSameAsPlainText(plain, width, height, style, direction, drawnInOrder, p -> { }, rich);
+    }
+
+    /**
+     * @param setup what both paragraphs share besides their text: an indent, a bullet
+     */
+    private static Laid assertSameAsPlainText(String plain, double width, double height,
+                                              DocumentTextStyle style, TextDirection direction,
+                                              boolean drawnInOrder,
+                                              Consumer<ParagraphBuilder> setup,
+                                              Consumer<RichText> rich) throws Exception {
+        Laid expected = laid(width, height, style, direction, p -> setup.accept(p.text(plain)));
+        Laid actual = laid(width, height, style, direction, p -> setup.accept(p.rich(rich)));
 
         assertThat(actual.lineTexts()).as("the laid-out lines").isEqualTo(expected.lineTexts());
         assertThat(actual.fragmentHeights()).as("the paragraph's height on each page")

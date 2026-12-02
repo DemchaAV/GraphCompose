@@ -1175,7 +1175,7 @@ public final class TextFlowSupport {
     }
 
     private static boolean containsLineBreak(String text) {
-        return text != null && (text.indexOf('\n') >= 0 || text.indexOf('\r') >= 0);
+        return text.indexOf('\n') >= 0 || text.indexOf('\r') >= 0;
     }
 
     private static int maxLinesThatFit(List<ParagraphLine> lines, double lineGap, double availableHeight) {

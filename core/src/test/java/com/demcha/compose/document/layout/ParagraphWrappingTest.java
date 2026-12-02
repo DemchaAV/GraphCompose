@@ -144,8 +144,8 @@ class ParagraphWrappingTest {
         // U+200C (zero-width non-joiner) is a formatting control each part keeps: it
         // stops the two Arabic letters after the break from joining, exactly as it
         // does in a run with no break at all.
-        String beh = "ب";
-        String apart = beh + "‌" + beh;
+        String beh = "\u0628";
+        String apart = beh + "\u200C" + beh;
 
         String afterBreak = inlineLines(1000, run("x\n" + apart)).get(1);
 

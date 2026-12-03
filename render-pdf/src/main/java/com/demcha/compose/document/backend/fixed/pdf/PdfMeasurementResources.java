@@ -30,7 +30,7 @@ public final class PdfMeasurementResources implements MeasurementResources {
      * Resolves built-in plus custom fonts for the measurement pipeline.
      *
      * <p>Binary families resolve to per-thread cached measurement fonts rather than
-     * embedding a subset into a throwaway PDF document (Finding 4), so opening these
+     * embedding a subset into a throwaway PDF document, so opening these
      * resources owns no {@link org.apache.pdfbox.pdmodel.PDDocument}. Measured
      * metrics are byte-identical to the render font library.</p>
      *

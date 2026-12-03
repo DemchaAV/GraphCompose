@@ -66,8 +66,8 @@ public final class PdfFontLibraryFactory {
      *
      * <p>Binary families resolve to per-thread cached measurement fonts instead of
      * embedding a fresh subset into a throwaway {@link PDDocument} on every session
-     * (Finding 4: the measurement document is discarded, so its embed was pure
-     * waste). Standard-14 families are unaffected — they never embed. The resolved
+     * (the measurement document is discarded, so an embed there is pure waste).
+     * Standard-14 families are unaffected — they never embed. The resolved
      * font metrics are byte-identical to the render library, so layout geometry is
      * unchanged.</p>
      *

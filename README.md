@@ -20,7 +20,7 @@
 
 > **Release status** &mdash;
 > 🟢 **Latest stable**: [v2.5.3](https://github.com/DemchaAV/GraphCompose/releases/tag/v2.5.3) &mdash; **PDF, PowerPoint and Word as three full outputs** of one document. New in 2.5.3: **a deck's text sits in PowerPoint on the lines the PDF sets it on**, **a bold or italic paragraph holding `_`, `*` or a backtick keeps its bold or italic**, and a text box of several lines on a canvas breaks its lines in Word where the PDF does. See [CHANGELOG.md](./CHANGELOG.md).
-> &nbsp;·&nbsp; 🟡 **In development**: v2.5.4 on `develop` &mdash; see [CHANGELOG.md](./CHANGELOG.md).
+> &nbsp;·&nbsp; 🟡 **In development**: v2.5.4 on `develop` &mdash; **PDF, PowerPoint and Word as three full outputs** of one document. New in 2.5.4: **a bottom margin no longer cuts the fill, border or clip** of a row or a shape container, **a line break inside a rich-text run breaks the line**, and a table with a repeated header no longer fails on a row that cannot share a page with it. See [CHANGELOG.md](./CHANGELOG.md).
 
 <p align="center">
   <img src="./assets/readme/repository_showcase_render.png" alt="Documents rendered with GraphCompose" width="780"/>

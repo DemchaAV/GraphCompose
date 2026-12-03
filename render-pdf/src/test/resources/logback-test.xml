@@ -9,8 +9,8 @@
         this module's tests provoke their events on purpose (missing glyphs, a face name
         given as a family, duplicate anchors and unresolved links, renders and exports
         made to fail); a test that asserts on a log event sets the level of the logger it
-        captures itself. These loggers are shared categories, so an event on them that no
-        test provokes is hidden here as well.
+        captures itself. The render and lifecycle loggers are written by several classes,
+        and an event on any of the four that no test provokes is hidden here as well.
     -->
 
     <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">

@@ -53,6 +53,9 @@ public final class PdfWatermarkRenderer {
      * confined to that section's pages, which can have a different page size from
      * the rest of the combined document.
      *
+     * <p>The image, opacity state and font are built once per call and shared by
+     * every page of the window, so each call embeds one copy of them.</p>
+     *
      * @param doc              the target PDF document
      * @param config           the watermark configuration
      * @param basePageOffset   zero-based index of the window's first page
@@ -61,18 +64,38 @@ public final class PdfWatermarkRenderer {
      */
     public static void apply(PDDocument doc, WatermarkConfig config, int basePageOffset, int sectionPageCount)
             throws IOException {
-        if (config == null) return;
+        if (config == null || sectionPageCount <= 0) return;
+
+        // The opacity state, the font and the image are built once and drawn on
+        // every page of the window. Each page's resources then name the same
+        // objects, so the saved PDF holds one copy of each rather than one per page.
+        PDExtendedGraphicsState gState = new PDExtendedGraphicsState();
+        gState.setNonStrokingAlphaConstant(config.getOpacity());
+        gState.setStrokingAlphaConstant(config.getOpacity());
+
+        PDFont font = null;
+        String text = null;
+        PDImageXObject image = null;
+        if (config.isTextBased()) {
+            font = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
+            // Watermark text may carry user copyright / brand symbols outside
+            // WinAnsi coverage. Watermarks render via a raw PDFont, so they go
+            // straight to GlyphFallbackLogger.sanitize for the paragraph policy.
+            text = GlyphFallbackLogger.sanitize(font, config.getText());
+        } else if (config.isImageBased()) {
+            image = createImage(doc, config);
+        }
+
+        // Watermark behind content uses PREPEND mode, above uses APPEND
+        PDPageContentStream.AppendMode mode = switch (config.getLayer()) {
+            case BEHIND_CONTENT -> PDPageContentStream.AppendMode.PREPEND;
+            case ABOVE_CONTENT -> PDPageContentStream.AppendMode.APPEND;
+        };
 
         for (int local = 0; local < sectionPageCount; local++) {
             int i = basePageOffset + local;
             PDPage page = doc.getPage(i);
             PDRectangle mediaBox = page.getMediaBox();
-
-            // Watermark behind content uses PREPEND mode, above uses APPEND
-            PDPageContentStream.AppendMode mode = switch (config.getLayer()) {
-                case BEHIND_CONTENT -> PDPageContentStream.AppendMode.PREPEND;
-                case ABOVE_CONTENT -> PDPageContentStream.AppendMode.APPEND;
-            };
 
             try (PDPageContentStream cs = new PDPageContentStream(doc, page, mode, true, true)) {
                 // PDFBox's resetContext only isolates APPEND streams; a
@@ -80,17 +103,12 @@ public final class PdfWatermarkRenderer {
                 // content that follows, so without this q/Q pair the
                 // watermark opacity bleeds into the entire page.
                 cs.saveGraphicsState();
-
-                // Set opacity
-                PDExtendedGraphicsState gState = new PDExtendedGraphicsState();
-                gState.setNonStrokingAlphaConstant(config.getOpacity());
-                gState.setStrokingAlphaConstant(config.getOpacity());
                 cs.setGraphicsStateParameters(gState);
 
-                if (config.isTextBased()) {
-                    renderTextWatermark(cs, config, mediaBox);
-                } else if (config.isImageBased()) {
-                    renderImageWatermark(cs, doc, config, mediaBox);
+                if (font != null) {
+                    renderTextWatermark(cs, config, font, text, mediaBox);
+                } else if (image != null) {
+                    renderImageWatermark(cs, config, image, mediaBox);
                 }
 
                 cs.restoreGraphicsState();
@@ -98,17 +116,19 @@ public final class PdfWatermarkRenderer {
         }
     }
 
+    private static PDImageXObject createImage(PDDocument doc, WatermarkConfig config) throws IOException {
+        byte[] bytes = config.getImagePath() != null
+                ? Files.readAllBytes(config.getImagePath())
+                : config.getImageBytes();
+        return PDImageXObject.createFromByteArray(doc, bytes, "watermark");
+    }
+
     private static void renderTextWatermark(PDPageContentStream cs,
                                             WatermarkConfig config,
+                                            PDFont font,
+                                            String text,
                                             PDRectangle mediaBox) throws IOException {
-        PDFont font = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
         float fontSize = config.getFontSize();
-        // Sanitise once: watermark text may carry user copyright / brand
-        // symbols outside WinAnsi coverage. R1.b paragraph path is wired
-        // separately; watermarks render via raw PDFont so we delegate
-        // straight to GlyphFallbackLogger.sanitize for the same policy.
-        String text = GlyphFallbackLogger.sanitize(font, config.getText());
-
         float textWidth = font.getStringWidth(text) / 1000f * fontSize;
         float textHeight = fontSize;
 
@@ -153,17 +173,9 @@ public final class PdfWatermarkRenderer {
     }
 
     private static void renderImageWatermark(PDPageContentStream cs,
-                                             PDDocument doc,
                                              WatermarkConfig config,
+                                             PDImageXObject image,
                                              PDRectangle mediaBox) throws IOException {
-        PDImageXObject image;
-        if (config.getImagePath() != null) {
-            byte[] bytes = Files.readAllBytes(config.getImagePath());
-            image = PDImageXObject.createFromByteArray(doc, bytes, "watermark");
-        } else {
-            image = PDImageXObject.createFromByteArray(doc, config.getImageBytes(), "watermark");
-        }
-
         float imgW = image.getWidth();
         float imgH = image.getHeight();
 

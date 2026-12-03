@@ -1,0 +1,38 @@
+<configuration>
+
+    <!--
+        Test logging for this module. Logback reads logback-test.xml before logback.xml,
+        so this file replaces the logback.xml that core's test-jar puts on the classpath
+        (which also writes logs/*.log files into the module directory).
+
+        Warnings and errors reach the console. The loggers below are set OFF because
+        this module's tests provoke their events on purpose (missing glyphs, a face name
+        given as a family, duplicate anchors and unresolved links, renders and exports
+        made to fail); a test that asserts on a log event sets the level of the logger it
+        captures itself. These loggers are shared categories, so an event on them that no
+        test provokes is hidden here as well.
+    -->
+
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>%d{HH:mm:ss.SSS} %-5level %logger{36} - %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <logger name="com.demcha.compose.engine.render" level="OFF"/>
+    <logger name="com.demcha.compose.engine.render.pdf.glyph-fallback" level="OFF"/>
+    <logger name="com.demcha.compose.font.FontLibrary" level="OFF"/>
+    <logger name="com.demcha.compose.document.lifecycle" level="OFF"/>
+
+    <!--
+        A level set on a logger is inherited by every logger below it. Class loggers in
+        com.demcha.compose.engine.render.pdf (PdfFont, PdfWatermarkRenderer, ...) sit
+        under the render logger silenced above; this keeps their warnings visible.
+    -->
+    <logger name="com.demcha.compose.engine.render.pdf" level="WARN"/>
+
+    <root level="WARN">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+
+</configuration>

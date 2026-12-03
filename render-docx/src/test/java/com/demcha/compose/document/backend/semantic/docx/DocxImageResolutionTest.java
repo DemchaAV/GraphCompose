@@ -5,6 +5,7 @@ import com.demcha.compose.document.api.DocumentSession;
 import com.demcha.compose.document.image.DocumentImageData;
 import com.demcha.compose.document.style.DocumentInsets;
 
+import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
@@ -74,12 +75,19 @@ class DocxImageResolutionTest {
      * @param withSession true to export through a session, which compiles a layout first
      */
     private static List<String> resolutionsOf(Path png, boolean withSession) throws Exception {
+        // The announcement is logged at INFO, below the module's test logging level, so
+        // the capture sets the level it counts at itself, and keeps the events off the
+        // console while it does.
         Logger logger = (Logger) LoggerFactory.getLogger(
                 "com.demcha.compose.engine.components.content.ImageData");
+        Level restoreLevel = logger.getLevel();
+        boolean restoreAdditive = logger.isAdditive();
         ListAppender<ILoggingEvent> appender = new ListAppender<>();
         appender.start();
-        logger.addAppender(appender);
         try {
+            logger.setLevel(Level.INFO);
+            logger.setAdditive(false);
+            logger.addAppender(appender);
             java.util.function.Consumer<com.demcha.compose.document.dsl.PageFlowBuilder> content =
                     page -> page.addImage(image -> image
                             .source(DocumentImageData.fromPath(png))
@@ -97,6 +105,8 @@ class DocxImageResolutionTest {
         } finally {
             logger.detachAppender(appender);
             appender.stop();
+            logger.setLevel(restoreLevel);
+            logger.setAdditive(restoreAdditive);
         }
     }
 

@@ -35,18 +35,41 @@ class DocxInlineRunDropWarningTest {
 
     private ListAppender<ILoggingEvent> appender;
     private ch.qos.logback.classic.Logger logger;
+    private Level restoreLevel;
+    private boolean restoreAdditive;
 
+    /**
+     * Sets the level this test reads at, rather than inheriting whatever the test
+     * logging configuration gives this logger: above WARN, every "nothing was dropped"
+     * assertion below would pass without proving anything. A canary warning shaped
+     * like the export's own, logged through the same logger and found by the same
+     * filter before each test, proves the capture would see one. While attached the
+     * events go to the capture only, not to the console as well.
+     */
     @BeforeEach
     void captureWarnings() {
         logger = (ch.qos.logback.classic.Logger) LoggerFactory.getLogger(DocxSemanticBackend.class);
+        restoreLevel = logger.getLevel();
+        restoreAdditive = logger.isAdditive();
+        logger.setLevel(Level.WARN);
+        logger.setAdditive(false);
         appender = new ListAppender<>();
         appender.start();
         logger.addAppender(appender);
+        String canary = "DocxSemanticBackend: dropping inline 'canary' run(s)";
+        logger.warn(canary);
+        assertThat(inlineDropWarnings())
+                .as("the capture receives WARN, so an absent warning is a real absence")
+                .containsExactly(canary);
+        appender.list.clear();
     }
 
     @AfterEach
     void releaseAppender() {
         logger.detachAppender(appender);
+        appender.stop();
+        logger.setLevel(restoreLevel);
+        logger.setAdditive(restoreAdditive);
     }
 
     private List<String> inlineDropWarnings() {

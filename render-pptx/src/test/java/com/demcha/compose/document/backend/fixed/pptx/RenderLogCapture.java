@@ -20,13 +20,18 @@ import java.util.List;
  *
  * <p>Attach it in a {@code @BeforeEach} and close it in an {@code @AfterEach}, or wrap
  * one render in try-with-resources; both shapes are in use. Closing detaches and puts
- * the level back, so a test that fails mid-render cannot leak either into the next
- * one.</p>
+ * the level and additivity back, so a test that fails mid-render cannot leak any of
+ * them into the next one.</p>
  *
  * <p>It pins the logger to {@code DEBUG} while it is attached. Some of these tests
  * assert that a line was <em>not</em> logged, and a configuration that raised this
  * logger's level would make every one of those pass without proving anything. Pinning
  * it is what keeps them failing closed.</p>
+ *
+ * <p>While attached the logger stops passing its events on to the console, so what a
+ * test provokes to read is not printed as well. That holds for its child loggers too,
+ * such as {@code render.pdf.glyph-fallback}: their events reach the capture and stop
+ * there.</p>
  */
 final class RenderLogCapture implements AutoCloseable {
 
@@ -36,23 +41,27 @@ final class RenderLogCapture implements AutoCloseable {
     private final Logger logger;
     private final ListAppender<ILoggingEvent> appender;
     private final Level restoreLevel;
+    private final boolean restoreAdditive;
 
     private RenderLogCapture(Logger logger, ListAppender<ILoggingEvent> appender,
-                             Level restoreLevel) {
+                             Level restoreLevel, boolean restoreAdditive) {
         this.logger = logger;
         this.appender = appender;
         this.restoreLevel = restoreLevel;
+        this.restoreAdditive = restoreAdditive;
     }
 
     /** Starts collecting the render log, until this capture is closed. */
     static RenderLogCapture attach() {
         Logger logger = (Logger) LoggerFactory.getLogger(RENDER_LOGGER);
         Level restoreLevel = logger.getLevel();
+        boolean restoreAdditive = logger.isAdditive();
         logger.setLevel(Level.DEBUG);
+        logger.setAdditive(false);
         ListAppender<ILoggingEvent> appender = new ListAppender<>();
         appender.start();
         logger.addAppender(appender);
-        return new RenderLogCapture(logger, appender, restoreLevel);
+        return new RenderLogCapture(logger, appender, restoreLevel, restoreAdditive);
     }
 
     /**
@@ -72,5 +81,6 @@ final class RenderLogCapture implements AutoCloseable {
         logger.detachAppender(appender);
         appender.stop();
         logger.setLevel(restoreLevel);
+        logger.setAdditive(restoreAdditive);
     }
 }

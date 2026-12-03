@@ -26,8 +26,15 @@ import static com.demcha.compose.document.layout.DocumentNodeAdapters.toPadding;
  * twice, and the rest of the table moves its later groups whole again.</p>
  *
  * <p>Where an empty page cannot hold a piece, the leaf is refused. If the refusal is
- * deferred ({@link CapacityRefusals}), everything still unplaced goes on that page in one
- * piece, past its bottom.</p>
+ * deferred ({@link CapacityRefusals}), everything still unplaced goes on the page that
+ * refused it in one piece, past its bottom.</p>
+ *
+ * <p>One empty page is an exception: the page directly after one whose end cut a box's
+ * closing inset short, when the page after it is taller
+ * ({@link CompilerState#followsCutShortInset}). The leaf moves on to that taller page, and
+ * none of it is placed on the page it passes over. Nothing of the leaf can have been
+ * placed there before: every piece that is placed sends the rest to a later page. A box
+ * that opened on the page passed over, around the leaf, still starts there.</p>
  *
  * <p>The compiler cursor ({@link CompilerState}) is mutated as pages advance;
  * the caller owns the {@code nodes} / {@code fragments} lists this appends to.
@@ -168,7 +175,7 @@ final class SplittableLeafCompiler {
             }
 
             if (head == null) {
-                if (state.usedHeight > EPS) {
+                if (state.usedHeight > EPS || state.followsCutShortInset()) {
                     state.newPage();
                     continue;
                 }
@@ -189,7 +196,7 @@ final class SplittableLeafCompiler {
             double headOuterHeight = headMeasure.height() + headMargin.vertical();
 
             if (headOuterHeight > state.remainingHeight() + EPS) {
-                if (state.usedHeight > EPS) {
+                if (state.usedHeight > EPS || state.followsCutShortInset()) {
                     state.newPage();
                     continue;
                 }

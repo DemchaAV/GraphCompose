@@ -127,4 +127,24 @@ class CompilerStateTest {
         state.closeBottomSpace(-10);        // would go negative → clamped to 0
         assertThat(state.usedHeight).isZero();
     }
+
+    /**
+     * Page 2 has 40pt of content height and page 3 80pt. The page after the cut counts
+     * only while nothing stands on it.
+     */
+    @Test
+    void thePageAfterACutShortInsetCountsOnlyWhileItIsEmpty() {
+        LayoutCanvas canvas = LayoutCanvas.from(200, 100, Margin.of(10));
+        CompilerState state = new CompilerState(canvas, PageGeometry.of(canvas, java.util.List.of(
+                new PageMarginOverride(1, 2, new Margin(30, 10, 30, 10)))));
+        state.usedHeight = 70;
+        state.closeBottomSpace(16);         // 10pt left: cut short
+        assertThat(state.followsCutShortInset()).as("on the page that cut it").isFalse();
+
+        state.newPage();
+        assertThat(state.followsCutShortInset()).isTrue();
+
+        state.usedHeight = 5;
+        assertThat(state.followsCutShortInset()).as("something stands on the page").isFalse();
+    }
 }

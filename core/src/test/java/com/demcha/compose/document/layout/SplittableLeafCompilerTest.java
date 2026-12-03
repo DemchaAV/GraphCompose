@@ -189,6 +189,34 @@ class SplittableLeafCompilerTest {
                                       + " but page capacity is 80.0");
     }
 
+    /**
+     * Page 2 has 30pt of content height and page 3 80pt, and the end of page 1 cut a
+     * closing inset short. A leaf that either kind of split leaves with nothing to place on
+     * page 2 moves on to page 3 instead of being refused.
+     */
+    @ParameterizedTest
+    @MethodSource("unplaceableSplits")
+    @Timeout(value = 10, unit = TimeUnit.SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    void aLeafRefusedOnThePageAfterACutShortInsetMovesToTheTallerPageAfterIt(
+            Answer<PreparedSplitResult<DocumentNode>> unplaceable) {
+        LayoutCanvas canvas = LayoutCanvas.from(200, 100, Margin.of(10));
+        state = new CompilerState(canvas, PageGeometry.of(canvas, List.of(
+                new PageMarginOverride(1, 2, new Margin(35, 10, 35, 10)))));
+        state.usedHeight = 70;
+        state.closeBottomSpace(16);
+        emitOneBandPerPiece();
+        when(definition.split(any(), any())).thenAnswer(unplaceable);
+
+        compile(leaf(60));
+
+        assertThat(nodes).singleElement().satisfies(n -> {
+            assertThat(n.startPage()).isEqualTo(2);
+            assertThat(n.endPage()).isEqualTo(2);
+            assertThat(n.placementY()).isEqualTo(90.0 - 60.0);
+        });
+        assertThat(fragments).singleElement().satisfies(f -> assertThat(f.pageIndex()).isEqualTo(2));
+    }
+
     private CapacityRefusals deferRefusals() {
         CapacityRefusals refusals = CapacityRefusals.deferring();
         state = new CompilerState(LayoutCanvas.from(200, 100, Margin.of(10)), null, refusals);

@@ -64,6 +64,13 @@ final class CompilerState {
      */
     private int headingRunPage = -1;
 
+    /**
+     * The page whose end last cut a box's closing inset short ({@link #closeBottomSpace});
+     * {@code -1} while there is none, and again once a negative closing inset has pulled
+     * the cursor back up from that end.
+     */
+    private int cutShortInsetPage = -1;
+
     /** The key the next row to be compiled publishes under, set by the wrapper around it. */
     private Object expectedBandKey;
 
@@ -238,6 +245,20 @@ final class CompilerState {
     }
 
     /**
+     * Whether the cursor stands at the top of an empty page that directly follows a page
+     * whose end cut a box's closing inset short, and the page after this one is taller.
+     * The rest of that inset would have gone at the top of this page. A block that can
+     * split and is refused here leaves this page to the inset and moves on to the taller
+     * page after it ({@link SplittableLeafCompiler}); any other block is refused as before.
+     */
+    boolean followsCutShortInset() {
+        return cutShortInsetPage >= 0
+               && pageIndex == cutShortInsetPage + 1
+               && usedHeight <= EPS
+               && innerHeightForPage(pageIndex + 1) > activeInnerHeight() + EPS;
+    }
+
+    /**
      * Advances the flow by {@code amount}, spilling to a fresh page first when the
      * amount does not fit in the remaining height (and the page has already been
      * used). A non-positive amount is dropped. The advance never takes the used height
@@ -268,15 +289,20 @@ final class CompilerState {
      * amount, so the closing edge needs this dedicated path. The top-of-node
      * reservation deliberately stays on {@link #advanceSpace} so a negative top
      * margin keeps its existing flow behaviour; only the closing edge gains the
-     * pull-up. The cursor never drops below the page top.
+     * pull-up. The cursor never drops below the page top. An inset the page end cuts
+     * short is remembered for {@link #followsCutShortInset}, and a pull-up forgets it.
      */
     void closeBottomSpace(double amount) {
         if (amount >= EPS) {
             touchPage();
+            if (amount > remainingHeight() + EPS) {
+                cutShortInsetPage = pageIndex;
+            }
             usedHeight = Math.max(usedHeight, Math.min(activeInnerHeight(), usedHeight + amount));
         } else if (amount <= -EPS) {
             touchPage();
             usedHeight = Math.max(0.0, usedHeight + amount);
+            cutShortInsetPage = -1;
         }
     }
 }

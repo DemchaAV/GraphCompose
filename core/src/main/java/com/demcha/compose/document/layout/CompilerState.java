@@ -66,12 +66,17 @@ final class CompilerState {
 
     /**
      * The page whose end last cut a box's closing inset short ({@link #closeBottomSpace});
-     * {@code -1} while there is none, and again once a negative closing inset has pulled
-     * the cursor back up by as much as the page end cut off.
+     * {@code -1} while there is none, again once negative closing insets on that page have
+     * taken back all of {@link #cutShortHeight}, and after one on another page.
      */
     private int cutShortInsetPage = -1;
 
-    /** How much of the closing insets the end of {@link #cutShortInsetPage} cut off. */
+    /**
+     * The closing insets closed on {@link #cutShortInsetPage} since the one its end cut
+     * short, that one included, less what negative closing insets there took back: the
+     * height those insets would take at the top of the next page if they opened it. Read
+     * only while that page is set.
+     */
     private double cutShortHeight;
 
     /** The key the next row to be compiled publishes under, set by the wrapper around it. */
@@ -294,17 +299,18 @@ final class CompilerState {
      * reservation deliberately stays on {@link #advanceSpace} so a negative top
      * margin keeps its existing flow behaviour; only the closing edge gains the
      * pull-up. The cursor never drops below the page top. An inset the page end cuts
-     * short is remembered for {@link #followsCutShortInset}, with the height cut off, the
-     * insets of boxes that close together adding up. A pull-up on that page takes from
-     * that height, and one that takes all of it, or one on another page, forgets the cut.
+     * short is remembered for {@link #followsCutShortInset}, whole, and the insets of boxes
+     * that close after it on that page add up with it. A pull-up on that page takes from
+     * them, and one that takes all of them, or one on another page, forgets the cut.
      */
     void closeBottomSpace(double amount) {
         if (amount >= EPS) {
             touchPage();
-            double cutOff = amount - remainingHeight();
-            if (cutOff > EPS) {
-                cutShortHeight = (cutShortInsetPage == pageIndex ? cutShortHeight : 0.0) + cutOff;
+            if (cutShortInsetPage == pageIndex) {
+                cutShortHeight += amount;
+            } else if (amount > remainingHeight() + EPS) {
                 cutShortInsetPage = pageIndex;
+                cutShortHeight = amount;
             }
             usedHeight = Math.max(usedHeight, Math.min(activeInnerHeight(), usedHeight + amount));
         } else if (amount <= -EPS) {

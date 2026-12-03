@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Named;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -177,14 +178,15 @@ class CutShortInsetPageTest {
     }
 
     /**
-     * The outer box's negative bottom margin pulls the cursor 2pt back up page 1, less than
-     * the 6pt the page end cut off, and the table still moves.
+     * The outer box's negative bottom margin takes back less than the 16pt inset the page
+     * end cut short, and the table still moves.
      */
-    @Test
-    void aNegativeClosingInsetThatTakesLessThanTheCutKeepsIt() {
+    @ParameterizedTest
+    @ValueSource(doubles = {-2, -8})
+    void aNegativeClosingInsetThatTakesBackLessThanTheCutKeepsIt(double pullUp) {
         LayoutGraph graph = compile(geometry(100, 360), flow -> {
             flow.addSection("Outer", outer -> {
-                outer.margin(new DocumentInsets(0, 0, -2, 0));
+                outer.margin(new DocumentInsets(0, 0, pullUp, 0));
                 box(outer, 16);
             });
             table(flow);
@@ -193,9 +195,26 @@ class CutShortInsetPageTest {
         assertPlaced(graph, "T", 2, 2, PAGE_TOP - 210);
     }
 
+    /** The 16pt and 4pt insets add up: an 18pt pull-up after both still leaves the cut. */
+    @Test
+    void theInsetsClosedAfterTheCutAddUp() {
+        LayoutGraph graph = compile(geometry(100, 360), flow -> {
+            flow.addSection("Outermost", outermost -> {
+                outermost.margin(new DocumentInsets(0, 0, -18, 0));
+                outermost.addSection("Outer", outer -> {
+                    outer.padding(new DocumentInsets(0, 0, 4, 0));
+                    box(outer, 16);
+                });
+            });
+            table(flow);
+        });
+
+        assertPlaced(graph, "T", 2, 2, PAGE_TOP - 210);
+    }
+
     /**
-     * The outer box's negative bottom margin pulls the cursor 30pt back up page 1, more
-     * than the page end cut off, so the table starts page 2 by itself, not after the cut.
+     * The outer box's negative bottom margin takes back 30pt, more than the 16pt inset the
+     * page end cut short, so the table starts page 2 by itself, not after the cut.
      */
     @Test
     void aNegativeClosingInsetThatPullsTheCursorBackUpLeavesTheRefusal() {

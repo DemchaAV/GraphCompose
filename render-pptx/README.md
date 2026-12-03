@@ -154,12 +154,12 @@ Same version as the rest of the GraphCompose train (lockstep):
 <dependency>
     <groupId>io.github.demchaav</groupId>
     <artifactId>graph-compose-render-pptx</artifactId>
-    <version>2.5.3</version>
+    <version>2.5.4</version>
 </dependency>
 ```
 
 ```kotlin
-dependencies { implementation("io.github.demchaav:graph-compose-render-pptx:2.5.3") }
+dependencies { implementation("io.github.demchaav:graph-compose-render-pptx:2.5.4") }
 ```
 
 The full "which artifact?" table: [root README → Output formats and optional modules](../README.md#which-artifact).

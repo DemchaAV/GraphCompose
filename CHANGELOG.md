@@ -3,7 +3,7 @@
 All notable changes to GraphCompose are documented here. Versions
 follow semantic versioning; release dates are ISO 8601.
 
-## v2.5.4 — Planned
+## v2.5.4 — 2026-12-03
 
 - **A bottom margin no longer cuts or shifts the fill, border or clip** of a row or a shape
   container, or the fill and border of a section in a row's column.

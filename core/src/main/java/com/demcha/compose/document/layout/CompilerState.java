@@ -67,9 +67,12 @@ final class CompilerState {
     /**
      * The page whose end last cut a box's closing inset short ({@link #closeBottomSpace});
      * {@code -1} while there is none, and again once a negative closing inset has pulled
-     * the cursor back up from that end.
+     * the cursor back up by as much as the page end cut off.
      */
     private int cutShortInsetPage = -1;
+
+    /** How much of the closing insets the end of {@link #cutShortInsetPage} cut off. */
+    private double cutShortHeight;
 
     /** The key the next row to be compiled publishes under, set by the wrapper around it. */
     private Object expectedBandKey;
@@ -248,8 +251,9 @@ final class CompilerState {
      * Whether the cursor stands at the top of an empty page that directly follows a page
      * whose end cut a box's closing inset short, and the page after this one is taller.
      * The rest of that inset would have gone at the top of this page. A block that can
-     * split and is refused here leaves this page to the inset and moves on to the taller
-     * page after it ({@link SplittableLeafCompiler}); any other block is refused as before.
+     * split and is refused here passes this page over, leaving it empty, and moves on to
+     * the taller page after it ({@link SplittableLeafCompiler}); any other block is
+     * refused as before.
      */
     boolean followsCutShortInset() {
         return cutShortInsetPage >= 0
@@ -290,19 +294,26 @@ final class CompilerState {
      * reservation deliberately stays on {@link #advanceSpace} so a negative top
      * margin keeps its existing flow behaviour; only the closing edge gains the
      * pull-up. The cursor never drops below the page top. An inset the page end cuts
-     * short is remembered for {@link #followsCutShortInset}, and a pull-up forgets it.
+     * short is remembered for {@link #followsCutShortInset}, with the height cut off, the
+     * insets of boxes that close together adding up. A pull-up on that page takes from
+     * that height, and one that takes all of it, or one on another page, forgets the cut.
      */
     void closeBottomSpace(double amount) {
         if (amount >= EPS) {
             touchPage();
-            if (amount > remainingHeight() + EPS) {
+            double cutOff = amount - remainingHeight();
+            if (cutOff > EPS) {
+                cutShortHeight = (cutShortInsetPage == pageIndex ? cutShortHeight : 0.0) + cutOff;
                 cutShortInsetPage = pageIndex;
             }
             usedHeight = Math.max(usedHeight, Math.min(activeInnerHeight(), usedHeight + amount));
         } else if (amount <= -EPS) {
             touchPage();
             usedHeight = Math.max(0.0, usedHeight + amount);
-            cutShortInsetPage = -1;
+            cutShortHeight += amount;
+            if (cutShortInsetPage != pageIndex || cutShortHeight <= EPS) {
+                cutShortInsetPage = -1;
+            }
         }
     }
 }

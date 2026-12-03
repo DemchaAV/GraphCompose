@@ -195,7 +195,7 @@ class SplittableLeafCompilerTest {
      * page 2 moves on to page 3 instead of being refused.
      */
     @ParameterizedTest
-    @MethodSource("unplaceableSplits")
+    @MethodSource("unplaceableSplitsAlone")
     @Timeout(value = 10, unit = TimeUnit.SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
     void aLeafRefusedOnThePageAfterACutShortInsetMovesToTheTallerPageAfterIt(
             Answer<PreparedSplitResult<DocumentNode>> unplaceable) {
@@ -215,6 +215,11 @@ class SplittableLeafCompilerTest {
             assertThat(n.placementY()).isEqualTo(90.0 - 60.0);
         });
         assertThat(fragments).singleElement().satisfies(f -> assertThat(f.pageIndex()).isEqualTo(2));
+    }
+
+    /** The two unplaceable splits, without the height a refusal names. */
+    static Stream<Arguments> unplaceableSplitsAlone() {
+        return unplaceableSplits().map(arguments -> Arguments.of(arguments.get()[0]));
     }
 
     private CapacityRefusals deferRefusals() {

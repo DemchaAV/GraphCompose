@@ -177,8 +177,25 @@ class CutShortInsetPageTest {
     }
 
     /**
-     * The outer box's negative bottom margin pulls the cursor 30pt back up page 1, so the
-     * table starts page 2 by itself, not after the cut.
+     * The outer box's negative bottom margin pulls the cursor 2pt back up page 1, less than
+     * the 6pt the page end cut off, and the table still moves.
+     */
+    @Test
+    void aNegativeClosingInsetThatTakesLessThanTheCutKeepsIt() {
+        LayoutGraph graph = compile(geometry(100, 360), flow -> {
+            flow.addSection("Outer", outer -> {
+                outer.margin(new DocumentInsets(0, 0, -2, 0));
+                box(outer, 16);
+            });
+            table(flow);
+        });
+
+        assertPlaced(graph, "T", 2, 2, PAGE_TOP - 210);
+    }
+
+    /**
+     * The outer box's negative bottom margin pulls the cursor 30pt back up page 1, more
+     * than the page end cut off, so the table starts page 2 by itself, not after the cut.
      */
     @Test
     void aNegativeClosingInsetThatPullsTheCursorBackUpLeavesTheRefusal() {
@@ -189,6 +206,15 @@ class CutShortInsetPageTest {
             });
             table(flow);
         });
+    }
+
+    /** Page 1 is short and page 2 tall, and nothing was cut before page 1. */
+    @Test
+    void aShortFirstPageLeavesTheRefusal() {
+        PageGeometry geometry = PageGeometry.of(CANVAS, List.of(
+                new PageMarginOverride(0, 1, verticalMargin(100))));
+
+        assertRefusedOn("T", 210, 0, 100, geometry, CutShortInsetPageTest::table);
     }
 
     /** Page 3 is short too, and page 4 is tall: page 3 does not directly follow the cut. */

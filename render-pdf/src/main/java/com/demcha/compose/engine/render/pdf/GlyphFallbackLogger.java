@@ -20,10 +20,21 @@ import java.util.concurrent.ConcurrentHashMap;
  * without flooding the log when the same character appears many times.
  *
  * <p>Deduplication is JVM-scoped via a {@link ConcurrentHashMap}-backed
- * set. The cache is intentionally never invalidated — a substitution is
- * a property of the loaded font, and within one process the same
- * {@code (font, codePoint)} pair will always be missing, so a single
- * lifetime warning is the right cadence.</p>
+ * set — a substitution is a property of the loaded font, and within one
+ * process the same {@code (font, codePoint)} pair will always be missing,
+ * so a single warning is the right cadence.</p>
+ *
+ * <p>Every structure here is capped, because a process that renders with
+ * fonts it is handed — one per tenant, say — would otherwise grow them for
+ * as long as it runs. A full structure starts over rather than evicting
+ * entry by entry: the reads stay plain {@link ConcurrentHashMap} lookups,
+ * with no lock on the measurement and render path, and no eviction scan —
+ * removing the first entry an iterator finds empties the front of the
+ * table, so each later removal scans further to find one. Starting over costs a repeated {@code encode}
+ * probe, or a repeated warning, for what was remembered before; for a font
+ * whose name identifies its program, as the memo's key already assumes, it
+ * never changes a sanitized string. While the process stays under the caps,
+ * each pair is warned about once.</p>
  *
  * <p>Logger category: {@code com.demcha.compose.engine.render.pdf.glyph-fallback}.
  * Set to DEBUG in {@code logback-test.xml} to inspect every substitution
@@ -38,19 +49,45 @@ public final class GlyphFallbackLogger {
             "com.demcha.compose.engine.render.pdf.glyph-fallback");
 
     /**
+     * Fonts the coverage memo and the degraded-font set hold at once: the
+     * same 256 the PDF font loader keeps loaded. Every bundled example
+     * together sanitizes with 47 distinct fonts.
+     */
+    static final int MAX_FONTS = 256;
+
+    /**
+     * Code points the coverage memo holds per font. The bundled examples
+     * reach at most 135 in one font (Arabic, with its presentation forms);
+     * 4096 holds the 3,755 characters of the GB2312 first level, which
+     * cover nearly all modern Chinese text, or the 2,136 jōyō kanji with
+     * both kana. A font that goes past it starts over, which costs probes,
+     * not output. Worst case, every font full: about a million entries,
+     * some 60 MB.
+     */
+    static final int MAX_CODE_POINTS_PER_FONT = 4096;
+
+    /**
+     * Warned pairs remembered: sixteen fonts each missing a full font's
+     * worth of code points, a few megabytes at most.
+     */
+    static final int MAX_REPORTED_GLYPHS = 16 * MAX_CODE_POINTS_PER_FONT;
+
+    /**
      * Set of {@code (fontName, codePoint)} pairs already warned about.
      * Packed into a single {@code long}: upper 32 bits hold the font name
      * hash, lower 32 bits hold the code point. Collisions on font name
      * hash are possible but harmless — at worst one substitution is
-     * silently coalesced with an unrelated font.
+     * silently coalesced with an unrelated font. Capped at
+     * {@link #MAX_REPORTED_GLYPHS}.
      */
-    private static final Set<Long> SEEN = ConcurrentHashMap.newKeySet();
+    static final Set<Long> SEEN = ConcurrentHashMap.newKeySet();
 
     /**
      * Fonts already reported as lacking the Arabic presentation forms. Separate from
-     * {@link #SEEN} because this fact is per font, not per code point.
+     * {@link #SEEN} because this fact is per font, not per code point. Capped at
+     * {@link #MAX_FONTS}.
      */
-    private static final Set<String> DEGRADED_FONTS = ConcurrentHashMap.newKeySet();
+    static final Set<String> DEGRADED_FONTS = ConcurrentHashMap.newKeySet();
 
     /**
      * Per-font glyph-coverage memo: a font's PostScript base name to the set of
@@ -65,10 +102,10 @@ public final class GlyphFallbackLogger {
      * measurement and render pass. Two {@code PDType0Font} instances of the same
      * embedded font share a base name (the subset prefix is only added at save,
      * after sanitisation), so the measurement font and each render font reuse the
-     * same memo. Bounded in practice by (distinct fonts × distinct code points
-     * actually drawn).</p>
+     * same memo. Capped at {@link #MAX_FONTS} fonts of
+     * {@link #MAX_CODE_POINTS_PER_FONT} code points each.</p>
      */
-    private static final Map<String, Map<Integer, Boolean>> ENCODABLE_BY_FONT = new ConcurrentHashMap<>();
+    static final Map<String, Map<Integer, Boolean>> ENCODABLE_BY_FONT = new ConcurrentHashMap<>();
 
     private GlyphFallbackLogger() {
     }
@@ -85,6 +122,10 @@ public final class GlyphFallbackLogger {
     public static void report(PDFont font, int codePoint) {
         String fontName = fontKey(font);
         long key = ((long) fontName.hashCode() << 32) | (codePoint & 0xFFFFFFFFL);
+        if (SEEN.contains(key)) {
+            return;
+        }
+        startOverIfFull(SEEN, MAX_REPORTED_GLYPHS);
         if (SEEN.add(key)) {
             LOG.warn("glyph.missing font={} codePoint=U+{} replaced='?'",
                     fontName, String.format("%04X", codePoint));
@@ -171,7 +212,7 @@ public final class GlyphFallbackLogger {
         if (text == null || text.isEmpty()) {
             return text == null ? "" : text;
         }
-        Map<Integer, Boolean> coverage = ENCODABLE_BY_FONT.computeIfAbsent(fontKey(font), key -> new ConcurrentHashMap<>());
+        Map<Integer, Boolean> coverage = coverageOf(font);
         StringBuilder sb = new StringBuilder(text.length());
         int length = text.length();
         for (int offset = 0; offset < length; ) {
@@ -229,6 +270,10 @@ public final class GlyphFallbackLogger {
         // no presentation forms carries none of them, so the second form says nothing the
         // first did not. Per-form keying turned one fact about the font into a warning for
         // every distinct letter the document happened to use.
+        if (DEGRADED_FONTS.contains(fontName)) {
+            return true;
+        }
+        startOverIfFull(DEGRADED_FONTS, MAX_FONTS);
         if (DEGRADED_FONTS.add(fontName)) {
             LOG.warn("glyph.degraded font={} joined forms unavailable, drawing base "
                             + "letters — Arabic renders unjoined in this font (first at "
@@ -244,8 +289,34 @@ public final class GlyphFallbackLogger {
             return cached;
         }
         boolean encodable = canEncode(font, codePoint);
+        startOverIfFull(coverage.keySet(), MAX_CODE_POINTS_PER_FONT);
         coverage.put(codePoint, encodable);
         return encodable;
+    }
+
+    /** The font's coverage memo, making room for it when the memo holds the most fonts it may. */
+    private static Map<Integer, Boolean> coverageOf(PDFont font) {
+        String fontName = fontKey(font);
+        Map<Integer, Boolean> coverage = ENCODABLE_BY_FONT.get(fontName);
+        if (coverage != null) {
+            return coverage;
+        }
+        startOverIfFull(ENCODABLE_BY_FONT.keySet(), MAX_FONTS);
+        return ENCODABLE_BY_FONT.computeIfAbsent(fontName, key -> new ConcurrentHashMap<>());
+    }
+
+    /**
+     * Empties {@code entries} when it holds {@code cap} of them, before a new one goes in.
+     *
+     * <p>Not atomic with that insert: threads that pass the check together may each add
+     * one entry past the cap, which the next check after them clears. A thread still
+     * holding a font's memo after it was dropped finishes its call on that map, which
+     * nobody fetches again.</p>
+     */
+    private static void startOverIfFull(Set<?> entries, int cap) {
+        if (entries.size() >= cap) {
+            entries.clear();
+        }
     }
 
     private static boolean canEncode(PDFont font, int codePoint) {

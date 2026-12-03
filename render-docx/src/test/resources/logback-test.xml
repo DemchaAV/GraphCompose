@@ -1,0 +1,38 @@
+<configuration>
+    <!--
+        Test-run logging for this module. Without a configuration on the test
+        classpath logback logs every DEBUG line to the console, and a test run
+        printed over 200,000 of them between the results. Root WARN, to the
+        console only; nothing is written to disk.
+    -->
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <!--
+            A test that lowers a logger's level to read its events must not print
+            them as well.
+        -->
+        <filter class="ch.qos.logback.classic.filter.ThresholdFilter">
+            <level>WARN</level>
+        </filter>
+        <encoder>
+            <pattern>%d{HH:mm:ss.SSS} %-5level %logger{36} - %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <!--
+        Loggers whose every warning in this module's run is one a test provokes
+        on purpose, with their stack traces: fonts that cannot be read or may not
+        be embedded, a face slot filled from another family and two families
+        shipped under one Word name (DocxFontFaces logs under DocxFontTable's
+        name too), a font that cannot be measured, an image file that was never
+        written. Off. A logger that also carries warnings nobody asked for stays
+        on, provoked lines included, so those still reach the console. A test
+        that reads a logger sets its level itself.
+    -->
+    <logger name="com.demcha.compose.document.backend.semantic.docx.DocxFontTable" level="OFF"/>
+    <logger name="com.demcha.compose.engine.components.content.ImageSourceCache" level="OFF"/>
+    <logger name="com.demcha.compose.document.backend.fixed.pdf.PdfFontLoader" level="OFF"/>
+
+    <root level="WARN">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+</configuration>

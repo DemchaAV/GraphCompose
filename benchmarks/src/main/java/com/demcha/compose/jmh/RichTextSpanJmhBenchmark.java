@@ -70,13 +70,12 @@ public class RichTextSpanJmhBenchmark extends QuietJmhBenchmark {
      * Lays the document out without rendering it.
      *
      * @param blackhole JMH sink
+     * @throws Exception if layout fails
      */
     @Benchmark
-    public void layout(Blackhole blackhole) {
+    public void layout(Blackhole blackhole) throws Exception {
         try (DocumentSession document = build()) {
             blackhole.consume(document.layoutGraph());
-        } catch (Exception e) {
-            throw new IllegalStateException(e);
         }
     }
 

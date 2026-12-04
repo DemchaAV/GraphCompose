@@ -148,6 +148,32 @@ class ParagraphWrappingSpanCoalescingTest {
     }
 
     @Test
+    void oneLinkTargetGivenToTwoRunsIsOneLink() {
+        DocumentLinkTarget shared = DocumentLinkTarget.external("https://example.com");
+        ParagraphLine line = only(wrap(List.of(
+                run("see "),
+                new InlineTextRun("the first half", null, shared),
+                new InlineTextRun(" and the second", null, shared)), 1000.0));
+
+        assertThat(texts(line)).containsExactly("see ", "the first half and the second");
+        assertThat(((ParagraphTextSpan) line.spans().get(1)).linkTarget()).isSameAs(shared);
+    }
+
+    @Test
+    void aTrackedLineKeepsOneSpanPerWord() {
+        // The PDF backend decides per span whether its letter-spaced face can carry the
+        // text; a joined span would put a whole line behind one word's answer.
+        TextStyle tracked = TextStyle.builder().size(10).letterSpacing(0.5).build();
+        List<ParagraphSpan> spans = List.of(
+                new ParagraphTextSpan("a", tracked, 1.0, 1.0),
+                new ParagraphTextSpan(" ", tracked, 1.0, 1.0),
+                new ParagraphTextSpan("b", tracked, 1.0, 1.0));
+        ParagraphWrapping.ResolvedDirection direction = new ParagraphWrapping.ResolvedDirection(spans, List.of());
+
+        assertThat(ParagraphWrapping.joinTextSpans(direction)).isSameAs(direction);
+    }
+
+    @Test
     void aLineHoldingAChipKeepsOneSpanPerWord() {
         // A backend that cannot flow a line with a chip places every span by itself, at
         // the position the layout measured; a joined span would let the words inside it

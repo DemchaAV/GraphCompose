@@ -1048,8 +1048,9 @@ final class ParagraphWrapping {
      * before, to within the rounding of adding the same widths in another grouping.</p>
      *
      * <p>Only a line that every backend draws as one flow of text is joined: plain text
-     * spans alone (no chip, no inline graphic), all left to right, all in one font size,
-     * with no drawing order of its own. Any other line is returned as it is. A backend
+     * spans alone (no chip, no inline graphic), all left to right, all in one font size
+     * and none of them tracked, with no drawing order of its own. Any other line is
+     * returned as it is. A backend
      * that cannot flow such a line places each of its spans by itself, at the position
      * the layout measured — the PPTX backend gives each one a frame of its own — so there
      * a word stays where the page put it only while it is a span of its own. This test is
@@ -1101,11 +1102,17 @@ final class ParagraphWrapping {
                 first.linkTarget(), null, false);
     }
 
-    /** Whether every span is plain left-to-right text, and all of it in one font size. */
+    /**
+     * Whether every span is plain left-to-right text without tracking, and all of it in
+     * one font size. A tracked span stays a word: the PDF backend decides per span whether
+     * its letter-spaced face can carry the text, and one word it cannot carry would send
+     * the whole joined line to the fallback.
+     */
     private static boolean plainTextOfOneSize(List<ParagraphSpan> spans) {
         double size = Double.NaN;
         for (ParagraphSpan span : spans) {
-            if (!(span instanceof ParagraphTextSpan text) || text.background() != null || text.rightToLeft()) {
+            if (!(span instanceof ParagraphTextSpan text) || text.background() != null || text.rightToLeft()
+                    || text.textStyle().letterSpacing() != 0.0) {
                 return false;
             }
             if (Double.isNaN(size)) {

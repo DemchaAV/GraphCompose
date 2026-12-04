@@ -186,9 +186,9 @@ class VersionConsistencyGuardTest {
         // The coverage agent (which writes each module's exec) and report-aggregate
         // (which reads them) must run the same JaCoCo version — a mismatch can break
         // the exec-format read. The version is pinned as a literal in each standalone
-        // module that measures coverage (engine, render-pdf, render-docx, templates)
-        // plus the aggregator that the qa + coverage children inherit, so guard the
-        // five against drift.
+        // module that measures coverage (engine, render-pdf, render-docx, render-pptx,
+        // templates, testing) plus the aggregator that the qa + coverage children
+        // inherit, so guard the seven against drift.
         String core = pinnedVersionProperty(PROJECT_ROOT.resolve("core/pom.xml"), "jacoco.plugin.version");
 
         assertThat(pinnedVersionProperty(PROJECT_ROOT.resolve("pom.xml"), "jacoco.plugin.version"))
@@ -203,6 +203,12 @@ class VersionConsistencyGuardTest {
         assertThat(pinnedVersionProperty(PROJECT_ROOT.resolve("templates/pom.xml"), "jacoco.plugin.version"))
                 .describedAs("templates jacoco.plugin.version must match the engine pom's (%s)", core)
                 .isEqualTo(core);
+        assertThat(pinnedVersionProperty(PROJECT_ROOT.resolve("render-pptx/pom.xml"), "jacoco.plugin.version"))
+                .describedAs("render-pptx jacoco.plugin.version must match the engine pom's (%s)", core)
+                .isEqualTo(core);
+        assertThat(pinnedVersionProperty(PROJECT_ROOT.resolve("testing/pom.xml"), "jacoco.plugin.version"))
+                .describedAs("testing jacoco.plugin.version must match the engine pom's (%s)", core)
+                .isEqualTo(core);
     }
 
     /** The modules the coverage aggregate reports on: artifact id → module directory. */
@@ -210,7 +216,9 @@ class VersionConsistencyGuardTest {
             "graph-compose-core", "core",
             "graph-compose-render-pdf", "render-pdf",
             "graph-compose-render-docx", "render-docx",
-            "graph-compose-templates", "templates");
+            "graph-compose-render-pptx", "render-pptx",
+            "graph-compose-templates", "templates",
+            "graph-compose-testing", "testing");
 
     /**
      * A module reaches the coverage aggregate through three lists in

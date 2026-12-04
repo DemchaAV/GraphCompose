@@ -86,8 +86,9 @@ class GlyphFallbackLoggerBoundsTest {
     @Test
     void oneFontWithManyCodePointsKeepsItsMemoWithinTheCodePointCap() {
         ProbeFont font = new ProbeFont("Wide", cp -> false);
-        int chunk = 512;
-        int codePoints = GlyphFallbackLogger.MAX_CODE_POINTS_PER_FONT * 3;
+        // A chunk one past the cap: the step that would overflow is checked.
+        int chunk = GlyphFallbackLogger.MAX_CODE_POINTS_PER_FONT + 1;
+        int codePoints = chunk * 3;
         for (int first = 0; first < codePoints; first += chunk) {
             String text = distinctCodePoints(SUPPLEMENTARY + first, chunk);
 
@@ -106,13 +107,16 @@ class GlyphFallbackLoggerBoundsTest {
     @Test
     void manyMissingGlyphsKeepTheWarnedPairsWithinTheirCap() {
         ProbeFont font = new ProbeFont("Blank", cp -> cp >= SUPPLEMENTARY);
-        int codePoints = GlyphFallbackLogger.MAX_REPORTED_GLYPHS + GlyphFallbackLogger.MAX_REPORTED_GLYPHS / 2;
-        String text = distinctCodePoints(SUPPLEMENTARY, codePoints);
+        // A chunk one past the cap: the step that would overflow is checked.
+        int chunk = GlyphFallbackLogger.MAX_REPORTED_GLYPHS + 1;
+        for (int first = 0; first < 2 * chunk; first += chunk) {
+            String text = distinctCodePoints(SUPPLEMENTARY + first, chunk);
 
-        assertThat(GlyphFallbackLogger.sanitize(font, text)).isEqualTo("?".repeat(codePoints));
-        assertThat(GlyphFallbackLogger.SEEN.size())
-                .isPositive()
-                .isLessThanOrEqualTo(GlyphFallbackLogger.MAX_REPORTED_GLYPHS);
+            assertThat(GlyphFallbackLogger.sanitize(font, text)).isEqualTo("?".repeat(chunk));
+            assertThat(GlyphFallbackLogger.SEEN.size())
+                    .isPositive()
+                    .isLessThanOrEqualTo(GlyphFallbackLogger.MAX_REPORTED_GLYPHS);
+        }
     }
 
     @Test

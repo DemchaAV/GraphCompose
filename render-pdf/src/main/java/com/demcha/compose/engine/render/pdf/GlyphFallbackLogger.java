@@ -30,8 +30,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * entry by entry: the reads stay plain {@link ConcurrentHashMap} lookups,
  * with no lock on the measurement and render path, and no eviction scan —
  * removing the first entry an iterator finds empties the front of the
- * table, so each later removal scans further to find one. Starting over costs a repeated {@code encode}
- * probe, or a repeated warning, for what was remembered before; for a font
+ * table, so each later removal scans further to find one. Starting over
+ * costs a repeated {@code encode} probe, or a repeated warning, for what
+ * was remembered before; for a font
  * whose name identifies its program, as the memo's key already assumes, it
  * never changes a sanitized string. While the process stays under the caps,
  * each pair is warned about once.</p>
@@ -50,8 +51,8 @@ public final class GlyphFallbackLogger {
 
     /**
      * Fonts the coverage memo and the degraded-font set hold at once: the
-     * same 256 the PDF font loader keeps loaded. Every bundled example
-     * together sanitizes with 47 distinct fonts.
+     * PDF font loader's per-source cap. Every bundled example together
+     * sanitizes with 47 distinct fonts.
      */
     static final int MAX_FONTS = 256;
 

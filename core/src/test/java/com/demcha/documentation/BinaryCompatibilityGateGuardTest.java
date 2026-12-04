@@ -66,7 +66,7 @@ class BinaryCompatibilityGateGuardTest {
     /** The property japicmp reads its skip switch from. */
     private static final String SKIP_PROPERTY = "japicmp.skip";
 
-    /** The property the templates gate reads its break-the-build setting from. */
+    /** The property the two-baseline gates read their break-the-build setting from. */
     private static final String BREAK_PROPERTY = "${japicmp.break.binary}";
 
     /** How {@code cut-release.ps1} Step 5b runs the gate. */
@@ -233,6 +233,9 @@ class BinaryCompatibilityGateGuardTest {
 
     private static final Path API_STABILITY = PROJECT_ROOT.resolve("docs/api-stability.md");
 
+    /** The heading of the {@code docs/api-stability.md} table that records each shipped break. */
+    private static final String SHIPPED_BREAK_LEDGER = "### Binary breaks shipped on the 2.x line";
+
     /**
      * A baseline a gate cannot resolve fails the build, in every gated module.
      *
@@ -281,7 +284,8 @@ class BinaryCompatibilityGateGuardTest {
             Element plugin = japicmpPlugin(PROJECT_ROOT.resolve(pom));
             Map<String, List<String>> shipped = SHIPPED_BREAKS.getOrDefault(pom, Map.of());
 
-            assertThat(childTexts(excludesOf(directChild(plugin, "configuration")), "exclude"))
+            Element pluginConfiguration = directChild(plugin, "configuration");
+            assertThat(pluginConfiguration == null ? List.<String>of() : descendantTexts(pluginConfiguration, "exclude"))
                     .describedAs("%s: the japicmp gate may exclude only %s for every execution — a "
                             + "shipped break excluded here would blind the previous-release diff too",
                             pom, gate.getValue())
@@ -334,7 +338,17 @@ class BinaryCompatibilityGateGuardTest {
     @Test
     void everyShippedBreakAGateExcludesIsInTheLedger() throws Exception {
         String policy = read(API_STABILITY);
+        int from = policy.indexOf("\n" + SHIPPED_BREAK_LEDGER + "\n");
+        assertThat(from)
+                .describedAs("docs/api-stability.md has no '%s' section to record shipped breaks in",
+                        SHIPPED_BREAK_LEDGER)
+                .isNotNegative();
+        int to = policy.indexOf("\n#", from + 1);
+        String ledger = to < 0 ? policy.substring(from) : policy.substring(from, to);
+
         for (Map.Entry<String, Map<String, List<String>>> pom : SHIPPED_BREAKS.entrySet()) {
+            String module = pom.getKey().substring(0, pom.getKey().indexOf('/'));
+            String row = "| `%s` | `" + artifactIdOf(module) + "` |";
             Map<String, Element> executions = executionsById(japicmpPlugin(PROJECT_ROOT.resolve(pom.getKey())));
             for (Map.Entry<String, List<String>> execution : pom.getValue().entrySet()) {
                 assertThat(executions)
@@ -342,10 +356,11 @@ class BinaryCompatibilityGateGuardTest {
                                 pom.getKey(), execution.getKey())
                         .containsKey(execution.getKey());
                 for (String exclude : execution.getValue()) {
-                    assertThat(policy)
+                    assertThat(ledger)
                             .describedAs("docs/api-stability.md must record the shipped break %s excludes "
-                                    + "from '%s'", pom.getKey(), execution.getKey())
-                            .contains("`" + simpleSignature(exclude) + "`");
+                                    + "from '%s' as a row of its '%s' table", pom.getKey(), execution.getKey(),
+                                    SHIPPED_BREAK_LEDGER)
+                            .contains("\n" + row.formatted(simpleSignature(exclude)));
                 }
             }
         }

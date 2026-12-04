@@ -292,7 +292,7 @@ by the binary-compatibility gate below; none is removed before 3.0.
 | `templates.core.text.TextOrnaments.spacedUpper(String)` | 2.4.0 | `true` | `TextOrnaments.upper(...)` for the text, with `TextOrnaments.SPACED_CAPS` or any `DocumentLetterSpacing` on the style — the tracking is drawn instead of written into the string. |
 | `templates.data.schedule` — every type (`WeeklyScheduleData`, `WeeklyScheduleDocumentSpec`, `ScheduleDay`, `ScheduleCategory`, `SchedulePerson`, `ScheduleAssignment`, `ScheduleSlot`, `ScheduleMetricRow`) | 2.4.0 | `false` | `templates.data.rota`; each type's Javadoc names its counterpart. |
 
-#### Binary breaks shipped on the 2.x line
+### Binary breaks shipped on the 2.x line
 
 Stable members a 2.x minor removed without a deprecation window, before the module that
 publishes them was under the binary-compatibility gate below. Each is already absent from

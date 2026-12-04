@@ -1961,7 +1961,9 @@ try {
         # single-artifact tree has no such gate. Precondition: every baseline is
         # already on Central. While a major has no release of its own, the two-baseline
         # poms pin the previous major's releases (docs/api-stability.md, Opening a
-        # major), so that holds on the X.0.0 cut as well.
+        # major), so that holds on the X.0.0 cut as well. It does not make that cut
+        # pass: the engine's two executions and render-docx's break the build on any
+        # binary change, a decision the 3.0 cut still has to take for them.
         if (Test-Path (Join-Path $repoRoot 'core/pom.xml')) {
             $japicmpArgs = @('-B', '-ntp', '-P', 'japicmp', '-Dmaven.test.skip=true', '-Djacoco.skip=true', 'verify', '-pl', ':graph-compose-core,:graph-compose-templates,:graph-compose-render-pdf,:graph-compose-render-docx,:graph-compose-testing')
             # An execution that does not run writes no report and fails nothing, so every

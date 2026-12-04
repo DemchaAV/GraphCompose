@@ -3,6 +3,183 @@
 All notable changes to GraphCompose are documented here. Versions
 follow semantic versioning; release dates are ISO 8601.
 
+## v2.5.5 — Planned
+
+- **A table, paragraph or list that 2.5.4 refused on a short page after a box lays out again**
+  on the taller page that follows.
+- **Rich text renders to PDF with far less memory**: up to 92% less for text with links.
+- **An image watermark is stored once in the PDF, not on every page**: a 50-page document comes
+  out 16 times smaller.
+- **A PDF set in a font loaded from files is cheaper to make**: a one-line page in Lato
+  allocates 61% less.
+- **A Word export that embeds a font no longer compresses its file twice**, which took about 40%
+  of its time.
+
+No API changes, and no code to change when you upgrade from 2.5.4. One behaviour change: a font
+family whose bold, italic or bold-italic file is missing or cannot be read now fails when text
+first uses that face, not when the family is first used. This holds for the PDF and for the
+layout of a DOCX or PPTX export, which measure text with the same fonts. A document that never
+selects that face now renders; text set in it fails when it is first measured, and is never laid
+out as zero width.
+
+In the other direction, a table, paragraph or list that 2.5.4 refused on a short page, after a
+box whose bottom padding or margin the page before cut short, now moves on to the taller page
+after it, as in 2.5.3. That lifts the known limit 2.5.4 recorded for tables, and fixes the same
+refusal of a paragraph or list; a block that cannot break still throws there.
+
+A PDF or PPTX with rich-text paragraphs comes out as different bytes, and an underline or
+strikethrough across words can differ by a few pixels, so pixel baselines of such pages may need
+approving again. The entries below give the detail.
+
+### Changed
+
+- **A font family loaded from files loads its bold, italic and bold-italic faces when text first
+  uses them, and a face that cannot be loaded fails there.**
+  - This concerns families with font files behind them, your own `FontFamilyDefinition`s and the
+    bundled Google families alike. The standard PDF fonts (Helvetica, Times, Courier) load no file
+    and do not change.
+  - **Behaviour change:** a bold, italic or bold-italic file that cannot be opened or read used to
+    fail the document as soon as the family was used, in any face. It now fails when a style first
+    selects that face, so a document that never draws it renders. The PDF and the layout of a DOCX
+    or PPTX export measure text with the same fonts, so all three move together.
+  - The failure can come from measuring text. `PdfFont.getTextWidth` and
+    `getTextWidthNoSanitize` select the face before the catch that turns a failed measurement into
+    a width of zero, so a face that cannot be loaded throws there instead of laying its text out as
+    zero width.
+  - A load that fails stores nothing, and the next request for that face tries again.
+
+### Fixed
+
+- **A table, paragraph or list after a box whose bottom padding the page cut short moves past a
+  short next page.**
+  - Since 2.5.4 a box's bottom padding and margin that do not fit the rest of a page stop at its
+    foot, and the next block starts at the top of the next page. Where page margins differ, that
+    page can be too short for the first row of a table, or the first line of a paragraph or list,
+    and the layout threw `AtomicNodeTooLargeException`, although the page after it could hold the
+    block. 2.5.3 laid these documents out: the padding took the top of the short page, and the
+    block started on the next one.
+  - Such a block now leaves the short page empty and starts on the page after it, when that page
+    is taller. A block too tall for that page as well is refused there, naming that page's
+    capacity. Where the next page is no taller, the block is refused on the short page, as before,
+    and so it is where a negative bottom margin of a box closing after it takes back all of the
+    cut padding.
+  - This lifts the known limit 2.5.4 recorded for tables, and fixes the same refusal of a
+    paragraph or list. A block that cannot break, such as a picture, a shape, a row or a layer
+    stack, still throws on the short page.
+  - A box that opens on the short page with such a block still starts there, so its fill covers
+    that page. The box whose padding was cut short is still recorded on its own page only.
+  - A document that 2.5.4 lays out does not change: of 58,000 generated documents, every one it
+    laid out comes out the same, and every one it still refuses gives the same message.
+- **A PDF watermark's image, opacity and font are embedded once per document or section, not
+  once per page.**
+  - The watermark was built again for every page: the image read and embedded anew, with a new
+    opacity state and, for a text watermark, a new font. The saved PDF carried a copy of the image
+    per page. A 50-page document under a 9.5 KB PNG watermark was 505,925 bytes, with 50 copies.
+  - Every page now draws the same objects. That document is 30,991 bytes with one copy, and the
+    same 50 pages under a text watermark carry 2 font dictionaries instead of 51. Every page
+    renders to the same pixels as before.
+  - In a document of several sections, each watermarked section embeds its image once. Two
+    sections with the same image still embed it once each.
+- **The PDF glyph check no longer remembers fonts without limit.**
+  - The text the PDF measures and draws is checked against its font's glyphs, and three
+    process-wide sets kept what that found: the characters each font can draw, the font and
+    character pairs already reported as missing, and the fonts already reported as lacking the
+    Arabic presentation forms. A service that renders with fonts it is handed, one per tenant or
+    uploaded by users, kept an entry for every one of them until the JVM stopped. 2.5.4 limited
+    the PDF font caches; these were the rest.
+  - Each set now has a limit: 256 fonts, 4,096 characters per font, and 65,536 reported pairs. A
+    set that reaches its limit is emptied and starts over, which costs a repeated check or a
+    repeated warning, never different output for a font whose name identifies its file. The
+    bundled examples use 47 fonts and at most 135 characters of one.
+  - While a process stays within the limits, a missing glyph is still reported once per font, and
+    a font that lacks the presentation forms once.
+
+### Performance
+
+- **A line of rich text reaches the backends as one span per style, not one span per word.**
+  - A paragraph built from runs (`inlineText`, `addRich`, `rich`, inline Markdown) is wrapped word
+    by word, and every word and every space went to the backend as a span of its own: one PDF
+    text operation per word, one link annotation per linked word, one PPTX run per word.
+  - Neighbouring spans of a line that differ in nothing but their text are now joined: the same
+    style, the same line height and the same link. Two runs that link to the same address stay
+    two links. A joined span's width is the sum of the widths the line was wrapped with, so
+    nothing is measured again and every glyph keeps its place.
+  - A line with a chip, an inline picture, shape or SVG, right-to-left text, two font sizes, or
+    letter spacing keeps one span per word. Plain `text(...)` paragraphs were already one span per
+    line.
+  - JMH, 200 paragraphs of four sentences: a PDF render with a bold and a linked sentence in each
+    paragraph allocated 192 MB and now 15 MB (−92%); in one style, 19 MB and now 11 MB (−43%).
+    Layout allocates 2–3% more, for the joined strings.
+  - In the PDF every glyph keeps its page, position, width and font. A link over several words is
+    one annotation per line instead of one per word. An underline or strikethrough across joined
+    words no longer shows the faint seams where one word's line met the next: the committed
+    previews `master-showcase.pdf` and `rich-text-showcase.pdf` differ from their previous render
+    in 4 and 7 pixels at 100 dpi. The other 73 PDF previews rasterise to the same pixels; all 75 and three PPTX decks are
+    re-rendered, since their bytes changed. The eight CV samples badged as ATS-friendly extract the
+    same text, and their recorded hashes are updated.
+  - A PPTX deck sets such a line in fewer runs and link hotspots. In LibreOffice every glyph of the
+    ten decks compared lands where it did.
+  - Of the 105 documents of the DOCX fidelity corpus, 104 export byte-identical to 2.5.4. In one, a
+    CV, a paragraph's right indent moves by 1 twip (0.05pt); Word and LibreOffice 24.2 draw that
+    page as before.
+- **A font family loaded from files no longer loads faces a document does not use.**
+  - Resolving such a family loaded all four faces: for a PDF twice, for the document and for the
+    fonts its layout measures with, and for a DOCX or PPTX export once, to measure. A document set only in the
+    regular face drew with one of them. The others were never embedded, so the PDF was the same,
+    but each load cost about 420 KB. The regular face now loads with the family and the others when
+    text first uses them (see Changed). A face the font caches already hold is no longer opened
+    again from its jar entry or file.
+  - JMH: a one-line page in Lato allocates 793 KB per document instead of 2.06 MB (−61%). In
+    Helvetica, which loads no file, it allocates 156 KB, as before.
+  - Five documents rendered before and after embed the same fonts at the same size, render to the
+    same pixels and extract the same text.
+- **A DOCX export saves its package once.**
+  - After the export wrote the file's bytes, closing POI's in-memory package saved every part a
+    second time, into a buffer nothing read, so every part, an embedded font included, was
+    compressed twice. A profile of a small document set in Lato put 39% of the export's samples in
+    that second save. The package is now released without it; its parts are still closed,
+    whichever way the export ends.
+  - JMH, a small document: allocation per export 8.8% lower in Lato, which the export embeds, and
+    20% lower in Helvetica. In Lato an export averaged 227 ms before and 134 ms after, over four
+    runs each on a loaded machine; in Helvetica the time moves within the noise.
+  - The file is the same bytes: the benchmark's eight exports, four documents in each font, have
+    the same SHA-256 before and after.
+
+### Build and tests
+
+- **render-pdf and testing are under the binary-compatibility gate, and each gated module is also
+  diffed against the latest release.**
+  - The japicmp gate covered core, templates and render-docx. render-pdf and testing are published
+    with a Stable surface and had none, so a removed public method shipped with every check green.
+    That happened once: 2.3.0 replaced two `PdfDocumentPostProcessor` methods with ones that also
+    take the document's `FontLibrary`. Both are recorded under *Binary breaks shipped on the 2.x
+    line* in `docs/api-stability.md`, and render-pdf's diff against 2.0.0 excludes exactly those
+    two signatures.
+  - core, templates, render-pdf and testing are each diffed against the 2.0.0 floor and the latest
+    release, 2.5.4. render-docx is diffed against the floor only: everything it added since is
+    `@Beta`. core's diff now fails on a baseline it cannot resolve, as the others do, instead of
+    skipping it, and an `@Beta` member published in a release is held by the diffs against the
+    latest release too.
+  - The pull-request `Binary Compatibility` job runs when any of the five modules changes.
+    `publish.yml` and `cut-release.ps1` diff all five, and `-PostReleaseOnly` moves the
+    previous-release pin in all four poms that carry one.
+- **The coverage report includes render-pptx and testing.** `ImageDiffTest` (12 tests) and
+  `PdfVisualRegressionTest` (16) cover the visual-regression harness that testing publishes, and
+  both modules now run the JaCoCo agent into the aggregate. The floors are unchanged.
+- **The render-pdf, render-docx, render-pptx and testing test runs print warnings only.** A
+  logger is switched off only where every warning it raised is one a test provokes on purpose.
+  The render-docx console went from 229,605 lines to 1,061, and render-pdf's tests no longer
+  write log files. No such file goes into a module that publishes a tests jar.
+- **render-pdf pins `maven-jar-plugin` at 3.5.1**, the version Maven's defaults supplied. The jar
+  is unchanged but for its embedded copy of the pom.
+- **Two render-pdf Javadocs no longer cite an internal review reference**
+  (`PdfFontLibraryFactory.measurementLibrary`, `PdfMeasurementResources.open`).
+- **New JMH benchmarks:** `PdfFontAndWatermark` (a 50-page watermarked document, a one-line page
+  in Lato and in Helvetica), `RichTextSpan` (rich-text layout and PDF render) and `PptxRender` (a
+  one-slide PPTX render beside the PDF render of the same document). `DocxExport` takes a `font`
+  parameter, Helvetica or Lato, so the weekly run measures each shape in both. The CI jobs that
+  build the benchmarks install testing and render-pptx from source first.
+
 ## v2.5.4 — 2026-12-03
 
 - **A bottom margin no longer cuts or shifts the fill, border or clip** of a row or a shape

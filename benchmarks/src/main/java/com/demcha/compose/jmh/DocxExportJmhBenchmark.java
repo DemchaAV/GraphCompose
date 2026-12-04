@@ -6,7 +6,12 @@ import com.demcha.compose.document.api.DocumentSession;
 import com.demcha.compose.document.backend.semantic.docx.DocxSemanticBackend;
 import com.demcha.compose.document.dsl.PageFlowBuilder;
 import com.demcha.compose.document.image.DocumentImageData;
+import com.demcha.compose.document.style.DocumentColor;
 import com.demcha.compose.document.style.DocumentInsets;
+import com.demcha.compose.document.style.DocumentTextDecoration;
+import com.demcha.compose.document.style.DocumentTextStyle;
+import com.demcha.compose.document.table.DocumentTableStyle;
+import com.demcha.compose.font.FontName;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
 import org.openjdk.jmh.annotations.Fork;
@@ -36,7 +41,11 @@ import java.util.function.Consumer;
  * measurement includes building the document and laying it out, which the DOCX export asks for:
  * one small page, a report of about twenty pages, a thousand-row table, and twenty repetitions of
  * one image. The PDF render of each is measured beside it, so the numbers read as a ratio to a
- * cost that is already understood rather than as absolutes on one machine.</p>
+ * cost that is already understood rather than as absolutes on one machine. Each shape is set
+ * once in a standard PDF font and once in a bundled family the export embeds ({@link #font}).</p>
+ *
+ * <p>The embedding A/B on one shape:
+ * {@code java -jar benchmarks.jar DocxExportJmhBenchmark -p shape=small -p font=Helvetica,Lato}.</p>
  *
  * <p>Run with allocation profiling for the memory half:
  * {@code java -cp <benchmark classpath> org.openjdk.jmh.Main DocxExportJmhBenchmark -prof gc}.</p>
@@ -54,7 +63,23 @@ public class DocxExportJmhBenchmark extends QuietJmhBenchmark {
     @Param({"small", "report20", "table1000", "images20"})
     public String shape;
 
+    /**
+     * The family every line of text is set in.
+     *
+     * <p>{@code Helvetica} is one of the standard PDF fonts: the PDF render loads no font program
+     * for it and the DOCX export embeds none. {@code Lato} is a bundled family: the layout loads its
+     * program to measure the text, and the DOCX export reads each face the text uses, obfuscates it
+     * and writes it as a font part. The two rows of one shape differ in nothing else, so the
+     * {@code docx} difference beside the {@code pdf} difference separates what embedding costs the
+     * export from what loading the face costs the layout both share. {@code images20} sets no
+     * text, so its two rows measure the same document.</p>
+     */
+    @Param({"Helvetica", "Lato"})
+    public String font;
+
     private byte[] image;
+    private DocumentTextStyle text;
+    private DocumentTableStyle cells;
 
     @Setup
     public void prepareImage() throws IOException {
@@ -66,6 +91,13 @@ public class DocxExportJmhBenchmark extends QuietJmhBenchmark {
         ByteArrayOutputStream png = new ByteArrayOutputStream();
         ImageIO.write(picture, "png", png);
         image = png.toByteArray();
+        FontName family = switch (font) {
+            case "Helvetica" -> FontName.HELVETICA;
+            case "Lato" -> FontName.LATO;
+            default -> throw new IllegalArgumentException("Unknown font: " + font);
+        };
+        text = DocumentTextStyle.builder().fontName(family).build();
+        cells = DocumentTableStyle.builder().textStyle(text).build();
     }
 
     @Benchmark
@@ -94,28 +126,38 @@ public class DocxExportJmhBenchmark extends QuietJmhBenchmark {
     private Consumer<PageFlowBuilder> content() {
         return switch (shape) {
             case "small" -> flow -> flow
-                    .addParagraph("Invoice INV-2026-0147")
-                    .addParagraph("Billed to Northwind Traders, 12 Harbour Road.")
+                    .addParagraph("Invoice INV-2026-0147", text)
+                    .addParagraph("Billed to Northwind Traders, 12 Harbour Road.", text)
                     .addTable(t -> t.autoColumns(3)
+                            .defaultCellStyle(cells)
                             .header("Item", "Qty", "Amount")
                             .row("Platform subscription", "12", "1 440.00")
                             .row("Priority support", "12", "720.00")
-                            .totalRow("Total", "", "2 160.00"))
-                    .addParagraph("Payment is due within thirty days of the invoice date.");
+                            // The default total row in this family: bold, on the default fill.
+                            .totalRow(DocumentTableStyle.builder()
+                                    .textStyle(DocumentTextStyle.builder()
+                                            .fontName(text.fontName())
+                                            .decoration(DocumentTextDecoration.BOLD)
+                                            .build())
+                                    .fillColor(DocumentColor.rgb(240, 240, 245))
+                                    .build(), "Total", "", "2 160.00"))
+                    .addParagraph("Payment is due within thirty days of the invoice date.", text);
             case "report20" -> flow -> {
                 for (int section = 0; section < 60; section++) {
                     final int index = section;
                     flow.addSection("Section" + index, block -> block
-                            .addParagraph("Section " + index)
+                            .addParagraph("Section " + index, text)
                             .addParagraph("Body paragraph one for section " + index
-                                    + " with enough text to occupy a line or two on the page and exercise wrapping.")
-                            .addList(list -> list.bullet().items("First point", "Second point", "Third point"))
+                                    + " with enough text to occupy a line or two on the page and exercise wrapping.", text)
+                            .addList(list -> list.textStyle(text).bullet()
+                                    .items("First point", "Second point", "Third point"))
                             .addParagraph("Body paragraph two for section " + index
-                                    + ", continuing the content so pagination has real work to do."));
+                                    + ", continuing the content so pagination has real work to do.", text));
                 }
             };
             case "table1000" -> flow -> flow.addTable(t -> {
-                t.name("Lines").autoColumns(5).header("#", "Item", "Qty", "Unit", "Total").repeatHeader();
+                t.name("Lines").autoColumns(5).defaultCellStyle(cells)
+                        .header("#", "Item", "Qty", "Unit", "Total").repeatHeader();
                 for (int row = 1; row <= 1000; row++) {
                     t.row(String.valueOf(row), "Line item " + row, "3", "12.50", "37.50");
                 }

@@ -27,7 +27,14 @@ import java.util.Objects;
  * @param repeatedHeaderRowCount number of leading rows to repeat at the
  *                               top of every continuation page when the
  *                               table is split across pages; {@code 0}
- *                               disables the feature
+ *                               disables the feature. A page that opens
+ *                               with a body row that does not fit on an
+ *                               empty page together with the header rows
+ *                               carries no copy of the header, which comes
+ *                               back on the next page whose first row fits
+ *                               under it; where page margins differ, a
+ *                               later page with more room can still hold
+ *                               the copy above that row
  * @param anchor                 optional in-document navigation anchor name at the
  *                               table's top-left, or {@code null} for none
  */

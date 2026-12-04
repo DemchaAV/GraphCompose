@@ -259,6 +259,13 @@ public final class TableBuilder {
      * the table is split across pages. Equivalent to
      * {@link #repeatHeader(int)} with {@code 1}.
      *
+     * <p>The exception is a body row that does not fit on an empty page
+     * together with the header rows: the table splits there as it would
+     * without a repeated header, a page that opens with such a row carries
+     * no copy of the header, and the header comes back on the next page
+     * whose first row fits under it. Where page margins differ, a later
+     * page with more room can still hold the copy above that row.</p>
+     *
      * @return this builder
      */
     public TableBuilder repeatHeader() {
@@ -268,6 +275,13 @@ public final class TableBuilder {
     /**
      * Repeats the first {@code rowCount} rows at the top of every
      * continuation page when the table is split across pages.
+     *
+     * <p>The exception is a body row that does not fit on an empty page
+     * together with the header rows: the table splits there as it would
+     * without a repeated header, a page that opens with such a row carries
+     * no copy of the header, and the header comes back on the next page
+     * whose first row fits under it. Where page margins differ, a later
+     * page with more room can still hold the copy above that row.</p>
      *
      * @param rowCount number of leading rows to repeat (must be {@code >= 0};
      *                 {@code 0} disables repetition)

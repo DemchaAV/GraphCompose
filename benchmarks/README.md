@@ -155,9 +155,11 @@ lives alongside this manual harness. JMH benchmarks are annotated classes under
 `com.demcha.compose.jmh`; the shade plugin builds a self-contained runner jar so
 forked benchmark JVMs inherit the full classpath. The suite spans steady-state
 render benches (`CanonicalRender`, `TemplateCv`, `Chart`, `ChartVariant`, `Image`,
-`MixedShowcase`), parameterised scaling ramps (`IconRamp`, `LargeTable`,
-`SparklineRamp`, `PaginatedDocument`, `VectorPaint`), the SVG-import micro-benches
-(`Svg`), and a single-shot cold-start bench (`ColdStart`).
+`MixedShowcase`, `RichTextSpan`, `PdfFontAndWatermark`), the Office export benches
+(`DocxExport`, `PptxRender`, each beside the PDF render of the same document),
+parameterised scaling ramps (`IconRamp`, `LargeTable`, `SparklineRamp`,
+`PaginatedDocument`, `VectorPaint`), the SVG-import micro-benches (`Svg`), and a
+single-shot cold-start bench (`ColdStart`).
 
 Every steady-state JMH bench uses `@Fork(1)` with a 3×2s warmup / 5×2s measurement
 window — a deliberately fast default for on-demand local iteration (a single fork,

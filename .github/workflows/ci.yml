@@ -257,11 +257,11 @@ jobs:
         # scope — this is where DocumentationSnippetCompileTest, the guard that
         # compiles the literal markdown fences in docs/, and DocumentationExamplesTest
         # actually run), and the graph-compose-coverage aggregator (JaCoCo over core +
-        # render-pdf + render-docx + templates, counting the qa exec, now with a
-        # NON-REGRESSION RATCHET — this step fails if aggregate INSTRUCTION or BRANCH
-        # coverage drops below the floor in coverage/pom.xml). -am pulls the fonts /
-        # emoji upstreams; only examples / benchmarks are excluded (their own CI jobs
-        # cover them).
+        # render-pdf + render-docx + render-pptx + templates + testing, counting the
+        # qa exec, now with a NON-REGRESSION RATCHET — this step fails if aggregate
+        # INSTRUCTION or BRANCH coverage drops below the floor in coverage/pom.xml).
+        # -am pulls the fonts / emoji upstreams; only examples / benchmarks are
+        # excluded (their own CI jobs cover them).
         run: ./mvnw -B -ntp clean verify -pl :graph-compose-core,:graph-compose-render-pdf,:graph-compose-render-docx,:graph-compose-render-pptx,:graph-compose-templates,:graph-compose-testing,:graph-compose,:graph-compose-bundle,:graph-compose-qa,:graph-compose-coverage -am
 
       # The knowledge pack describes the public API of the tree being built, so
@@ -414,15 +414,17 @@ jobs:
           fi
 
       - name: Upload aggregate coverage report
-        # The cross-module JaCoCo report (core + render-pdf + render-docx + templates
-        # coverage, counting the qa suites) is published as an artifact for inspection. The
-        # non-regression gate itself is enforced by the `verify` step above; this just
-        # captures the numbers. One JDK is enough — coverage is identical across JVMs.
+        # The cross-module JaCoCo report (core + render-pdf + render-docx + render-pptx
+        # + templates + testing coverage, counting the qa suites) is published as an
+        # artifact for inspection. The non-regression gate itself is enforced by the
+        # `verify` step above; this just captures the numbers. One JDK is enough —
+        # coverage is identical across JVMs.
         if: matrix.java == '17'
         uses: actions/upload-artifact@v7
         with:
-          # Cross-module aggregate (core + render-pdf + render-docx + templates, counting
-          # the qa suites). The artifact name is kept for continuity with earlier runs.
+          # Cross-module aggregate (core + render-pdf + render-docx + render-pptx +
+          # templates + testing, counting the qa suites). The artifact name is kept for
+          # continuity with earlier runs.
           name: coverage-core-aggregate-${{ github.run_id }}
           path: coverage/target/site/jacoco-aggregate/**
           if-no-files-found: error

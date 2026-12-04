@@ -3,7 +3,7 @@
 All notable changes to GraphCompose are documented here. Versions
 follow semantic versioning; release dates are ISO 8601.
 
-## v2.5.5 — Planned
+## v2.5.5 — 2026-12-04
 
 - **A table, paragraph or list that 2.5.4 refused on a short page after a box lays out again**,
   on the taller page after it, as in 2.5.3.

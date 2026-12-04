@@ -19,8 +19,8 @@
 </p>
 
 > **Release status** &mdash;
-> 🟢 **Latest stable**: [v2.5.4](https://github.com/DemchaAV/GraphCompose/releases/tag/v2.5.4) &mdash; **PDF, PowerPoint and Word as three full outputs** of one document. New in 2.5.4: **a bottom margin no longer cuts the fill, border or clip** of a row or a shape container, **a line break inside a rich-text run breaks the line**, and a table with a repeated header no longer fails on a row that cannot share a page with it. See [CHANGELOG.md](./CHANGELOG.md).
-> &nbsp;·&nbsp; 🟡 **In development**: v2.5.5 on `develop` &mdash; **PDF, PowerPoint and Word as three full outputs** of one document. New in 2.5.5: **rich text renders to PDF with far less memory**, **a long PDF with an image watermark comes out many times smaller**, and a table, paragraph or list that 2.5.4 refused on a short page after a box lays out again. See [CHANGELOG.md](./CHANGELOG.md).
+> 🟢 **Latest stable**: [v2.5.5](https://github.com/DemchaAV/GraphCompose/releases/tag/v2.5.5) &mdash; **PDF, PowerPoint and Word as three full outputs** of one document. New in 2.5.5: **rich text renders to PDF with far less memory**, **a long PDF with an image watermark comes out many times smaller**, and a table, paragraph or list that 2.5.4 refused on a short page after a box lays out again. See [CHANGELOG.md](./CHANGELOG.md).
+> &nbsp;·&nbsp; 🟡 **In development**: v2.5.6 on `develop` &mdash; see [CHANGELOG.md](./CHANGELOG.md).
 
 <p align="center">
   <img src="./assets/readme/repository_showcase_render.png" alt="Documents rendered with GraphCompose" width="780"/>
@@ -101,14 +101,14 @@ Maven:
 <dependency>
     <groupId>io.github.demchaav</groupId>
     <artifactId>graph-compose</artifactId>
-    <version>2.5.4</version>
+    <version>2.5.5</version>
 </dependency>
 ```
 
 Gradle:
 
 ```kotlin
-dependencies { implementation("io.github.demchaav:graph-compose:2.5.4") }
+dependencies { implementation("io.github.demchaav:graph-compose:2.5.5") }
 ```
 
 The `graph-compose` artifact already includes PDF output.
@@ -213,7 +213,7 @@ Add the testing artifact at test scope:
 <dependency>
     <groupId>io.github.demchaav</groupId>
     <artifactId>graph-compose-testing</artifactId>
-    <version>2.5.4</version>
+    <version>2.5.5</version>
     <scope>test</scope>
 </dependency>
 ```

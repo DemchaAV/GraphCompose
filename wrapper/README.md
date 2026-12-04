@@ -24,12 +24,12 @@ Same version as the rest of the GraphCompose train (lockstep):
 <dependency>
     <groupId>io.github.demchaav</groupId>
     <artifactId>graph-compose</artifactId>
-    <version>2.5.4</version>
+    <version>2.5.5</version>
 </dependency>
 ```
 
 ```kotlin
-dependencies { implementation("io.github.demchaav:graph-compose:2.5.4") }
+dependencies { implementation("io.github.demchaav:graph-compose:2.5.5") }
 ```
 
 The full "which artifact?" table: [root README → Output formats and optional modules](../README.md#which-artifact).

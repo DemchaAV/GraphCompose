@@ -787,6 +787,18 @@ jobs:
         # its tests resolve.
         run: ./mvnw -B -ntp -f render-docx/pom.xml -DskipTests install
 
+      - name: Install graph-compose-testing (resolved at test scope by render-pptx)
+        # -DskipTests skips the tests but Maven still resolves render-pptx's
+        # test-scope graph-compose-testing dependency at the reactor's -SNAPSHOT,
+        # which no repository can supply; install it before render-pptx.
+        run: ./mvnw -B -ntp -f testing/pom.xml -DskipTests install
+
+      - name: Install graph-compose-render-pptx (consumed by the benchmarks module)
+        # PptxRenderJmhBenchmark measures the PPTX render beside the PDF render, so the
+        # benchmarks module depends on render-pptx; install it after render-pdf and the
+        # testing module, which it resolves.
+        run: ./mvnw -B -ntp -f render-pptx/pom.xml -DskipTests install
+
       - name: Install graph-compose-templates (consumed by the benchmarks module)
         run: ./mvnw -B -ntp -f templates/pom.xml -DskipTests install
 
@@ -907,6 +919,18 @@ jobs:
         # benchmarks module depends on render-docx; install it after render-pdf, which
         # its tests resolve.
         run: ./mvnw -B -ntp -f render-docx/pom.xml -DskipTests install
+
+      - name: Install graph-compose-testing (resolved at test scope by render-pptx)
+        # -DskipTests skips the tests but Maven still resolves render-pptx's
+        # test-scope graph-compose-testing dependency at the reactor's -SNAPSHOT,
+        # which no repository can supply; install it before render-pptx.
+        run: ./mvnw -B -ntp -f testing/pom.xml -DskipTests install
+
+      - name: Install graph-compose-render-pptx (consumed by the benchmarks module)
+        # PptxRenderJmhBenchmark measures the PPTX render beside the PDF render, so the
+        # benchmarks module depends on render-pptx; install it after render-pdf and the
+        # testing module, which it resolves.
+        run: ./mvnw -B -ntp -f render-pptx/pom.xml -DskipTests install
 
       - name: Install graph-compose-templates (consumed by the benchmarks module)
         run: ./mvnw -B -ntp -f templates/pom.xml -DskipTests install

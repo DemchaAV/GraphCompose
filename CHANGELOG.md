@@ -27,9 +27,9 @@ after it, as in 2.5.3. That lifts the known limit 2.5.4 recorded for tables, and
 refusal of a paragraph or list; a block that cannot break still throws there.
 
 A PDF or PPTX with rich-text paragraphs, and a PDF watermarked on several pages, comes out as
-different bytes, and in DOCX one corpus paragraph's right indent moved by a twip. An underline or
-strikethrough across words loses the faint seams between words, so pixel baselines of such pages
-may need approving again. The entries below give the detail.
+different bytes, and in DOCX one of the 105 documents tested moved a paragraph's right indent by
+a twip. An underline or strikethrough across words loses the faint seams between words, so pixel
+baselines of such pages may need approving again. The entries below give the detail.
 
 ### Changed
 
@@ -66,8 +66,8 @@ may need approving again. The entries below give the detail.
     stack, still throws on the short page.
   - A box that opens on the short page with such a block still starts there, so its fill covers
     that page. The box whose padding was cut short is still recorded on its own page only.
-  - A document that 2.5.4 lays out does not change: of 58,000 generated documents, every one it
-    laid out comes out the same, and every one it still refuses gives the same message.
+  - A document that 2.5.4 lays out is not expected to change: of 58,000 generated documents, every
+    one it laid out comes out the same, and every one it still refuses gives the same message.
 - **A PDF watermark's image, opacity and font are embedded once per document or section, not
   once per page.**
   - The watermark was built again for every page: the image read and embedded anew, with a new
@@ -146,8 +146,8 @@ may need approving again. The entries below give the detail.
 
 ### Build and tests
 
-- **render-pdf and testing are under the binary-compatibility gate, and each gated module is also
-  diffed against the latest release.**
+- **render-pdf and testing are under the binary-compatibility gate, and every gated module but
+  render-docx is also diffed against the latest release.**
   - The japicmp gate covered core, templates and render-docx. render-pdf and testing are published
     with a Stable surface and had none, so a removed public method shipped with every check green.
     That happened once: 2.3.0 replaced two `PdfDocumentPostProcessor` methods with ones that also

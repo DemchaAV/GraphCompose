@@ -105,6 +105,13 @@
              major) records how the templates gate handles that cycle, and this one
              needs the same decision when 3.0 opens. -->
         <japicmp.baseline>2.0.0</japicmp.baseline>
+        <!-- The latest published release, diffed in an execution of its own: the floor
+             cannot hold a member first published after it, so deleting one would pass a
+             floor-only diff (docs/api-stability.md, Binary-compatibility enforcement).
+             cut-release.ps1 -PostReleaseOnly moves it after each release, and
+             VersionConsistencyGuardTest holds it to the CHANGELOG and strictly older than
+             the working version. -->
+        <japicmp.baseline.previous>2.5.4</japicmp.baseline.previous>
 
         <!--
             GPG signing — opted in via -Dgpg.skip=false (the publish
@@ -669,15 +676,19 @@
         </profile>
 
         <!--
-            Binary-compatibility gate. Activated with `-P japicmp`. Resolves the
-            baseline artifact (the published graph-compose-core pinned by the
-            japicmp.baseline property) from Maven Central — no extra repository, so
-            consumers inherit nothing. The baseline is the current major's floor
-            (2.0.0 for the whole 2.x line), advancing only at the next major, so the
-            gate holds every 2.x build binary-compatible with the 2.0.0 public
-            surface. Fails the build on any binary-incompatible modification to the
-            public surface; source-incompatible changes are reported but do not fail
-            (yet) so the policy can be phased in.
+            Binary-compatibility gate. Activated with `-P japicmp`. Resolves the two
+            published graph-compose-core releases pinned by japicmp.baseline and
+            japicmp.baseline.previous from Maven Central — no extra repository, so
+            consumers inherit nothing — and diffs the freshly-built jar against each in
+            its own execution; reports are named after the execution id. The first
+            baseline is the current major's floor (2.0.0 for the whole 2.x line),
+            advancing only at the next major, so the gate holds every 2.x build
+            binary-compatible with the 2.0.0 public surface; the second is the latest
+            release, which holds what was published after the floor. Fails the build on
+            any binary-incompatible modification to the public surface; source-
+            incompatible changes are reported but do not fail (yet) so the policy can be
+            phased in. A baseline that cannot be resolved fails the build rather than
+            skipping its diff.
         -->
         <profile>
             <id>japicmp</id>
@@ -694,16 +705,34 @@
                                 <goals>
                                     <goal>cmp</goal>
                                 </goals>
+                                <configuration>
+                                    <oldVersion>
+                                        <dependency>
+                                            <groupId>io.github.demchaav</groupId>
+                                            <artifactId>graph-compose-core</artifactId>
+                                            <version>${japicmp.baseline}</version>
+                                        </dependency>
+                                    </oldVersion>
+                                </configuration>
+                            </execution>
+                            <execution>
+                                <id>japicmp-against-previous-release</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>cmp</goal>
+                                </goals>
+                                <configuration>
+                                    <oldVersion>
+                                        <dependency>
+                                            <groupId>io.github.demchaav</groupId>
+                                            <artifactId>graph-compose-core</artifactId>
+                                            <version>${japicmp.baseline.previous}</version>
+                                        </dependency>
+                                    </oldVersion>
+                                </configuration>
                             </execution>
                         </executions>
                         <configuration>
-                            <oldVersion>
-                                <dependency>
-                                    <groupId>io.github.demchaav</groupId>
-                                    <artifactId>graph-compose-core</artifactId>
-                                    <version>${japicmp.baseline}</version>
-                                </dependency>
-                            </oldVersion>
                             <newVersion>
                                 <file>
                                     <path>${project.build.directory}/${project.build.finalName}.jar</path>
@@ -728,6 +757,11 @@
                                 <includeSynthetic>false</includeSynthetic>
                                 <reportOnlyFilename>true</reportOnlyFilename>
                                 <skipPomModules>true</skipPomModules>
+                                <!-- japicmp defaults this to true: a baseline it cannot resolve
+                                     is skipped with a warning, and the build passes having
+                                     compared nothing. False makes a mistyped or unpublished pin,
+                                     or a repository that cannot serve it, fail the build. -->
+                                <ignoreMissingOldVersion>false</ignoreMissingOldVersion>
                                 <!--
                                     Exclude the complete Internal surface, exactly as
                                     docs/api-stability.md defines it: the two package trees marked

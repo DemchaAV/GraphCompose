@@ -292,58 +292,85 @@ by the binary-compatibility gate below; none is removed before 3.0.
 | `templates.core.text.TextOrnaments.spacedUpper(String)` | 2.4.0 | `true` | `TextOrnaments.upper(...)` for the text, with `TextOrnaments.SPACED_CAPS` or any `DocumentLetterSpacing` on the style — the tracking is drawn instead of written into the string. |
 | `templates.data.schedule` — every type (`WeeklyScheduleData`, `WeeklyScheduleDocumentSpec`, `ScheduleDay`, `ScheduleCategory`, `SchedulePerson`, `ScheduleAssignment`, `ScheduleSlot`, `ScheduleMetricRow`) | 2.4.0 | `false` | `templates.data.rota`; each type's Javadoc names its counterpart. |
 
+### Binary breaks shipped on the 2.x line
+
+Stable members a 2.x minor removed without a deprecation window, before the module that
+publishes them was under the binary-compatibility gate below. Each is already absent from
+every release since the one named here, so restoring it would not repair those releases.
+The gate excludes each one from its diff against the major's floor only — by exact
+signature, never by type or package — and diffs it in full against the latest release.
+`BinaryCompatibilityGateGuardTest` refuses any such exclude this table does not record.
+A row and its exclude go when the major's floor moves past the release that removed it.
+
+| Element | Module | Removed in | Replacement |
+|---|---|---|---|
+| `PdfDocumentPostProcessor.apply(PDDocument, LayoutCanvas, PdfMetadataOptions, PdfWatermarkOptions, PdfProtectionOptions, Collection)` | `graph-compose-render-pdf` | 2.3.0 | The overload that also takes the document's `FontLibrary`, which resolves each header and footer zone's font family. |
+| `PdfDocumentPostProcessor.applySectionChrome(PDDocument, LayoutCanvas, PdfWatermarkOptions, Collection, int, int)` | `graph-compose-render-pdf` | 2.3.0 | The overload that also takes the combined document's `FontLibrary`. |
+
 ### Binary-compatibility enforcement
 
 The Stable-tier promise (§ 1 — no binary breaks outside a major release) is enforced
 mechanically by [japicmp](https://siom79.github.io/japicmp/), run in a `japicmp` Maven
 profile during `verify` on the engine module (`graph-compose-core`), on
-`graph-compose-templates` and on the Word backend (`graph-compose-render-docx`). The
-other render backends (`graph-compose-render-pdf`, `-render-pptx`) and
-`graph-compose-testing` are not gated yet.
+`graph-compose-templates`, on the PDF and Word backends (`graph-compose-render-pdf`,
+`graph-compose-render-docx`) and on `graph-compose-testing`. The PowerPoint backend
+(`graph-compose-render-pptx`) is not gated: its API is Experimental (§ 4).
 
 - **Baselines:** the published artifacts on Maven Central.
-  - `graph-compose-core` is diffed against the `japicmp.baseline` property in
-    `core/pom.xml`: the current major's **floor**, `2.0.0` for the whole 2.x line,
-    advancing only at the next major. Holding it at the floor (rather than the previous
-    release) is what enforces the Stable promise: every 2.x build must stay
-    binary-compatible with the `2.0.0` public surface, not merely with the last minor.
-  - `graph-compose-templates` is diffed twice, one execution each: against the floor
+  - `graph-compose-core` is diffed twice, one execution each. Against the
+    `japicmp.baseline` property in `core/pom.xml`: the current major's **floor**,
+    `2.0.0` for the whole 2.x line, advancing only at the next major. Holding it at the
+    floor (rather than the previous release) is what enforces the Stable promise: every
+    2.x build must stay binary-compatible with the `2.0.0` public surface, not merely
+    with the last minor. And against the latest published release
+    (`japicmp.baseline.previous`), which holds everything added since the floor, as the
+    next point explains.
+  - `graph-compose-templates`, `graph-compose-render-pdf` and `graph-compose-testing`
+    are each diffed twice, one execution each: against the floor
     (`japicmp.baseline.floor`, `2.0.0`) and against the latest published release
     (`japicmp.baseline.previous`). The floor holds the GA surface; the previous release
     holds everything added since, which a floor-only diff cannot protect — a member
     first published in `2.2.0` is absent from `2.0.0`. `cut-release.ps1
-    -PostReleaseOnly` moves the previous pin to the release just published, and
+    -PostReleaseOnly` moves every previous pin to the release just published, and
     `VersionConsistencyGuardTest` fails the build when a pin disagrees with the working
     version and the CHANGELOG.
   - `graph-compose-render-docx` is diffed against the `japicmp.baseline` property in
-    `render-docx/pom.xml`, the floor `2.0.0`, as the engine is. The floor holds the
+    `render-docx/pom.xml`, the floor `2.0.0`, as the engine's first execution is. The floor holds the
     Stable surface 2.0.0 shipped: `DocxSemanticBackend`, its no-argument constructor,
     `name()` and `export(...)` — the Stable path of constructing the backend and calling
     `session.export(backend, path)`. Everything the module added since is `@Beta` and
     absent from the floor. A member that becomes Stable after 2.0.0 is **not** held by a
     floor-only diff: guarding it, with a previous-release baseline as the templates gate
     has, belongs to graduating the DOCX `@Beta` API to Stable, which
-    [`ROADMAP.md`](../ROADMAP.md) lists as still open after 2.5. Like the engine's
-    floor pin, this one breaks the build on every binary change, so the cut that opens
-    3.0 needs the same decision for it as for the engine.
+    [`ROADMAP.md`](../ROADMAP.md) lists as still open after 2.5. Like both of the
+    engine's pins, this one breaks the build on every binary change, so the cut that
+    opens 3.0 needs the same decision for it as for the engine.
 - **What fails the build:** any binary-incompatible change to the public surface
   against a baseline — a removed or less-accessible public method/field/type or
   constructor, a changed signature, and so on. A deprecated element stays protected like
   any other until a major release removes it (§ 3). `@Internal` packages
   (`com.demcha.compose.engine.*`, `com.demcha.compose.document.layout.*` and its
   render-handoff payload records) are excluded; they carry no compatibility promise
-  (§ 1). Every `templates.*` package is Stable (§ 4), so in `graph-compose-templates`
-  only an element carrying the per-element `@Internal` marker is excluded — none does
-  today. `graph-compose-render-docx` excludes the same marker and nothing else.
+  (§ 1); `graph-compose-render-pdf` excludes the part of that tree it ships,
+  `com.demcha.compose.engine.render.pdf.*`, and the per-element marker; its diff against
+  the floor also excludes the two methods 2.3.0 removed, recorded in
+  [Binary breaks shipped on the 2.x line](#binary-breaks-shipped-on-the-2x-line). Every
+  `templates.*` package is Stable (§ 4), so in `graph-compose-templates` only an element
+  carrying the per-element `@Internal` marker is excluded — none does today.
+  `graph-compose-render-docx` and `graph-compose-testing` exclude the same marker and
+  nothing else. No gate excludes `@Beta`: a diff holds every member its baseline has,
+  Experimental ones included, so an `@Beta` member published in a 2.x release is held by
+  every previous-release diff from the next release on, and
+  changing one fails the gate like any other binary break.
   Source-only incompatibilities (e.g. adding a default method to an interface) are
   reported but do not fail, pending a finalized 2.x source-compatibility policy.
 - **Where it runs:** the pull-request `Binary Compatibility` job, `cut-release.ps1` Step 5b
   and the publish workflow. Each ends by checking that every execution left its report: an
   execution that does not run — switched off, unbound, or not selected — writes none and
   fails nothing. A baseline japicmp cannot resolve still leaves a report, so that case is
-  caught only where the gate fails on it — `graph-compose-templates` and
-  `graph-compose-render-docx`, as the next point says. `BinaryCompatibilityGateGuardTest`
-  holds the executions, their settings, the job's trigger and those checks in place.
+  caught by the gate itself failing on it, as the activity-window point says.
+  `BinaryCompatibilityGateGuardTest` holds the executions, their settings, the job's
+  trigger and those checks in place.
 - **Where a baseline comes from:** a published release, never this build. japicmp resolves
   a pin equal to the module's own version to the artifact the build just produced —
   measured on a simulated `3.0.0` cut, where it reported *"No incompatible changes found
@@ -354,14 +381,14 @@ other render backends (`graph-compose-render-pdf`, `-render-pptx`) and
   repository before it resolves, and the publish workflow runs the gate *before* the
   `install` that seeds that repository with the release being published.
 - **Activity window:** active for every `-SNAPSHOT` cycle and every release commit of a
-  major that has a published release of its own; a `graph-compose-templates` or
-  `graph-compose-render-docx` baseline that cannot be resolved fails the build rather
-  than skipping its diff (japicmp's default,
-  which the engine gate still runs with, skips it with a warning).
+  major that has a published release of its own; a baseline that cannot be resolved
+  fails the build rather than skipping its diff, in every gated module (japicmp's
+  default would skip it with a warning and pass).
 - **Opening a major:** while major `X` has no release of its own — the whole
   `X.0.0-SNAPSHOT` cycle *and* the `X.0.0` release commit — there is nothing in-major to
-  diff against. `graph-compose-templates` then pins the **previous** major's floor and its
-  last release, and `japicmp.break.binary` is `false`: both diffs run and are reported, and
+  diff against. `graph-compose-templates`, `graph-compose-render-pdf` and
+  `graph-compose-testing` then pin the **previous** major's floor and its last release,
+  and `japicmp.break.binary` is `false`: both diffs run and are reported, and
   a break does not fail the build, because a major is allowed to break. That is the posture
   the 2.0 transition ran under. The `X.0.0` publish workflow therefore checks those same two
   diffs, report-only, against releases already on Central — it never waits for `X.0.0`

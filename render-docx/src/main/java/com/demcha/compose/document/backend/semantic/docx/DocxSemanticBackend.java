@@ -132,6 +132,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigInteger;
 import java.nio.file.Files;
@@ -1529,7 +1530,9 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         java.util.Set<DocumentHeaderFooterZone> earlierZones =
                 java.util.EnumSet.noneOf(DocumentHeaderFooterZone.class);
         boolean evenAndOdd = distinguishesEvenPages(sections);
-        try (XWPFDocument document = new XWPFDocument()) {
+        XWPFDocument document = new XWPFDocument();
+        // Released, not closed, on every way out: closing saves the whole package once more.
+        try (java.io.Closeable released = () -> releaseWithoutSaving(document)) {
             if (evenAndOdd) {
                 // A document-wide setting in Word, so every section states its even pages.
                 document.setEvenAndOddHeadings(true);
@@ -1674,6 +1677,32 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
                 }
                 return bytes;
             }
+        }
+    }
+
+    /**
+     * Lets go of a document built here without saving its package again. {@code close()} on a
+     * package POI made in memory saves every part into a buffer of the package's own before it
+     * lets go — once more after {@code write} has produced the bytes, so every part was deflated
+     * twice, an embedded font's included. What else {@code OPCPackage.close()} releases, as of
+     * POI 5.5.1, is released here: every part is closed, which deletes the file a part is held in
+     * where POI is set to keep parts in temporary files, and the package is reverted. The two
+     * steps left out hold nothing outside the heap: closing the package's own buffer, and
+     * clearing its content types. A POI upgrade is the time to check this list again.
+     *
+     * @param document the document whose bytes are written, or that failed before they were
+     * @throws IOException where the package cannot list its parts
+     */
+    private static void releaseWithoutSaving(XWPFDocument document) throws IOException {
+        org.apache.poi.openxml4j.opc.OPCPackage pkg = document.getPackage();
+        try {
+            for (org.apache.poi.openxml4j.opc.PackagePart part : pkg.getParts()) {
+                part.close();
+            }
+        } catch (org.apache.poi.openxml4j.exceptions.InvalidFormatException e) {
+            throw new IOException(e);
+        } finally {
+            pkg.revert();
         }
     }
 

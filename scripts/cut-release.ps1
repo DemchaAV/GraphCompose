@@ -255,7 +255,8 @@ function Update-JapicmpPreviousBaseline($pomPath, $releasedVersion) {
     # release commit itself the just-cut version is not on Central yet, so the pin
     # stays one release back until the publish workflow has uploaded it. Idempotent,
     # and held to the CHANGELOG by VersionConsistencyGuardTest. A pom without the
-    # property (the engine pom, which gates against the floor alone) is left untouched.
+    # property (the render-docx pom, which gates against its floor alone) is left
+    # untouched.
     if (-not (Test-Path $pomPath)) {
         Note "skip (no file): $pomPath"
         return $false
@@ -1564,9 +1565,9 @@ if ($PostReleaseOnly) {
 
             # The release just cut is now the newest published one, so it becomes the
             # japicmp previous-release baseline for the cycle that opens here. Only a
-            # pom that carries the pin is touched (graph-compose-templates today).
+            # pom that carries the pin is touched (every gated pom but render-docx's).
             Step "3a" "Move the japicmp previous-release baseline to $currentVersion"
-            foreach ($pom in @('core/pom.xml', 'templates/pom.xml')) {
+            foreach ($pom in @('core/pom.xml', 'templates/pom.xml', 'render-pdf/pom.xml', 'testing/pom.xml')) {
                 $japicmpPom = Join-Path $repoRoot $pom
                 $movedPrevious = Update-JapicmpPreviousBaseline $japicmpPom $currentVersion
                 # An X.0.0 release also ends the bootstrap: floor onto itself, break switch on.
@@ -1948,35 +1949,52 @@ try {
 
     if (-not $SkipVerify) {
         Step "5b" "Binary-compatibility gate (japicmp vs the published baselines)"
-        # Confirm the graph-compose-core, graph-compose-templates and
-        # graph-compose-render-docx public APIs stay binary-compatible with their japicmp
-        # baselines BEFORE the tag is cut — independent of the PR-time CI japicmp job,
-        # which a direct-to-branch push could bypass. One reactor run diffs all three.
-        # render-docx resolves the PDF backend from the local repository, where Step 4
-        # installed it. 2.0 module layout only (core/ present); the legacy 1.x
+        # Confirm the graph-compose-core, graph-compose-templates,
+        # graph-compose-render-pdf, graph-compose-render-docx and graph-compose-testing
+        # public APIs stay binary-compatible with their japicmp baselines BEFORE the tag
+        # is cut — independent of the PR-time CI japicmp job, which a direct-to-branch
+        # push could bypass. One reactor run diffs all five; render-docx compiles
+        # against the PDF backend built in the same run, and the engine's test jar
+        # (a test-scope dependency of render-pdf, not built under maven.test.skip)
+        # resolves from the local repository, where Step 4 installed it. 2.0 module
+        # layout only (core/ present); the legacy 1.x
         # single-artifact tree has no such gate. Precondition: every baseline is
-        # already on Central. On the first cut of a new major the templates baselines
-        # (X.0.0) are not, so this gate — and publish.yml's — fails that cut until it is
-        # decided how the gate runs for it.
+        # already on Central. While a major has no release of its own, the two-baseline
+        # poms pin the previous major's releases (docs/api-stability.md, Opening a
+        # major), so that holds on the X.0.0 cut as well. It does not make that cut
+        # pass: the engine's two executions and render-docx's break the build on any
+        # binary change, a decision the 3.0 cut still has to take for them.
         if (Test-Path (Join-Path $repoRoot 'core/pom.xml')) {
-            $japicmpArgs = @('-B', '-ntp', '-P', 'japicmp', '-Dmaven.test.skip=true', '-Djacoco.skip=true', 'verify', '-pl', ':graph-compose-core,:graph-compose-templates,:graph-compose-render-docx')
+            $japicmpArgs = @('-B', '-ntp', '-P', 'japicmp', '-Dmaven.test.skip=true', '-Djacoco.skip=true', 'verify', '-pl', ':graph-compose-core,:graph-compose-templates,:graph-compose-render-pdf,:graph-compose-render-docx,:graph-compose-testing')
             # An execution that does not run writes no report and fails nothing, so every
             # execution the gate relies on must leave its report from THIS run.
             $japicmpReports = @('core/target/japicmp/japicmp-against-baseline.xml',
+                'core/target/japicmp/japicmp-against-previous-release.xml',
                 'templates/target/japicmp/japicmp-against-major-floor.xml',
                 'templates/target/japicmp/japicmp-against-previous-release.xml',
-                'render-docx/target/japicmp/japicmp-against-baseline.xml')
+                'render-pdf/target/japicmp/japicmp-against-major-floor.xml',
+                'render-pdf/target/japicmp/japicmp-against-previous-release.xml',
+                'render-docx/target/japicmp/japicmp-against-baseline.xml',
+                'testing/target/japicmp/japicmp-against-major-floor.xml',
+                'testing/target/japicmp/japicmp-against-previous-release.xml')
             # Step 4 installed the just-bumped version into the local repository, so a
             # baseline is dropped from there before the gate resolves it: the diff must
             # be against the release on Central, never against what this cut built.
             $corePomText = [System.IO.File]::ReadAllText((Join-Path $repoRoot 'core/pom.xml'))
             $templatesPomText = [System.IO.File]::ReadAllText((Join-Path $repoRoot 'templates/pom.xml'))
+            $pdfPomText = [System.IO.File]::ReadAllText((Join-Path $repoRoot 'render-pdf/pom.xml'))
             $docxPomText = [System.IO.File]::ReadAllText((Join-Path $repoRoot 'render-docx/pom.xml'))
+            $testingPomText = [System.IO.File]::ReadAllText((Join-Path $repoRoot 'testing/pom.xml'))
             $japicmpBaselines = @(
                 'graph-compose-core/' + [regex]::Match($corePomText, '<japicmp\.baseline>([^<]+)<').Groups[1].Value,
+                'graph-compose-core/' + [regex]::Match($corePomText, '<japicmp\.baseline\.previous>([^<]+)<').Groups[1].Value,
                 'graph-compose-templates/' + [regex]::Match($templatesPomText, '<japicmp\.baseline\.floor>([^<]+)<').Groups[1].Value,
                 'graph-compose-templates/' + [regex]::Match($templatesPomText, '<japicmp\.baseline\.previous>([^<]+)<').Groups[1].Value,
-                'graph-compose-render-docx/' + [regex]::Match($docxPomText, '<japicmp\.baseline>([^<]+)<').Groups[1].Value)
+                'graph-compose-render-pdf/' + [regex]::Match($pdfPomText, '<japicmp\.baseline\.floor>([^<]+)<').Groups[1].Value,
+                'graph-compose-render-pdf/' + [regex]::Match($pdfPomText, '<japicmp\.baseline\.previous>([^<]+)<').Groups[1].Value,
+                'graph-compose-render-docx/' + [regex]::Match($docxPomText, '<japicmp\.baseline>([^<]+)<').Groups[1].Value,
+                'graph-compose-testing/' + [regex]::Match($testingPomText, '<japicmp\.baseline\.floor>([^<]+)<').Groups[1].Value,
+                'graph-compose-testing/' + [regex]::Match($testingPomText, '<japicmp\.baseline\.previous>([^<]+)<').Groups[1].Value)
             if ($DryRun) {
                 Write-Host "    [DRY RUN] $mvnw $($japicmpArgs -join ' ')" -ForegroundColor Yellow
             } else {

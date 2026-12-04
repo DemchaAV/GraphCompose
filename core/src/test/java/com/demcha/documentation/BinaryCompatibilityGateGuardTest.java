@@ -35,8 +35,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * their own proof: each ends by checking that every execution left its XML report. An
  * execution that does not run — switched off, unbound, or not selected — never writes
  * one. A baseline japicmp cannot resolve is the exception: the plugin still writes a
- * report for it, which is why the templates and render-docx gates must fail on that case
- * instead.</p>
+ * report for it, which is why every gate must fail on that case instead.</p>
  *
  * <p>The other half is where the baseline comes from. japicmp resolves a pin that equals
  * the module's own version to the artifact this build just produced — measured, from the
@@ -61,32 +60,42 @@ class BinaryCompatibilityGateGuardTest {
     /** The ci.yml job that runs the gate on pull requests. */
     private static final String PR_JOB = "binary-compat";
 
-    /** The per-element marker: the one exclusion the templates and render-docx gates may carry. */
+    /** The per-element marker, which every gate may exclude. */
     private static final String INTERNAL_MARKER = "@com.demcha.compose.document.api.Internal";
 
     /** The property japicmp reads its skip switch from. */
     private static final String SKIP_PROPERTY = "japicmp.skip";
 
-    /** The property the templates gate reads its break-the-build setting from. */
+    /** The property the two-baseline gates read their break-the-build setting from. */
     private static final String BREAK_PROPERTY = "${japicmp.break.binary}";
 
     /** How {@code cut-release.ps1} Step 5b runs the gate. */
     private static final String RELEASE_GATE_RUN = "& $mvnw @japicmpArgs";
 
     /** The artifacts a gate path must drop from the local repository before it resolves. */
-    private static final List<String> CACHED_ARTIFACTS =
-            List.of("graph-compose-core", "graph-compose-templates", "graph-compose-render-docx");
+    private static final List<String> CACHED_ARTIFACTS = List.of(
+            "graph-compose-core", "graph-compose-templates", "graph-compose-render-pdf",
+            "graph-compose-render-docx", "graph-compose-testing");
+
+    /** The two executions of a gate that diffs against its major's floor and the latest release. */
+    private static final Map<String, String> FLOOR_AND_PREVIOUS = Map.of(
+            "japicmp-against-major-floor", "japicmp.baseline.floor",
+            "japicmp-against-previous-release", "japicmp.baseline.previous");
 
     /**
      * Each execution the gate relies on, per pom, with the baseline property its
-     * {@code <oldVersion>} must read.
+     * {@code <oldVersion>} must read. Every gate but the DOCX one diffs against the latest
+     * release as well as the floor: the floor cannot hold a member first published after
+     * it, so a floor-only diff passes that member's deletion.
      */
     private static final Map<String, Map<String, String>> REQUIRED_EXECUTIONS = Map.of(
-            "core/pom.xml", Map.of("japicmp-against-baseline", "japicmp.baseline"),
+            "core/pom.xml", Map.of(
+                    "japicmp-against-baseline", "japicmp.baseline",
+                    "japicmp-against-previous-release", "japicmp.baseline.previous"),
             "render-docx/pom.xml", Map.of("japicmp-against-baseline", "japicmp.baseline"),
-            "templates/pom.xml", Map.of(
-                    "japicmp-against-major-floor", "japicmp.baseline.floor",
-                    "japicmp-against-previous-release", "japicmp.baseline.previous"));
+            "render-pdf/pom.xml", FLOOR_AND_PREVIOUS,
+            "templates/pom.xml", FLOOR_AND_PREVIOUS,
+            "testing/pom.xml", FLOOR_AND_PREVIOUS);
 
     /** A {@code run:} line that invokes the gate. */
     private static final Pattern GATE_RUN = Pattern.compile("(?m)^\\s+run: (.*-P japicmp.*)$");
@@ -186,15 +195,49 @@ class BinaryCompatibilityGateGuardTest {
     }
 
     /**
-     * The gates that may narrow themselves by nothing but the per-element {@code @Internal}
-     * marker, and that must fail on a baseline they cannot resolve. The engine pom is not
-     * here: it excludes its two {@code @Internal} package trees, and still runs with
-     * japicmp's default for an unresolvable baseline.
+     * What each gate may exclude: the Internal surface {@code docs/api-stability.md}
+     * defines for that module, and nothing else. The engine excludes its two
+     * {@code @Internal} package trees, the PDF backend the part of the engine tree it
+     * ships ({@code engine.render.pdf}); every gate may exclude the per-element marker.
      */
-    private static final List<String> MARKER_ONLY_GATES = List.of("templates/pom.xml", "render-docx/pom.xml");
+    private static final Map<String, List<String>> ALLOWED_EXCLUDES = Map.of(
+            "core/pom.xml", List.of(
+                    "com.demcha.compose.engine.**", "com.demcha.compose.document.layout.**", INTERNAL_MARKER),
+            "render-pdf/pom.xml", List.of("com.demcha.compose.engine.**", INTERNAL_MARKER),
+            "render-docx/pom.xml", List.of(INTERNAL_MARKER),
+            "templates/pom.xml", List.of(INTERNAL_MARKER),
+            "testing/pom.xml", List.of(INTERNAL_MARKER));
 
     /**
-     * A baseline the templates or DOCX gate cannot resolve fails the build.
+     * Binary breaks that shipped before their module was gated, per pom and execution:
+     * the only excludes an execution may add to the plugin-level ones, each exactly one
+     * method signature, and each recorded in the shipped-break ledger of
+     * {@code docs/api-stability.md}. An execution not named here may add nothing — in
+     * particular no previous-release diff, which still holds these methods' removal
+     * against every release that has them, none since 2.3.0.
+     */
+    private static final Map<String, Map<String, List<String>>> SHIPPED_BREAKS = Map.of(
+            "render-pdf/pom.xml", Map.of("japicmp-against-major-floor", List.of(
+                    "com.demcha.compose.document.backend.fixed.pdf.PdfDocumentPostProcessor#apply("
+                            + "org.apache.pdfbox.pdmodel.PDDocument,"
+                            + "com.demcha.compose.document.layout.LayoutCanvas,"
+                            + "com.demcha.compose.document.backend.fixed.pdf.options.PdfMetadataOptions,"
+                            + "com.demcha.compose.document.backend.fixed.pdf.options.PdfWatermarkOptions,"
+                            + "com.demcha.compose.document.backend.fixed.pdf.options.PdfProtectionOptions,"
+                            + "java.util.Collection)",
+                    "com.demcha.compose.document.backend.fixed.pdf.PdfDocumentPostProcessor#applySectionChrome("
+                            + "org.apache.pdfbox.pdmodel.PDDocument,"
+                            + "com.demcha.compose.document.layout.LayoutCanvas,"
+                            + "com.demcha.compose.document.backend.fixed.pdf.options.PdfWatermarkOptions,"
+                            + "java.util.Collection,int,int)")));
+
+    private static final Path API_STABILITY = PROJECT_ROOT.resolve("docs/api-stability.md");
+
+    /** The heading of the {@code docs/api-stability.md} table that records each shipped break. */
+    private static final String SHIPPED_BREAK_LEDGER = "### Binary breaks shipped on the 2.x line";
+
+    /**
+     * A baseline a gate cannot resolve fails the build, in every gated module.
      *
      * <p>japicmp defaults {@code ignoreMissingOldVersion} to {@code true}: a pin naming a
      * mistyped or unpublished version, or one the repository cannot serve, is logged as a
@@ -205,8 +248,9 @@ class BinaryCompatibilityGateGuardTest {
      * back.</p>
      */
     @Test
-    void theTemplatesAndDocxGatesFailWhenABaselineCannotBeResolved() throws Exception {
-        for (String pom : MARKER_ONLY_GATES) {
+    void everyGateFailsWhenABaselineCannotBeResolved() throws Exception {
+        for (String module : gatedModules()) {
+            String pom = module + "/pom.xml";
             Element plugin = japicmpPlugin(PROJECT_ROOT.resolve(pom));
 
             assertThat(descendantTexts(plugin, "ignoreMissingOldVersion"))
@@ -222,25 +266,136 @@ class BinaryCompatibilityGateGuardTest {
     }
 
     /**
-     * Every {@code templates.*} package is Stable ({@code docs/api-stability.md}), and the
-     * DOCX gate diffs against a floor that holds only Stable members, so both gates may
-     * narrow themselves by nothing but the per-element {@code @Internal} marker. An
-     * excluded package or class, or an include list naming part of the module, would let a
-     * Stable break ship with the gate green.
+     * Each gate narrows itself by nothing but the Internal surface
+     * {@code docs/api-stability.md} defines for its module ({@link #ALLOWED_EXCLUDES}),
+     * plus, in the one execution that needs them, the shipped breaks recorded in
+     * {@link #SHIPPED_BREAKS}. Any other excluded package, class or method, or an include
+     * list naming part of the module, would let a Stable break ship with the gate green.
      */
     @Test
-    void theTemplatesAndDocxGatesCoverTheWholeStableSurface() throws Exception {
-        for (String pom : MARKER_ONLY_GATES) {
-            Element plugin = japicmpPlugin(PROJECT_ROOT.resolve(pom));
+    void everyGateCoversTheWholeStableSurface() throws Exception {
+        assertThat(ALLOWED_EXCLUDES.keySet())
+                .describedAs("every module whose pom declares the japicmp profile must name what its "
+                        + "gate may exclude here — one missing from this map could exclude anything")
+                .containsAll(gatedModules().stream().map(module -> module + "/pom.xml").toList());
 
+        for (Map.Entry<String, List<String>> gate : ALLOWED_EXCLUDES.entrySet()) {
+            String pom = gate.getKey();
+            Element plugin = japicmpPlugin(PROJECT_ROOT.resolve(pom));
+            Map<String, List<String>> shipped = SHIPPED_BREAKS.getOrDefault(pom, Map.of());
+
+            Element pluginConfiguration = directChild(plugin, "configuration");
+            assertThat(pluginConfiguration == null ? List.<String>of() : descendantTexts(pluginConfiguration, "exclude"))
+                    .describedAs("%s: the japicmp gate may exclude only %s for every execution — a "
+                            + "shipped break excluded here would blind the previous-release diff too",
+                            pom, gate.getValue())
+                    .isSubsetOf(gate.getValue());
+
+            List<String> everyExclude = new ArrayList<>(gate.getValue());
+            for (Map.Entry<String, Element> execution : executionsById(plugin).entrySet()) {
+                List<String> allowed = shipped.getOrDefault(execution.getKey(), List.of());
+                Element excludes = excludesOf(directChild(execution.getValue(), "configuration"));
+                List<String> own = childTexts(excludes, "exclude");
+                assertThat(descendantTexts(execution.getValue(), "exclude"))
+                        .describedAs("%s execution '%s' may add only the shipped breaks recorded for it, "
+                                + "%s, wherever in the execution an exclude sits", pom, execution.getKey(), allowed)
+                        .isSubsetOf(allowed);
+                assertThat(own)
+                        .describedAs("%s execution '%s' may add only the shipped breaks recorded for it, "
+                                + "%s — any other exclude lets a Stable break ship with the gate green",
+                                pom, execution.getKey(), allowed)
+                        .isSubsetOf(allowed);
+                if (!own.isEmpty()) {
+                    assertThat(excludes.getAttribute("combine.children"))
+                            .describedAs("%s execution '%s' must append its excludes "
+                                    + "(combine.children=\"append\"): Maven merges same-named children by "
+                                    + "position, so without it they replace the plugin-level Internal "
+                                    + "excludes in that diff", pom, execution.getKey())
+                            .isEqualTo("append");
+                }
+                everyExclude.addAll(allowed);
+            }
             assertThat(descendantTexts(plugin, "exclude"))
-                    .describedAs("%s: the japicmp gate may exclude only %s", pom, INTERNAL_MARKER)
-                    .isSubsetOf(List.of(INTERNAL_MARKER));
+                    .describedAs("%s: an exclude outside the plugin-level and execution-level lists", pom)
+                    .isSubsetOf(everyExclude);
+            assertThat(attributeHolders(plugin, "combine.self"))
+                    .describedAs("%s: combine.self in the japicmp plugin replaces what it would merge — on an "
+                            + "execution's <parameter> it drops the plugin-level break and baseline settings, "
+                            + "and japicmp's defaults then report a break without failing", pom)
+                    .isEmpty();
             assertThat(descendantTexts(plugin, "include"))
                     .describedAs("%s: an include list narrows the japicmp gate to part of the Stable "
                             + "surface", pom)
                     .isEmpty();
         }
+    }
+
+    /**
+     * A shipped break excluded from a diff is a record, not a silence: each one names its
+     * method in the shipped-break ledger of {@code docs/api-stability.md}, where a reader of
+     * the policy finds it, in the form {@code Type.method(ParamType, ...)}.
+     */
+    @Test
+    void everyShippedBreakAGateExcludesIsInTheLedger() throws Exception {
+        String policy = read(API_STABILITY);
+        int from = policy.indexOf("\n" + SHIPPED_BREAK_LEDGER + "\n");
+        assertThat(from)
+                .describedAs("docs/api-stability.md has no '%s' section to record shipped breaks in",
+                        SHIPPED_BREAK_LEDGER)
+                .isNotNegative();
+        int to = policy.indexOf("\n#", from + 1);
+        String ledger = to < 0 ? policy.substring(from) : policy.substring(from, to);
+
+        for (Map.Entry<String, Map<String, List<String>>> pom : SHIPPED_BREAKS.entrySet()) {
+            String module = pom.getKey().substring(0, pom.getKey().indexOf('/'));
+            String row = "| `%s` | `" + artifactIdOf(module) + "` |";
+            Map<String, Element> executions = executionsById(japicmpPlugin(PROJECT_ROOT.resolve(pom.getKey())));
+            for (Map.Entry<String, List<String>> execution : pom.getValue().entrySet()) {
+                assertThat(executions)
+                        .describedAs("%s names shipped breaks for an execution '%s' it does not have",
+                                pom.getKey(), execution.getKey())
+                        .containsKey(execution.getKey());
+                for (String exclude : execution.getValue()) {
+                    assertThat(ledger)
+                            .describedAs("docs/api-stability.md must record the shipped break %s excludes "
+                                    + "from '%s' as a row of its '%s' table", pom.getKey(), execution.getKey(),
+                                    SHIPPED_BREAK_LEDGER)
+                            .contains("\n" + row.formatted(simpleSignature(exclude)));
+                }
+            }
+        }
+    }
+
+    /** {@code a.b.Type#m(a.b.P,int)} as {@code Type.m(P, int)}. */
+    private static String simpleSignature(String exclude) {
+        int hash = exclude.indexOf('#');
+        int open = exclude.indexOf('(', hash);
+        String type = exclude.substring(exclude.lastIndexOf('.', hash) + 1, hash);
+        List<String> parameters = new ArrayList<>();
+        for (String parameter : exclude.substring(open + 1, exclude.length() - 1).split(",")) {
+            parameters.add(parameter.substring(parameter.lastIndexOf('.') + 1));
+        }
+        return type + "." + exclude.substring(hash + 1, open) + "(" + String.join(", ", parameters) + ")";
+    }
+
+    /** The names of the elements under {@code root}, itself included, that carry {@code attribute}. */
+    private static List<String> attributeHolders(Element root, String attribute) {
+        List<String> holders = new ArrayList<>();
+        NodeList nodes = root.getElementsByTagName("*");
+        if (root.hasAttribute(attribute)) {
+            holders.add(root.getNodeName());
+        }
+        for (int i = 0; i < nodes.getLength(); i++) {
+            if (((Element) nodes.item(i)).hasAttribute(attribute)) {
+                holders.add(nodes.item(i).getNodeName());
+            }
+        }
+        return holders;
+    }
+
+    /** The {@code <parameter><excludes>} of a plugin or execution {@code <configuration>}, or null. */
+    private static Element excludesOf(Element configuration) {
+        return directChild(directChild(configuration, "parameter"), "excludes");
     }
 
     /**

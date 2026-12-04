@@ -5,6 +5,7 @@ import com.demcha.compose.document.api.DocumentSession;
 import com.demcha.compose.document.output.DocumentWatermark;
 import com.demcha.compose.document.style.DocumentInsets;
 import com.demcha.compose.document.style.DocumentTextStyle;
+import com.demcha.compose.font.FontName;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
 import org.openjdk.jmh.annotations.Fork;
@@ -41,6 +42,11 @@ import java.util.function.Consumer;
  * prints the size of the PDF it produces, since that size is the cost the case
  * exists to watch: a watermark embedded per page grows it with the page count.</p>
  *
+ * <p>{@link #oneLineLato} and {@link #oneLineHelvetica} render the same one-line
+ * page in a bundled binary family and in a standard-14 one. Their difference is
+ * the per-document cost of a binary family once the JVM is warm; run them with
+ * {@code -bm ss} and many forks for the cost of the first document instead.</p>
+ *
  * <pre>
  *   ./mvnw -f benchmarks/pom.xml clean package -DskipTests
  *   java -jar benchmarks/target/benchmarks.jar PdfFontAndWatermark
@@ -55,6 +61,14 @@ import java.util.function.Consumer;
 public class PdfFontAndWatermarkJmhBenchmark extends QuietJmhBenchmark {
 
     private static final int WATERMARK_PAGES = 50;
+
+    private static final DocumentTextStyle HELVETICA = DocumentTextStyle.builder()
+            .fontName(FontName.HELVETICA)
+            .build();
+
+    private static final DocumentTextStyle LATO = DocumentTextStyle.builder()
+            .fontName(FontName.LATO)
+            .build();
 
     private DocumentWatermark imageWatermark;
 
@@ -85,6 +99,32 @@ public class PdfFontAndWatermarkJmhBenchmark extends QuietJmhBenchmark {
     public void imageWatermark50Pages(Blackhole blackhole) throws Exception {
         blackhole.consume(render(WATERMARK_PAGES, DocumentTextStyle.DEFAULT,
                 session -> session.watermark(imageWatermark)));
+    }
+
+    /**
+     * Renders a one-line, one-page document in Helvetica, a standard-14 face that
+     * embeds nothing: the baseline for {@link #oneLineLato}.
+     *
+     * @param blackhole JMH sink
+     * @throws Exception if rendering fails
+     */
+    @Benchmark
+    public void oneLineHelvetica(Blackhole blackhole) throws Exception {
+        blackhole.consume(render(1, HELVETICA, session -> { }));
+    }
+
+    /**
+     * Renders the same one-line, one-page document in Lato, a bundled binary
+     * family whose regular face is subset and embedded into the PDF. The
+     * difference to {@link #oneLineHelvetica} is what a document pays for using
+     * a binary family.
+     *
+     * @param blackhole JMH sink
+     * @throws Exception if rendering fails
+     */
+    @Benchmark
+    public void oneLineLato(Blackhole blackhole) throws Exception {
+        blackhole.consume(render(1, LATO, session -> { }));
     }
 
     /**

@@ -1,5 +1,6 @@
 package com.demcha.compose.document.backend.fixed.pdf;
 
+import com.demcha.compose.font.FontFamilyDefinition.FontBinarySource;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.fontbox.ttf.TTFParser;
 import org.apache.fontbox.ttf.TrueTypeFont;
@@ -125,13 +126,20 @@ final class PdfFontLoader {
      * Loads a binary font and embeds a fresh subset into {@code document}. Used by
      * the render path, where the font program is written when the document is
      * saved.
+     *
+     * @param document the document that owns the font
+     * @param source   the face to load; opened only when neither the parsed-font
+     *                 nor the raw-byte cache holds it
+     * @return a font owned by {@code document}
+     * @throws IOException if the source has to be opened and cannot be opened or
+     *                     closed
      */
-    static PDType0Font loadFont(PDDocument document, InputStream inputStream, String sourceDescription) {
-        try (InputStream streamToClose = inputStream) {
-            TrueTypeFont ttf = resolveTrueTypeFont(streamToClose, sourceDescription);
+    static PDType0Font loadFont(PDDocument document, FontBinarySource source) throws IOException {
+        TrueTypeFont ttf = resolveTrueTypeFont(source);
+        try {
             return PDType0Font.load(document, ttf, true);
         } catch (IOException e) {
-            log.error("Unable to load font from {}", sourceDescription, e);
+            log.error("Unable to load font from {}", source.description(), e);
             throw new RuntimeException(e);
         }
     }
@@ -139,7 +147,7 @@ final class PdfFontLoader {
     /**
      * Loads a binary font for the <b>measurement</b> pipeline.
      *
-     * <p>Unlike {@link #loadFont(PDDocument, InputStream, String)} — which embeds a
+     * <p>Unlike {@link #loadFont(PDDocument, FontBinarySource)} — which embeds a
      * fresh subset into the saved render document on every render — this returns a
      * per-thread cached {@link PDType0Font} bound to a reusable, never-saved
      * measurement document. Width, vertical-metric and glyph-coverage answers are
@@ -148,19 +156,23 @@ final class PdfFontLoader {
      * that the embed cost is paid once per thread for each face it keeps cached,
      * instead of once per {@code DocumentSession}.</p>
      *
-     * @param inputStream       font data stream (closed by this method)
-     * @param sourceDescription stable identity used as the cache key
+     * @param source the face to load; its description is the cache key, and it is
+     *               opened only when the measurement-font, parsed-font and
+     *               raw-byte caches all miss
      * @return a reusable measurement font for the current thread
+     * @throws IOException if the source has to be opened and cannot be opened or
+     *                     closed
      */
-    static PDType0Font loadMeasurementFont(InputStream inputStream, String sourceDescription) {
-        try (InputStream streamToClose = inputStream) {
-            Map<String, PDType0Font> measurementFonts = THREAD_LOCAL_MEASUREMENT_FONT_CACHE.get();
-            PDType0Font cached = measurementFonts.get(sourceDescription);
-            if (cached != null) {
-                return cached;
-            }
+    static PDType0Font loadMeasurementFont(FontBinarySource source) throws IOException {
+        String sourceDescription = source.description();
+        Map<String, PDType0Font> measurementFonts = THREAD_LOCAL_MEASUREMENT_FONT_CACHE.get();
+        PDType0Font cached = measurementFonts.get(sourceDescription);
+        if (cached != null) {
+            return cached;
+        }
 
-            TrueTypeFont ttf = resolveTrueTypeFont(streamToClose, sourceDescription);
+        TrueTypeFont ttf = resolveTrueTypeFont(source);
+        try {
             PDType0Font measurementFont = PDType0Font.load(THREAD_LOCAL_MEASUREMENT_DOCUMENT.get(), ttf, true);
             measurementFonts.put(sourceDescription, measurementFont);
             return measurementFont;
@@ -171,38 +183,57 @@ final class PdfFontLoader {
     }
 
     /**
-     * Resolves the parsed {@link TrueTypeFont} for a source, reusing the shared raw
-     * byte cache and the per-thread parsed-font cache. Shared by the render and
+     * Resolves the parsed {@link TrueTypeFont} for a source, reusing the per-thread
+     * parsed-font cache and the shared raw byte cache. Shared by the render and
      * measurement load paths so both observe identical font programs.
+     *
+     * <p>Both caches are asked before the source is opened, so a face either cache
+     * holds costs no stream (for a bundled face, a jar entry that would otherwise
+     * be opened and closed unread).</p>
      */
-    private static TrueTypeFont resolveTrueTypeFont(InputStream streamToClose, String sourceDescription) {
-        return THREAD_LOCAL_TTF_CACHE.get().computeIfAbsent(sourceDescription, key -> {
-            try {
-                RandomAccessReadBuffer buffer = new RandomAccessReadBuffer(rawFontBytes(streamToClose, key));
-                TrueTypeFont parsed = new TTFParser().parse(buffer);
-                keepLatinTextSpelled(parsed, sourceDescription);
-                return parsed;
-            } catch (IOException e) {
-                throw new RuntimeException(e);
-            }
-        });
+    private static TrueTypeFont resolveTrueTypeFont(FontBinarySource source) throws IOException {
+        String sourceDescription = source.description();
+        Map<String, TrueTypeFont> parsedFonts = THREAD_LOCAL_TTF_CACHE.get();
+        TrueTypeFont cached = parsedFonts.get(sourceDescription);
+        if (cached != null) {
+            return cached;
+        }
+        byte[] bytes = rawFontBytes(source, sourceDescription);
+        TrueTypeFont parsed;
+        try {
+            parsed = new TTFParser().parse(new RandomAccessReadBuffer(bytes));
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
+        keepLatinTextSpelled(parsed, sourceDescription);
+        parsedFonts.put(sourceDescription, parsed);
+        return parsed;
     }
 
     /**
-     * Returns the cached bytes of a source, reading them from {@code stream} on a
-     * miss. The read happens outside the map's lock; when two threads race on one
+     * Returns the cached bytes of a source, opening and reading it only on a miss.
+     * The read happens outside the map's lock; when two threads race on one
      * source, the first array stored wins and both parse from it.
+     *
+     * <p>A source that cannot be opened or closed throws {@link IOException}, which
+     * the font factory reports against the family; one that opens but cannot be
+     * read throws {@link RuntimeException}, as a font program that cannot be
+     * parsed does.</p>
+     *
+     * @throws IOException if the source cannot be opened or closed
      */
-    private static byte[] rawFontBytes(InputStream stream, String sourceDescription) {
+    private static byte[] rawFontBytes(FontBinarySource source, String sourceDescription) throws IOException {
         byte[] cached = RAW_FONT_CACHE.get(sourceDescription);
         if (cached != null) {
             return cached;
         }
         byte[] read;
-        try {
-            read = stream.readAllBytes();
-        } catch (IOException e) {
-            throw new RuntimeException(e);
+        try (InputStream stream = source.openStream()) {
+            try {
+                read = stream.readAllBytes();
+            } catch (IOException e) {
+                throw new RuntimeException(e);
+            }
         }
         byte[] stored = RAW_FONT_CACHE.putIfAbsent(sourceDescription, read);
         return stored != null ? stored : read;

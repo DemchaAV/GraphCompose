@@ -11,8 +11,8 @@ import java.util.function.Supplier;
  * first time a style selects them, rather than when the family is resolved.
  *
  * <p>A document drawn only in the regular face therefore loads no other face. The
- * regular face is loaded eagerly: it is the one every style falls back to, and
- * the one underline and strikethrough are set in.</p>
+ * regular face is loaded eagerly: it is the default face, and the one underline
+ * and strikethrough are set in.</p>
  *
  * <p>Every face is reached through its accessor &mdash;
  * {@link PdfFont#fontType} and every metric call select the face through

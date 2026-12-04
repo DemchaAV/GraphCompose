@@ -122,6 +122,9 @@ public class PdfFont extends FontBase<PDFont> {
         if (text == null || text.isEmpty()) return 0;
 
         double size = style.size();
+        // Selected outside the catch below: a face that cannot be loaded fails
+        // the measurement instead of being measured as zero width.
+        PDFont face = fontType(style.decoration());
 
         try {
             // Preserve all-whitespace runs exactly (used by wrapping for
@@ -130,7 +133,7 @@ public class PdfFont extends FontBase<PDFont> {
             boolean whitespaceOnly = text.chars().allMatch(Character::isWhitespace);
             String measured = whitespaceOnly ? text : sanitizeForRender(style, text);
 
-            double width = fontType(style.decoration()).getStringWidth(measured) / 1000d * size;
+            double width = face.getStringWidth(measured) / 1000d * size;
             return width + trackingAdvance(style, measured);
         } catch (Exception e) {
             log.error("Error while getting text width {}", e.getMessage(), e);
@@ -289,8 +292,10 @@ public class PdfFont extends FontBase<PDFont> {
     @Override
     public double getTextWidthNoSanitize(TextStyle style, String text) {
         double size = style.size();
+        // Selected outside the catch, as in getTextWidth.
+        PDFont face = fontType(style.decoration());
         try {
-            float width = fontType(style.decoration()).getStringWidth(text) / 1000 * (float) size;
+            float width = face.getStringWidth(text) / 1000 * (float) size;
             log.debug("Getting text width: " + width);
             return width + trackingAdvance(style, text);
         } catch (Exception e) {

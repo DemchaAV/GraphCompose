@@ -6,6 +6,7 @@ import com.demcha.compose.document.style.DocumentInsets;
 import com.demcha.compose.document.style.DocumentTextDecoration;
 import com.demcha.compose.document.style.DocumentTextStyle;
 import com.demcha.compose.engine.components.content.text.TextDecoration;
+import com.demcha.compose.engine.components.content.text.TextStyle;
 import com.demcha.compose.engine.render.pdf.PdfFont;
 import com.demcha.compose.font.FontFamilyDefinition;
 import com.demcha.compose.font.FontName;
@@ -20,6 +21,7 @@ import org.apache.pdfbox.text.PDFTextStripper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.awt.Color;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -185,6 +187,46 @@ class PdfFontLibraryFactoryLazyFacesTest {
         assertThat(font.fontType(TextDecoration.BOLD_ITALIC)).isSameAs(boldItalic);
         assertThat(font.bold()).isSameAs(bold);
         assertThat(loads.get()).describedAs("each face loads once").isEqualTo(3);
+    }
+
+    @Test
+    void aFailedFaceLoadStoresNothingAndTheNextRequestTriesAgain() {
+        PDFont regular = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
+        PDFont bold = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
+        AtomicInteger attempts = new AtomicInteger();
+        PdfFont font = new LazyFacePdfFont(regular,
+                () -> {
+                    if (attempts.incrementAndGet() == 1) {
+                        throw new IllegalStateException("first attempt");
+                    }
+                    return bold;
+                },
+                () -> regular,
+                () -> regular);
+
+        assertThatThrownBy(font::bold).isInstanceOf(IllegalStateException.class).hasMessage("first attempt");
+        assertThat(font.bold()).isSameAs(bold);
+        assertThat(font.bold()).isSameAs(bold);
+        assertThat(attempts.get()).isEqualTo(2);
+    }
+
+    @Test
+    void aFaceThatCannotLoadFailsTheWidthMeasurementInsteadOfMeasuringZero() {
+        PDFont regular = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
+        PdfFont font = new LazyFacePdfFont(regular,
+                () -> {
+                    throw new IllegalStateException("no bold face");
+                },
+                () -> regular,
+                () -> regular);
+        TextStyle bold = new TextStyle(FontName.HELVETICA, 11.0, TextDecoration.BOLD, Color.BLACK);
+        TextStyle plain = new TextStyle(FontName.HELVETICA, 11.0, TextDecoration.DEFAULT, Color.BLACK);
+
+        assertThat(font.getTextWidth(plain, "Plain")).isPositive();
+        assertThatThrownBy(() -> font.getTextWidth(bold, "Bold"))
+                .isInstanceOf(IllegalStateException.class).hasMessage("no bold face");
+        assertThatThrownBy(() -> font.getTextWidthNoSanitize(bold, "Bold"))
+                .isInstanceOf(IllegalStateException.class).hasMessage("no bold face");
     }
 
     @Test

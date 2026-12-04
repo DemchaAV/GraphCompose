@@ -5,15 +5,15 @@ follow semantic versioning; release dates are ISO 8601.
 
 ## v2.5.5 — Planned
 
-- **A table, paragraph or list that 2.5.4 refused on a short page after a box lays out again**
-  on the taller page that follows.
+- **A table, paragraph or list after a box no longer fails on a short page that follows it**: it
+  moves on to the taller page after, as in 2.5.3.
 - **Rich text renders to PDF with far less memory**: up to 92% less for text with links.
-- **An image watermark is stored once in the PDF, not on every page**: a 50-page document comes
-  out 16 times smaller.
+- **A PDF image watermark is no longer stored again for every page**, so a long watermarked
+  document comes out many times smaller.
 - **A PDF set in a font loaded from files is cheaper to make**: a one-line page in Lato
   allocates 61% less.
-- **A Word export that embeds a font no longer compresses its file twice**, which took about 40%
-  of its time.
+- **A Word export no longer compresses its file twice**; with an embedded font, that second pass
+  took about 40% of its time.
 
 No API changes, and no code to change when you upgrade from 2.5.4. One behaviour change: a font
 family whose bold, italic or bold-italic file is missing or cannot be read now fails when text
@@ -27,9 +27,10 @@ box whose bottom padding or margin the page before cut short, now moves on to th
 after it, as in 2.5.3. That lifts the known limit 2.5.4 recorded for tables, and fixes the same
 refusal of a paragraph or list; a block that cannot break still throws there.
 
-A PDF or PPTX with rich-text paragraphs comes out as different bytes, and an underline or
-strikethrough across words can differ by a few pixels, so pixel baselines of such pages may need
-approving again. The entries below give the detail.
+A PDF or PPTX with rich-text paragraphs, and a PDF watermarked on several pages, comes out as
+different bytes, and a DOCX paragraph can move an indent by a twip. An underline or strikethrough
+across words can differ by a few pixels, so pixel baselines of such pages may need approving
+again. The entries below give the detail.
 
 ### Changed
 
@@ -42,10 +43,8 @@ approving again. The entries below give the detail.
     fail the document as soon as the family was used, in any face. It now fails when a style first
     selects that face, so a document that never draws it renders. The PDF and the layout of a DOCX
     or PPTX export measure text with the same fonts, so all three move together.
-  - The failure can come from measuring text. `PdfFont.getTextWidth` and
-    `getTextWidthNoSanitize` select the face before the catch that turns a failed measurement into
-    a width of zero, so a face that cannot be loaded throws there instead of laying its text out as
-    zero width.
+  - The failure can come from measuring text: a face that cannot be loaded throws when its text is
+    measured, instead of being measured as zero width.
   - A load that fails stores nothing, and the next request for that face tries again.
 
 ### Fixed
@@ -114,21 +113,21 @@ approving again. The entries below give the detail.
     one annotation per line instead of one per word. An underline or strikethrough across joined
     words no longer shows the faint seams where one word's line met the next: the committed
     previews `master-showcase.pdf` and `rich-text-showcase.pdf` differ from their previous render
-    in 4 and 7 pixels at 100 dpi. The other 73 PDF previews rasterise to the same pixels; all 75 and three PPTX decks are
-    re-rendered, since their bytes changed. The eight CV samples badged as ATS-friendly extract the
-    same text, and their recorded hashes are updated.
+    in 4 and 7 pixels at 100 dpi. The other 73 PDF previews rasterise to the same pixels; all 75,
+    and three PPTX decks, are re-rendered, since their bytes changed. The eight CV samples badged
+    as ATS-friendly extract the same text, and their recorded hashes are updated.
   - A PPTX deck sets such a line in fewer runs and link hotspots. In LibreOffice every glyph of the
     ten decks compared lands where it did.
   - Of the 105 documents of the DOCX fidelity corpus, 104 export byte-identical to 2.5.4. In one, a
-    CV, a paragraph's right indent moves by 1 twip (0.05pt); Word and LibreOffice 24.2 draw that
-    page as before.
+    CV, a paragraph's right indent moves by 1 twip (0.05pt); Word and LibreOffice 24.2 render that
+    document before and after with the same pages.
 - **A font family loaded from files no longer loads faces a document does not use.**
   - Resolving such a family loaded all four faces: for a PDF twice, for the document and for the
-    fonts its layout measures with, and for a DOCX or PPTX export once, to measure. A document set only in the
-    regular face drew with one of them. The others were never embedded, so the PDF was the same,
-    but each load cost about 420 KB. The regular face now loads with the family and the others when
-    text first uses them (see Changed). A face the font caches already hold is no longer opened
-    again from its jar entry or file.
+    fonts its layout measures with, and for a DOCX or PPTX export once, to measure. A document set
+    only in the regular face drew with one of them. The others were never embedded, so the PDF was
+    the same, but each unused face cost about 420 KB per document. The regular face now loads
+    with the family and the others when text first uses them (see Changed). A face the font
+    caches already hold is no longer opened again from its jar entry or file.
   - JMH: a one-line page in Lato allocates 793 KB per document instead of 2.06 MB (−61%). In
     Helvetica, which loads no file, it allocates 156 KB, as before.
   - Five documents rendered before and after embed the same fonts at the same size, render to the

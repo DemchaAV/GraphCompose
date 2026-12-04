@@ -20,7 +20,7 @@
 
 > **Release status** &mdash;
 > 🟢 **Latest stable**: [v2.5.4](https://github.com/DemchaAV/GraphCompose/releases/tag/v2.5.4) &mdash; **PDF, PowerPoint and Word as three full outputs** of one document. New in 2.5.4: **a bottom margin no longer cuts the fill, border or clip** of a row or a shape container, **a line break inside a rich-text run breaks the line**, and a table with a repeated header no longer fails on a row that cannot share a page with it. See [CHANGELOG.md](./CHANGELOG.md).
-> &nbsp;·&nbsp; 🟡 **In development**: v2.5.5 on `develop` &mdash; **PDF, PowerPoint and Word as three full outputs** of one document. New in 2.5.5: **rich text renders to PDF with far less memory**, **an image watermark is stored once in the PDF, not on every page**, and a table, paragraph or list that 2.5.4 refused on a short page after a box lays out again. See [CHANGELOG.md](./CHANGELOG.md).
+> &nbsp;·&nbsp; 🟡 **In development**: v2.5.5 on `develop` &mdash; **PDF, PowerPoint and Word as three full outputs** of one document. New in 2.5.5: **rich text renders to PDF with far less memory**, **a PDF image watermark is no longer stored again for every page**, and a table, paragraph or list after a box no longer fails on a short page that follows it. See [CHANGELOG.md](./CHANGELOG.md).
 
 <p align="center">
   <img src="./assets/readme/repository_showcase_render.png" alt="Documents rendered with GraphCompose" width="780"/>

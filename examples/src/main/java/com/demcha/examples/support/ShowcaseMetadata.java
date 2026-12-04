@@ -136,7 +136,7 @@ final class ShowcaseMetadata {
             "resume-parser-ats 1.2.3 (pdf-parse 1.1.4, pdf.js 1.10.100)");
 
     /** The day the CV showcase samples were last read with those parsers. */
-    static final String ATS_LAST_VALIDATED = "2026-09-14";
+    static final String ATS_LAST_VALIDATED = "2026-12-04";
 
     /** The page that states the claim, the two categories and the known limitations. */
     static final String ATS_DETAILS_URL =

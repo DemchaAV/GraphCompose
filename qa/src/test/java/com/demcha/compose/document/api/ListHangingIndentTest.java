@@ -213,16 +213,17 @@ class ListHangingIndentTest {
         Rendered rich = render(200, 240, l -> l.bullet().hangingIndent(true)
                 .addItem(t -> t.bold("Status: ").plain("pending")));
 
-        // Word spans are what the wrapper produces, so the authored runs are
-        // read back by their text rather than by a span count.
-        List<ParagraphTextSpan> words = textSpans(rich.fragments().get(1)).stream()
+        // Spans on a line follow its style runs, not its words: a run's trailing
+        // space stays with it, so the authored runs are read back by their
+        // stripped text.
+        List<ParagraphTextSpan> runs = textSpans(rich.fragments().get(1)).stream()
                 .filter(s -> !s.text().isBlank())
                 .toList();
-        assertThat(words).hasSize(2);
-        assertThat(words.get(0).text()).isEqualTo("Status:");
-        assertThat(words.get(0).textStyle().decoration()).isEqualTo(TextDecoration.BOLD);
-        assertThat(words.get(1).text()).isEqualTo("pending");
-        assertThat(words.get(1).textStyle().decoration())
+        assertThat(runs).hasSize(2);
+        assertThat(runs.get(0).text().strip()).isEqualTo("Status:");
+        assertThat(runs.get(0).textStyle().decoration()).isEqualTo(TextDecoration.BOLD);
+        assertThat(runs.get(1).text().strip()).isEqualTo("pending");
+        assertThat(runs.get(1).textStyle().decoration())
                 .as("a run with no style of its own inherits the list's")
                 .isEqualTo(TextDecoration.DEFAULT);
 

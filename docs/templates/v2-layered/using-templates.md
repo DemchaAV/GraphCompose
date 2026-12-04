@@ -240,7 +240,7 @@ sees it, so every CV preset falls into one of two categories:
 
 The badge is earned, not assumed. Each preset's showcase sample was read with
 the OpenResume parser (pdf.js), ATS Reader (pdfplumber) and resume-parser-ats
-(pdf-parse), last on 2026-09-14. It is not a claim about every ATS product,
+(pdf-parse), last on 2026-12-04. It is not a claim about every ATS product,
 and a document with different content can parse differently.
 
 | ATS-friendly preset | Known parser limitation |

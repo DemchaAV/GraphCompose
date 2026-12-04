@@ -143,7 +143,7 @@ class PdfFontLoaderCacheBoundsTest {
 
             // Other work on this thread loads more distinct faces than the cache keeps.
             for (int i = 0; i < PdfFontLoader.MAX_FONT_SOURCES; i++) {
-                PdfFontLoader.loadMeasurementFont(new ByteArrayInputStream(face), tempDir.resolve("filler-" + i).toString());
+                PdfFontLoader.loadMeasurementFont(new BytesSource(face, tempDir.resolve("filler-" + i).toString()));
             }
             assertThat(measurementFonts).doesNotContainKey(heldSource);
             assertThat(PdfFontLoader.THREAD_LOCAL_MEASUREMENT_DOCUMENT.get()).isSameAs(measurementDocument);
@@ -219,6 +219,14 @@ class PdfFontLoaderCacheBoundsTest {
                 .italicPath(file)
                 .boldItalicPath(file)
                 .build();
+    }
+
+    /** An in-memory face under a description of the test's choosing. */
+    private record BytesSource(byte[] bytes, String description) implements FontFamilyDefinition.FontBinarySource {
+        @Override
+        public InputStream openStream() {
+            return new ByteArrayInputStream(bytes);
+        }
     }
 
     private static byte[] bundledFaceBytes() throws Exception {

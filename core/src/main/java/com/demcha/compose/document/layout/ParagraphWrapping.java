@@ -643,7 +643,7 @@ final class ParagraphWrapping {
             width += bodyWidth;
         }
 
-        ResolvedDirection direction = directionOf(spans, baseDirection, measurement);
+        ResolvedDirection direction = joinTextSpans(directionOf(spans, baseDirection, measurement));
         return new ParagraphLine(
                 text.toString(),
                 width,
@@ -887,7 +887,7 @@ final class ParagraphWrapping {
             }
         }
 
-        ResolvedDirection direction = directionOf(spans, baseDirection, measurement);
+        ResolvedDirection direction = joinTextSpans(directionOf(spans, baseDirection, measurement));
         return new ParagraphLine(
                 text.toString(),
                 width,
@@ -1032,6 +1032,102 @@ final class ParagraphWrapping {
         }
         return new ParagraphTextSpan(span.text(), span.textStyle(), span.width(),
                 span.height(), span.linkTarget(), span.background(), rightToLeft);
+    }
+
+    /**
+     * Joins neighbouring text spans of a line of plain text that differ in nothing but
+     * their text.
+     *
+     * <p>Inline runs wrap word by word, so a line arrives as one span per word and one per
+     * space; a single-style line of fifteen words is twenty-nine spans. Two neighbours are
+     * joined when they share the style, the line-height contribution and the very same
+     * link target object — the one their run carries, so two runs given link targets of
+     * their own stay two links even when both point at the same place. The joined span's
+     * text is the two texts in order and its width the sum of the widths already
+     * measured: nothing is measured again, and the span after it starts where it started
+     * before, to within the rounding of adding the same widths in another grouping.</p>
+     *
+     * <p>Only a line that every backend draws as one flow of text is joined: plain text
+     * spans alone (no chip, no inline graphic), all left to right, all in one font size
+     * and none of them tracked, with no drawing order of its own. Any other line is
+     * returned as it is. A backend
+     * that cannot flow such a line places each of its spans by itself, at the position
+     * the layout measured — the PPTX backend gives each one a frame of its own — so there
+     * a word stays where the page put it only while it is a span of its own. This test is
+     * the complement of the one {@code PptxParagraphFragmentRenderHandler.renderLine}
+     * makes before it gives a line one frame per span; the two change together.</p>
+     */
+    static ResolvedDirection joinTextSpans(ResolvedDirection direction) {
+        List<ParagraphSpan> spans = direction.spans();
+        if (!direction.visualOrder().isEmpty() || spans.size() < 2 || !plainTextOfOneSize(spans)) {
+            return direction;
+        }
+        List<ParagraphSpan> joined = null;
+        int start = 0;
+        for (int end = 1; end <= spans.size(); end++) {
+            if (end < spans.size()
+                    && joinable((ParagraphTextSpan) spans.get(start), (ParagraphTextSpan) spans.get(end))) {
+                continue;
+            }
+            if (end - start > 1) {
+                if (joined == null) {
+                    joined = new ArrayList<>(spans.size());
+                    joined.addAll(spans.subList(0, start));
+                }
+                joined.add(join(spans, start, end));
+            } else if (joined != null) {
+                joined.add(spans.get(start));
+            }
+            start = end;
+        }
+        // ParagraphLine copies its spans, so the working list is handed over as it is.
+        return joined == null ? direction : new ResolvedDirection(joined, List.of());
+    }
+
+    /** One span for {@code spans[from, to)}: their texts in order, their widths added up. */
+    private static ParagraphTextSpan join(List<ParagraphSpan> spans, int from, int to) {
+        int length = 0;
+        for (int index = from; index < to; index++) {
+            length += ((ParagraphTextSpan) spans.get(index)).text().length();
+        }
+        StringBuilder text = new StringBuilder(length);
+        double width = 0.0;
+        for (int index = from; index < to; index++) {
+            ParagraphTextSpan span = (ParagraphTextSpan) spans.get(index);
+            text.append(span.text());
+            width += span.width();
+        }
+        ParagraphTextSpan first = (ParagraphTextSpan) spans.get(from);
+        return new ParagraphTextSpan(text.toString(), first.textStyle(), width, first.height(),
+                first.linkTarget(), null, false);
+    }
+
+    /**
+     * Whether every span is plain left-to-right text without tracking, and all of it in
+     * one font size. A tracked span stays a word: the PDF backend decides per span whether
+     * its letter-spaced face can carry the text, and one word it cannot carry would send
+     * the whole joined line to the fallback.
+     */
+    private static boolean plainTextOfOneSize(List<ParagraphSpan> spans) {
+        double size = Double.NaN;
+        for (ParagraphSpan span : spans) {
+            if (!(span instanceof ParagraphTextSpan text) || text.background() != null || text.rightToLeft()
+                    || text.textStyle().letterSpacing() != 0.0) {
+                return false;
+            }
+            if (Double.isNaN(size)) {
+                size = text.textStyle().size();
+            } else if (Double.compare(size, text.textStyle().size()) != 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean joinable(ParagraphTextSpan left, ParagraphTextSpan right) {
+        return left.linkTarget() == right.linkTarget()
+               && Double.compare(left.height(), right.height()) == 0
+               && left.textStyle().equals(right.textStyle());
     }
 
     /** A line's spans and the order they are drawn in, after direction is resolved. */

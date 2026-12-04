@@ -87,6 +87,22 @@
 
         <!-- See the engine pom: opted in via -Dgpg.skip=false on the publish workflow. -->
         <gpg.skip>true</gpg.skip>
+
+        <!-- Binary-compatibility baselines for the japicmp profile below, as in the
+             templates pom: the floor of the current major and the latest release, each
+             diffed in its own execution (docs/api-stability.md, Binary-compatibility
+             enforcement). cut-release.ps1 -PostReleaseOnly moves the previous pin after
+             each release; VersionConsistencyGuardTest derives both pins and
+             japicmp.break.binary from the working version and the CHANGELOG, and holds
+             japicmp.version to the engine pom's. Both pins name a published release
+             STRICTLY OLDER than the working version. -->
+        <japicmp.version>0.27.0</japicmp.version>
+        <japicmp.baseline.floor>2.0.0</japicmp.baseline.floor>
+        <japicmp.baseline.previous>2.5.4</japicmp.baseline.previous>
+        <!-- True while the working major has a published release of its own. False only
+             during the cycle that opens a major, where the diff against the previous
+             major is a report: a major is allowed to break. -->
+        <japicmp.break.binary>true</japicmp.break.binary>
     </properties>
 
     <dependencies>
@@ -309,6 +325,108 @@
                             <publishingServerId>central</publishingServerId>
                             <autoPublish>false</autoPublish>
                             <waitUntil>validated</waitUntil>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+
+        <!--
+            Binary-compatibility gate for this module. Activated with `-P japicmp`, the
+            profile id every gated module shares, so one reactor invocation gates them
+            all. Resolves the two published baselines pinned by japicmp.baseline.floor /
+            japicmp.baseline.previous from Maven Central and diffs the freshly-built jar
+            against each in its own execution; reports are named after the execution id.
+            Fails the build on any binary-incompatible modification to the public
+            surface; source-incompatible changes are reported only, the engine's phased
+            policy. A baseline that cannot be resolved fails the build rather than
+            skipping its diff. Excluded is the Internal surface docs/api-stability.md
+            defines for this module: the com.demcha.compose.engine.render.pdf tree (the
+            engine tree, marked @Internal at the package level) and any element carrying
+            the per-element @Internal marker. The document.backend.fixed.pdf packages
+            are diffed in full, but for two methods the floor execution alone
+            excludes: binary breaks already shipped in 2.3.0, recorded in the shipped-break
+            ledger of docs/api-stability.md and named in BinaryCompatibilityGateGuardTest.
+        -->
+        <profile>
+            <id>japicmp</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>com.github.siom79.japicmp</groupId>
+                        <artifactId>japicmp-maven-plugin</artifactId>
+                        <version>${japicmp.version}</version>
+                        <executions>
+                            <execution>
+                                <id>japicmp-against-major-floor</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>cmp</goal>
+                                </goals>
+                                <configuration>
+                                    <oldVersion>
+                                        <dependency>
+                                            <groupId>io.github.demchaav</groupId>
+                                            <artifactId>graph-compose-render-pdf</artifactId>
+                                            <version>${japicmp.baseline.floor}</version>
+                                        </dependency>
+                                    </oldVersion>
+                                    <!-- Shipped breaks, excluded from this diff only. 2.3.0 replaced
+                                         these two PdfDocumentPostProcessor overloads with ones that
+                                         also take the document's FontLibrary, before this module
+                                         was gated, and every release since ships without them. The
+                                         previous-release execution has no such exclude. The list is
+                                         appended to the plugin-level excludes: without
+                                         combine.children="append", Maven merges same-named children
+                                         by position, and these two would replace the Internal ones. -->
+                                    <parameter>
+                                        <excludes combine.children="append">
+                                            <exclude>com.demcha.compose.document.backend.fixed.pdf.PdfDocumentPostProcessor#apply(org.apache.pdfbox.pdmodel.PDDocument,com.demcha.compose.document.layout.LayoutCanvas,com.demcha.compose.document.backend.fixed.pdf.options.PdfMetadataOptions,com.demcha.compose.document.backend.fixed.pdf.options.PdfWatermarkOptions,com.demcha.compose.document.backend.fixed.pdf.options.PdfProtectionOptions,java.util.Collection)</exclude>
+                                            <exclude>com.demcha.compose.document.backend.fixed.pdf.PdfDocumentPostProcessor#applySectionChrome(org.apache.pdfbox.pdmodel.PDDocument,com.demcha.compose.document.layout.LayoutCanvas,com.demcha.compose.document.backend.fixed.pdf.options.PdfWatermarkOptions,java.util.Collection,int,int)</exclude>
+                                        </excludes>
+                                    </parameter>
+                                </configuration>
+                            </execution>
+                            <execution>
+                                <id>japicmp-against-previous-release</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>cmp</goal>
+                                </goals>
+                                <configuration>
+                                    <oldVersion>
+                                        <dependency>
+                                            <groupId>io.github.demchaav</groupId>
+                                            <artifactId>graph-compose-render-pdf</artifactId>
+                                            <version>${japicmp.baseline.previous}</version>
+                                        </dependency>
+                                    </oldVersion>
+                                </configuration>
+                            </execution>
+                        </executions>
+                        <configuration>
+                            <newVersion>
+                                <file>
+                                    <path>${project.build.directory}/${project.build.finalName}.jar</path>
+                                </file>
+                            </newVersion>
+                            <parameter>
+                                <onlyModified>true</onlyModified>
+                                <breakBuildOnBinaryIncompatibleModifications>${japicmp.break.binary}</breakBuildOnBinaryIncompatibleModifications>
+                                <breakBuildOnSourceIncompatibleModifications>false</breakBuildOnSourceIncompatibleModifications>
+                                <includeSynthetic>false</includeSynthetic>
+                                <reportOnlyFilename>true</reportOnlyFilename>
+                                <skipPomModules>true</skipPomModules>
+                                <!-- japicmp defaults this to true: a baseline it cannot resolve
+                                     is skipped with a warning, and the build passes having
+                                     compared nothing. False makes a mistyped or unpublished pin,
+                                     or a repository that cannot serve it, fail the build. -->
+                                <ignoreMissingOldVersion>false</ignoreMissingOldVersion>
+                                <excludes>
+                                    <exclude>com.demcha.compose.engine.**</exclude>
+                                    <exclude>@com.demcha.compose.document.api.Internal</exclude>
+                                </excludes>
+                            </parameter>
                         </configuration>
                     </plugin>
                 </plugins>

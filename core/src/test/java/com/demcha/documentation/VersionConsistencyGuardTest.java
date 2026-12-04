@@ -366,26 +366,33 @@ class VersionConsistencyGuardTest {
      * compatibility rules. Only the plugin version is held in lockstep: the
      * releases each module is diffed against are pinned per module, and
      * {@link #japicmpBaselinesTrackTheWorkingMajorAndTheLatestRelease} holds the
-     * templates pins to the CHANGELOG.
+     * previous-release pins to the CHANGELOG. Every gated module is discovered, so one
+     * joining the gate is held to the engine's plugin version the day it does.
      */
     @Test
     void japicmpPluginVersionAgreesAcrossGatedModules() throws Exception {
         String core = pinnedVersionProperty(PROJECT_ROOT.resolve("core/pom.xml"), "japicmp.version");
 
-        assertThat(pinnedVersionProperty(PROJECT_ROOT.resolve("templates/pom.xml"), "japicmp.version"))
-                .describedAs("templates japicmp.version must match the engine pom's (%s)", core)
-                .isEqualTo(core);
-        assertThat(pinnedVersionProperty(PROJECT_ROOT.resolve("render-docx/pom.xml"), "japicmp.version"))
-                .describedAs("render-docx japicmp.version must match the engine pom's (%s)", core)
-                .isEqualTo(core);
+        for (String module : BinaryCompatibilityGateGuardTest.gatedModules()) {
+            assertThat(pinnedVersionProperty(PROJECT_ROOT.resolve(module + "/pom.xml"), "japicmp.version"))
+                    .describedAs("%s japicmp.version must match the engine pom's (%s)", module, core)
+                    .isEqualTo(core);
+        }
     }
 
     /**
-     * The poms whose {@code japicmp} profile diffs against two published releases: the
-     * floor of the working major and the release before the working version. The
-     * engine and render-docx poms diff against their floor alone ({@code japicmp.baseline}).
+     * The poms whose {@code japicmp} profile diffs against the floor of the working major
+     * ({@code japicmp.baseline.floor}) and the release before the working version, under
+     * the {@code japicmp.break.binary} switch. The engine pom diffs against the same two
+     * releases but names its floor {@code japicmp.baseline} and always breaks the build;
+     * the render-docx pom diffs against its floor alone ({@code japicmp.baseline}).
      */
-    private static final List<String> TWO_BASELINE_JAPICMP_POMS = List.of("templates/pom.xml");
+    private static final List<String> TWO_BASELINE_JAPICMP_POMS =
+            List.of("templates/pom.xml", "render-pdf/pom.xml", "testing/pom.xml");
+
+    /** Every pom with a {@code japicmp.baseline.previous} pin, which must name the latest release. */
+    private static final List<String> PREVIOUS_RELEASE_JAPICMP_POMS =
+            List.of("core/pom.xml", "templates/pom.xml", "render-pdf/pom.xml", "testing/pom.xml");
 
     /**
      * The two-baseline japicmp pins name published releases, and never the one being built.
@@ -421,6 +428,22 @@ class VersionConsistencyGuardTest {
     void japicmpBaselinesTrackTheWorkingMajorAndTheLatestRelease() throws Exception {
         String changelog = Files.readString(PROJECT_ROOT.resolve("CHANGELOG.md"));
 
+        for (String pom : PREVIOUS_RELEASE_JAPICMP_POMS) {
+            Path path = PROJECT_ROOT.resolve(pom);
+            String working = effectiveVersion(path);
+            String previous = newestFinalReleaseInMajorBefore(changelog, working)
+                    .or(() -> newestFinalReleaseOlderThan(changelog, working))
+                    .orElseThrow(() -> new AssertionError(
+                            "CHANGELOG.md names no dated final release older than " + working + ", so "
+                                    + pom + " has no published release to use as a baseline"));
+            assertThat(pinnedVersionProperty(path, "japicmp.baseline.previous"))
+                    .describedAs("%s japicmp.baseline.previous must be %s: the newest dated CHANGELOG "
+                            + "release below the working version %s — cut-release.ps1 -PostReleaseOnly "
+                            + "moves it to the version just published; a stale pin leaves everything "
+                            + "added in that release unprotected by the japicmp gate", pom, previous, working)
+                    .isEqualTo(previous);
+        }
+
         for (String pom : TWO_BASELINE_JAPICMP_POMS) {
             Path path = PROJECT_ROOT.resolve(pom);
             String working = effectiveVersion(path);
@@ -437,26 +460,21 @@ class VersionConsistencyGuardTest {
                             + "the working version (%s) belongs to, or of the previous major while this "
                             + "one has no release of its own", pom, floor, working)
                     .isEqualTo(floor);
-            assertThat(pinnedVersionProperty(path, "japicmp.baseline.previous"))
-                    .describedAs("%s japicmp.baseline.previous must be %s: the newest dated CHANGELOG "
-                            + "release below the working version %s — cut-release.ps1 -PostReleaseOnly "
-                            + "moves it to the version just published; a stale pin leaves everything "
-                            + "added in that release unprotected by the japicmp gate", pom, previous, working)
-                    .isEqualTo(previous);
             assertThat(pinnedVersionProperty(path, "japicmp.break.binary"))
                     .describedAs("%s japicmp.break.binary must be %s: the gate breaks the build inside a "
                             + "major, and only reports while the major that opens has no release of its "
                             + "own to diff against", pom, breakBinary)
                     .isEqualTo(breakBinary);
-
         }
     }
 
-    /** Every japicmp baseline pin, per gated pom. The engine and DOCX poms carry a single one. */
+    /** Every japicmp baseline pin, per gated pom. The DOCX pom carries a single one. */
     private static final Map<String, List<String>> JAPICMP_BASELINE_PINS = Map.of(
-            "core/pom.xml", List.of("japicmp.baseline"),
+            "core/pom.xml", List.of("japicmp.baseline", "japicmp.baseline.previous"),
             "render-docx/pom.xml", List.of("japicmp.baseline"),
-            "templates/pom.xml", List.of("japicmp.baseline.floor", "japicmp.baseline.previous"));
+            "render-pdf/pom.xml", List.of("japicmp.baseline.floor", "japicmp.baseline.previous"),
+            "templates/pom.xml", List.of("japicmp.baseline.floor", "japicmp.baseline.previous"),
+            "testing/pom.xml", List.of("japicmp.baseline.floor", "japicmp.baseline.previous"));
 
     /**
      * No japicmp baseline names the version being built.

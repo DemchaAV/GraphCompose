@@ -92,9 +92,10 @@ jobs:
   changes:
     # Path-based change detection for selective CI on pull requests. Emits the
     # reverse-dependency flags the heavy jobs gate on: `code` (any build input),
-    # `docs` (markdown the guard suites read and compile), `core`, `templates` and
-    # `render_docx` (the graph-compose-core / -templates / -render-docx sources +
-    # pom — the three modules under the japicmp gate), `perf` (modules the smoke
+    # `docs` (markdown the guard suites read and compile), `core`, `templates`,
+    # `render_pdf`, `render_docx` and `testing` (the graph-compose-core / -templates /
+    # -render-pdf / -render-docx / -testing sources + pom — the five modules under the
+    # japicmp gate), `perf` (modules the smoke
     # benchmark exercises), and `jvm` (published library modules + toolchain — drives the
     # JDK matrix width). Pushes/dispatch bypass these gates.
     name: Detect changed paths
@@ -105,7 +106,9 @@ jobs:
       docs: ${{ steps.filter.outputs.docs }}
       core: ${{ steps.filter.outputs.core }}
       templates: ${{ steps.filter.outputs.templates }}
+      render_pdf: ${{ steps.filter.outputs.render_pdf }}
       render_docx: ${{ steps.filter.outputs.render_docx }}
+      testing: ${{ steps.filter.outputs.testing }}
       perf: ${{ steps.filter.outputs.perf }}
       jvm: ${{ steps.filter.outputs.jvm }}
       docx: ${{ steps.filter.outputs.docx }}
@@ -160,9 +163,15 @@ jobs:
             templates:
               - 'templates/src/**'
               - 'templates/pom.xml'
+            render_pdf:
+              - 'render-pdf/src/**'
+              - 'render-pdf/pom.xml'
             render_docx:
               - 'render-docx/src/**'
               - 'render-docx/pom.xml'
+            testing:
+              - 'testing/src/**'
+              - 'testing/pom.xml'
             perf:
               - 'core/src/**'
               - 'render-pdf/**'
@@ -636,14 +645,14 @@ jobs:
 
   binary-compat:
     name: Binary Compatibility (japicmp vs pom baseline)
-    # japicmp diffs the graph-compose-core, graph-compose-templates and
-    # graph-compose-render-docx public surfaces (each module carries a `japicmp`
-    # profile), so it only matters when one of them changed (its `src/**` or its
-    # `pom.xml`). All three are diffed in one reactor invocation: templates and
-    # render-docx compile against the core built in the same run, and a core
-    # change can move the surface they expose. render-pdf is in the reactor only
-    # because render-docx compiles against it; it has no japicmp profile.
-    if: github.event_name == 'pull_request' && (needs.changes.outputs.core == 'true' || needs.changes.outputs.templates == 'true' || needs.changes.outputs.render_docx == 'true')
+    # japicmp diffs the graph-compose-core, graph-compose-templates,
+    # graph-compose-render-pdf, graph-compose-render-docx and graph-compose-testing
+    # public surfaces (each module carries a `japicmp` profile), so it only matters
+    # when one of them changed (its `src/**` or its `pom.xml`). All five are diffed
+    # in one reactor invocation: the others compile against the core built in the
+    # same run (and render-docx against the render-pdf built there), and a core
+    # change can move the surface they expose.
+    if: github.event_name == 'pull_request' && (needs.changes.outputs.core == 'true' || needs.changes.outputs.templates == 'true' || needs.changes.outputs.render_pdf == 'true' || needs.changes.outputs.render_docx == 'true' || needs.changes.outputs.testing == 'true')
     needs: [architecture-and-documentation-guards, changes]
     runs-on: ubuntu-latest
     env:
@@ -677,19 +686,23 @@ jobs:
         run: |
           rm -rf ~/.m2/repository/io/github/demchaav/graph-compose-core
           rm -rf ~/.m2/repository/io/github/demchaav/graph-compose-templates
+          rm -rf ~/.m2/repository/io/github/demchaav/graph-compose-render-pdf
           rm -rf ~/.m2/repository/io/github/demchaav/graph-compose-render-docx
+          rm -rf ~/.m2/repository/io/github/demchaav/graph-compose-testing
 
       - name: Compare public API against baseline
         # Each module's `japicmp` profile resolves the published releases its
         # pom pins from Maven Central and diffs them against the freshly-built
         # artifact: graph-compose-core against `japicmp.baseline` (the 2.x
-        # floor), graph-compose-templates against `japicmp.baseline.floor` and
-        # `japicmp.baseline.previous` (the floor and the latest release),
-        # graph-compose-render-docx against its `japicmp.baseline` (the 2.x
-        # floor). Fails the job on any binary-incompatible modification to a
-        # gated public surface. Source-incompatible changes are reported only
-        # (phased policy).
-        run: ./mvnw -B -ntp -DskipTests -P japicmp verify -pl :graph-compose-core,:graph-compose-templates,:graph-compose-render-pdf,:graph-compose-render-docx
+        # floor) and `japicmp.baseline.previous` (the latest release);
+        # graph-compose-templates, graph-compose-render-pdf and
+        # graph-compose-testing against `japicmp.baseline.floor` and
+        # `japicmp.baseline.previous`; graph-compose-render-docx against its
+        # `japicmp.baseline` (the 2.x floor). Fails the job on any
+        # binary-incompatible modification to a gated public surface, or on a
+        # baseline it cannot resolve. Source-incompatible changes are reported
+        # only (phased policy).
+        run: ./mvnw -B -ntp -DskipTests -P japicmp verify -pl :graph-compose-core,:graph-compose-templates,:graph-compose-render-pdf,:graph-compose-render-docx,:graph-compose-testing
 
       - name: Prove every japicmp execution ran
         # A japicmp execution that does not run — switched off, unbound from the
@@ -697,14 +710,19 @@ jobs:
         # nothing, so the step above can pass having diffed nothing. Each execution
         # the gate relies on must have left its XML report;
         # BinaryCompatibilityGateGuardTest keeps this list in step with the poms.
-        # (A baseline japicmp cannot resolve still leaves a report; the templates
-        # and render-docx gates fail on it through ignoreMissingOldVersion=false.)
+        # (A baseline japicmp cannot resolve still leaves a report; every gate
+        # fails on it through ignoreMissingOldVersion=false.)
         run: |
-          ls -l core/target/japicmp templates/target/japicmp render-docx/target/japicmp
+          ls -l core/target/japicmp templates/target/japicmp render-pdf/target/japicmp render-docx/target/japicmp testing/target/japicmp
           test -s core/target/japicmp/japicmp-against-baseline.xml
+          test -s core/target/japicmp/japicmp-against-previous-release.xml
           test -s templates/target/japicmp/japicmp-against-major-floor.xml
           test -s templates/target/japicmp/japicmp-against-previous-release.xml
+          test -s render-pdf/target/japicmp/japicmp-against-major-floor.xml
+          test -s render-pdf/target/japicmp/japicmp-against-previous-release.xml
           test -s render-docx/target/japicmp/japicmp-against-baseline.xml
+          test -s testing/target/japicmp/japicmp-against-major-floor.xml
+          test -s testing/target/japicmp/japicmp-against-previous-release.xml
 
       - name: Upload japicmp report
         if: always()
@@ -714,7 +732,9 @@ jobs:
           path: |
             core/target/japicmp/**
             templates/target/japicmp/**
+            render-pdf/target/japicmp/**
             render-docx/target/japicmp/**
+            testing/target/japicmp/**
           if-no-files-found: ignore
           # ~130 KB of XML — the whole live population is under 60 MB, so retention
           # here is about usefulness, not bytes. These reports answer "when did this

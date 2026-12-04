@@ -5,22 +5,21 @@ follow semantic versioning; release dates are ISO 8601.
 
 ## v2.5.5 — Planned
 
-- **A table, paragraph or list after a box no longer fails on a short page that follows it**: it
-  moves on to the taller page after, as in 2.5.3.
+- **A table, paragraph or list that 2.5.4 refused on a short page after a box lays out again**,
+  on the taller page after it, as in 2.5.3.
 - **Rich text renders to PDF with far less memory**: up to 92% less for text with links.
-- **A PDF image watermark is no longer stored again for every page**, so a long watermarked
-  document comes out many times smaller.
+- **A long PDF with an image watermark comes out many times smaller.**
 - **A PDF set in a font loaded from files is cheaper to make**: a one-line page in Lato
   allocates 61% less.
-- **A Word export no longer compresses its file twice**; with an embedded font, that second pass
-  took about 40% of its time.
+- **A Word export with an embedded font is faster**: a small document set in Lato exports in about
+  40% less time.
 
 No API changes, and no code to change when you upgrade from 2.5.4. One behaviour change: a font
 family whose bold, italic or bold-italic file is missing or cannot be read now fails when text
 first uses that face, not when the family is first used. This holds for the PDF and for the
 layout of a DOCX or PPTX export, which measure text with the same fonts. A document that never
-selects that face now renders; text set in it fails when it is first measured, and is never laid
-out as zero width.
+selects that face now renders; text set in it fails when it is first measured, and the
+measurement does not fall back to a zero width.
 
 In the other direction, a table, paragraph or list that 2.5.4 refused on a short page, after a
 box whose bottom padding or margin the page before cut short, now moves on to the taller page
@@ -28,9 +27,9 @@ after it, as in 2.5.3. That lifts the known limit 2.5.4 recorded for tables, and
 refusal of a paragraph or list; a block that cannot break still throws there.
 
 A PDF or PPTX with rich-text paragraphs, and a PDF watermarked on several pages, comes out as
-different bytes, and a DOCX paragraph can move an indent by a twip. An underline or strikethrough
-across words can differ by a few pixels, so pixel baselines of such pages may need approving
-again. The entries below give the detail.
+different bytes, and in DOCX one corpus paragraph's right indent moved by a twip. An underline or
+strikethrough across words loses the faint seams between words, so pixel baselines of such pages
+may need approving again. The entries below give the detail.
 
 ### Changed
 
@@ -44,13 +43,13 @@ again. The entries below give the detail.
     selects that face, so a document that never draws it renders. The PDF and the layout of a DOCX
     or PPTX export measure text with the same fonts, so all three move together.
   - The failure can come from measuring text: a face that cannot be loaded throws when its text is
-    measured, instead of being measured as zero width.
+    first measured; the measurement does not fall back to a zero width.
   - A load that fails stores nothing, and the next request for that face tries again.
 
 ### Fixed
 
-- **A table, paragraph or list after a box whose bottom padding the page cut short moves past a
-  short next page.**
+- **A table, paragraph or list after a box whose bottom padding or margin the page cut short
+  moves past a short next page.**
   - Since 2.5.4 a box's bottom padding and margin that do not fit the rest of a page stop at its
     foot, and the next block starts at the top of the next page. Where page margins differ, that
     page can be too short for the first row of a table, or the first line of a paragraph or list,
@@ -137,7 +136,8 @@ again. The entries below give the detail.
     second time, into a buffer nothing read, so every part, an embedded font included, was
     compressed twice. A profile of a small document set in Lato put 39% of the export's samples in
     that second save. The package is now released without it; its parts are still closed,
-    whichever way the export ends.
+    whichever way the export ends. A deterministic export still re-compresses the finished file
+    once more, as before.
   - JMH, a small document: allocation per export 8.8% lower in Lato, which the export embeds, and
     20% lower in Helvetica. In Lato an export averaged 227 ms before and 134 ms after, over four
     runs each on a loaded machine; in Helvetica the time moves within the noise.

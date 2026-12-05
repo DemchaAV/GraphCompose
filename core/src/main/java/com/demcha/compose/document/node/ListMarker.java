@@ -154,7 +154,7 @@ public record ListMarker(String value, List<InlineRun> runs, ListMarkerRole role
      * @param checked    whether the box is ticked
      * @param size       box width and height in points
      * @param boxColor   frame colour; {@code null} draws black
-     * @param checkColor tick colour
+     * @param checkColor tick colour; {@code null} draws it in the frame's colour
      * @return checkbox marker
      * @throws IllegalArgumentException when {@code size} is not a finite positive number
      * @since 2.6.0
@@ -164,8 +164,10 @@ public record ListMarker(String value, List<InlineRun> runs, ListMarkerRole role
         if (!(size > 0) || Double.isInfinite(size)) {
             throw new IllegalArgumentException("checkbox size must be finite and positive: " + size);
         }
+        DocumentColor frame = boxColor == null ? DocumentColor.BLACK : boxColor;
+        DocumentColor tick = checkColor == null ? frame : checkColor;
         return new ListMarker(ballotBox(checked),
-                List.of(InlineShapeRun.checkbox(size, checked, boxColor, checkColor)),
+                List.of(InlineShapeRun.checkbox(size, checked, frame, tick)),
                 new ListMarkerRole.Checkbox(checked));
     }
 

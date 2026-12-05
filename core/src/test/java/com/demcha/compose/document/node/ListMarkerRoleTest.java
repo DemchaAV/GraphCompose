@@ -118,6 +118,16 @@ class ListMarkerRoleTest {
     }
 
     @Test
+    void absentCheckboxColoursFallBackToTheFrameAndThenToBlack() {
+        assertThat(ListMarker.checkbox(true, 9, INK, null))
+                .isEqualTo(ListMarker.checkbox(true, 9, INK, INK));
+        assertThat(ListMarker.checkbox(true, 9, null, null))
+                .isEqualTo(ListMarker.checkbox(true, 9, DocumentColor.BLACK, DocumentColor.BLACK));
+        assertThat(ListMarker.checkbox(false, 9, null, INK).runs())
+                .singleElement().isEqualTo(InlineShapeRun.checkbox(9, false, DocumentColor.BLACK, INK));
+    }
+
+    @Test
     void aCheckboxNeedsAFinitePositiveSize() {
         assertThatThrownBy(() -> ListMarker.checkbox(true, 0, INK, INK))
                 .isInstanceOf(IllegalArgumentException.class);

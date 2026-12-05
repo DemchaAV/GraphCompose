@@ -113,9 +113,16 @@ The model and the DSL land first; the outputs do not change yet.
   roles — `w:numFmt` from the format, `w:lvlText` from the affixes, `w:start`
   from the first ordinal, a ballot-box bullet for a task, one `w:num` per list —
   is the export work that ships with the layout.
-- **PDF and PPTX need nothing.** A numbered marker is text the layout already
-  draws, and a task box is a drawn marker the layout already lays out on the
-  measured marker column (`hangingIndent(true)`).
+- **PDF and PPTX draw numbers and boxes already, not yet aligned.** A numbered
+  marker is text the layout already draws, and a task box is a drawn marker the
+  layout already lays out on the measured marker column (`hangingIndent(true)`).
+  But that column is measured per item, so the text of `10.` starts one digit
+  further right than the text of `9.`, and `iv)` further than `i)`; a Word list
+  level shares one text column. A shared column per numbered level is layout
+  work that ships with this API. Without `hangingIndent(true)` a numbered list
+  takes the older nested layout — the number a first-line prefix, wrapped lines
+  back at the left edge, an author-typed `"- "` kept — which is why the
+  `numbered()` Javadoc asks for the hanging indent.
 
 Nothing an existing builder call produces sets a role or a block, and the layout
 never reads either, so every list built without the new calls exports byte for
@@ -125,8 +132,8 @@ byte as it did.
 
 ### Positive
 
-- **Numbering costs the fixed-layout backends nothing**, and the number a page
-  shows is by construction the number its marker carries.
+- **Numbering costs the fixed-layout backends no new drawing path**, and the
+  number a page shows is by construction the number its marker carries.
 - **`ListNode` does not grow.** It stays at fourteen components; the change is
   one component on each of two small records.
 - **Hand-built items can be numbered** — `ListMarker.decimal(7)` — without a

@@ -407,6 +407,16 @@ public final class ListBuilder {
      * application's own. Every list is numbered on its own: two lists, even
      * adjacent ones, never continue each other's numbers.</p>
      *
+     * <p><b>Lay a numbered list out with {@link #hangingIndent(boolean)
+     * hangingIndent(true)}.</b> Without it the list takes the older nested
+     * layout: the number is a prefix on the item's first line, the lines an item
+     * wraps onto start at the list's left edge rather than under its text, and
+     * an author-typed marker such as {@code "- "} is kept rather than stripped.
+     * With it, every line of an item starts at one x — but that x is measured
+     * from the item's own number, so items {@code 9.} and {@code 10.}, or
+     * {@code i)} and {@code iv)}, do not yet share one text column the way a
+     * Word list level does.</p>
+     *
      * <p>Numbering is this level's marker, so it replaces whatever
      * {@link #marker(ListMarker)} or {@code markerFor(0, …)} set before it, and a
      * later call to either replaces it. Deeper levels are numbered through

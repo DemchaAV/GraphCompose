@@ -1,5 +1,7 @@
 package com.demcha.compose.document.node;
 
+import com.demcha.compose.document.style.DocumentColor;
+
 import java.util.List;
 
 /**
@@ -15,21 +17,77 @@ import java.util.List;
  * of its own, independent of the item beside it. When {@code runs} is non-empty
  * it is the marker, and {@code value} is its plain-text reading.</p>
  *
+ * <p>A marker may also say what it means: its {@code role}. A numbered marker
+ * ({@link #number(ListNumberFormat, int, String, String)}) and a task box
+ * ({@link #checkbox(boolean, double, DocumentColor, DocumentColor)}) carry one,
+ * so a backend that writes a list its application numbers can rebuild that list
+ * rather than copy its text. The role never changes what is drawn: a numbered
+ * marker is text — its {@code value} is its number, which is what the fixed
+ * layout draws — and a task box reads as the ballot box of its state, and the
+ * constructor refuses a role that disagrees with what the marker draws.</p>
+ *
  * @param value visible marker prefix, or an empty string for markerless lists;
  *              the plain-text reading when {@code runs} is set
  * @param runs  inline runs the marker draws, empty when the marker is text
+ * @param role  what the marker means — a number or a task box — or {@code null}
+ *              for a plain marker drawn as it is
  * @author Artem Demchyshyn
  */
-public record ListMarker(String value, List<InlineRun> runs) {
+public record ListMarker(String value, List<InlineRun> runs, ListMarkerRole role) {
     /**
-     * Normalizes the text form and copy-protects the runs.
+     * Normalizes the text form, copy-protects the runs and checks that the role
+     * agrees with what the marker draws.
      *
      * @param value visible marker value, or {@code null} for no marker
      * @param runs  inline runs, or {@code null} for a text marker
+     * @param role  marker role, or {@code null} for a plain marker
+     * @throws IllegalArgumentException when a {@link ListMarkerRole.Number} role's
+     *                                  marker has runs, or its value is not the
+     *                                  numeral; or when a
+     *                                  {@link ListMarkerRole.Checkbox} role's marker
+     *                                  has no runs to draw the box, or does not
+     *                                  read as {@code "☐"} / {@code "☑"} for
+     *                                  its state
+     * @since 2.6.0
      */
     public ListMarker {
         value = normalize(value);
         runs = runs == null ? List.of() : List.copyOf(runs);
+        if (role instanceof ListMarkerRole.Number number) {
+            if (!runs.isEmpty()) {
+                throw new IllegalArgumentException("a numbered marker is text: it draws its value, not runs");
+            }
+            String expected = normalize(numeral(number));
+            if (!expected.equals(value)) {
+                throw new IllegalArgumentException("a numbered marker draws its own number: value '"
+                        + value + "' is not '" + expected + "'");
+            }
+        } else if (role instanceof ListMarkerRole.Checkbox checkbox) {
+            if (runs.isEmpty()) {
+                throw new IllegalArgumentException("a checkbox marker needs the runs that draw its box");
+            }
+            String expected = normalize(ballotBox(checkbox.checked()));
+            if (!expected.equals(value)) {
+                throw new IllegalArgumentException("a checkbox marker reads as its state: value '"
+                        + value + "' is not '" + expected + "'");
+            }
+        }
+    }
+
+    /**
+     * Creates a plain marker — text, or drawn from runs — with no role, which is
+     * every marker a list could have before markers carried one.
+     *
+     * <p>Kept as its own constructor rather than folded into the canonical one,
+     * so code written against the two-argument shape still compiles and still
+     * links.</p>
+     *
+     * @param value visible marker value, or {@code null} for no marker
+     * @param runs  inline runs, or {@code null} for a text marker
+     * @since 2.4.0
+     */
+    public ListMarker(String value, List<InlineRun> runs) {
+        this(value, runs, null);
     }
 
     /**
@@ -43,7 +101,92 @@ public record ListMarker(String value, List<InlineRun> runs) {
      * @param value visible marker value, or {@code null} for no marker
      */
     public ListMarker(String value) {
-        this(value, List.of());
+        this(value, List.of(), null);
+    }
+
+    /**
+     * Creates an automatically numbered marker: {@code prefix}, the ordinal
+     * written in {@code format}, then {@code suffix}.
+     *
+     * <p>The marker draws that text — {@code number(LOWER_ROMAN, 4, "(", ")")}
+     * draws {@code "(iv)"} — and carries the number as its
+     * {@link ListMarkerRole.Number role}. A list built with
+     * {@code ListBuilder.numbered()} gets these markers with the ordinals worked
+     * out for it; this factory is for building an item's marker by hand.</p>
+     *
+     * @param format  the numeral style
+     * @param ordinal the item's number, zero or more
+     * @param prefix  text before the numeral; {@code null} reads as none
+     * @param suffix  text after the numeral; {@code null} reads as none
+     * @return numbered marker
+     * @throws NullPointerException     when {@code format} is null
+     * @throws IllegalArgumentException when {@code ordinal} is negative
+     * @since 2.6.0
+     */
+    public static ListMarker number(ListNumberFormat format, int ordinal, String prefix, String suffix) {
+        ListMarkerRole.Number role = new ListMarkerRole.Number(format, ordinal, prefix, suffix);
+        return new ListMarker(numeral(role), List.of(), role);
+    }
+
+    /**
+     * Creates a decimal numbered marker followed by a full stop: {@code decimal(7)}
+     * draws {@code "7."}.
+     *
+     * @param ordinal the item's number, zero or more
+     * @return numbered marker
+     * @throws IllegalArgumentException when {@code ordinal} is negative
+     * @since 2.6.0
+     */
+    public static ListMarker decimal(int ordinal) {
+        return number(ListNumberFormat.DECIMAL, ordinal, "", ".");
+    }
+
+    /**
+     * Creates a task-list marker: a drawn box, ticked or not.
+     *
+     * <p>The box is {@link InlineShapeRun#checkbox(double, boolean, DocumentColor, DocumentColor)},
+     * the same drawing a paragraph's inline checkbox is, so a task list and a
+     * checkbox in running text look alike. Its plain-text reading is
+     * {@code "☐"} or {@code "☑"}, which is what a surface that cannot draw shows.
+     * Like every drawn marker it lays out on the measured marker column, so the
+     * list needs {@code ListBuilder.hangingIndent(true)}.</p>
+     *
+     * @param checked    whether the box is ticked
+     * @param size       box width and height in points
+     * @param boxColor   frame colour; {@code null} draws black
+     * @param checkColor tick colour
+     * @return checkbox marker
+     * @throws IllegalArgumentException when {@code size} is not a finite positive number
+     * @since 2.6.0
+     */
+    public static ListMarker checkbox(boolean checked, double size,
+                                      DocumentColor boxColor, DocumentColor checkColor) {
+        if (!(size > 0) || Double.isInfinite(size)) {
+            throw new IllegalArgumentException("checkbox size must be finite and positive: " + size);
+        }
+        return new ListMarker(ballotBox(checked),
+                List.of(InlineShapeRun.checkbox(size, checked, boxColor, checkColor)),
+                new ListMarkerRole.Checkbox(checked));
+    }
+
+    /**
+     * Returns whether this marker is an automatically numbered one.
+     *
+     * @return {@code true} when the role is a {@link ListMarkerRole.Number}
+     * @since 2.6.0
+     */
+    public boolean isNumbered() {
+        return role instanceof ListMarkerRole.Number;
+    }
+
+    /**
+     * Returns whether this marker is a task-list box.
+     *
+     * @return {@code true} when the role is a {@link ListMarkerRole.Checkbox}
+     * @since 2.6.0
+     */
+    public boolean isCheckbox() {
+        return role instanceof ListMarkerRole.Checkbox;
     }
 
     /**
@@ -193,6 +336,14 @@ public record ListMarker(String value, List<InlineRun> runs) {
      */
     public String prefix() {
         return value;
+    }
+
+    private static String ballotBox(boolean checked) {
+        return checked ? "\u2611" : "\u2610";
+    }
+
+    private static String numeral(ListMarkerRole.Number number) {
+        return number.prefix() + number.format().format(number.ordinal()) + number.suffix();
     }
 
     private static String normalize(String raw) {

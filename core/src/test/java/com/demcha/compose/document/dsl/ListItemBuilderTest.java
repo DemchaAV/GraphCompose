@@ -23,20 +23,32 @@ class ListItemBuilderTest {
     }
 
     @Test
-    void anItemOfTextIsItsLabel() {
-        ListItem item = only(new ListBuilder().item(i -> i.text("Install")));
+    void anItemOfPlainTextKeepsAFlatListFlatAsAddItemDoes() {
+        ListNode viaItem = new ListBuilder().dash().item(i -> i.text("Install")).addItem("Run").build();
+        ListNode viaAddItem = new ListBuilder().dash().addItem("Install").addItem("Run").build();
+
+        assertThat(viaItem.items()).containsExactly("Install", "Run");
+        assertThat(viaItem.nestedItems()).isEmpty();
+        assertThat(viaItem).isEqualTo(viaAddItem);
+    }
+
+    @Test
+    void anItemWithMoreThanPlainTextMakesTheListAnItemTree() {
+        ListItem item = only(new ListBuilder().item(i -> i.text("Install").blocks(b -> b.addParagraph("p"))));
 
         assertThat(item.label()).isEqualTo("Install");
         assertThat(item.runs()).isEmpty();
-        assertThat(item.blocks()).isEmpty();
         assertThat(item.children()).isEmpty();
         assertThat(item.marker()).as("a flat list's own marker").isEqualTo(ListMarker.bullet());
+        assertThat(new ListBuilder().item(i -> i.text("a").marker(ListMarker.dash())).build().nestedItems())
+                .hasSize(1);
+        assertThat(new ListBuilder().item(i -> i.text("a").checked(true)).build().nestedItems()).hasSize(1);
     }
 
     @Test
     void absentTextReadsAsEmptyAndAnEmptySpecIsAnEmptyItem() {
-        assertThat(only(new ListBuilder().item(i -> i.text(null))).label()).isEmpty();
-        assertThat(only(new ListBuilder().item(i -> { })).label()).isEmpty();
+        assertThat(new ListBuilder().item(i -> i.text(null)).build().items()).containsExactly("");
+        assertThat(new ListBuilder().item(i -> { }).build().items()).containsExactly("");
     }
 
     @Test
@@ -50,8 +62,8 @@ class ListItemBuilderTest {
 
     @Test
     void theLastOfTextAndRichIsTheContent() {
-        assertThat(only(new ListBuilder().item(i -> i.rich(t -> t.plain("rich")).text("plain"))).runs())
-                .isEmpty();
+        assertThat(new ListBuilder().item(i -> i.rich(t -> t.plain("rich")).text("plain")).build().items())
+                .as("plain text in the end: no runs left, so the list stays flat").containsExactly("plain");
         assertThat(only(new ListBuilder().item(i -> i.text("plain").rich(t -> t.plain("rich")))).label())
                 .isEqualTo("rich");
     }
@@ -105,8 +117,11 @@ class ListItemBuilderTest {
     void anOwnMarkerIsKept() {
         assertThat(only(new ListBuilder().item(i -> i.text("a").marker(ListMarker.custom("→")))).marker())
                 .isEqualTo(ListMarker.custom("→"));
-        assertThat(only(new ListBuilder().dash().item(i -> i.text("a").marker(null))).marker())
-                .as("null takes the depth's marker").isEqualTo(ListMarker.dash());
+        // A task beside it makes the list an item tree, so the item's resolved marker is visible.
+        ListItem cleared = new ListBuilder().dash().addTask(true, t -> t.plain("t"))
+                .item(i -> i.text("a").marker(ListMarker.custom("x")).marker(null))
+                .build().nestedItems().get(1);
+        assertThat(cleared.marker()).as("null takes the depth's marker").isEqualTo(ListMarker.dash());
     }
 
     @Test

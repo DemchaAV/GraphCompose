@@ -108,7 +108,7 @@ The model and the DSL land first; the outputs do not change yet.
   this API lays them out — the item's content column holding the lead, the
   blocks and then the sub-items, split across pages — and does not ship without
   it.
-- **The DOCX export still writes bullets.** A numbered list reaches Word as its
+- **The DOCX export still writes the drawn text.** A numbered list reaches Word as its
   drawn text, as `custom("1.")` did. Rebuilding a native Word list from the
   roles — `w:numFmt` from the format, `w:lvlText` from the affixes, `w:start`
   from the first ordinal, a ballot-box bullet for a task, one `w:num` per list —

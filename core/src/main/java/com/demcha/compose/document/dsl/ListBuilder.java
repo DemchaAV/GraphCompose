@@ -335,9 +335,14 @@ public final class ListBuilder {
         Objects.requireNonNull(spec, "spec");
         ListItemBuilder builder = new ListItemBuilder();
         spec.accept(builder);
-        this.needsItemTree = true;
         ListItem item = builder.toItem();
         ListBuilder childScope = builder.subItemScope();
+        // An item of plain text and nothing else is what addItem(String) adds, and
+        // keeps a flat list flat; anything a label cannot carry needs the item tree.
+        if (item.isRich() || item.marker() != null || item.hasBlocks()
+                || builder.task() != null || childScope != null) {
+            this.needsItemTree = true;
+        }
         if (childScope != null) {
             this.declaredDepth = true;
             this.entries.add(new Entry(item, childScope.scope(), builder.task()));
@@ -827,9 +832,10 @@ public final class ListBuilder {
      * <p>When only {@link #addItem(String)} was used the result is a
      * flat list (back-compat with v1.4 / v1.5). As soon as something is
      * added that a list of labels cannot hold — a nested item via
-     * {@link #addItem(String, Consumer)}, or a rich item via
-     * {@link #addItem(Consumer)}, either of them once — the result is an
-     * item tree; flat items added before that become depth-0 leaves
+     * {@link #addItem(String, Consumer)}, a rich item via
+     * {@link #addItem(Consumer)}, a {@link #addTask(boolean, Consumer) task},
+     * or an {@link #item(Consumer) item} with more than plain text, any of them
+     * once — the result is an item tree; flat items added before that become depth-0 leaves
      * alongside the rest, preserving source order. Per-depth marker
      * overrides set via {@link #markerFor(int, ListMarker)} are baked
      * into each item's resolved marker before the node is sealed.</p>

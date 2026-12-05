@@ -1,5 +1,8 @@
 package com.demcha.compose.architecture;
 
+import com.demcha.compose.document.api.Beta;
+import com.tngtech.archunit.base.DescribedPredicate;
+import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
@@ -85,10 +88,13 @@ class ModuleBoundaryArchTest {
     void fontCatalogDoesNotDependOnTheDocumentLayer() {
         ArchRule rule = noClasses()
                 .that().resideInAPackage("com.demcha.compose.font..")
-                .should().dependOnClassesThat().resideInAPackage("com.demcha.compose.document..")
+                .should().dependOnClassesThat(
+                        JavaClass.Predicates.resideInAPackage("com.demcha.compose.document..")
+                                .and(DescribedPredicate.not(JavaClass.Predicates.equivalentTo(Beta.class))))
                 .because("com.demcha.compose.font is the logical font catalog — it names fonts "
                         + "and never loads them; a render backend materializes them behind the "
-                        + "FontMetricsProvider seam");
+                        + "FontMetricsProvider seam. The @Beta stability marker is the one "
+                        + "exception: it is metadata, not a dependency on the document layer");
 
         rule.check(CORE_CLASSES);
     }

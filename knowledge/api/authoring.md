@@ -28,7 +28,7 @@ note: "Generated from the pinned artifact's class files. Authoritative closed se
 
 **GraphCompose version:** 2.5.6-SNAPSHOT
 
-Types: 237 · methods: 2135 · constants: 236 · compiler-generated members: 1130
+Types: 240 · methods: 2149 · constants: 240 · compiler-generated members: 1138
 
 ## com.demcha.compose
 
@@ -2672,11 +2672,28 @@ Types: 237 · methods: 2135 · constants: 236 · compiler-generated members: 113
 - `List<FontFamilyDefinition> googleFamilies()`
 - `List<FontName> bundledFontNames()`
 
+### FontFace (enum)   [beta]
+- constants: `REGULAR`, `BOLD`, `ITALIC`, `BOLD_ITALIC`
+
+### FontFallbackResolver (class)   [beta]
+- `FontFallbackResolver of(Map<FontName, List<FontName>> chains, GlyphCoverage coverage)   [beta]`
+- `boolean hasFallbacks(FontName family)   [beta]`
+- `FontName resolve(FontName family, FontFace face, int codePoint)   [beta]`
+- `List<FontFallbackResolver.Segment> split(FontName family, FontFace face, CharSequence text)   [beta]`
+
+### FontFallbackResolver.Segment (record)   [beta]
+- `new Segment(int, int, FontName)   [beta]`
+- `int start()   [beta]`
+- `int end()   [beta]`
+- `FontName family()   [beta]`
+
 ### FontFamilyDefinition (class)
 - `FontName name()`
 - `String wordFamily()`
 - `Optional<FontFamilyDefinition.Standard14Family> standard14Family()`
 - `Optional<FontFamilyDefinition.FontSourceSet> fontSourceSet()`
+- `List<FontName> fallbacks()   [beta]`
+- `FontFamilyDefinition withFallbacks(List<FontName> chain)   [beta]`
 - `FontFamilyDefinition standard14(FontName name, String regular, String bold, String italic, String boldItalic)`
 - `FontFamilyDefinition.Builder classpath(FontName name, String regularResource)`
 - `FontFamilyDefinition.Builder classpath(String name, String regularResource)`
@@ -2691,6 +2708,7 @@ Types: 237 · methods: 2135 · constants: 236 · compiler-generated members: 113
 - `FontFamilyDefinition.Builder boldPath(Path path)`
 - `FontFamilyDefinition.Builder italicPath(Path path)`
 - `FontFamilyDefinition.Builder boldItalicPath(Path path)`
+- `FontFamilyDefinition.Builder fallback(FontName next)   [beta]`
 - `FontFamilyDefinition build()`
 
 ### FontFamilyDefinition.FontBinarySource (interface)
@@ -2719,6 +2737,9 @@ Types: 237 · methods: 2135 · constants: 236 · compiler-generated members: 113
 - `<F> void addFont(FontName name, F font)`
 - `<F> void addFont(FontSet<F> set)`
 - `Set<FontName> availableFonts()`
+- `void registerFallbacks(FontName family, List<FontName> chain)   [beta]`
+- `List<FontName> fallbacksOf(FontName family)   [beta]`
+- `FontFallbackResolver fallbackResolver(GlyphCoverage coverage)   [beta]`
 - `FontName resolveFamily(FontName fontName)`
 
 ### FontName (class)

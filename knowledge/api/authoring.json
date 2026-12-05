@@ -22,10 +22,10 @@
     "graph-compose-testing:sources"
   ],
   "counts": {
-    "types": 237,
-    "methods": 2135,
-    "constants": 236,
-    "generated": 1130
+    "types": 240,
+    "methods": 2149,
+    "constants": 240,
+    "generated": 1138
   },
   "packages": [
     {
@@ -34786,6 +34786,207 @@
           ]
         },
         {
+          "name": "FontFace",
+          "binaryName": "com.demcha.compose.font.FontFace",
+          "kind": "enum",
+          "modifiers": [
+            "final"
+          ],
+          "artifact": "graph-compose-core",
+          "stability": "beta",
+          "members": [
+            {
+              "kind": "constant",
+              "name": "REGULAR",
+              "static": true,
+              "origin": "generated",
+              "type": "FontFace",
+              "stability": "beta"
+            },
+            {
+              "kind": "constant",
+              "name": "BOLD",
+              "static": true,
+              "origin": "generated",
+              "type": "FontFace",
+              "stability": "beta"
+            },
+            {
+              "kind": "constant",
+              "name": "ITALIC",
+              "static": true,
+              "origin": "generated",
+              "type": "FontFace",
+              "stability": "beta"
+            },
+            {
+              "kind": "constant",
+              "name": "BOLD_ITALIC",
+              "static": true,
+              "origin": "generated",
+              "type": "FontFace",
+              "stability": "beta"
+            }
+          ]
+        },
+        {
+          "name": "FontFallbackResolver",
+          "binaryName": "com.demcha.compose.font.FontFallbackResolver",
+          "kind": "class",
+          "modifiers": [
+            "final"
+          ],
+          "artifact": "graph-compose-core",
+          "stability": "beta",
+          "members": [
+            {
+              "kind": "method",
+              "name": "of",
+              "static": true,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "FontFallbackResolver",
+              "params": [
+                {
+                  "type": "Map<FontName, List<FontName>>",
+                  "name": "chains"
+                },
+                {
+                  "type": "GlyphCoverage",
+                  "name": "coverage"
+                }
+              ],
+              "stability": "beta"
+            },
+            {
+              "kind": "method",
+              "name": "hasFallbacks",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "boolean",
+              "params": [
+                {
+                  "type": "FontName",
+                  "name": "family"
+                }
+              ],
+              "stability": "beta"
+            },
+            {
+              "kind": "method",
+              "name": "resolve",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "FontName",
+              "params": [
+                {
+                  "type": "FontName",
+                  "name": "family"
+                },
+                {
+                  "type": "FontFace",
+                  "name": "face"
+                },
+                {
+                  "type": "int",
+                  "name": "codePoint"
+                }
+              ],
+              "stability": "beta"
+            },
+            {
+              "kind": "method",
+              "name": "split",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "List<FontFallbackResolver.Segment>",
+              "params": [
+                {
+                  "type": "FontName",
+                  "name": "family"
+                },
+                {
+                  "type": "FontFace",
+                  "name": "face"
+                },
+                {
+                  "type": "CharSequence",
+                  "name": "text"
+                }
+              ],
+              "stability": "beta"
+            }
+          ]
+        },
+        {
+          "name": "FontFallbackResolver.Segment",
+          "binaryName": "com.demcha.compose.font.FontFallbackResolver$Segment",
+          "kind": "record",
+          "modifiers": [
+            "final"
+          ],
+          "artifact": "graph-compose-core",
+          "stability": "beta",
+          "members": [
+            {
+              "kind": "constructor",
+              "name": "Segment",
+              "static": false,
+              "origin": "generated",
+              "typeParameters": null,
+              "returns": null,
+              "params": [
+                {
+                  "type": "int",
+                  "name": null
+                },
+                {
+                  "type": "int",
+                  "name": null
+                },
+                {
+                  "type": "FontName",
+                  "name": null
+                }
+              ],
+              "stability": "beta"
+            },
+            {
+              "kind": "method",
+              "name": "start",
+              "static": false,
+              "origin": "generated",
+              "typeParameters": null,
+              "returns": "int",
+              "params": [],
+              "stability": "beta"
+            },
+            {
+              "kind": "method",
+              "name": "end",
+              "static": false,
+              "origin": "generated",
+              "typeParameters": null,
+              "returns": "int",
+              "params": [],
+              "stability": "beta"
+            },
+            {
+              "kind": "method",
+              "name": "family",
+              "static": false,
+              "origin": "generated",
+              "typeParameters": null,
+              "returns": "FontName",
+              "params": [],
+              "stability": "beta"
+            }
+          ]
+        },
+        {
           "name": "FontFamilyDefinition",
           "binaryName": "com.demcha.compose.font.FontFamilyDefinition",
           "kind": "class",
@@ -34829,6 +35030,31 @@
               "typeParameters": null,
               "returns": "Optional<FontFamilyDefinition.FontSourceSet>",
               "params": []
+            },
+            {
+              "kind": "method",
+              "name": "fallbacks",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "List<FontName>",
+              "params": [],
+              "stability": "beta"
+            },
+            {
+              "kind": "method",
+              "name": "withFallbacks",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "FontFamilyDefinition",
+              "params": [
+                {
+                  "type": "List<FontName>",
+                  "name": "chain"
+                }
+              ],
+              "stability": "beta"
             },
             {
               "kind": "method",
@@ -35040,6 +35266,21 @@
                   "name": "path"
                 }
               ]
+            },
+            {
+              "kind": "method",
+              "name": "fallback",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "FontFamilyDefinition.Builder",
+              "params": [
+                {
+                  "type": "FontName",
+                  "name": "next"
+                }
+              ],
+              "stability": "beta"
             },
             {
               "kind": "method",
@@ -35343,6 +35584,55 @@
               "typeParameters": null,
               "returns": "Set<FontName>",
               "params": []
+            },
+            {
+              "kind": "method",
+              "name": "registerFallbacks",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "void",
+              "params": [
+                {
+                  "type": "FontName",
+                  "name": "family"
+                },
+                {
+                  "type": "List<FontName>",
+                  "name": "chain"
+                }
+              ],
+              "stability": "beta"
+            },
+            {
+              "kind": "method",
+              "name": "fallbacksOf",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "List<FontName>",
+              "params": [
+                {
+                  "type": "FontName",
+                  "name": "family"
+                }
+              ],
+              "stability": "beta"
+            },
+            {
+              "kind": "method",
+              "name": "fallbackResolver",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "FontFallbackResolver",
+              "params": [
+                {
+                  "type": "GlyphCoverage",
+                  "name": "coverage"
+                }
+              ],
+              "stability": "beta"
             },
             {
               "kind": "method",

@@ -1422,9 +1422,11 @@ public final class LayoutCompiler {
      * reservation (margin-top + padding-top) plus the leading unit of the content
      * below it &mdash; the first child's leading unit for a vertical composite, the
      * first visual line for a paragraph, for a built-in list the first line of its
-     * first item with the list's bottom margin when a box asks and its whole first
-     * item when the lookahead asks, or the whole outer height for any other leaf or
-     * an atomic (row / stack) composite that cannot split.
+     * first item with the list's bottom margin, capped at that whole item, when a box
+     * asks, and its whole first item when the lookahead asks or the list stands in a
+     * keepWithNext run that opens the box and introduces a later child, or the whole
+     * outer height for any other leaf or an atomic (row / stack) composite that cannot
+     * split.
      *
      * <p>Used by the opt-in {@link DocumentNode#keepWithNext()} lookahead to decide
      * whether a heading would strand apart from the block it introduces, and by
@@ -1476,9 +1478,9 @@ public final class LayoutCompiler {
             double availableWidth = childAvailableWidth(regionWidth, node);
             double innerRegionWidth = Math.max(0.0, availableWidth - padding.horizontal());
             // A keepWithNext run that opens the box and introduces a later child can move by
-            // its own lookahead, which this unit does not see. Read down to a list's first
-            // line, the box would stay behind when the run moves, so inside such a run the
-            // list's whole first item is read, as before. A run that ends the box introduces
+            // its own lookahead, which this unit does not see. If a list in the run were read
+            // down to its first line, the box would stay behind when the run moves, so inside
+            // such a run the list's whole first item is read, as before. A run that ends the box introduces
             // nothing and never moves by itself, so it is read as any other child.
             int runEnd = 0;
             while (runEnd < children.size() && children.get(runEnd).keepWithNext()) {

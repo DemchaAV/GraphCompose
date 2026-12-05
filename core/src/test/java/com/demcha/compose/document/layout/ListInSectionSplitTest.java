@@ -193,7 +193,9 @@ class ListInSectionSplitTest {
     /**
      * The unit never exceeds the whole first item it was before: a one-line first item with
      * a 20pt bottom margin reads as 10pt, as in 2.5.5, so with 25pt left the section stays
-     * where it stood and the list starts on the next page.
+     * where it stood and the list starts on the next page. This pins the 2.5.5 layout, kept
+     * on purpose so that no box that stayed before moves; it is not the intended outcome
+     * (the section holds nothing on the first page).
      */
     @Test
     void aShortFirstItemReadsAsBefore() {

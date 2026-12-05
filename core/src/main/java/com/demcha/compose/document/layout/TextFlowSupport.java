@@ -537,8 +537,8 @@ public final class TextFlowSupport {
     }
 
     /**
-     * The smallest head {@link #splitList} places of a prepared list: the first visual
-     * line of its first item. When no whole item fits the space left, the split cuts the
+     * The first line of the smallest head {@link #splitList} places of a prepared list:
+     * the first visual line of its first item, without the list's insets. When no whole item fits the space left, the split cuts the
      * first item between its lines, so this line, not the first item, is what has to fit
      * for the list to start on the page. A box that opens with the list reads it to decide
      * whether to move to the next page with the list; the {@code keepWithNext} lookahead

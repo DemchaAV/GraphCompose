@@ -25,6 +25,13 @@ import static com.demcha.compose.document.layout.DocumentNodeAdapters.toPadding;
  * ({@link NodeDefinitionSupport#withSpanGroupMoves}). Only the first piece is split
  * twice, and the rest of the table moves its later groups whole again.</p>
  *
+ * <p>A piece with bottom padding whose split head an empty page would refuse is split once
+ * more, asked for a little less than its units' height: the built-in list and paragraph
+ * splits measure their units under the top padding only, and return the whole piece when
+ * its units fit there but not together with the bottom padding. The second split ends the
+ * piece one unit (item or line) earlier and sends the bottom padding on with the rest.
+ * Only a piece that would otherwise be refused is split twice.</p>
+ *
  * <p>Where an empty page cannot hold a piece, the leaf is refused. If the refusal is
  * deferred ({@link CapacityRefusals}), everything still unplaced goes on the page that
  * refused it in one piece, past its bottom.</p>
@@ -45,6 +52,12 @@ import static com.demcha.compose.document.layout.DocumentNodeAdapters.toPadding;
 final class SplittableLeafCompiler {
 
     private static final double EPS = 1e-6;
+
+    /**
+     * How far short of a piece's units the second split asks: far above the splits'
+     * {@code 1e-6} tolerance, so the last unit is left out, and far below any real unit.
+     */
+    private static final double SHORT_OF_LAST_UNIT = 1e-3;
 
     private SplittableLeafCompiler() {
         // Utility class, no instantiation.
@@ -189,6 +202,20 @@ final class SplittableLeafCompiler {
                                                 + "check the definition for an infinite split loop and ensure each split advances.");
             }
 
+            if (outerHeight(head) > state.remainingHeight() + EPS
+                && state.usedHeight <= EPS && !state.followsCutShortInset()) {
+                // An empty page is about to refuse the piece. A split that measured its
+                // units against the room under the piece's top padding can return them
+                // all although they do not fit together with its bottom padding; asked
+                // again for less than all of them, it ends the piece one unit earlier.
+                PreparedSplitResult<DocumentNode> roomForBottomPadding = splitBeforeLastUnit(
+                        definition, current, currentPadding, splitRequest, state.remainingHeight());
+                if (roomForBottomPadding != null) {
+                    head = roomForBottomPadding.head();
+                    tail = roomForBottomPadding.tail();
+                }
+            }
+
             DocumentNode headNode = head.node();
             Margin headMargin = toMargin(headNode.margin());
             Padding headPadding = toPadding(headNode.padding());
@@ -263,5 +290,47 @@ final class SplittableLeafCompiler {
                 originalMeasure.height(),
                 originalMargin,
                 originalPadding));
+    }
+
+    /**
+     * Splits a piece with bottom padding again, asking for a little less than the height
+     * of everything above its bottom padding, so that a split measuring its units under the
+     * top padding leaves out its last unit. The bottom padding goes with the tail, so the
+     * head need not leave room for it. The smaller request no longer looks like an empty
+     * page to a split that infers one from {@code remainingHeight >= pageInnerHeight}.
+     *
+     * @param pageRemainingHeight the page's remaining height, margins included
+     * @return the new split, or {@code null} when the piece has no bottom padding, or the
+     *         new split gives no head, a head that still does not fit, or no progress
+     */
+    private static PreparedSplitResult<DocumentNode> splitBeforeLastUnit(
+            NodeDefinition<DocumentNode> definition,
+            PreparedNode<DocumentNode> current,
+            Padding currentPadding,
+            SplitRequest request,
+            double pageRemainingHeight) {
+        double bottomPadding = currentPadding.bottom();
+        if (bottomPadding <= EPS) {
+            return null;
+        }
+        double aboveBottomPadding = current.measureResult().height() - bottomPadding;
+        double height = Math.max(0.0,
+                Math.min(request.remainingHeight(), aboveBottomPadding - SHORT_OF_LAST_UNIT));
+        SplitRequest smaller = new SplitRequest(
+                new BoxConstraints(request.constraints().availableWidth(), height),
+                height,
+                request.pageInnerHeight(),
+                request.context());
+        PreparedSplitResult<DocumentNode> split = definition.split(current, smaller);
+        if (split.head() == null
+            || outerHeight(split.head()) > pageRemainingHeight + EPS
+            || current.equals(split.tail())) {
+            return null;
+        }
+        return split;
+    }
+
+    private static double outerHeight(PreparedNode<DocumentNode> piece) {
+        return piece.measureResult().height() + toMargin(piece.node().margin()).vertical();
     }
 }

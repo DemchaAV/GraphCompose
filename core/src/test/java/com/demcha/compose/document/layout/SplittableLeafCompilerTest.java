@@ -19,6 +19,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.same;
@@ -104,6 +105,178 @@ class SplittableLeafCompilerTest {
         assertThatThrownBy(() -> compile(leaf(200)))
                 .isInstanceOf(AtomicNodeTooLargeException.class)
                 .hasMessageContaining("requires outer height 90.0 but page capacity is 80.0");
+    }
+
+    /** A leaf of {@code height} whose last {@code bottomPadding} points are bottom padding. */
+    private static PreparedNode<DocumentNode> paddedLeaf(double height, double bottomPadding) {
+        DocumentNode node = new SpacerNode("leaf", 100, height,
+                new DocumentInsets(0, 0, bottomPadding, 0), DocumentInsets.zero());
+        return PreparedNode.leaf(node, new MeasureResult(100, height));
+    }
+
+    /**
+     * Answers {@code split} with the piece itself while the request leaves room for all of
+     * its height but its bottom padding, the way the built-in list and paragraph splits
+     * answer, and with {@code smaller} below that; records every requested height.
+     */
+    private Answer<PreparedSplitResult<DocumentNode>> wholeUntilAskedForLessThanItsUnits(
+            PreparedNode<DocumentNode> piece, double bottomPadding,
+            PreparedSplitResult<DocumentNode> smaller, List<Double> requested) {
+        double units = piece.measureResult().height() - bottomPadding;
+        return inv -> {
+            double height = inv.<SplitRequest>getArgument(1).remainingHeight();
+            requested.add(height);
+            return height >= units ? PreparedSplitResult.whole(piece) : smaller;
+        };
+    }
+
+    @Test
+    void aPieceWhoseUnitsFitAnEmptyPageOnlyWithoutItsBottomPaddingIsSplitAgain() {
+        emitOneBandPerPiece();
+        PreparedNode<DocumentNode> piece = paddedLeaf(85, 10); // 75pt of units fit the 80pt page
+        PreparedNode<DocumentNode> rest = paddedLeaf(25, 10);
+        List<Double> requested = new ArrayList<>();
+        when(definition.split(same(piece), any())).thenAnswer(wholeUntilAskedForLessThanItsUnits(
+                piece, 10, new PreparedSplitResult<>(leaf(60), rest), requested));
+
+        compile(piece);
+
+        assertThat(requested).containsExactly(80.0, 75.0 - 1e-3);
+        assertThat(fragments).extracting(PlacedFragment::pageIndex).containsExactly(0, 1);
+        assertThat(fragments).extracting(PlacedFragment::height).containsExactly(60.0, 25.0);
+        assertThat(nodes).singleElement().satisfies(n -> {
+            assertThat(n.startPage()).isZero();
+            assertThat(n.endPage()).isEqualTo(1);
+        });
+    }
+
+    @Test
+    void aSecondSplitThatHelpsLeavesADeferredRefusalUnrecorded() {
+        CapacityRefusals refusals = deferRefusals();
+        emitOneBandPerPiece();
+        PreparedNode<DocumentNode> piece = paddedLeaf(85, 10);
+        when(definition.split(same(piece), any())).thenAnswer(wholeUntilAskedForLessThanItsUnits(
+                piece, 10, new PreparedSplitResult<>(leaf(60), paddedLeaf(25, 10)), new ArrayList<>()));
+
+        compile(piece);
+
+        assertThat(fragments).extracting(PlacedFragment::pageIndex).containsExactly(0, 1);
+        assertThatCode(refusals::throwIfRefused).doesNotThrowAnyException();
+    }
+
+    @Test
+    @Timeout(value = 10, unit = TimeUnit.SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    void aSecondSplitThatDoesNotHelpLeavesADeferredRefusalAsItWas() {
+        CapacityRefusals refusals = deferRefusals();
+        emitOneBandPerPiece();
+        PreparedNode<DocumentNode> piece = paddedLeaf(85, 10);
+        when(definition.split(same(piece), any())).thenAnswer(wholeUntilAskedForLessThanItsUnits(
+                piece, 10, new PreparedSplitResult<>(null, piece), new ArrayList<>()));
+
+        compile(piece);
+
+        assertThat(fragments).singleElement().satisfies(f -> {
+            assertThat(f.pageIndex()).isZero();
+            assertThat(f.height()).isEqualTo(85.0);
+        });
+        assertThatThrownBy(refusals::throwIfRefused)
+                .isInstanceOf(AtomicNodeTooLargeException.class)
+                .hasMessageContaining("requires outer height 85.0 but page capacity is 80.0");
+    }
+
+    @Test
+    void aPieceOnAPageThatHoldsContentMovesOnWithoutASecondSplit() {
+        emitOneBandPerPiece();
+        state.usedHeight = 50; // 30pt left
+        PreparedNode<DocumentNode> piece = paddedLeaf(35, 10); // 25pt of units fit, 35 do not
+        List<Double> requested = new ArrayList<>();
+        when(definition.split(same(piece), any())).thenAnswer(wholeUntilAskedForLessThanItsUnits(
+                piece, 10, new PreparedSplitResult<>(leaf(15), paddedLeaf(20, 10)), requested));
+
+        compile(piece);
+
+        assertThat(requested).containsExactly(30.0);
+        assertThat(fragments).singleElement().satisfies(f -> {
+            assertThat(f.pageIndex()).isEqualTo(1);
+            assertThat(f.height()).isEqualTo(35.0);
+        });
+    }
+
+    /** As above, on the empty page after a cut-short inset: 30pt there, 80pt on the next. */
+    @Test
+    void aPieceOnThePageAfterACutShortInsetMovesOnWithoutASecondSplit() {
+        LayoutCanvas canvas = LayoutCanvas.from(200, 100, Margin.of(10));
+        state = new CompilerState(canvas, PageGeometry.of(canvas, List.of(
+                new PageMarginOverride(1, 2, new Margin(35, 10, 35, 10)))));
+        state.usedHeight = 70;
+        state.closeBottomSpace(16);
+        emitOneBandPerPiece();
+        PreparedNode<DocumentNode> piece = paddedLeaf(35, 10);
+        List<Double> requested = new ArrayList<>();
+        when(definition.split(same(piece), any())).thenAnswer(wholeUntilAskedForLessThanItsUnits(
+                piece, 10, new PreparedSplitResult<>(leaf(15), paddedLeaf(20, 10)), requested));
+
+        compile(piece);
+
+        assertThat(requested).containsExactly(30.0);
+        assertThat(fragments).singleElement().satisfies(f -> {
+            assertThat(f.pageIndex()).isEqualTo(2);
+            assertThat(f.height()).isEqualTo(35.0);
+        });
+    }
+
+    @Test
+    void aSecondSplitNeverAsksForMoreThanThePageHolds() {
+        PreparedNode<DocumentNode> piece = paddedLeaf(100, 10); // 90pt of units, 80pt page
+        List<Double> requested = new ArrayList<>();
+        when(definition.split(same(piece), any())).thenAnswer(inv -> {
+            requested.add(inv.<SplitRequest>getArgument(1).remainingHeight());
+            return new PreparedSplitResult<>(leaf(90), paddedLeaf(10, 10));
+        });
+
+        assertThatThrownBy(() -> compile(piece))
+                .isInstanceOf(AtomicNodeTooLargeException.class)
+                .hasMessageContaining("requires outer height 90.0 but page capacity is 80.0");
+        assertThat(requested).containsExactly(80.0, 80.0);
+    }
+
+    @Test
+    void aPieceWithoutBottomPaddingIsRefusedAfterOneSplit() {
+        PreparedNode<DocumentNode> piece = leaf(85);
+        List<Double> requested = new ArrayList<>();
+        when(definition.split(same(piece), any())).thenAnswer(wholeUntilAskedForLessThanItsUnits(
+                piece, 10, new PreparedSplitResult<>(leaf(60), leaf(25)), requested));
+
+        assertThatThrownBy(() -> compile(piece))
+                .isInstanceOf(AtomicNodeTooLargeException.class)
+                .hasMessageContaining("requires outer height 85.0 but page capacity is 80.0");
+        assertThat(requested).containsExactly(80.0);
+    }
+
+    /** Second splits that do not help: the refusal names the first split's head. */
+    static Stream<Arguments> secondSplitsThatDoNotHelp() {
+        PreparedNode<DocumentNode> piece = paddedLeaf(85, 10);
+        return Stream.of(
+                Arguments.of(Named.of("no head", new PreparedSplitResult<>(null, piece)), piece),
+                Arguments.of(Named.of("a head that still does not fit",
+                        new PreparedSplitResult<>(leaf(82), paddedLeaf(13, 10))), piece),
+                Arguments.of(Named.of("the piece itself as the tail",
+                        new PreparedSplitResult<>(leaf(10), piece)), piece));
+    }
+
+    @ParameterizedTest
+    @MethodSource("secondSplitsThatDoNotHelp")
+    @Timeout(value = 10, unit = TimeUnit.SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    void aSecondSplitThatDoesNotHelpLeavesTheRefusalAsItWas(
+            PreparedSplitResult<DocumentNode> second, PreparedNode<DocumentNode> piece) {
+        List<Double> requested = new ArrayList<>();
+        when(definition.split(same(piece), any())).thenAnswer(
+                wholeUntilAskedForLessThanItsUnits(piece, 10, second, requested));
+
+        assertThatThrownBy(() -> compile(piece))
+                .isInstanceOf(AtomicNodeTooLargeException.class)
+                .hasMessageContaining("requires outer height 85.0 but page capacity is 80.0");
+        assertThat(requested).containsExactly(80.0, 75.0 - 1e-3);
     }
 
     /**

@@ -494,16 +494,10 @@ final class DocxLayoutMetrics {
     private Map<String, Double> rowHeightsOf(DocumentNode table) {
         return rowHeights.computeIfAbsent(table, node -> {
             Map<String, Double> heights = new HashMap<>();
-            String prefix = (node.name() == null || node.name().isBlank()
-                    ? node.nodeKind()
-                    : node.name()) + "__row_";
             for (PlacedFragment fragment : ownRows(node)) {
-                String name = ((TableRowFragmentPayload) fragment.payload()).cells().get(0).name();
-                int end = name == null || !name.startsWith(prefix)
-                        ? -1
-                        : name.indexOf("__cell_", prefix.length());
-                if (end >= 0) {
-                    heights.merge(name.substring(prefix.length(), end), fragment.height(),
+                String row = rowKeyOf(node, fragment);
+                if (row != null) {
+                    heights.merge(row, fragment.height(),
                             (first, next) -> Math.abs(first - next) <= 0.01 ? first : Double.NaN);
                 }
             }
@@ -538,16 +532,10 @@ final class DocxLayoutMetrics {
     private Map<String, Integer> placedRowsOf(DocumentNode table) {
         return placedRows.computeIfAbsent(table, node -> {
             Map<String, Integer> rows = new HashMap<>();
-            String prefix = (node.name() == null || node.name().isBlank()
-                    ? node.nodeKind()
-                    : node.name()) + "__row_";
             for (PlacedFragment fragment : ownRows(node)) {
-                String name = ((TableRowFragmentPayload) fragment.payload()).cells().get(0).name();
-                int end = name == null || !name.startsWith(prefix)
-                        ? -1
-                        : name.indexOf("__cell_", prefix.length());
-                if (end >= 0) {
-                    rows.putIfAbsent(name.substring(prefix.length(), end), fragment.pageIndex());
+                String row = rowKeyOf(node, fragment);
+                if (row != null) {
+                    rows.putIfAbsent(row, fragment.pageIndex());
                 }
             }
             return rows;
@@ -555,8 +543,24 @@ final class DocxLayoutMetrics {
     }
 
     /**
+     * The index part of the name a table's row fragment carries in its first cell — the table's
+     * name, or its node kind when it has none, then {@code __row_}, the index and
+     * {@code __cell_} — or {@code null} for a name that does not follow that pattern.
+     */
+    private static String rowKeyOf(DocumentNode table, PlacedFragment fragment) {
+        String prefix = (table.name() == null || table.name().isBlank()
+                ? table.nodeKind()
+                : table.name()) + "__row_";
+        String name = ((TableRowFragmentPayload) fragment.payload()).cells().get(0).name();
+        int end = name == null || !name.startsWith(prefix)
+                ? -1
+                : name.indexOf("__cell_", prefix.length());
+        return end >= 0 ? name.substring(prefix.length(), end) : null;
+    }
+
+    /**
      * The index part of each of a table's rows the layout placed taller than the content height
-     * of the page it put the row on, written as {@link #placedRowsOf} writes it.
+     * of the page it put the row on, as {@link #rowKeyOf} gives it.
      */
     private java.util.Set<String> tallRowsOf(DocumentNode table) {
         return tallRows.computeIfAbsent(table, node -> {
@@ -564,16 +568,10 @@ final class DocxLayoutMetrics {
                 return java.util.Set.of();
             }
             java.util.Set<String> rows = new java.util.HashSet<>();
-            String prefix = (node.name() == null || node.name().isBlank()
-                    ? node.nodeKind()
-                    : node.name()) + "__row_";
             for (PlacedFragment fragment : ownRows(node)) {
-                String name = ((TableRowFragmentPayload) fragment.payload()).cells().get(0).name();
-                int end = name == null || !name.startsWith(prefix)
-                        ? -1
-                        : name.indexOf("__cell_", prefix.length());
-                if (end >= 0 && fragment.height() > pageGeometry.innerHeightForPage(fragment.pageIndex()) + 0.01) {
-                    rows.add(name.substring(prefix.length(), end));
+                String row = rowKeyOf(node, fragment);
+                if (row != null && fragment.height() > pageGeometry.innerHeightForPage(fragment.pageIndex()) + 0.01) {
+                    rows.add(row);
                 }
             }
             return rows;

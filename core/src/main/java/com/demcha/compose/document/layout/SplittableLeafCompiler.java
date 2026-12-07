@@ -351,8 +351,9 @@ final class SplittableLeafCompiler {
     /**
      * Whether the head that holds a table piece's first row alone, on the empty page
      * that cannot hold that row with the table's insets, is placed there. It is where it
-     * fits: the split counted the table's bottom padding and margin, which the head
-     * does not carry. Otherwise it is where the compile's refusals place a table row
+     * fits: the split counted the table's bottom padding and margin, which the head of a
+     * row that is not the piece's last does not carry, and the copy of the header rows,
+     * which the head leaves out. Otherwise it is where the compile's refusals place a table row
      * past the page's bottom, and they report the row.
      *
      * @param head  the head holding the row

@@ -5,6 +5,7 @@ import com.demcha.compose.document.dsl.AbstractFlowBuilder;
 import com.demcha.compose.document.dsl.SectionBuilder;
 import com.demcha.compose.document.dsl.SpacerBuilder;
 import com.demcha.compose.document.exceptions.AtomicNodeTooLargeException;
+import com.demcha.compose.document.layout.payloads.TableRowFragmentPayload;
 import com.demcha.compose.document.node.DocumentNode;
 import com.demcha.compose.document.style.DocumentColor;
 import com.demcha.compose.document.style.DocumentInsets;
@@ -325,6 +326,14 @@ class CutShortInsetPageTest {
                 .satisfies(node -> assertThat(node.startPage()).as(name + " start page").isEqualTo(page));
         if ("T".equals(name)) {
             assertThatCode(refusals::throwIfRefused).doesNotThrowAnyException();
+            double bottom = geometry.marginForPage(page).bottom();
+            assertThat(graph.fragments())
+                    .as("the table's first row, placed on page %d past its bottom", page)
+                    .anySatisfy(fragment -> {
+                        assertThat(fragment.payload()).isInstanceOf(TableRowFragmentPayload.class);
+                        assertThat(fragment.pageIndex()).isEqualTo(page);
+                        assertThat(fragment.y()).isLessThan(bottom - 1);
+                    });
         } else {
             assertThatThrownBy(refusals::throwIfRefused)
                     .isInstanceOf(AtomicNodeTooLargeException.class)

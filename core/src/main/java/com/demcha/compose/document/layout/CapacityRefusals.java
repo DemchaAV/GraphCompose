@@ -21,8 +21,11 @@ import java.util.List;
  * ({@link #forDocument()}, {@link #deferring()}): a table splits only between rows, and
  * the row is placed whole on that page, past its bottom, where a renderer cuts it at the
  * page edge. The compile reports each such row on the
- * {@code com.demcha.compose.engine.pagination} logger at WARN, a deferring one only for
- * the pass whose layout is returned ({@link #reportTallTableRows()}). A strict instance
+ * {@code com.demcha.compose.engine.pagination} logger at WARN — the table's path, the
+ * row's index, the outer height of the piece that holds it (its table's top insets
+ * included) and the page, counted from 1 — a deferring one only for the pass whose
+ * layout is returned, and only when that pass refuses nothing else
+ * ({@link #reportTallTableRows()}). A strict instance
  * refuses the row's table as any other block: a page zone's band, which cannot run past
  * its bottom, compiles with one.</p>
  *
@@ -94,8 +97,9 @@ final class CapacityRefusals {
 
     /**
      * Reports the table rows taller than their page that this compile placed, when this
-     * instance is deferring; called for the pass whose layout is returned. A strict
-     * instance has reported them already.
+     * instance is deferring; called for the pass whose layout is returned, once
+     * {@link #throwIfRefused()} has passed. An instance that is not deferring has reported
+     * them already.
      */
     void reportTallTableRows() {
         tallTableRows.forEach(TallTableRow::report);

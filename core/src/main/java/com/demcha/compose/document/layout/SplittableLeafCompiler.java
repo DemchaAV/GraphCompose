@@ -358,6 +358,9 @@ final class SplittableLeafCompiler {
      * @param head  the head holding the row
      * @param table the table as compiled, every row its own
      * @param piece the piece the head was split from
+     * @param path  the table's layout path
+     * @param state the compile's state on the empty page
+     * @return whether the head is placed on this page
      */
     private static boolean placesTallRow(PreparedNode<DocumentNode> head,
                                          PreparedNode<DocumentNode> table,

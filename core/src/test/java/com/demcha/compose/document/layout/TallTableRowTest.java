@@ -160,7 +160,9 @@ class TallTableRowTest {
 
     @Test
     void theRowIsReportedOnceWithTheTableAndItsIndex() {
-        compile(flow -> flow.addTable(table(1, row("H", 1), row("R1", 1), row("R2", TALL), row("R3", 1))));
+        // Two rows after the tall one: the index counts the rows above it, not those left.
+        compile(flow -> flow.addTable(table(1, row("H", 1), row("R1", 1), row("R2", TALL), row("R3", 1),
+                row("R4", 1))));
 
         assertThat(warnings()).singleElement(STRING)
                 .contains("rowTallerThanPage", "path=Flow[0]/T[0]", "row=2", "outerHeight=408.0",

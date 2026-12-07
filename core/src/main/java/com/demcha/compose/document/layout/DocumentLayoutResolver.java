@@ -26,9 +26,10 @@ import java.util.Objects;
  * on. Only the last pass's refusal is thrown: that of the layout that would be
  * returned, or that of a pass another exception stops after it.</p>
  *
- * <p>A table row taller than the page it opens is never refused here: it is placed
- * whole, past the page's bottom, and reported, in a document of several passes only
- * for the pass whose layout is returned.</p>
+ * <p>A row of a table the flow splits, taller than the page it opens, is not refused
+ * here: it is placed whole, past the page's bottom, and reported, in a document of
+ * several passes only for the layout that is returned. A table that cannot split — in
+ * a row's column, say — is refused as any other block.</p>
  *
  * <p>Everything the loop needs is read through the small {@link Context} interface
  * that {@code DocumentSession} implements internally — including the inputs that
@@ -105,8 +106,8 @@ public final class DocumentLayoutResolver {
             Map<String, Integer> renderedPages = hasPageReference ? context.resolvePageNumbers(graph) : Map.of();
             Map<String, Integer> renderedStarts = hasMargins ? nodeStartPages(graph) : Map.of();
             if (renderedPages.equals(resolved) && renderedStarts.equals(startPages)) {
-                refusals.reportTallTableRows();
                 refusals.throwIfRefused();
+                refusals.reportTallTableRows();
                 return graph;
             }
             resolved = renderedPages;
@@ -119,8 +120,8 @@ public final class DocumentLayoutResolver {
                             + " fixed point did not settle.");
         }
         LIFECYCLE_LOG.debug("document.layout.unconverged sessionId={} passes={}", context.sessionId(), MAX_PASSES);
-        refusals.reportTallTableRows();
         refusals.throwIfRefused();
+        refusals.reportTallTableRows();
         return graph;
     }
 

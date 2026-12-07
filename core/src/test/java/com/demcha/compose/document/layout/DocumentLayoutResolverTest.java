@@ -369,6 +369,27 @@ class DocumentLayoutResolverTest {
         }
     }
 
+    @Test
+    void aReturnedPassThatRefusesAnotherBlockThrowsAndReportsNoRow() {
+        LayoutGraph[] graphs = documentSettlingInThreePasses();
+        AtomicInteger compiles = new AtomicInteger();
+        when(compiler.compile(any(), any(), any(), any())).thenAnswer(inv -> {
+            int pass = compiles.getAndIncrement();
+            CapacityRefusals refusals = inv.getArgument(3, CapacityRefusals.class);
+            refusals.placeTallTableRow("Table[" + pass + "]", 1, 408, 360, 0);
+            refusals.refuse("Block[" + pass + "]", 500, 360);
+            return graphs[pass];
+        });
+
+        try (Warnings warnings = new Warnings()) {
+            assertThatThrownBy(() -> new DocumentLayoutResolver(context).resolve())
+                    .isInstanceOf(AtomicNodeTooLargeException.class)
+                    .hasMessageContaining("Block[2]");
+
+            assertThat(warnings.messages()).isEmpty();
+        }
+    }
+
     /** Collects the WARN messages of the pagination logger while open. */
     private static final class Warnings implements AutoCloseable {
         private final Logger logger = (Logger) LoggerFactory.getLogger("com.demcha.compose.engine.pagination");

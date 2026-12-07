@@ -71,6 +71,8 @@ final class DocxLayoutMetrics {
     private final Map<DocumentNode, Map<String, List<CellBox>>> cellBoxes = new IdentityHashMap<>();
     // The rows of a table the layout placed, by index, filled on first use — see placedRowsOf.
     private final Map<DocumentNode, Map<String, Integer>> placedRows = new IdentityHashMap<>();
+    // The rows of a table the layout placed taller than their page, filled on first use — see tallRowsOf.
+    private final Map<DocumentNode, java.util.Set<String>> tallRows = new IdentityHashMap<>();
     // The heights of a table's placed rows, by index, filled on first use — see rowHeightsOf.
     private final Map<DocumentNode, Map<String, Double>> rowHeights = new IdentityHashMap<>();
     // Paragraphs and lists composed in table cells, paired with their fragments on first use.
@@ -439,6 +441,25 @@ final class DocxLayoutMetrics {
     }
 
     /**
+     * Whether the layout placed one of a table's rows on a page that holds it: placed
+     * ({@link #placedRow}), and no taller than the content height of the page it opens.
+     *
+     * <p>A table splits only between rows, so the layout places a row taller than its page
+     * whole on that page, past its bottom margin. No page holds that row whole, however Word is
+     * told to keep it: Word sets it at least as tall as the layout made it and clips it at the
+     * page's foot, where left free it runs on to the next pages. Such a row is written as an
+     * export without a layout writes it — neither kept whole nor held at a height
+     * ({@link #rowHeight}).</p>
+     *
+     * @param table the table node
+     * @param row   the row's index in the table
+     * @return true when the layout placed the row and its page holds it
+     */
+    boolean placedRowOnItsPage(DocumentNode table, int row) {
+        return placedRow(table, row) && !tallRowsOf(table).contains(String.valueOf(row));
+    }
+
+    /**
      * The page the layout placed one of a table's rows on, found as {@link #placedRow} finds it.
      *
      * @param table the table node
@@ -453,15 +474,21 @@ final class DocxLayoutMetrics {
      * How tall the layout made one of a table's rows, found as {@link #placedRow} finds it.
      *
      * <p>A row repeated on every page — a header — is the same height each time. A row whose
-     * placements disagree is answered as unknown rather than with one of them.</p>
+     * placements disagree is answered as unknown rather than with one of them, and so is a row
+     * taller than its page ({@link #placedRowOnItsPage}): a height no page holds is not one to
+     * hold the row at.</p>
      *
      * @param table the table node
      * @param row   the row's index in the table
-     * @return the height in points, or empty when the row was not placed or its height is unclear
+     * @return the height in points, or empty when the row was not placed, its height is unclear,
+     *         or it is taller than its page
      */
     OptionalDouble rowHeight(DocumentNode table, int row) {
-        Double height = rowHeightsOf(table).get(String.valueOf(row));
-        return height == null || height.isNaN() ? OptionalDouble.empty() : OptionalDouble.of(height);
+        String key = String.valueOf(row);
+        Double height = rowHeightsOf(table).get(key);
+        return height == null || height.isNaN() || tallRowsOf(table).contains(key)
+                ? OptionalDouble.empty()
+                : OptionalDouble.of(height);
     }
 
     private Map<String, Double> rowHeightsOf(DocumentNode table) {
@@ -521,6 +548,32 @@ final class DocxLayoutMetrics {
                         : name.indexOf("__cell_", prefix.length());
                 if (end >= 0) {
                     rows.putIfAbsent(name.substring(prefix.length(), end), fragment.pageIndex());
+                }
+            }
+            return rows;
+        });
+    }
+
+    /**
+     * The index part of each of a table's rows the layout placed taller than the content height
+     * of the page it put the row on, written as {@link #placedRowsOf} writes it.
+     */
+    private java.util.Set<String> tallRowsOf(DocumentNode table) {
+        return tallRows.computeIfAbsent(table, node -> {
+            if (pageGeometry == null) {
+                return java.util.Set.of();
+            }
+            java.util.Set<String> rows = new java.util.HashSet<>();
+            String prefix = (node.name() == null || node.name().isBlank()
+                    ? node.nodeKind()
+                    : node.name()) + "__row_";
+            for (PlacedFragment fragment : ownRows(node)) {
+                String name = ((TableRowFragmentPayload) fragment.payload()).cells().get(0).name();
+                int end = name == null || !name.startsWith(prefix)
+                        ? -1
+                        : name.indexOf("__cell_", prefix.length());
+                if (end >= 0 && fragment.height() > pageGeometry.innerHeightForPage(fragment.pageIndex()) + 0.01) {
+                    rows.add(name.substring(prefix.length(), end));
                 }
             }
             return rows;

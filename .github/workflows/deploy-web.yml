@@ -30,6 +30,7 @@ on:
 
 permissions:
   contents: read
+  actions: write
   pages: write
   id-token: write
 
@@ -46,6 +47,17 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/configure-pages@v6
+      # A re-run of this job uploads the artifact again inside the same run,
+      # and deploy-pages refuses a run holding more than one "github-pages"
+      # artifact. Drop what an earlier attempt left so a re-run can deploy.
+      - name: Remove github-pages artifacts from earlier attempts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?name=github-pages" \
+            --jq '.artifacts[].id' | while read -r id; do
+              gh api -X DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/${id}"
+            done
       - uses: actions/upload-pages-artifact@v5
         with:
           path: web

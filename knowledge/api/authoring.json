@@ -22,10 +22,10 @@
     "graph-compose-testing:sources"
   ],
   "counts": {
-    "types": 240,
-    "methods": 2149,
-    "constants": 240,
-    "generated": 1138
+    "types": 243,
+    "methods": 2172,
+    "constants": 245,
+    "generated": 1145
   },
   "packages": [
     {
@@ -9350,6 +9350,109 @@
             },
             {
               "kind": "method",
+              "name": "item",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "ListBuilder",
+              "params": [
+                {
+                  "type": "Consumer<ListItemBuilder>",
+                  "name": "spec"
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "addTask",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "ListBuilder",
+              "params": [
+                {
+                  "type": "boolean",
+                  "name": "checked"
+                },
+                {
+                  "type": "Consumer<RichText>",
+                  "name": "content"
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "numbered",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "ListBuilder",
+              "params": []
+            },
+            {
+              "kind": "method",
+              "name": "numbered",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "ListBuilder",
+              "params": [
+                {
+                  "type": "ListNumberFormat",
+                  "name": "format"
+                },
+                {
+                  "type": "String",
+                  "name": "prefix"
+                },
+                {
+                  "type": "String",
+                  "name": "suffix"
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "numberedFor",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "ListBuilder",
+              "params": [
+                {
+                  "type": "int",
+                  "name": "depth"
+                },
+                {
+                  "type": "ListNumberFormat",
+                  "name": "format"
+                },
+                {
+                  "type": "String",
+                  "name": "prefix"
+                },
+                {
+                  "type": "String",
+                  "name": "suffix"
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "start",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "ListBuilder",
+              "params": [
+                {
+                  "type": "int",
+                  "name": "first"
+                }
+              ]
+            },
+            {
+              "kind": "method",
               "name": "markerFor",
               "static": false,
               "origin": "source",
@@ -9644,6 +9747,101 @@
               "typeParameters": null,
               "returns": "Map<Integer, ListMarker>",
               "params": []
+            }
+          ]
+        },
+        {
+          "name": "ListItemBuilder",
+          "binaryName": "com.demcha.compose.document.dsl.ListItemBuilder",
+          "kind": "class",
+          "modifiers": [
+            "final"
+          ],
+          "artifact": "graph-compose-core",
+          "members": [
+            {
+              "kind": "method",
+              "name": "text",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "ListItemBuilder",
+              "params": [
+                {
+                  "type": "String",
+                  "name": "label"
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "rich",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "ListItemBuilder",
+              "params": [
+                {
+                  "type": "Consumer<RichText>",
+                  "name": "content"
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "marker",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "ListItemBuilder",
+              "params": [
+                {
+                  "type": "ListMarker",
+                  "name": "marker"
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "checked",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "ListItemBuilder",
+              "params": [
+                {
+                  "type": "boolean",
+                  "name": "checked"
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "blocks",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "ListItemBuilder",
+              "params": [
+                {
+                  "type": "Consumer<SectionBuilder>",
+                  "name": "body"
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "subItems",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "ListItemBuilder",
+              "params": [
+                {
+                  "type": "Consumer<ListBuilder>",
+                  "name": "body"
+                }
+              ]
             }
           ]
         },
@@ -20534,6 +20732,36 @@
                 {
                   "type": "List<ListItem>",
                   "name": null
+                },
+                {
+                  "type": "List<DocumentNode>",
+                  "name": null
+                }
+              ]
+            },
+            {
+              "kind": "constructor",
+              "name": "ListItem",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": null,
+              "params": [
+                {
+                  "type": "String",
+                  "name": "label"
+                },
+                {
+                  "type": "List<InlineRun>",
+                  "name": "runs"
+                },
+                {
+                  "type": "ListMarker",
+                  "name": "marker"
+                },
+                {
+                  "type": "List<ListItem>",
+                  "name": "children"
                 }
               ]
             },
@@ -20643,6 +20871,15 @@
             },
             {
               "kind": "method",
+              "name": "hasBlocks",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "boolean",
+              "params": []
+            },
+            {
+              "kind": "method",
               "name": "label",
               "static": false,
               "origin": "generated",
@@ -20676,6 +20913,15 @@
               "typeParameters": null,
               "returns": "List<ListItem>",
               "params": []
+            },
+            {
+              "kind": "method",
+              "name": "blocks",
+              "static": false,
+              "origin": "generated",
+              "typeParameters": null,
+              "returns": "List<DocumentNode>",
+              "params": []
             }
           ]
         },
@@ -20703,6 +20949,28 @@
                 {
                   "type": "List<InlineRun>",
                   "name": null
+                },
+                {
+                  "type": "ListMarkerRole",
+                  "name": null
+                }
+              ]
+            },
+            {
+              "kind": "constructor",
+              "name": "ListMarker",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": null,
+              "params": [
+                {
+                  "type": "String",
+                  "name": "value"
+                },
+                {
+                  "type": "List<InlineRun>",
+                  "name": "runs"
                 }
               ]
             },
@@ -20719,6 +20987,90 @@
                   "name": "value"
                 }
               ]
+            },
+            {
+              "kind": "method",
+              "name": "number",
+              "static": true,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "ListMarker",
+              "params": [
+                {
+                  "type": "ListNumberFormat",
+                  "name": "format"
+                },
+                {
+                  "type": "int",
+                  "name": "ordinal"
+                },
+                {
+                  "type": "String",
+                  "name": "prefix"
+                },
+                {
+                  "type": "String",
+                  "name": "suffix"
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "decimal",
+              "static": true,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "ListMarker",
+              "params": [
+                {
+                  "type": "int",
+                  "name": "ordinal"
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "checkbox",
+              "static": true,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "ListMarker",
+              "params": [
+                {
+                  "type": "boolean",
+                  "name": "checked"
+                },
+                {
+                  "type": "double",
+                  "name": "size"
+                },
+                {
+                  "type": "DocumentColor",
+                  "name": "boxColor"
+                },
+                {
+                  "type": "DocumentColor",
+                  "name": "checkColor"
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "isNumbered",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "boolean",
+              "params": []
+            },
+            {
+              "kind": "method",
+              "name": "isCheckbox",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "boolean",
+              "params": []
             },
             {
               "kind": "method",
@@ -20851,8 +21203,25 @@
               "typeParameters": null,
               "returns": "List<InlineRun>",
               "params": []
+            },
+            {
+              "kind": "method",
+              "name": "role",
+              "static": false,
+              "origin": "generated",
+              "typeParameters": null,
+              "returns": "ListMarkerRole",
+              "params": []
             }
           ]
+        },
+        {
+          "name": "ListMarkerRole",
+          "binaryName": "com.demcha.compose.document.node.ListMarkerRole",
+          "kind": "interface",
+          "modifiers": [],
+          "artifact": "graph-compose-core",
+          "members": []
         },
         {
           "name": "ListNode",
@@ -21173,6 +21542,66 @@
               "typeParameters": null,
               "returns": "double",
               "params": []
+            }
+          ]
+        },
+        {
+          "name": "ListNumberFormat",
+          "binaryName": "com.demcha.compose.document.node.ListNumberFormat",
+          "kind": "enum",
+          "modifiers": [
+            "final"
+          ],
+          "artifact": "graph-compose-core",
+          "members": [
+            {
+              "kind": "constant",
+              "name": "DECIMAL",
+              "static": true,
+              "origin": "generated",
+              "type": "ListNumberFormat"
+            },
+            {
+              "kind": "constant",
+              "name": "LOWER_ALPHA",
+              "static": true,
+              "origin": "generated",
+              "type": "ListNumberFormat"
+            },
+            {
+              "kind": "constant",
+              "name": "UPPER_ALPHA",
+              "static": true,
+              "origin": "generated",
+              "type": "ListNumberFormat"
+            },
+            {
+              "kind": "constant",
+              "name": "LOWER_ROMAN",
+              "static": true,
+              "origin": "generated",
+              "type": "ListNumberFormat"
+            },
+            {
+              "kind": "constant",
+              "name": "UPPER_ROMAN",
+              "static": true,
+              "origin": "generated",
+              "type": "ListNumberFormat"
+            },
+            {
+              "kind": "method",
+              "name": "format",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "String",
+              "params": [
+                {
+                  "type": "int",
+                  "name": "ordinal"
+                }
+              ]
             }
           ]
         },

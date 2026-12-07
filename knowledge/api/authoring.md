@@ -28,7 +28,7 @@ note: "Generated from the pinned artifact's class files. Authoritative closed se
 
 **GraphCompose version:** 2.5.6-SNAPSHOT
 
-Types: 237 · methods: 2135 · constants: 236 · compiler-generated members: 1130
+Types: 237 · methods: 2144 · constants: 236 · compiler-generated members: 1132
 
 ## com.demcha.compose
 
@@ -683,6 +683,7 @@ Types: 237 · methods: 2135 · constants: 236 · compiler-generated members: 113
 - `ImageBuilder linkTarget(DocumentLinkTarget linkTarget)`
 - `ImageBuilder linkTo(String anchor)`
 - `ImageBuilder anchor(String anchor)`
+- `ImageBuilder altText(String altText)`
 - `ImageBuilder bookmark(DocumentBookmarkOptions bookmarkOptions)`
 - `ImageBuilder padding(DocumentInsets padding)`
 - `ImageBuilder margin(DocumentInsets margin)`
@@ -849,8 +850,10 @@ Types: 237 · methods: 2135 · constants: 236 · compiler-generated members: 113
 - `ParagraphBuilder inlineImage(DocumentImageData imageData, double width, double height)`
 - `ParagraphBuilder inlineImage(DocumentImageData imageData, double width, double height, InlineImageAlignment alignment)`
 - `ParagraphBuilder inlineImage(DocumentImageData imageData, double width, double height, InlineImageAlignment alignment, double baselineOffset, DocumentLinkOptions linkOptions)`
+- `ParagraphBuilder inlineImage(DocumentImageData imageData, double width, double height, InlineImageAlignment alignment, double baselineOffset, DocumentLinkOptions linkOptions, String altText)`
 - `ParagraphBuilder inlineImageLinkTo(DocumentImageData imageData, double width, double height, String anchor)`
 - `ParagraphBuilder inlineImageLinkTo(DocumentImageData imageData, double width, double height, InlineImageAlignment alignment, double baselineOffset, String anchor)`
+- `ParagraphBuilder inlineImageLinkTo(DocumentImageData imageData, double width, double height, InlineImageAlignment alignment, double baselineOffset, String anchor, String altText)`
 - `ParagraphBuilder dot(double diameter, DocumentColor fill)`
 - `ParagraphBuilder dot(double diameter, DocumentColor fill, DocumentStroke stroke)`
 - `ParagraphBuilder ellipse(double width, double height, DocumentColor fill, DocumentStroke stroke)`
@@ -941,8 +944,10 @@ Types: 237 · methods: 2135 · constants: 236 · compiler-generated members: 113
 - `RichText image(DocumentImageData imageData, double width, double height)`
 - `RichText image(DocumentImageData imageData, double width, double height, InlineImageAlignment alignment)`
 - `RichText image(DocumentImageData imageData, double width, double height, InlineImageAlignment alignment, double baselineOffset, DocumentLinkOptions linkOptions)`
+- `RichText image(DocumentImageData imageData, double width, double height, InlineImageAlignment alignment, double baselineOffset, DocumentLinkOptions linkOptions, String altText)`
 - `RichText imageLinkTo(DocumentImageData imageData, double width, double height, String anchor)`
 - `RichText imageLinkTo(DocumentImageData imageData, double width, double height, InlineImageAlignment alignment, double baselineOffset, String anchor)`
+- `RichText imageLinkTo(DocumentImageData imageData, double width, double height, InlineImageAlignment alignment, double baselineOffset, String anchor, String altText)`
 - `RichText svgIcon(SvgIcon icon, double size)`
 - `RichText svgIcon(SvgIcon icon, double size, InlineImageAlignment alignment)`
 - `RichText svgIcon(SvgIcon icon, double size, InlineImageAlignment alignment, double baselineOffset, DocumentLinkOptions linkOptions)`
@@ -1371,7 +1376,8 @@ Types: 237 · methods: 2135 · constants: 236 · compiler-generated members: 113
 - constants: `LEFT`, `CENTER`, `RIGHT`
 
 ### ImageNode (record)
-- `new ImageNode(String, DocumentImageData, Double, Double, Double, DocumentImageFitMode, DocumentLinkTarget, DocumentBookmarkOptions, DocumentInsets, DocumentInsets, DocumentTransform, String)`
+- `new ImageNode(String, DocumentImageData, Double, Double, Double, DocumentImageFitMode, DocumentLinkTarget, DocumentBookmarkOptions, DocumentInsets, DocumentInsets, DocumentTransform, String, String)`
+- `new ImageNode(String name, DocumentImageData imageData, Double width, Double height, Double scale, DocumentImageFitMode fitMode, DocumentLinkTarget linkTarget, DocumentBookmarkOptions bookmarkOptions, DocumentInsets padding, DocumentInsets margin, DocumentTransform transform, String anchor)`
 - `new ImageNode(String name, DocumentImageData imageData, Double width, Double height, Double scale, DocumentImageFitMode fitMode, DocumentLinkOptions linkOptions, DocumentBookmarkOptions bookmarkOptions, DocumentInsets padding, DocumentInsets margin, DocumentTransform transform)`
 - `new ImageNode(String name, DocumentImageData imageData, Double width, Double height, DocumentInsets padding, DocumentInsets margin)`
 - `new ImageNode(String name, DocumentImageData imageData, Double width, Double height, DocumentLinkOptions linkOptions, DocumentBookmarkOptions bookmarkOptions, DocumentInsets padding, DocumentInsets margin)`
@@ -1388,6 +1394,7 @@ Types: 237 · methods: 2135 · constants: 236 · compiler-generated members: 113
 - `DocumentInsets margin()`
 - `DocumentTransform transform()`
 - `String anchor()`
+- `String altText()`
 
 ### InlineHighlightRun (record)
 - `new InlineHighlightRun(String, DocumentTextStyle, InlineBackground, DocumentLinkTarget)`
@@ -1402,7 +1409,8 @@ Types: 237 · methods: 2135 · constants: 236 · compiler-generated members: 113
 - constants: `BASELINE`, `CENTER`, `TEXT_TOP`, `TEXT_BOTTOM`
 
 ### InlineImageRun (record)
-- `new InlineImageRun(DocumentImageData, double, double, InlineImageAlignment, double, DocumentLinkTarget)`
+- `new InlineImageRun(DocumentImageData, double, double, InlineImageAlignment, double, DocumentLinkTarget, String)`
+- `new InlineImageRun(DocumentImageData imageData, double width, double height, InlineImageAlignment alignment, double baselineOffset, DocumentLinkTarget linkTarget)`
 - `new InlineImageRun(DocumentImageData imageData, double width, double height)`
 - `new InlineImageRun(DocumentImageData imageData, double width, double height, InlineImageAlignment alignment)`
 - `new InlineImageRun(DocumentImageData imageData, double width, double height, InlineImageAlignment alignment, double baselineOffset, DocumentLinkOptions linkOptions)`
@@ -1412,6 +1420,7 @@ Types: 237 · methods: 2135 · constants: 236 · compiler-generated members: 113
 - `InlineImageAlignment alignment()`
 - `double baselineOffset()`
 - `DocumentLinkTarget linkTarget()`
+- `String altText()`
 
 ### InlineRun (interface)
 - `String plainText(List<InlineRun>)`

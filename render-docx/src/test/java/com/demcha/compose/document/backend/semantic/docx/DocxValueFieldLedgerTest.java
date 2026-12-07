@@ -28,6 +28,7 @@ import static com.demcha.compose.document.backend.semantic.docx.DocxNodeFieldLed
 import static com.demcha.compose.document.backend.semantic.docx.DocxNodeFieldLedgerTest.BOTTOM_PULL;
 import static com.demcha.compose.document.backend.semantic.docx.DocxNodeFieldLedgerTest.CELL_PADDING;
 import static com.demcha.compose.document.backend.semantic.docx.DocxNodeFieldLedgerTest.COMPOSED_STACK_LAYER;
+import static com.demcha.compose.document.backend.semantic.docx.DocxNodeFieldLedgerTest.DESCRIPTION_UNWRITTEN;
 import static com.demcha.compose.document.backend.semantic.docx.DocxNodeFieldLedgerTest.DRAWING_OVER_TEXT;
 import static com.demcha.compose.document.backend.semantic.docx.DocxNodeFieldLedgerTest.LAYER_PAST_THE_EDGE;
 import static com.demcha.compose.document.backend.semantic.docx.DocxNodeFieldLedgerTest.LAYER_UNLAID;
@@ -211,6 +212,7 @@ class DocxValueFieldLedgerTest {
                 + "; written as the picture's raise off the baseline, by the first line's measure; "
                 + "where its paragraph's lines are not read, set other than on the baseline, and on a later line of "
                 + "another height, named; in a page zone, named; any other is written",
+                "altText:GAP:" + DESCRIPTION_UNWRITTEN + "; a picture with none loses nothing",
                 "baselineOffset:REPORTED:" + LIST_PICTURE
                 + "; added to that raise; where its paragraph's lines are not read, named from "
                 + "half a point or with its alignment; in a page zone, named; any other is written",

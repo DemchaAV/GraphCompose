@@ -23,9 +23,9 @@
   ],
   "counts": {
     "types": 237,
-    "methods": 2135,
+    "methods": 2144,
     "constants": 236,
-    "generated": 1130
+    "generated": 1132
   },
   "packages": [
     {
@@ -8319,6 +8319,20 @@
             },
             {
               "kind": "method",
+              "name": "altText",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "ImageBuilder",
+              "params": [
+                {
+                  "type": "String",
+                  "name": "altText"
+                }
+              ]
+            },
+            {
+              "kind": "method",
               "name": "bookmark",
               "static": false,
               "origin": "source",
@@ -10620,6 +10634,44 @@
             },
             {
               "kind": "method",
+              "name": "inlineImage",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "ParagraphBuilder",
+              "params": [
+                {
+                  "type": "DocumentImageData",
+                  "name": "imageData"
+                },
+                {
+                  "type": "double",
+                  "name": "width"
+                },
+                {
+                  "type": "double",
+                  "name": "height"
+                },
+                {
+                  "type": "InlineImageAlignment",
+                  "name": "alignment"
+                },
+                {
+                  "type": "double",
+                  "name": "baselineOffset"
+                },
+                {
+                  "type": "DocumentLinkOptions",
+                  "name": "linkOptions"
+                },
+                {
+                  "type": "String",
+                  "name": "altText"
+                }
+              ]
+            },
+            {
+              "kind": "method",
               "name": "inlineImageLinkTo",
               "static": false,
               "origin": "source",
@@ -10675,6 +10727,44 @@
                 {
                   "type": "String",
                   "name": "anchor"
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "inlineImageLinkTo",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "ParagraphBuilder",
+              "params": [
+                {
+                  "type": "DocumentImageData",
+                  "name": "imageData"
+                },
+                {
+                  "type": "double",
+                  "name": "width"
+                },
+                {
+                  "type": "double",
+                  "name": "height"
+                },
+                {
+                  "type": "InlineImageAlignment",
+                  "name": "alignment"
+                },
+                {
+                  "type": "double",
+                  "name": "baselineOffset"
+                },
+                {
+                  "type": "String",
+                  "name": "anchor"
+                },
+                {
+                  "type": "String",
+                  "name": "altText"
                 }
               ]
             },
@@ -12292,6 +12382,44 @@
             },
             {
               "kind": "method",
+              "name": "image",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "RichText",
+              "params": [
+                {
+                  "type": "DocumentImageData",
+                  "name": "imageData"
+                },
+                {
+                  "type": "double",
+                  "name": "width"
+                },
+                {
+                  "type": "double",
+                  "name": "height"
+                },
+                {
+                  "type": "InlineImageAlignment",
+                  "name": "alignment"
+                },
+                {
+                  "type": "double",
+                  "name": "baselineOffset"
+                },
+                {
+                  "type": "DocumentLinkOptions",
+                  "name": "linkOptions"
+                },
+                {
+                  "type": "String",
+                  "name": "altText"
+                }
+              ]
+            },
+            {
+              "kind": "method",
               "name": "imageLinkTo",
               "static": false,
               "origin": "source",
@@ -12347,6 +12475,44 @@
                 {
                   "type": "String",
                   "name": "anchor"
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "imageLinkTo",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "RichText",
+              "params": [
+                {
+                  "type": "DocumentImageData",
+                  "name": "imageData"
+                },
+                {
+                  "type": "double",
+                  "name": "width"
+                },
+                {
+                  "type": "double",
+                  "name": "height"
+                },
+                {
+                  "type": "InlineImageAlignment",
+                  "name": "alignment"
+                },
+                {
+                  "type": "double",
+                  "name": "baselineOffset"
+                },
+                {
+                  "type": "String",
+                  "name": "anchor"
+                },
+                {
+                  "type": "String",
+                  "name": "altText"
                 }
               ]
             },
@@ -18199,6 +18365,68 @@
                 {
                   "type": "String",
                   "name": null
+                },
+                {
+                  "type": "String",
+                  "name": null
+                }
+              ]
+            },
+            {
+              "kind": "constructor",
+              "name": "ImageNode",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": null,
+              "params": [
+                {
+                  "type": "String",
+                  "name": "name"
+                },
+                {
+                  "type": "DocumentImageData",
+                  "name": "imageData"
+                },
+                {
+                  "type": "Double",
+                  "name": "width"
+                },
+                {
+                  "type": "Double",
+                  "name": "height"
+                },
+                {
+                  "type": "Double",
+                  "name": "scale"
+                },
+                {
+                  "type": "DocumentImageFitMode",
+                  "name": "fitMode"
+                },
+                {
+                  "type": "DocumentLinkTarget",
+                  "name": "linkTarget"
+                },
+                {
+                  "type": "DocumentBookmarkOptions",
+                  "name": "bookmarkOptions"
+                },
+                {
+                  "type": "DocumentInsets",
+                  "name": "padding"
+                },
+                {
+                  "type": "DocumentInsets",
+                  "name": "margin"
+                },
+                {
+                  "type": "DocumentTransform",
+                  "name": "transform"
+                },
+                {
+                  "type": "String",
+                  "name": "anchor"
                 }
               ]
             },
@@ -18489,6 +18717,15 @@
               "typeParameters": null,
               "returns": "String",
               "params": []
+            },
+            {
+              "kind": "method",
+              "name": "altText",
+              "static": false,
+              "origin": "generated",
+              "typeParameters": null,
+              "returns": "String",
+              "params": []
             }
           ]
         },
@@ -18692,6 +18929,44 @@
                 {
                   "type": "DocumentLinkTarget",
                   "name": null
+                },
+                {
+                  "type": "String",
+                  "name": null
+                }
+              ]
+            },
+            {
+              "kind": "constructor",
+              "name": "InlineImageRun",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": null,
+              "params": [
+                {
+                  "type": "DocumentImageData",
+                  "name": "imageData"
+                },
+                {
+                  "type": "double",
+                  "name": "width"
+                },
+                {
+                  "type": "double",
+                  "name": "height"
+                },
+                {
+                  "type": "InlineImageAlignment",
+                  "name": "alignment"
+                },
+                {
+                  "type": "double",
+                  "name": "baselineOffset"
+                },
+                {
+                  "type": "DocumentLinkTarget",
+                  "name": "linkTarget"
                 }
               ]
             },
@@ -18829,6 +19104,15 @@
               "origin": "generated",
               "typeParameters": null,
               "returns": "DocumentLinkTarget",
+              "params": []
+            },
+            {
+              "kind": "method",
+              "name": "altText",
+              "static": false,
+              "origin": "generated",
+              "typeParameters": null,
+              "returns": "String",
               "params": []
             }
           ]

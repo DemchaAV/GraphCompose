@@ -213,6 +213,10 @@ class DocxNodeFieldLedgerTest {
                                               + "not written, not named";
     static final String LINE_GAP_UNREAD = "composed in a table cell, where no line the layout set carries its text, "
                                           + "no line gap written, not named";
+    // The model carries a picture's description; the export does not read it yet.
+    static final String DESCRIPTION_UNWRITTEN = "a picture's description, which the export does not read: Word's "
+                                                + "alternative text left as the export sets it for a picture with "
+                                                + "none, not named";
     // Where the export writes these off the page's, the report says so (DocxUnmeasuredPlacementNotesTest).
     static final String CELL_PADDING = "a top or bottom a cell keeps where Word sets it, one opening with a table or "
                                        + "spanning rows, which Word gives the row's other cells too, named from a "
@@ -253,7 +257,7 @@ class DocxNodeFieldLedgerTest {
     /** The known cases: a gap's note opens with one of them, or the ledger fails. */
     private static final List<String> GAPS = List.of(TOP_PULL, BOTTOM_PULL, PADDING_BELOW_ZERO, SPACE_BELOW_AT_THE_FOOT,
             PULL_UNRECKONED, SEAT_UNREAD, DRAWING_OVER_TEXT, LAYER_PAST_THE_EDGE, STAND_IN_LEFT_EMPTY,
-            LINE_GAP_UNREAD);
+            LINE_GAP_UNREAD, DESCRIPTION_UNWRITTEN);
 
     private static final Map<Class<?>, Map<String, Entry>> NODES = new LinkedHashMap<>();
     private static final Map<String, Entry> OUTPUT_OPTIONS = fields(
@@ -364,7 +368,8 @@ class DocxNodeFieldLedgerTest {
                 "margin:GAP:" + TOP_PULL + "; its left side; its right moves nothing in a paragraph set from the "
                 + "left",
                 "transform:REPORTED",
-                "anchor:WRITTEN");
+                "anchor:WRITTEN",
+                "altText:GAP:" + DESCRIPTION_UNWRITTEN + "; a picture with none loses nothing");
         node(LayerStackNode.class, "name:INERT",
                 "layers:GAP:" + DRAWING_OVER_TEXT + "; " + LAYER_PAST_THE_EDGE + "; " + COMPOSED_STACK_LAYER + "; "
                 + LAYER_UNLAID + "; one the page starts above where the layers before it end, which is written under "

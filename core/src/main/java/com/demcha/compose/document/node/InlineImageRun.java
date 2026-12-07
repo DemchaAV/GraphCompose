@@ -22,6 +22,12 @@ import java.util.Objects;
  *                       {@code alignment} resolution; positive values move
  *                       the image up
  * @param linkTarget     optional per-run link target (external URI or internal anchor)
+ * @param altText        optional text description of the image for readers that
+ *                       cannot see it (alternative text); {@code null}, empty or
+ *                       whitespace-only (as {@link Character#isWhitespace})
+ *                       means no description and is stored as {@code null}, any
+ *                       other value is stored stripped of leading and trailing
+ *                       whitespace. Since 2.6.0.
  * @author Artem Demchyshyn
  */
 public record InlineImageRun(
@@ -30,10 +36,15 @@ public record InlineImageRun(
         double height,
         InlineImageAlignment alignment,
         double baselineOffset,
-        DocumentLinkTarget linkTarget
+        DocumentLinkTarget linkTarget,
+        String altText
 ) implements InlineRun {
     /**
-     * Validates dimensions and normalizes alignment defaults.
+     * Validates dimensions and normalizes the alignment default and the text
+     * description. This canonical form, with the trailing {@code altText}, is
+     * new in 2.6.0; the form without it stays as an overload.
+     *
+     * @since 2.6.0
      */
     public InlineImageRun {
         Objects.requireNonNull(imageData, "imageData");
@@ -47,6 +58,27 @@ public record InlineImageRun(
             throw new IllegalArgumentException("inline image baselineOffset must be finite: " + baselineOffset);
         }
         alignment = alignment == null ? InlineImageAlignment.CENTER : alignment;
+        altText = altText == null || altText.isBlank() ? null : altText.strip();
+    }
+
+    /**
+     * Backward-compatible constructor matching the canonical form before
+     * {@code altText} was added: the image carries no text description.
+     *
+     * @param imageData      image payload
+     * @param width          target width in points
+     * @param height         target height in points
+     * @param alignment      vertical alignment relative to surrounding text
+     * @param baselineOffset extra vertical shift in points; positive moves up
+     * @param linkTarget     optional per-run link target, or {@code null}
+     */
+    public InlineImageRun(DocumentImageData imageData,
+                          double width,
+                          double height,
+                          InlineImageAlignment alignment,
+                          double baselineOffset,
+                          DocumentLinkTarget linkTarget) {
+        this(imageData, width, height, alignment, baselineOffset, linkTarget, null);
     }
 
     /**
@@ -95,6 +127,6 @@ public record InlineImageRun(
                           double baselineOffset,
                           DocumentLinkOptions linkOptions) {
         this(imageData, width, height, alignment, baselineOffset,
-                linkOptions == null ? null : new ExternalLinkTarget(linkOptions));
+                linkOptions == null ? null : new ExternalLinkTarget(linkOptions), null);
     }
 }

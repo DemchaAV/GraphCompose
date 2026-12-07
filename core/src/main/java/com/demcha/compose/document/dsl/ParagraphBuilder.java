@@ -481,13 +481,40 @@ public final class ParagraphBuilder {
                                         InlineImageAlignment alignment,
                                         double baselineOffset,
                                         DocumentLinkOptions linkOptions) {
+        return inlineImage(imageData, width, height, alignment, baselineOffset, linkOptions, null);
+    }
+
+    /**
+     * Adds an inline image run with optional link metadata and a text
+     * description for readers that cannot see the image (alternative text).
+     *
+     * @param imageData image payload
+     * @param width target width in points
+     * @param height target height in points
+     * @param alignment vertical alignment relative to surrounding text
+     * @param baselineOffset extra vertical shift in points; positive values move
+     *                       the image up
+     * @param linkOptions optional inline link metadata, or {@code null}
+     * @param altText text description, or {@code null}/blank for none; kept
+     *                stripped of leading and trailing whitespace
+     * @return this builder
+     * @since 2.6.0
+     */
+    public ParagraphBuilder inlineImage(DocumentImageData imageData,
+                                        double width,
+                                        double height,
+                                        InlineImageAlignment alignment,
+                                        double baselineOffset,
+                                        DocumentLinkOptions linkOptions,
+                                        String altText) {
         this.inlineRuns.add(new InlineImageRun(
                 imageData,
                 width,
                 height,
                 alignment == null ? InlineImageAlignment.CENTER : alignment,
                 baselineOffset,
-                linkOptions));
+                linkOptions == null ? null : new ExternalLinkTarget(linkOptions),
+                altText));
         this.text = "";
         return this;
     }
@@ -529,13 +556,41 @@ public final class ParagraphBuilder {
                                               InlineImageAlignment alignment,
                                               double baselineOffset,
                                               String anchor) {
+        return inlineImageLinkTo(imageData, width, height, alignment, baselineOffset, anchor, null);
+    }
+
+    /**
+     * Adds a fully-specified inline image run that jumps to a named
+     * {@code anchor(...)} elsewhere in the document, with a text description
+     * for readers that cannot see the image (alternative text).
+     *
+     * @param imageData      image payload
+     * @param width          target width in points
+     * @param height         target height in points
+     * @param alignment      vertical alignment relative to surrounding text
+     * @param baselineOffset extra vertical shift in points; positive moves up
+     * @param anchor         target anchor name
+     * @param altText        text description, or {@code null}/blank for none;
+     *                       kept stripped of leading and trailing whitespace
+     * @return this builder
+     * @throws IllegalArgumentException if {@code anchor} is blank
+     * @since 2.6.0
+     */
+    public ParagraphBuilder inlineImageLinkTo(DocumentImageData imageData,
+                                              double width,
+                                              double height,
+                                              InlineImageAlignment alignment,
+                                              double baselineOffset,
+                                              String anchor,
+                                              String altText) {
         this.inlineRuns.add(new InlineImageRun(
                 imageData,
                 width,
                 height,
                 alignment == null ? InlineImageAlignment.CENTER : alignment,
                 baselineOffset,
-                new InternalLinkTarget(anchor)));
+                new InternalLinkTarget(anchor),
+                altText));
         this.text = "";
         return this;
     }

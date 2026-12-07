@@ -15,6 +15,7 @@ import com.demcha.compose.engine.components.content.ImageData;
  * @param altText         the image's text description, carried from
  *                        {@link com.demcha.compose.document.node.ImageNode#altText()}
  *                        as the node holds it; {@code null} when the image has none
+ *                        ({@code @since 2.6.0})
  */
 public record ImageFragmentPayload(
         ImageData imageData,
@@ -32,7 +33,7 @@ public record ImageFragmentPayload(
 
     /**
      * Creates an image payload without a text description, the canonical form
-     * before {@code altText} was added.
+     * before {@code altText} was added in 2.6.0.
      *
      * @param imageData       image source data
      * @param fitMode         image fit policy used inside the resolved fragment

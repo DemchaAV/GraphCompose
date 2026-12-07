@@ -18,6 +18,7 @@ import java.util.Objects;
  * @param altText        the image's text description, carried from
  *                       {@link com.demcha.compose.document.node.InlineImageRun#altText()}
  *                       as the run holds it; {@code null} when the image has none
+ *                       ({@code @since 2.6.0})
  */
 public record ParagraphImageSpan(
         ImageData imageData,
@@ -39,7 +40,7 @@ public record ParagraphImageSpan(
 
     /**
      * Creates an inline image span without a text description, the canonical
-     * form before {@code altText} was added.
+     * form before {@code altText} was added in 2.6.0.
      *
      * @param imageData      engine image payload, ready for the PDF backend
      * @param width          target width in points

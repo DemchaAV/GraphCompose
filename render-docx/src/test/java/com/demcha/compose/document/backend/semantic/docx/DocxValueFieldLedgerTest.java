@@ -195,13 +195,15 @@ class DocxValueFieldLedgerTest {
                 + "repeated header row holds, named");
         value(com.demcha.compose.document.node.ListItem.class,
                 "blocks:GAP:" + ITEM_BLOCKS_UNLAID + "; an item with none is written as its other parts say",
-                "children:WRITTEN:each a depth further in, as the next level of a Word list or two spaces more; "
-                + "where an item stands against the page's column is the list's note",
+                "children:GAP:" + MARKER_ROLE_UNREAD + "; " + ITEM_BLOCKS_UNLAID + "; each a depth further in, "
+                + "as the next level of a Word list or two spaces more; where an item stands against the page's "
+                + "column is the list's note",
                 "label:REPORTED:where the page reads it as markdown, its marks named where they are written as "
                 + "letters; an item of runs is written by its runs, this being their plain reading; any other is "
                 + "written",
-                "marker:WRITTEN:its own, or its depth's default as on the page; a Word list's level where every "
-                + "item at its depth shares it, otherwise its letters or runs before the item",
+                "marker:GAP:" + MARKER_ROLE_UNREAD + "; its own, or its depth's default as on the page; a Word "
+                + "list's level where every item at its depth shares it, otherwise its letters or runs before the "
+                + "item",
                 "runs:WRITTEN:each run written as in a paragraph; what a chip or a picture among them loses is the "
                 + "run's own");
         value(com.demcha.compose.font.FontName.class,

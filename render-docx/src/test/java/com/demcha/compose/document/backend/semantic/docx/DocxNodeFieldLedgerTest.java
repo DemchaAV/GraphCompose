@@ -218,7 +218,9 @@ class DocxNodeFieldLedgerTest {
                                              + "number written as the text its marker draws, not as a Word list that "
                                              + "numbers itself, and a task box as its runs are written, not as a Word "
                                              + "check box; that meaning not named";
-    // The model carries an item's blocks; no layout places them yet.
+    // The model carries an item's blocks; no layout places them yet. A gap, not inert, though the page
+    // drops them too: they are the author's content, lost without a word, and the entry moves when a
+    // layout places them.
     static final String ITEM_BLOCKS_UNLAID = "an item's blocks after its lead content, which the page does not lay "
                                              + "out either: not written, not named";
     // Where the export writes these off the page's, the report says so (DocxUnmeasuredPlacementNotesTest).

@@ -61,7 +61,11 @@ The rule the resolver applies:
 - Spaces, combining marks and format characters (zero-width joiner, bidi controls) stay
   in the run before them when its family covers them — those opening the text join its
   first run on the same condition — so `Latin العربية` is two runs and a base letter and
-  its accent are not split across fonts.
+  its accent are not split across fonts. The condition cuts the other way for an emoji
+  presentation: in a keycap `1️⃣`, or `❤️`, the base is a character the text's family
+  draws and the variation selector is not, so the base stays in the text's family and
+  the selector goes to the emoji family. Whether such a base should follow its selector
+  is left to the change that wires measurement.
 - Families are resolved as `FontLibrary.resolveFamily` resolves them; a chain holds no
   duplicates and never its own family.
 - Coverage answers are memoized per family, face and code point, in a memo that starts

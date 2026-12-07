@@ -61,8 +61,13 @@ public final class FontFallbackResolver {
      */
     static final int MEMO_CAP = 65_536;
 
+    // A memo key packs the code point (21 bits), the face and the family index into a
+    // long; the face takes as many bits as FontFace has constants, so a new face can
+    // never land on the family's bits.
     private static final int FACE_SHIFT = 21;
-    private static final int FAMILY_SHIFT = 23;
+    private static final int FACE_BITS =
+            Math.max(1, Integer.SIZE - Integer.numberOfLeadingZeros(FontFace.values().length - 1));
+    private static final int FAMILY_SHIFT = FACE_SHIFT + FACE_BITS;
 
     private final Map<FontName, List<FontName>> chains;
     private final Map<FontName, Integer> familyIndex;

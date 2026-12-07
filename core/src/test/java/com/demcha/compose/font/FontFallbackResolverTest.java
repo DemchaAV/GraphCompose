@@ -322,6 +322,20 @@ class FontFallbackResolverTest {
     }
 
     @Test
+    void aSelectorTheBaseFamilyCannotDrawLeavesTheBaseInItsFamily() {
+        // A text-default symbol the text's family draws, followed by the emoji
+        // presentation selector only the emoji family draws: the base stays, the
+        // selector moves (the limit ADR 0019 records).
+        FakeCoverage coverage = new FakeCoverage()
+                .family(LATIN, cp -> latin(cp) || cp == 0x2764)
+                .family(ARABIC, FontFallbackResolverTest::arabic)
+                .family(EMOJI, FontFallbackResolverTest::emoji);
+
+        assertThat(latinWithChain(coverage).split(LATIN, FontFace.REGULAR, "❤️")).containsExactly(
+                new Segment(0, 1, LATIN), new Segment(1, 2, EMOJI));
+    }
+
+    @Test
     void runsCoverTheWholeTextAndNeighboursDiffer() {
         FontFallbackResolver resolver = latinWithChain(threeScripts());
         String text = " a ا 😀️ b́ 中 ";
@@ -387,6 +401,21 @@ class FontFallbackResolverTest {
         resolver.resolve(LATIN, FontFace.ITALIC, 'A');
 
         assertThat(coverage.asked).containsExactly("Latin Only/REGULAR/41", "Latin Only/ITALIC/41");
+    }
+
+    @Test
+    void everyFaceOfEveryFamilyHasItsOwnMemoEntry() {
+        FakeCoverage coverage = threeScripts();
+        FontFallbackResolver resolver = latinWithChain(coverage);
+
+        for (FontFace face : FontFace.values()) {
+            assertThat(resolver.resolve(LATIN, face, 0x0627)).isEqualTo(ARABIC);
+        }
+        for (FontFace face : FontFace.values()) {
+            assertThat(resolver.resolve(LATIN, face, 0x0627)).isEqualTo(ARABIC);
+        }
+
+        assertThat(coverage.asked).hasSize(2 * FontFace.values().length).doesNotHaveDuplicates();
     }
 
     @Test

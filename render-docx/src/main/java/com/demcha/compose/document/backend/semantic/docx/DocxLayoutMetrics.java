@@ -71,6 +71,9 @@ final class DocxLayoutMetrics {
     private final Map<DocumentNode, Map<String, List<CellBox>>> cellBoxes = new IdentityHashMap<>();
     // The rows of a table the layout placed, by index, filled on first use — see placedRowsOf.
     private final Map<DocumentNode, Map<String, Integer>> placedRows = new IdentityHashMap<>();
+    // How far past a page's content height the layout lets a block that cannot split stand, in
+    // points, as rounding: a row no taller than that still fits its page — see tallRowsOf.
+    private static final double PAGE_FIT_TOLERANCE = 0.5;
     // The rows of a table the layout placed taller than their page, filled on first use — see tallRowsOf.
     private final Map<DocumentNode, java.util.Set<String>> tallRows = new IdentityHashMap<>();
     // The heights of a table's placed rows, by index, filled on first use — see rowHeightsOf.
@@ -561,6 +564,10 @@ final class DocxLayoutMetrics {
     /**
      * The index part of each of a table's rows the layout placed taller than the content height
      * of the page it put the row on, as {@link #rowKeyOf} gives it.
+     *
+     * <p>Taller by more than {@link #PAGE_FIT_TOLERANCE}: the layout places a block that cannot
+     * split, a table in a row's column among them, on a page it overruns by less, and such a row
+     * is one a page holds, as it always was.</p>
      */
     private java.util.Set<String> tallRowsOf(DocumentNode table) {
         return tallRows.computeIfAbsent(table, node -> {
@@ -570,7 +577,8 @@ final class DocxLayoutMetrics {
             java.util.Set<String> rows = new java.util.HashSet<>();
             for (PlacedFragment fragment : ownRows(node)) {
                 String row = rowKeyOf(node, fragment);
-                if (row != null && fragment.height() > pageGeometry.innerHeightForPage(fragment.pageIndex()) + 0.01) {
+                if (row != null && fragment.height()
+                        > pageGeometry.innerHeightForPage(fragment.pageIndex()) + PAGE_FIT_TOLERANCE) {
                     rows.add(row);
                 }
             }

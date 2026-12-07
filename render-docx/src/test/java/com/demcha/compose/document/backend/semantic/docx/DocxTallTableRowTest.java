@@ -5,6 +5,7 @@ import com.demcha.compose.document.api.DocumentSession;
 import com.demcha.compose.document.api.PageMarginRule;
 import com.demcha.compose.document.dsl.PageFlowBuilder;
 import com.demcha.compose.document.dsl.ParagraphBuilder;
+import com.demcha.compose.document.dsl.SpacerBuilder;
 import com.demcha.compose.document.layout.payloads.TableRowFragmentPayload;
 import com.demcha.compose.document.style.DocumentInsets;
 import com.demcha.compose.document.table.DocumentTableCell;
@@ -19,6 +20,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 /**
  * A table row taller than its page is left free to break in Word, while the rest of the
@@ -104,6 +106,28 @@ class DocxTallTableRowTest {
 
             assertFree(table.getRow(0));
             assertHeldWhole(table.getRow(1));
+        }
+    }
+
+    @Test
+    void aRowWithinHalfAPointOfItsPageIsKeptWhole() throws Exception {
+        // 260.3pt: a cell's 8pt of padding round its spacer, against the page's 260pt, overrun by
+        // less than the half point the layout lets a block that cannot split stand past a page.
+        byte[] docx;
+        try (DocumentSession session = GraphCompose.document().pageSize(300, 300)
+                .margin(DocumentInsets.of(20)).create()) {
+            session.pageFlow(page -> page.addTable(t -> t.columns(DocumentTableColumn.fixed(120))
+                    .rowCells(DocumentTableCell.node(new SpacerBuilder().width(10).height(252.3).build()))));
+            assertThat(session.layoutGraph().fragments().stream()
+                    .filter(fragment -> fragment.payload() instanceof TableRowFragmentPayload)
+                    .map(fragment -> fragment.height()))
+                    .as("the premise: the row is a little taller than the page")
+                    .singleElement()
+                    .satisfies(height -> assertThat(height).isCloseTo(260.3, within(0.01)));
+            docx = session.export(new DocxSemanticBackend());
+        }
+        try (XWPFDocument document = new XWPFDocument(new ByteArrayInputStream(docx))) {
+            assertHeldWhole(document.getTables().get(0).getRow(0));
         }
     }
 

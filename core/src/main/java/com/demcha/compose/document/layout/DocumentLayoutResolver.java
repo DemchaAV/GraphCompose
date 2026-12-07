@@ -26,6 +26,10 @@ import java.util.Objects;
  * on. Only the last pass's refusal is thrown: that of the layout that would be
  * returned, or that of a pass another exception stops after it.</p>
  *
+ * <p>A table row taller than the page it opens is never refused here: it is placed
+ * whole, past the page's bottom, and reported, in a document of several passes only
+ * for the pass whose layout is returned.</p>
+ *
  * <p>Everything the loop needs is read through the small {@link Context} interface
  * that {@code DocumentSession} implements internally — including the inputs that
  * derive from canonical/debug types (page geometry, page-reference resolution),
@@ -82,7 +86,7 @@ public final class DocumentLayoutResolver {
         boolean hasPageReference = context.hasPageReference();
 
         if (!hasMargins && !hasPageReference) {
-            return compilePass(Map.of(), geometry, Map.of(), CapacityRefusals.strict());
+            return compilePass(Map.of(), geometry, Map.of(), CapacityRefusals.forDocument());
         }
         // Each pass keeps its own refusals, and only the last pass's are thrown. An
         // earlier pass can send a block to a page it does not reach once the start pages
@@ -101,6 +105,7 @@ public final class DocumentLayoutResolver {
             Map<String, Integer> renderedPages = hasPageReference ? context.resolvePageNumbers(graph) : Map.of();
             Map<String, Integer> renderedStarts = hasMargins ? nodeStartPages(graph) : Map.of();
             if (renderedPages.equals(resolved) && renderedStarts.equals(startPages)) {
+                refusals.reportTallTableRows();
                 refusals.throwIfRefused();
                 return graph;
             }
@@ -114,6 +119,7 @@ public final class DocumentLayoutResolver {
                             + " fixed point did not settle.");
         }
         LIFECYCLE_LOG.debug("document.layout.unconverged sessionId={} passes={}", context.sessionId(), MAX_PASSES);
+        refusals.reportTallTableRows();
         refusals.throwIfRefused();
         return graph;
     }

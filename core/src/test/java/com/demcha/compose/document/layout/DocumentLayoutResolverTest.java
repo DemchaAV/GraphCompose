@@ -1,5 +1,9 @@
 package com.demcha.compose.document.layout;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.demcha.compose.document.backend.fixed.MeasurementResources;
 import com.demcha.compose.document.exceptions.AtomicNodeTooLargeException;
 import com.demcha.compose.engine.components.style.Margin;
@@ -7,6 +11,7 @@ import com.demcha.compose.engine.components.style.Padding;
 import com.demcha.compose.engine.measurement.TextMeasurementSystem;
 import com.demcha.compose.font.FontLibrary;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 
 import java.util.Arrays;
 import java.util.List;
@@ -17,6 +22,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.InstanceOfAssertFactories.STRING;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -322,6 +328,68 @@ class DocumentLayoutResolverTest {
         LayoutGraph[] graphs = new LayoutGraph[1 + DocumentLayoutResolver.MAX_PASSES];
         Arrays.setAll(graphs, i -> graph());
         return graphs;
+    }
+
+    // ── Table rows taller than their page: placed, and reported once ─────────
+
+    @Test
+    void aDocumentOfOnePassPlacesATallTableRowAndReportsIt() {
+        when(context.pageGeometry()).thenReturn(null);
+        when(context.hasPageReference()).thenReturn(false);
+        LayoutGraph only = graph();
+        List<Boolean> placed = new java.util.ArrayList<>();
+        when(compiler.compile(any(), any(), any(), any())).thenAnswer(inv -> {
+            placed.add(inv.getArgument(3, CapacityRefusals.class).placeTallTableRow("Table[0]", 1, 408, 360, 0));
+            return only;
+        });
+
+        try (Warnings warnings = new Warnings()) {
+            assertThat(new DocumentLayoutResolver(context).resolve()).isSameAs(only);
+
+            assertThat(placed).containsExactly(true);
+            assertThat(warnings.messages()).singleElement(STRING).contains("path=Table[0]", "row=1");
+        }
+    }
+
+    @Test
+    void aDocumentOfSeveralPassesReportsOnlyTheRowsOfTheReturnedLayout() {
+        LayoutGraph[] graphs = documentSettlingInThreePasses();
+        AtomicInteger compiles = new AtomicInteger();
+        when(compiler.compile(any(), any(), any(), any())).thenAnswer(inv -> {
+            int pass = compiles.getAndIncrement();
+            assertThat(inv.getArgument(3, CapacityRefusals.class)
+                    .placeTallTableRow("Table[" + pass + "]", 1, 408, 360, 0)).isTrue();
+            return graphs[pass];
+        });
+
+        try (Warnings warnings = new Warnings()) {
+            assertThat(new DocumentLayoutResolver(context).resolve()).isSameAs(graphs[2]);
+
+            assertThat(warnings.messages()).singleElement(STRING).contains("path=Table[2]");
+        }
+    }
+
+    /** Collects the WARN messages of the pagination logger while open. */
+    private static final class Warnings implements AutoCloseable {
+        private final Logger logger = (Logger) LoggerFactory.getLogger("com.demcha.compose.engine.pagination");
+        private final ListAppender<ILoggingEvent> appender = new ListAppender<>();
+
+        Warnings() {
+            appender.start();
+            logger.addAppender(appender);
+        }
+
+        List<String> messages() {
+            return appender.list.stream()
+                    .filter(event -> event.getLevel() == Level.WARN)
+                    .map(ILoggingEvent::getFormattedMessage)
+                    .toList();
+        }
+
+        @Override
+        public void close() {
+            logger.detachAppender(appender);
+        }
     }
 
     /**

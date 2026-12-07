@@ -33,9 +33,10 @@ import static org.mockito.Mockito.mock;
  * A table with a repeated header whose header rows and the next body row do not fit an
  * empty page together splits there as it would without a repeated header: the table's
  * own header ends a page by itself, the page that opens with that row carries no copy of
- * the header, and the copy comes back from the next page on. A header, or a body row,
- * taller than a page by itself is still refused, and a table whose header and next row
- * fit a page moves on as before.
+ * the header, and the copy comes back from the next page on. A header taller than a page
+ * by itself is still refused; a body row taller than a page opens a page alone, without the
+ * copy, and runs past its bottom ({@link TallTableRowTest}). A table whose header and next
+ * row fit a page moves on as before.
  *
  * <p>Pages hold 200pt. A one-line row is 18pt and an eleven-line row 118pt, so the header
  * fits a page with one-line rows but not with an eleven-line row.</p>
@@ -234,18 +235,41 @@ class TableRepeatHeaderOversizedRowTest {
     }
 
     @Test
-    void aFirstBodyRowTallerThanAPageIsStillRefused() {
+    void aFirstBodyRowTallerThanAPageOpensAPageAloneWithoutTheCopy() {
         List<Row> rows = List.of(row("H", 1), row("R1", TALLER_THAN_A_PAGE), row("R2", 1));
 
-        assertThatThrownBy(() -> layout(table(1, rows), null, 0))
-                .isInstanceOf(AtomicNodeTooLargeException.class);
+        assertThat(pages(layout(table(1, rows), null, 0)))
+                .containsExactly(List.of("H"), List.of("R1"), List.of("H", "R2"));
     }
 
     @Test
-    void aLaterBodyRowTallerThanAPageIsStillRefused() {
+    void aLaterBodyRowTallerThanAPageOpensAPageAloneWithoutTheCopy() {
         List<Row> rows = List.of(row("H", TALL), row("R1", 1), row("R2", TALLER_THAN_A_PAGE), row("R3", 1));
 
-        assertThatThrownBy(() -> layout(table(1, rows), null, 0))
+        assertThat(pages(layout(table(1, rows), null, 0)))
+                .containsExactly(List.of("H", "R1"), List.of("R2"), List.of("H", "R3"));
+    }
+
+    /**
+     * A row taller than a page that ends the table ends it with the table's bottom padding
+     * and margin, which the flow counts after it: 208pt of row, 4pt and 6pt below it.
+     */
+    @Test
+    void aTallLastRowKeepsTheTablesBottomInsets() {
+        List<Row> rows = List.of(row("R1", 1), row("R2", TALLER_THAN_A_PAGE));
+
+        List<Placed> placed = layout(table(0, rows, new DocumentInsets[] {DocumentInsets.of(4), DocumentInsets.of(6)}),
+                null, 0);
+
+        assertThat(pages(placed)).containsExactly(List.of("R1"), List.of("R2"));
+        assertThat(placed.get(placed.size() - 1)).isEqualTo(new Placed(1, END, "218.00", ""));
+    }
+
+    @Test
+    void aBodyRowTallerThanAPageIsRefusedByAStrictCompile() {
+        List<Row> rows = List.of(row("H", 1), row("R1", TALLER_THAN_A_PAGE), row("R2", 1));
+
+        assertThatThrownBy(() -> layout(table(1, rows), null, 0, CapacityRefusals.strict()))
                 .isInstanceOf(AtomicNodeTooLargeException.class);
     }
 
@@ -335,13 +359,18 @@ class TableRepeatHeaderOversizedRowTest {
 
     /**
      * Places the table through the compiler's split loop, after {@code usedHeight} of the
-     * first page, with refusals thrown as in the final pass.
+     * first page, with refusals as a document laid out in one pass has them.
      */
-    @SuppressWarnings({"unchecked", "rawtypes"})
     private static List<Placed> layout(TableNode table, PageGeometry geometry, double usedHeight) {
+        return layout(table, geometry, usedHeight, CapacityRefusals.forDocument());
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static List<Placed> layout(TableNode table, PageGeometry geometry, double usedHeight,
+                                       CapacityRefusals refusals) {
         DocumentLayoutPassContext context = context(geometry);
         PreparedNode prepared = NodeDefinitionSupport.prepareTable(table, context, BoxConstraints.unboundedHeight(1000));
-        CompilerState state = new CompilerState(CANVAS, geometry);
+        CompilerState state = new CompilerState(CANVAS, geometry, refusals);
         state.usedHeight = usedHeight;
         List<PlacedFragment> fragments = new ArrayList<>();
         SplittableLeafCompiler.compile((PreparedNode<DocumentNode>) prepared,

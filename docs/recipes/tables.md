@@ -270,6 +270,25 @@ page, even one the document does not reach, with other margins than the
 rest, every table is cut after the last row that fits, as before 2.5.4,
 and a spanning cell can run past the bottom of the page.
 
+## A row taller than a page
+
+<!-- claim: behavior=table.row-taller-than-page-is-placed-whole proof=test:TallTableRowTest -->
+<!-- claim: behavior=table.row-taller-than-page-breaks-freely-in-docx proof=test:DocxTallTableRowTest -->
+
+A table splits only between rows, so a body row taller than a page
+is placed whole on a page of its own and runs past the bottom margin.
+In PDF, what runs past the page edge is cut off. A WARN on the `com.demcha.compose.engine.pagination` logger names
+the table, the row's index and the page. The rows after it start on
+the next page. A repeated header row taller than the page still fails
+the layout, since every page would have to hold a copy of it. So does
+a table the layout does not split, such as one in a row's column or
+in a page header or footer.
+
+In DOCX that row is left free to break: it is written without
+`w:cantSplit` and without a height from the layout. Word and
+LibreOffice show all of it, so from that row on their pages differ
+from the PDF's.
+
 ## Put it all together
 
 The runnable example

@@ -41,7 +41,7 @@ names what it cannot carry. The PPTX and DOCX Java APIs are Experimental
 | [Image](backend-capability-details.md#image) | ✅ | ✅ cover fit by cropping the picture | ⚠️ fits kept; left margin and padding not written |
 | [Barcode / QR](backend-capability-details.md#barcode--qr) | ✅ vector | ✅ native vector shapes | ⚠️ PNG picture; scans, data not editable |
 | [Chart](backend-capability-details.md#chart) | ✅ drawn from ordinary shapes | ✅ same shapes as PDF | ⚠️ native Word chart; Word lays out labels and legend |
-| [Table rows](backend-capability-details.md#table-rows) | ✅ | ✅ positioned shapes, not native tables | ⚠️ real Word table; Word repaginates, rows kept whole |
+| [Table rows](backend-capability-details.md#table-rows) | ✅ | ✅ positioned shapes, not native tables | ⚠️ real Word table; Word repaginates, rows kept whole where a page holds them |
 | [Clip region open/close](backend-capability-details.md#clip-region-openclose) | ✅ native clip | ✅ native; a clip that hides content becomes a picture | ⚠️ mostly not clipped; a clip that cuts is reported |
 | [Timeline rail](backend-capability-details.md#timeline-rail) | ✅ one fragment per page | ✅ same per-page fragments | ⚠️ one table, rail as cell border; else a fixed bar |
 | [Transform open/close](backend-capability-details.md#transform-openclose) | ✅ | ✅ as a group shape | ⚠️ not rotated or scaled; report names it |

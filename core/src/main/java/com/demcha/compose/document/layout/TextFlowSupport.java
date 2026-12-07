@@ -537,6 +537,28 @@ public final class TextFlowSupport {
     }
 
     /**
+     * The first line of the smallest head {@link #splitList} places of a prepared list:
+     * the first visual line of its first item, without the list's insets. When no whole item fits the space left, the split cuts the
+     * first item between its lines, so this line, not the first item, is what has to fit
+     * for the list to start on the page. A box that opens with the list reads it to decide
+     * whether to move to the next page with the list; the {@code keepWithNext} lookahead
+     * keeps reading {@link #listFirstSliceHeight}, the whole first item.
+     *
+     * <p>Answers only for a node that carries a list's prepared layout and whose first
+     * item has a line; anything else gives {@code NaN}. Reads the prepared layout only.</p>
+     *
+     * @param prepared any prepared node
+     * @return the first item's first line height, or {@code NaN}
+     */
+    static double listFirstLineHeight(PreparedNode<?> prepared) {
+        if (!(prepared.preparedLayout() instanceof PreparedListLayout layout) || layout.items().isEmpty()) {
+            return Double.NaN;
+        }
+        List<ParagraphLine> lines = layout.items().get(0).paragraphLayout().visualLines();
+        return lines.isEmpty() ? Double.NaN : lines.get(0).lineHeight();
+    }
+
+    /**
      * Emits one paragraph fragment per list item so items paginate
      * independently.
      *

@@ -1,6 +1,7 @@
 package com.demcha.compose.document.layout;
 
 import com.demcha.compose.document.exceptions.AtomicNodeTooLargeException;
+import com.demcha.compose.document.layout.definitions.ListDefinition;
 import com.demcha.compose.document.layout.definitions.TableDefinition;
 import com.demcha.compose.document.layout.payloads.PreparedStackLayout;
 import com.demcha.compose.document.node.DocumentNode;
@@ -341,7 +342,7 @@ public final class LayoutCompiler {
         // move away from the run when its first unit is such a group and the table's
         // header rows and first body row, with its bottom insets, fit the space left: the
         // group is cut under the run instead (see the keepWithNext lookahead below).
-        LeadingUnit leadingUnit = leadingUnit(node, regionWidth, prepareContext, state.activeInnerHeight());
+        LeadingUnit leadingUnit = leadingUnit(node, regionWidth, prepareContext, state.activeInnerHeight(), true);
         boolean relocateWithLeadingUnit =
                 leadingUnit.height() > state.remainingHeight() + EPS
                 && state.usedHeight > EPS
@@ -459,7 +460,7 @@ public final class LayoutCompiler {
                                + layoutSpec.spacing();
                     }
                     LeadingUnit introduced = leadingUnit(children.get(runEnd), childRegionWidth, prepareContext,
-                                                         state.activeInnerHeight());
+                                                         state.activeInnerHeight(), false);
                     if (keepWithNextMoves(run, introduced, state)) {
                         state.newPage();
                     }
@@ -1420,8 +1421,12 @@ public final class LayoutCompiler {
      * Best-effort height a node consumes to place its first flow line: the top
      * reservation (margin-top + padding-top) plus the leading unit of the content
      * below it &mdash; the first child's leading unit for a vertical composite, the
-     * first visual line for a paragraph, or the whole outer height for any other
-     * leaf or an atomic (row / stack) composite that cannot split.
+     * first visual line for a paragraph, for a built-in list the first line of its
+     * first item with the list's bottom margin, capped at that whole item, when a box
+     * asks, and its whole first item when the lookahead asks or the list stands in a
+     * keepWithNext run that opens the box and introduces a later child, or the whole
+     * outer height for any other leaf or an atomic (row / stack) composite that cannot
+     * split.
      *
      * <p>Used by the opt-in {@link DocumentNode#keepWithNext()} lookahead to decide
      * whether a heading would strand apart from the block it introduces, and by
@@ -1434,12 +1439,15 @@ public final class LayoutCompiler {
      * @param prepareContext measurement context
      * @param pageInnerHeight the active page's inner height, used to tell a honoured
      *                        keep-together request from one the compiler will ignore
+     * @param forBox         whether the box that opens with the node asks, to decide whether
+     *                        it moves to the next page, rather than a {@code keepWithNext} run;
+     *                        the two read a built-in list's leading unit differently
      * @return the height consumed down to the bottom of the node's first flow line,
      *         whether that unit is a node kept whole by its own request, and the leaf
      *         the unit ends in
      */
     private LeadingUnit leadingUnit(DocumentNode node, double regionWidth, PrepareContext prepareContext,
-                                    double pageInnerHeight) {
+                                    double pageInnerHeight, boolean forBox) {
         Margin margin = toMargin(node.margin());
         Padding padding = toPadding(node.padding());
         PreparedNode<DocumentNode> prepared = prepareForRegionWidth(prepareContext, node, regionWidth);
@@ -1469,7 +1477,18 @@ public final class LayoutCompiler {
             }
             double availableWidth = childAvailableWidth(regionWidth, node);
             double innerRegionWidth = Math.max(0.0, availableWidth - padding.horizontal());
-            LeadingUnit first = leadingUnit(children.get(0), innerRegionWidth, prepareContext, pageInnerHeight);
+            // A keepWithNext run that opens the box and introduces a later child can move by
+            // its own lookahead, which this unit does not see. If a list in the run were read
+            // down to its first line, the box would stay behind when the run moves, so inside
+            // such a run the list's whole first item is read, as before. A run that ends the box introduces
+            // nothing and never moves by itself, so it is read as any other child.
+            int runEnd = 0;
+            while (runEnd < children.size() && children.get(runEnd).keepWithNext()) {
+                runEnd++;
+            }
+            boolean opensWithIntroducingRun = runEnd > 0 && runEnd < children.size();
+            LeadingUnit first = leadingUnit(children.get(0), innerRegionWidth, prepareContext, pageInnerHeight,
+                                            forBox && !opensWithIntroducingRun);
             return new LeadingUnit(topReservation + first.height(), first.keptWhole(), first.leaf(),
                     topReservation + first.smallestHeight(), first.bottomInsets(), first.groupHeight());
         }
@@ -1487,7 +1506,24 @@ public final class LayoutCompiler {
         // is this width both read one saved answer. A page break is placed without
         // asking, so it carries none.
         DocumentNode leaf = node instanceof PageBreakNode ? null : prepared.node();
-        double height = topReservation + definition.firstSliceHeight(prepared);
+        double firstSlice = definition.firstSliceHeight(prepared);
+        // A built-in list whose first item does not fit the space left is cut between that
+        // item's lines, as a paragraph is, so for the box that opens with it the unit is the
+        // first line, with the list's bottom margin, which the split keeps free under its
+        // first piece. Measured as the whole first item, the box moved although the split
+        // would have started the list where it stood, and the list in a box went whole to
+        // the next page where the same list outside one is cut. The unit never exceeds the
+        // whole first item it was before, so a first item shorter than its first line and
+        // that margin reads as it did. The keepWithNext lookahead still reads the whole
+        // first item. Only the built-in definition is read this way, so no other
+        // definition's prepared layout is taken for a list's.
+        if (forBox && definition.getClass() == ListDefinition.class) {
+            double firstLine = TextFlowSupport.listFirstLineHeight(prepared);
+            if (!Double.isNaN(firstLine)) {
+                firstSlice = Math.min(firstSlice, firstLine + margin.bottom());
+            }
+        }
+        double height = topReservation + firstSlice;
         // A built-in table that opens with a rowSpan group its split moves whole: the
         // group is the first slice, and the header rows plus the first body row are what
         // is left of it if the group is cut. Only the built-in definition is read this

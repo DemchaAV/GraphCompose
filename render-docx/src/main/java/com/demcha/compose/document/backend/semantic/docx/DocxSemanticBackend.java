@@ -8263,7 +8263,8 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         // An item of one line whose marker is a picture holds its pictures in its line as a
         // paragraph of one line does. Grown "at least" to a checkbox marker taller than its text,
         // 9pt items 14.8pt apart on the page stood 17pt apart in Word and 19 in LibreOffice; held,
-        // 14.8 in both. An item with a marker of text keeps its line as it was written.
+        // 14.8 in both. Once the marker is a picture the item's own pictures count with it; an item
+        // with a marker of text is grown to its pictures as before.
         double heldAbove = drawnMarker && laidOut != null && laidOut.lines().size() == 1
                            && linesHoldText(laidOut.lines())
                 ? holdPicturesInTheLine(para, pictures, 0) : Double.NaN;

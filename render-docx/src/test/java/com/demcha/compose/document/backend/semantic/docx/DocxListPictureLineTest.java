@@ -73,7 +73,7 @@ class DocxListPictureLineTest {
         }
         // Word stands the exact line's baseline four fifths of the way down it; the page, the text's
         // ascent below the top of its line, which the held line starts the room above higher.
-        for (int index = 1; index < ticked.size(); index++) {
+        for (int index = 0; index < ticked.size(); index++) {
             double wordsLow = 0.8 * line(ticked.get(index)) / 20.0 - (up / 20.0 + LATO_ASCENT * 9);
             assertThat(position(ticked.get(index), ITEMS.get(index))).as("the text on the page's baseline")
                     .isEqualTo(Math.round(wordsLow * 2));
@@ -81,7 +81,7 @@ class DocxListPictureLineTest {
     }
 
     @Test
-    void anItemWithAMarkerOfTextKeepsItsLineWhateverPictureItsTextHolds() throws Exception {
+    void anItemWithAMarkerOfTextIsGrownToThePictureInItsTextAsBefore() throws Exception {
         // The same picture in the item's text, after a marker of text: the line is grown to it as
         // before, the gap above each item as written.
         List<XWPFParagraph> items = items(page -> page
@@ -103,14 +103,14 @@ class DocxListPictureLineTest {
         // Word has one height for every line of a paragraph, and the page makes only the first
         // taller for its marker: an item that wraps is grown "at least" to the picture, as a
         // paragraph of several lines is.
-        String long_ = "Check the drafts against the brief and the brand book, page by page and line by line, "
+        String wrapping = "Check the drafts against the brief and the brand book, page by page and line by line, "
                        + "before the proofs go out";
         List<XWPFParagraph> ticked = items(page -> page
                 .addParagraph(p -> p.text("Lead").textStyle(BODY))
                 .addList(list -> list.textStyle(BODY).itemSpacing(GAP).hangingIndent(true).markerGap(6)
                         .margin(DocumentInsets.top(GAP))
                         .marker(marker -> marker.checkbox(11.5, false, INK))
-                        .addItem(long_).addItem(long_)));
+                        .addItem(wrapping).addItem(wrapping)));
 
         assertThat(ticked).hasSize(2);
         for (XWPFParagraph item : ticked) {

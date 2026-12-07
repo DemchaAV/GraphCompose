@@ -7755,7 +7755,7 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         }
         writeItemText(para, style, numId != null ? "" : "  ".repeat(depth) + marker, label, reading, laidOut);
         styleTheMark(para, style);
-        seatTheItem(para, laidOut, numId != null);
+        seatTheItem(para, laidOut, numId != null, 0, false);
         lineStartHyphens.record(para.getCTP(), lines);
     }
 
@@ -7774,7 +7774,9 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
      * point by their text's and their mark's, stood 1.15pt under their bullets there (measured). Set
      * low, its line keeps what the space above does not take of it; set high, it is lowered by the
      * space above it instead, marker and text together, as far as the items under it and what
-     * follows give that back ({@link #lowerIntoTheSpaceAbove}).</p>
+     * follows give that back ({@link #lowerIntoTheSpaceAbove}). A line held to its pictures
+     * ({@link #holdPicturesInTheLine}) took its room from the space above already, and is moved by
+     * its position alone, however little, as a paragraph's held line is.</p>
      *
      * <p>Not raised into the space above, though still moved by its position where it takes one: an
      * item the layout opens a page with — the first of a list it starts on a new page in the flow, or
@@ -7789,8 +7791,14 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
      * @param laidOut            how the layout set the item, or {@code null} where its items are
      *                           not matched
      * @param wordDrawsTheMarker whether the item is a Word list's, its marker drawn by Word
+     * @param lineTopAbove       how far above the page's line the Word line starts, in points: the
+     *                           room a line held to its pictures took from the space above it
+     * @param heldExact          whether the line was held to its pictures' reach
+     *                           ({@link #holdPicturesInTheLine}), and so stays exact and is seated
+     *                           however little, as a paragraph's held line is
      */
-    private void seatTheItem(XWPFParagraph para, DocxLayoutMetrics.ItemText laidOut, boolean wordDrawsTheMarker) {
+    private void seatTheItem(XWPFParagraph para, DocxLayoutMetrics.ItemText laidOut, boolean wordDrawsTheMarker,
+                             double lineTopAbove, boolean heldExact) {
         if (laidOut == null) {
             return;
         }
@@ -7811,8 +7819,11 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
             takeBack(itemsLowered, grownBy(itemsLowered));
         }
         giveBack(itemsLowered, giveBackFromTheSpaceAbove(para, grownBy(itemsLowered)));
-        letTheLinesGrow(para, laidOut.lines(), listLineGap, false);
-        double shift = shiftToThePagesBaseline(para, laidOut.lines(), listLineGap, 0, false, true, staysOnItsPage);
+        if (!heldExact) {
+            letTheLinesGrow(para, laidOut.lines(), listLineGap, false);
+        }
+        double shift = shiftToThePagesBaseline(para, laidOut.lines(), listLineGap, lineTopAbove, heldExact, true,
+                staysOnItsPage);
         if (!wordDrawsTheMarker) {
             // Its marker is its text, and its position moves the two together.
             raiseRunsFrom(para, 0, Math.round(shift * HALF_POINTS_PER_POINT));
@@ -8233,6 +8244,8 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
                 }
             }
         }
+        // Whether the marker drew a picture, before the item's own pictures join its reach.
+        boolean drawnMarker = pictures.reach() > 0;
         // The mark takes what the item's text ends in, its last run's style where it has one.
         DocumentTextStyle markStyle = style;
         if (item.isRich()) {
@@ -8247,9 +8260,20 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         } else {
             writeItemText(para, style, "", item.label(), reading, laidOut);
         }
-        makeRoomForPicturesInItsLines(para, pictures);
+        // An item of one line whose marker is a picture holds its pictures in its line as a
+        // paragraph of one line does. Grown "at least" to a checkbox marker taller than its text,
+        // 9pt items 14.8pt apart on the page stood 17pt apart in Word and 19 in LibreOffice; held,
+        // 14.8 in both. An item with a marker of text keeps its line as it was written.
+        double heldAbove = drawnMarker && laidOut != null && laidOut.lines().size() == 1
+                           && linesHoldText(laidOut.lines())
+                ? holdPicturesInTheLine(para, pictures, 0) : Double.NaN;
+        boolean cutToTheInk = !Double.isNaN(heldAbove);
+        if (!cutToTheInk) {
+            makeRoomForPicturesInItsLines(para, pictures);
+            heldAbove = 0;
+        }
         styleTheMark(para, markStyle);
-        seatTheItem(para, laidOut, false);
+        seatTheItem(para, laidOut, false, heldAbove, cutToTheInk);
         lineStartHyphens.record(para.getCTP(), laidOut == null ? null : laidOut.lines());
         return atItsText || textTab || pictureTab || depth == 0 && drawsNoMarker(marker);
     }
@@ -15778,7 +15802,12 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
 
     /** Whether a paragraph laid out a line holding text, which its seat is read from. */
     private boolean holdsText(ParagraphNode node) {
-        return layout.lines(node).stream().anyMatch(line -> line.spans().stream().anyMatch(
+        return linesHoldText(layout.lines(node));
+    }
+
+    /** Whether laid-out lines hold text, which their seat is read from: a paragraph's or an item's. */
+    private static boolean linesHoldText(List<com.demcha.compose.document.layout.payloads.ParagraphLine> lines) {
+        return lines.stream().anyMatch(line -> line.spans().stream().anyMatch(
                 span -> span instanceof com.demcha.compose.document.layout.payloads.ParagraphTextSpan));
     }
 
@@ -16506,8 +16535,9 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
      * where the page makes only the line holding the picture taller. A paragraph written with
      * no exact height — one with no layout, a page zone's the layout does not measure — grows
      * to its pictures on its own and is left alone; a page zone's exact line is already as tall
-     * as its pictures need ({@link #zonePlacement}). A paragraph of one line is held to the
-     * page's line instead where it can be ({@link #holdPicturesInTheLine}).</p>
+     * as its pictures need ({@link #zonePlacement}). A paragraph of one line, and a list item of
+     * one line whose marker is a picture, is held to the page's line instead where it can be
+     * ({@link #holdPicturesInTheLine}).</p>
      */
     private static void makeRoomForPictures(XWPFParagraph para, PictureReach pictures) {
         CTPPr properties = para.getCTP().getPPr();
@@ -16528,8 +16558,8 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
     }
 
     /**
-     * Holds a paragraph of one line and its pictures at the page's height, where Word sets them
-     * as the page does.
+     * Holds a paragraph of one line, or a list item of one line whose marker is a picture, and its
+     * pictures at the page's height, where Word sets them as the page does.
      *
      * <p>The line stays exact, at the page's height of it: Word then sets its text on the
      * page's baseline ({@link #seatInTheLine}) and the pictures with it, where the page puts

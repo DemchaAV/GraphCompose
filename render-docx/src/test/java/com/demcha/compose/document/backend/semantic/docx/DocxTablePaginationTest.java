@@ -88,18 +88,20 @@ class DocxTablePaginationTest {
     }
 
     @Test
-    void aTableTooTallToLayOutIsLeftFreeToBreak() throws Exception {
-        // The layout refuses a row taller than the page, so this document is exported without
-        // one — and a row no page can hold has to stay free to break in Word.
+    void aRowTallerThanItsPageIsLeftFreeToBreak() throws Exception {
+        // The layout places a row taller than the page whole on its page, past the bottom
+        // margin — and a row no page can hold has to stay free to break in Word. The row above
+        // it, which its page holds, is kept whole as the layout keeps it.
         String[] lines = new String[30];
         java.util.Arrays.fill(lines, "Line");
         try (XWPFDocument document = DocxExports.withLayout(300, 200, 20, page -> page.addTable(t -> t
                 .columns(DocumentTableColumn.fixed(120), DocumentTableColumn.fixed(120))
                 .row("Short", "Short")
                 .rowCells(DocumentTableCell.text("Notes"), DocumentTableCell.lines(lines))))) {
-            for (XWPFTableRow row : onlyTable(document).getRows()) {
-                assertThat(row.isCantSplitRow()).isFalse();
-            }
+            XWPFTable table = onlyTable(document);
+
+            assertThat(table.getRow(1).isCantSplitRow()).isFalse();
+            assertThat(table.getRow(0).isCantSplitRow()).isTrue();
         }
     }
 

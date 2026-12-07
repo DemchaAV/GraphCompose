@@ -101,13 +101,18 @@ class SplittableFirstBlockBoxMoveTest {
 
     @Test
     void aFirstBlockThatCannotFitThePageItLandsOnIsStillRefused() {
-        assertRefused(SHORT_FROM_PAGE_TWO, flow -> flow
-                .addSection("Section", section -> table(section.padding(DocumentInsets.of(10)), "Table", 228)), 228);
-        assertRefused(SHORT_PAGE_TWO, flow -> flow
-                .addSection("Section", section -> table(section, "Table", 228)), 228);
         assertRefused(SHORT_PAGE_TWO, flow -> flow
                 .addSection("Section", section -> section.padding(DocumentInsets.of(10))
                         .addShape(shape -> shape.name("Shape").width(100).height(228).fillColor(DocumentColor.GRAY))), 228);
+    }
+
+    /** A table splits only between rows: a first row no page holds is placed past the bottom. */
+    @Test
+    void aFirstTableRowThatCannotFitThePageItLandsOnRunsPastItsBottom() {
+        assertRunsPastTheBottom(layout(SHORT_FROM_PAGE_TWO, 300, flow -> flow
+                .addSection("Section", section -> table(section.padding(DocumentInsets.of(10)), "Table", 228))), "Table");
+        assertRunsPastTheBottom(layout(SHORT_PAGE_TWO, 300, flow -> flow
+                .addSection("Section", section -> table(section, "Table", 228))), "Table");
     }
 
     /** 5pt used, 355pt left: the section's first unit is 10pt of padding over the row. */
@@ -118,8 +123,9 @@ class SplittableFirstBlockBoxMoveTest {
         assertThat(node(within, "Section").startPage()).as("360.5pt fits 360pt within the tolerance").isEqualTo(1);
         assertPlaced(within, "Table", 2, 2, 29.5, 350.5);
 
-        assertRefused(SHORT_PAGE_TWO, 5, flow -> flow
-                .addSection("Section", section -> table(section.padding(DocumentInsets.of(10)), "Table", 350.6)), 350.6);
+        assertRunsPastTheBottom(layout(SHORT_PAGE_TWO, 5, flow -> flow
+                .addSection("Section", section -> table(section.padding(DocumentInsets.of(10)), "Table", 350.6))),
+                "Table");
     }
 
     /** With equal page heights both bounds are the same number, so nothing changes. */
@@ -352,6 +358,14 @@ class SplittableFirstBlockBoxMoveTest {
         assertThat(placed.endPage()).as(name + " end page").isEqualTo(endPage);
         assertThat(placed.placementY()).as(name + " y").isCloseTo(y, within(EPS));
         assertThat(placed.placementHeight()).as(name + " height").isCloseTo(height, within(EPS));
+    }
+
+    /** The table lies on one page and runs past that page's bottom margin. */
+    private static void assertRunsPastTheBottom(LayoutGraph graph, String name) {
+        PlacedNode placed = node(graph, name);
+        double bottom = graph.pageGeometry().marginForPage(placed.startPage()).bottom();
+        assertThat(placed.endPage()).as(name + " end page").isEqualTo(placed.startPage());
+        assertThat(placed.placementY()).as(name + " y, past the bottom margin " + bottom).isLessThan(bottom - EPS);
     }
 
     private static PlacedNode node(LayoutGraph graph, String name) {

@@ -60,6 +60,11 @@ public final class LayoutCompiler {
     /**
      * Compiles semantic roots into placed nodes and renderable fragments.
      *
+     * <p>Every block that cannot fit its page is refused here, a table row taller than
+     * its page included, as a page zone's band needs: content cannot run past a band's
+     * bottom. A document's own layout ({@link DocumentLayoutResolver}) places such a row
+     * whole, past the page's bottom, instead.</p>
+     *
      * @param graph           semantic document graph
      * @param prepareContext  node preparation context
      * @param fragmentContext fragment emission context

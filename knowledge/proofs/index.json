@@ -3,8 +3,8 @@
   "note": "Every proof a documentation claim cites, resolved to where it lives and what it holds up. Generated from the claim markers in docs/; a proof that nothing cites does not appear, and a claim whose proof does not resolve fails the check rather than landing here.",
   "generator": "knowledge/tools/claims/check-claims.mjs",
   "counts": {
-    "proofs": 10,
-    "claimsHeld": 13,
+    "proofs": 12,
+    "claimsHeld": 15,
     "claimsWithoutProof": 33
   },
   "proofs": {
@@ -31,6 +31,19 @@
           "page": "docs/recipes/tables.md",
           "line": 41,
           "heading": "Cell content — one line, several lines, or a node"
+        }
+      ]
+    },
+    "test:DocxTallTableRowTest": {
+      "kind": "test",
+      "path": "render-docx/src/test/java/com/demcha/compose/document/backend/semantic/docx/DocxTallTableRowTest.java",
+      "holds": [
+        {
+          "kind": "behavior",
+          "value": "table.row-taller-than-page-breaks-freely-in-docx",
+          "page": "docs/recipes/tables.md",
+          "line": 276,
+          "heading": "A row taller than a page"
         }
       ]
     },
@@ -156,6 +169,19 @@
           "page": "docs/recipes/tables.md",
           "line": 136,
           "heading": "Zebra — alternating row fills"
+        }
+      ]
+    },
+    "test:TallTableRowTest": {
+      "kind": "test",
+      "path": "core/src/test/java/com/demcha/compose/document/layout/TallTableRowTest.java",
+      "holds": [
+        {
+          "kind": "behavior",
+          "value": "table.row-taller-than-page-is-placed-whole",
+          "page": "docs/recipes/tables.md",
+          "line": 275,
+          "heading": "A row taller than a page"
         }
       ]
     }

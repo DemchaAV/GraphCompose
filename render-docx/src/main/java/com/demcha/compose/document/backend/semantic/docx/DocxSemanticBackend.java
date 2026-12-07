@@ -19746,7 +19746,7 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
                 if (marginsEven) {
                     cellsGivingTheirPadding.add(cell.getCTTc());
                 }
-                if (layout.placedRow(node, rowIdx)) {
+                if (layout.placedRowOnItsPage(node, rowIdx)) {
                     rowsPlacedWhole.add(row.getCtRow());
                 }
                 // What the cell holds sits on the cell's fill — a stripe, not the card around
@@ -19811,17 +19811,19 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
      * repeats a leading row, and keep-with-next on a row's paragraphs keeps it on the page of
      * the row after it.</p>
      *
-     * <p>A row is kept whole only where the layout placed it. The layout refuses a row taller
-     * than a page, so a placed row is one a page can hold; a document it could not lay out is
-     * exported without one, and there a row may be taller than a page — which no page holds
-     * whole, however Word is told to keep it.</p>
+     * <p>A row is kept whole only where the layout placed it on a page that holds it
+     * ({@link DocxLayoutMetrics#placedRowOnItsPage}). The layout places a row taller than its
+     * page whole on that page, past its bottom margin, and a document it could not lay out is
+     * exported without a layout; either way such a row is one no page holds whole, however Word
+     * is told to keep it, so it is left free to break — and the rows around it, and the keeps,
+     * stay as the layout gives them.</p>
      */
     private void breakRowsWhereTheLayoutDoes(XWPFTable table, TableNode node) {
         int rowCount = table.getRows().size();
         int headerRows = Math.min(node.repeatedHeaderRowCount(), rowCount);
         for (int index = 0; index < rowCount; index++) {
             XWPFTableRow row = rowOf(table, index);
-            if (layout.placedRow(node, index)) {
+            if (layout.placedRowOnItsPage(node, index)) {
                 row.setCantSplitRow(true);
             }
             if (index < headerRows) {

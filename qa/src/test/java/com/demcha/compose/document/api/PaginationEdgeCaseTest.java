@@ -6,6 +6,7 @@ import com.demcha.compose.document.backend.fixed.pdf.options.PdfHeaderFooterOpti
 import com.demcha.compose.document.exceptions.AtomicNodeTooLargeException;
 import com.demcha.compose.document.image.DocumentImageData;
 import com.demcha.compose.document.layout.LayoutGraph;
+import com.demcha.compose.document.layout.payloads.TableRowFragmentPayload;
 import com.demcha.compose.document.node.ImageNode;
 import com.demcha.compose.document.node.PageBreakNode;
 import com.demcha.compose.document.node.ParagraphNode;
@@ -351,7 +352,7 @@ class PaginationEdgeCaseTest {
     }
 
     @Test
-    void tableRowTooTallForAnEmptyPageShouldThrowDomainSpecificError() throws Exception {
+    void tableRowTooTallForAnEmptyPageIsPlacedWholePastItsBottom() throws Exception {
         try (DocumentSession session = GraphCompose.document()
                 .pageSize(220, 180)
                 .margin(DocumentInsets.of(12))
@@ -362,10 +363,19 @@ class PaginationEdgeCaseTest {
                     .columns(DocumentTableColumn.fixed(120))
                     .rowCells(DocumentTableCell.lines(repeatedLines(90)))));
 
-            assertThatThrownBy(session::layoutGraph)
-                    .isInstanceOf(AtomicNodeTooLargeException.class)
-                    .hasMessageContaining("TooTallRowTable")
-                    .hasMessageContaining("page capacity");
+            LayoutGraph graph = session.layoutGraph();
+
+            assertThat(graph.fragments())
+                    .filteredOn(fragment -> fragment.payload() instanceof TableRowFragmentPayload)
+                    .singleElement()
+                    .satisfies(row -> {
+                        assertThat(row.pageIndex()).isZero();
+                        assertThat(row.height()).as("the row, taller than the page").isGreaterThan(180);
+                        assertThat(row.y()).as("runs past the bottom margin").isLessThan(12);
+                    });
+            try (PDDocument document = Loader.loadPDF(session.toPdfBytes())) {
+                assertThat(document.getNumberOfPages()).isEqualTo(graph.totalPages());
+            }
         }
     }
 

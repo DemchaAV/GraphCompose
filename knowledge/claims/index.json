@@ -6,7 +6,7 @@
     "pagesWithClaims": 2,
     "symbol": 25,
     "capability": 8,
-    "behavior": 13
+    "behavior": 15
   },
   "claims": {
     "symbol": {
@@ -389,6 +389,22 @@
           "line": 216,
           "heading": "Repeated header on page break",
           "proof": "test:TableBuilderRepeatHeaderTest"
+        }
+      ],
+      "table.row-taller-than-page-breaks-freely-in-docx": [
+        {
+          "page": "docs/recipes/tables.md",
+          "line": 276,
+          "heading": "A row taller than a page",
+          "proof": "test:DocxTallTableRowTest"
+        }
+      ],
+      "table.row-taller-than-page-is-placed-whole": [
+        {
+          "page": "docs/recipes/tables.md",
+          "line": 275,
+          "heading": "A row taller than a page",
+          "proof": "test:TallTableRowTest"
         }
       ],
       "table.spanning-cell-height-is-sum-of-covered-rows": [

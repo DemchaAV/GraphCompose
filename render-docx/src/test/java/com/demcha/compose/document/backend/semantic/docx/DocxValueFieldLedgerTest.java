@@ -29,10 +29,12 @@ import static com.demcha.compose.document.backend.semantic.docx.DocxNodeFieldLed
 import static com.demcha.compose.document.backend.semantic.docx.DocxNodeFieldLedgerTest.CELL_PADDING;
 import static com.demcha.compose.document.backend.semantic.docx.DocxNodeFieldLedgerTest.COMPOSED_STACK_LAYER;
 import static com.demcha.compose.document.backend.semantic.docx.DocxNodeFieldLedgerTest.DRAWING_OVER_TEXT;
+import static com.demcha.compose.document.backend.semantic.docx.DocxNodeFieldLedgerTest.ITEM_BLOCKS_UNLAID;
 import static com.demcha.compose.document.backend.semantic.docx.DocxNodeFieldLedgerTest.LAYER_PAST_THE_EDGE;
 import static com.demcha.compose.document.backend.semantic.docx.DocxNodeFieldLedgerTest.LAYER_UNLAID;
 import static com.demcha.compose.document.backend.semantic.docx.DocxNodeFieldLedgerTest.LEFT_EDGE;
 import static com.demcha.compose.document.backend.semantic.docx.DocxNodeFieldLedgerTest.LIST_PICTURE;
+import static com.demcha.compose.document.backend.semantic.docx.DocxNodeFieldLedgerTest.MARKER_ROLE_UNREAD;
 import static com.demcha.compose.document.backend.semantic.docx.DocxNodeFieldLedgerTest.PADDING_BELOW_ZERO;
 import static com.demcha.compose.document.backend.semantic.docx.DocxNodeFieldLedgerTest.PANEL_WIDER_THAN_ITS_CELL;
 import static com.demcha.compose.document.backend.semantic.docx.DocxNodeFieldLedgerTest.PULL_UNRECKONED;
@@ -80,6 +82,10 @@ class DocxValueFieldLedgerTest {
                                                    + "less the inner half of its rule, is thinner — written past "
                                                    + "the page's width, named (right end)";
 
+    // A numbered marker's number is drawn as its value's text, which the export writes.
+    private static final String NUMERAL_DRAWN = "drawn in the marker's value, written as the marker's value entry "
+                                                + "says";
+
     private static final Map<Class<?>, Map<String, DocxNodeFieldLedgerTest.Entry>> VALUES = new LinkedHashMap<>();
 
     static {
@@ -98,11 +104,26 @@ class DocxValueFieldLedgerTest {
                 "title:REPORTED:Word lists a heading by its paragraph's text: a title that is not that text, and "
                 + "one side's of a line pair, which lists the whole line, named; not written where its level is not");
         value(com.demcha.compose.document.node.ListMarker.class,
+                "role:GAP:" + MARKER_ROLE_UNREAD + "; a plain marker has none, nothing to carry",
                 "runs:WRITTEN:each run written as in a paragraph, before its item; what a chip or a picture among "
                 + "them loses is the run's own",
                 "value:WRITTEN:as a Word list level's text where every item at its depth shares it and it holds no "
                 + "percent sign before a digit, otherwise as letters before the item; a marker of runs is written by "
                 + "its runs, this being their plain reading");
+        value(com.demcha.compose.document.node.ListMarkerRole.Number.class,
+                "format:GAP:" + MARKER_ROLE_UNREAD + "; " + NUMERAL_DRAWN,
+                "ordinal:GAP:" + MARKER_ROLE_UNREAD + "; " + NUMERAL_DRAWN,
+                "prefix:GAP:" + MARKER_ROLE_UNREAD + "; " + NUMERAL_DRAWN,
+                "suffix:GAP:" + MARKER_ROLE_UNREAD + "; " + NUMERAL_DRAWN);
+        value(com.demcha.compose.document.node.ListMarkerRole.Checkbox.class,
+                "checked:GAP:" + MARKER_ROLE_UNREAD + "; drawn as the box the marker's runs draw, ticked or not, "
+                + "written as the marker's runs entry says");
+        value(com.demcha.compose.document.node.ListNumberFormat.class,
+                "DECIMAL:GAP:" + MARKER_ROLE_UNREAD + "; " + NUMERAL_DRAWN,
+                "LOWER_ALPHA:GAP:" + MARKER_ROLE_UNREAD + "; " + NUMERAL_DRAWN,
+                "UPPER_ALPHA:GAP:" + MARKER_ROLE_UNREAD + "; " + NUMERAL_DRAWN,
+                "LOWER_ROMAN:GAP:" + MARKER_ROLE_UNREAD + "; " + NUMERAL_DRAWN,
+                "UPPER_ROMAN:GAP:" + MARKER_ROLE_UNREAD + "; " + NUMERAL_DRAWN);
         value(com.demcha.compose.document.style.DocumentTextStyle.class,
                 "color:WRITTEN:its alpha as Word's text fill",
                 "decoration:WRITTEN",
@@ -173,13 +194,16 @@ class DocxValueFieldLedgerTest {
                 + "paragraph carries as its own, named on that node; an anchor several nodes declare or a "
                 + "repeated header row holds, named");
         value(com.demcha.compose.document.node.ListItem.class,
-                "children:WRITTEN:each a depth further in, as the next level of a Word list or two spaces more; "
-                + "where an item stands against the page's column is the list's note",
+                "blocks:GAP:" + ITEM_BLOCKS_UNLAID + "; an item with none is written as its other parts say",
+                "children:GAP:" + MARKER_ROLE_UNREAD + "; " + ITEM_BLOCKS_UNLAID + "; each a depth further in, "
+                + "as the next level of a Word list or two spaces more; where an item stands against the page's "
+                + "column is the list's note",
                 "label:REPORTED:where the page reads it as markdown, its marks named where they are written as "
                 + "letters; an item of runs is written by its runs, this being their plain reading; any other is "
                 + "written",
-                "marker:WRITTEN:its own, or its depth's default as on the page; a Word list's level where every "
-                + "item at its depth shares it, otherwise its letters or runs before the item",
+                "marker:GAP:" + MARKER_ROLE_UNREAD + "; its own, or its depth's default as on the page; a Word "
+                + "list's level where every item at its depth shares it, otherwise its letters or runs before the "
+                + "item",
                 "runs:WRITTEN:each run written as in a paragraph; what a chip or a picture among them loses is the "
                 + "run's own");
         value(com.demcha.compose.font.FontName.class,

@@ -28,7 +28,7 @@ note: "Generated from the pinned artifact's class files. Authoritative closed se
 
 **GraphCompose version:** 2.5.6-SNAPSHOT
 
-Types: 237 · methods: 2135 · constants: 236 · compiler-generated members: 1130
+Types: 240 · methods: 2158 · constants: 241 · compiler-generated members: 1137
 
 ## com.demcha.compose
 
@@ -760,6 +760,12 @@ Types: 237 · methods: 2135 · constants: 236 · compiler-generated members: 113
 - `ListBuilder addItem(String label, Consumer<ListBuilder> body)`
 - `ListBuilder addItem(Consumer<RichText> content)`
 - `ListBuilder addItem(Consumer<RichText> content, Consumer<ListBuilder> body)`
+- `ListBuilder item(Consumer<ListItemBuilder> spec)`
+- `ListBuilder addTask(boolean checked, Consumer<RichText> content)`
+- `ListBuilder numbered()`
+- `ListBuilder numbered(ListNumberFormat format, String prefix, String suffix)`
+- `ListBuilder numberedFor(int depth, ListNumberFormat format, String prefix, String suffix)`
+- `ListBuilder start(int first)`
 - `ListBuilder markerFor(int depth, ListMarker marker)`
 - `ListBuilder marker(ListMarker marker)`
 - `ListBuilder marker(String marker)`
@@ -781,6 +787,14 @@ Types: 237 · methods: 2135 · constants: 236 · compiler-generated members: 113
 - `ListBuilder margin(float top, float right, float bottom, float left)`
 - `ListNode build()`
 - `Map<Integer, ListMarker> markerOverrides()`
+
+### ListItemBuilder (class)
+- `ListItemBuilder text(String label)`
+- `ListItemBuilder rich(Consumer<RichText> content)`
+- `ListItemBuilder marker(ListMarker marker)`
+- `ListItemBuilder checked(boolean checked)`
+- `ListItemBuilder blocks(Consumer<SectionBuilder> body)`
+- `ListItemBuilder subItems(Consumer<ListBuilder> body)`
 
 ### ModuleBuilder (class)
 - `new ModuleBuilder()`
@@ -1512,7 +1526,8 @@ Types: 237 · methods: 2135 · constants: 236 · compiler-generated members: 113
 - `boolean keepWithNext()`
 
 ### ListItem (record)
-- `new ListItem(String, List<InlineRun>, ListMarker, List<ListItem>)`
+- `new ListItem(String, List<InlineRun>, ListMarker, List<ListItem>, List<DocumentNode>)`
+- `new ListItem(String label, List<InlineRun> runs, ListMarker marker, List<ListItem> children)`
 - `new ListItem(String label, ListMarker marker, List<ListItem> children)`
 - `ListItem ofRuns(List<InlineRun> runs)`
 - `ListItem ofRuns(String label, List<InlineRun> runs)`
@@ -1520,14 +1535,22 @@ Types: 237 · methods: 2135 · constants: 236 · compiler-generated members: 113
 - `ListItem of(String label)`
 - `ListItem of(String label, List<ListItem> children)`
 - `boolean isLeaf()`
+- `boolean hasBlocks()`
 - `String label()`
 - `List<InlineRun> runs()`
 - `ListMarker marker()`
 - `List<ListItem> children()`
+- `List<DocumentNode> blocks()`
 
 ### ListMarker (record)
-- `new ListMarker(String, List<InlineRun>)`
+- `new ListMarker(String, List<InlineRun>, ListMarkerRole)`
+- `new ListMarker(String value, List<InlineRun> runs)`
 - `new ListMarker(String value)`
+- `ListMarker number(ListNumberFormat format, int ordinal, String prefix, String suffix)`
+- `ListMarker decimal(int ordinal)`
+- `ListMarker checkbox(boolean checked, double size, DocumentColor boxColor, DocumentColor checkColor)`
+- `boolean isNumbered()`
+- `boolean isCheckbox()`
 - `ListMarker ofRuns(List<InlineRun> runs)`
 - `boolean isRich()`
 - `ListMarker bullet()`
@@ -1540,6 +1563,9 @@ Types: 237 · methods: 2135 · constants: 236 · compiler-generated members: 113
 - `String prefix()`
 - `String value()`
 - `List<InlineRun> runs()`
+- `ListMarkerRole role()`
+
+### ListMarkerRole (interface)
 
 ### ListNode (record)
 - `new ListNode(String, List<String>, List<ListItem>, ListMarker, DocumentTextStyle, TextAlign, double, double, String, boolean, DocumentInsets, DocumentInsets, boolean, double)`
@@ -1560,6 +1586,10 @@ Types: 237 · methods: 2135 · constants: 236 · compiler-generated members: 113
 - `boolean hangingIndent()`
 - `double markerGap()`
 - constants: `DEFAULT_MARKER_GAP`
+
+### ListNumberFormat (enum)
+- `String format(int ordinal)`
+- constants: `DECIMAL`, `LOWER_ALPHA`, `UPPER_ALPHA`, `LOWER_ROMAN`, `UPPER_ROMAN`
 
 ### PageBreakNode (record)
 - `new PageBreakNode(String, DocumentInsets)`

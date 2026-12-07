@@ -3,7 +3,7 @@
   "verifiedAgainst": "2.5.6-SNAPSHOT",
   "generator": "knowledge/tools/api-surface/extract-api.mjs",
   "note": "Public types and members deliberately kept out of every surface. An exclusion nobody can see is indistinguishable from a bug, so each one records why.",
-  "count": 190,
+  "count": 192,
   "excluded": [
     {
       "binaryName": "com.demcha.compose.document.backend.fixed.pdf.handlers.BarcodeMatrices",
@@ -928,6 +928,20 @@
       "kind": "class",
       "artifact": "graph-compose-core",
       "reason": "package @Internal (com.demcha.compose.document.layout)"
+    },
+    {
+      "binaryName": "com.demcha.compose.document.node.ListMarkerRole$Checkbox",
+      "package": "com.demcha.compose.document.node",
+      "kind": "record",
+      "artifact": "graph-compose-core",
+      "reason": "nested type no admitted signature mentions"
+    },
+    {
+      "binaryName": "com.demcha.compose.document.node.ListMarkerRole$Number",
+      "package": "com.demcha.compose.document.node",
+      "kind": "record",
+      "artifact": "graph-compose-core",
+      "reason": "nested type no admitted signature mentions"
     },
     {
       "binaryName": "com.demcha.compose.document.style.DocumentPaint$Linear",

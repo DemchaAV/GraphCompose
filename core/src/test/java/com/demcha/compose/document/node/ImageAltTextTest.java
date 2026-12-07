@@ -48,7 +48,7 @@ class ImageAltTextTest {
 
     @ParameterizedTest
     @NullSource
-    @ValueSource(strings = {"", " ", "\t", " \n\r ", " "})
+    @ValueSource(strings = {"", " ", "\t", " \n\r ", "\u2003"})
     void nullEmptyOrWhitespaceOnlyIsNoDescription(String altText) {
         assertThat(node(altText).altText()).isNull();
         assertThat(run(altText).altText()).isNull();

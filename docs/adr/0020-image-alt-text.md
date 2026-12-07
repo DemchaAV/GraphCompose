@@ -41,7 +41,8 @@ stored stripped of leading and trailing whitespace.**
 mark an image as decorative — Word's and PowerPoint's decorative flag, a PDF
 artifact. Nothing asked for that, and it would cost a public type and a heavier
 DSL for every author who only wants to describe a picture. A decorative flag can
-be added later without breaking this shape.
+be added later the same way as this one: another trailing component with
+the previous canonical constructor kept, at the same cost to record patterns.
 
 **Blank means none.** HTML gives `alt=""` its own meaning (decorative), but an
 empty string is easy to pass by accident — an empty Markdown alt is far more

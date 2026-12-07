@@ -226,8 +226,9 @@ class SplittableLeafCompilerTest {
     }
 
     @Test
-    void aSecondSplitNeverAsksForMoreThanThePageHolds() {
-        PreparedNode<DocumentNode> piece = paddedLeaf(100, 10); // 90pt of units, 80pt page
+    void noSecondSplitIsAskedForWhenItWouldRepeatTheFirst() {
+        // 90pt of units do not fit the 80pt page even without the bottom padding.
+        PreparedNode<DocumentNode> piece = paddedLeaf(100, 10);
         List<Double> requested = new ArrayList<>();
         when(definition.split(same(piece), any())).thenAnswer(inv -> {
             requested.add(inv.<SplitRequest>getArgument(1).remainingHeight());
@@ -237,7 +238,7 @@ class SplittableLeafCompilerTest {
         assertThatThrownBy(() -> compile(piece))
                 .isInstanceOf(AtomicNodeTooLargeException.class)
                 .hasMessageContaining("requires outer height 90.0 but page capacity is 80.0");
-        assertThat(requested).containsExactly(80.0, 80.0);
+        assertThat(requested).containsExactly(80.0);
     }
 
     @Test

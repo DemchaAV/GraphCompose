@@ -22,7 +22,7 @@ import static com.demcha.compose.document.layout.DocumentNodeAdapters.toPadding;
  * <p>A built-in table that a {@code keepWithNext} run standing at the top of the page introduces,
  * and whose split moves its first {@code rowSpan} group whole and so gives no head
  * there, is split a second time with that group cut after the last row that fits
- * ({@link NodeDefinitionSupport#withSpanGroupMoves}). Only the first piece is split
+ * ({@link NodeDefinitionSupport#withSpanGroupMoves}). Only the table's first piece is split
  * twice, and the rest of the table moves its later groups whole again.</p>
  *
  * <p>A piece with bottom padding whose split head an empty page would refuse is split once
@@ -300,8 +300,9 @@ final class SplittableLeafCompiler {
      * page to a split that infers one from {@code remainingHeight >= pageInnerHeight}.
      *
      * @param pageRemainingHeight the page's remaining height, margins included
-     * @return the new split, or {@code null} when the piece has no bottom padding, or the
-     *         new split gives no head, a head that still does not fit, or no progress
+     * @return the new split, or {@code null} when the request would be no smaller than the
+     *         first one (as for a piece without bottom padding), or when the new split gives
+     *         no head, a head that still does not fit, or no progress
      */
     private static PreparedSplitResult<DocumentNode> splitBeforeLastUnit(
             NodeDefinition<DocumentNode> definition,
@@ -309,13 +310,11 @@ final class SplittableLeafCompiler {
             Padding currentPadding,
             SplitRequest request,
             double pageRemainingHeight) {
-        double bottomPadding = currentPadding.bottom();
-        if (bottomPadding <= EPS) {
+        double aboveBottomPadding = current.measureResult().height() - currentPadding.bottom();
+        double height = Math.max(0.0, aboveBottomPadding - SHORT_OF_LAST_UNIT);
+        if (height >= request.remainingHeight()) {
             return null;
         }
-        double aboveBottomPadding = current.measureResult().height() - bottomPadding;
-        double height = Math.max(0.0,
-                Math.min(request.remainingHeight(), aboveBottomPadding - SHORT_OF_LAST_UNIT));
         SplitRequest smaller = new SplitRequest(
                 new BoxConstraints(request.constraints().availableWidth(), height),
                 height,

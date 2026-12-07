@@ -102,6 +102,38 @@ class BottomPaddingSplitTest {
     }
 
     @Test
+    void aOneItemListWhoseLinesFitAnEmptyPageOnlyWithoutItsBottomPaddingEndsOneLineEarlier() {
+        LayoutGraph graph = compile(flow -> flow.addList((ListBuilder list) -> list
+                .name("L")
+                .padding(new DocumentInsets(0, 0, 8, 0))
+                .addItem(String.join("\n", Collections.nCopies(36, "x")))));
+
+        assertPlaced(graph, "L", 0, 1);
+        assertThat(graph.fragments())
+                .extracting(PlacedFragment::pageIndex, PlacedFragment::height)
+                .containsExactly(
+                        tuple(0, 350.0),
+                        tuple(1, 18.0));
+        assertWithinMargins(graph);
+    }
+
+    @Test
+    void aListWithMarginsEndsEarlierToo() {
+        // The split is asked for the room inside both margins, 350pt: 35 items fill it,
+        // and with 8pt of bottom padding they need 358.
+        LayoutGraph graph = compile(flow -> flow.addList((ListBuilder list) -> {
+            list.name("L").padding(new DocumentInsets(0, 0, 8, 0)).margin(new DocumentInsets(5, 0, 5, 0));
+            for (int i = 0; i < 35; i++) {
+                list.addItem("x");
+            }
+        }));
+
+        assertPlaced(graph, "L", 0, 1);
+        assertItemsPerPage(graph, 34, 1);
+        assertWithinMargins(graph);
+    }
+
+    @Test
     void aListWhoseItemsFitTheRestOfAPageHoldingContentOnlyWithoutItsBottomPaddingStillMovesWhole() {
         // 260pt left: the 26 items fit it, with 8pt of bottom padding they do not.
         LayoutGraph graph = compile(flow -> {

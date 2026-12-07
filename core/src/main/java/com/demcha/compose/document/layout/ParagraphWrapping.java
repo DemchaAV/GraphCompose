@@ -858,7 +858,8 @@ final class ParagraphWrapping {
                         imageToken.height(),
                         imageToken.alignment(),
                         imageToken.baselineOffset(),
-                        imageToken.linkTarget()));
+                        imageToken.linkTarget(),
+                        imageToken.altText()));
                 width += imageToken.width();
                 tokenIndex++;
             } else if (token instanceof InlineShapeToken shapeToken) {

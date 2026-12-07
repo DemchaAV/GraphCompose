@@ -58,6 +58,9 @@ export const EXTENSION_SPI = new Set([
   // Render-handler interfaces: implement one to draw a fragment kind yourself.
   "com.demcha.compose.document.backend.fixed.pdf.PdfFragmentRenderHandler",
   "com.demcha.compose.document.backend.fixed.pptx.PptxFragmentRenderHandler",
+  // Glyph-coverage probe: a backend implements it so the font catalog can pick a
+  // fallback family per character without loading a font itself.
+  "com.demcha.compose.font.GlyphCoverage",
 ]);
 
 /**

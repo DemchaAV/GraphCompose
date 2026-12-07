@@ -1,9 +1,13 @@
 package com.demcha.compose.font;
 
+import com.demcha.compose.document.api.Beta;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Properties;
@@ -21,15 +25,18 @@ public final class FontFamilyDefinition {
     private final String wordFamily;
     private final Standard14Family standard14Family;
     private final FontSourceSet fontSourceSet;
+    private final List<FontName> fallbacks;
 
     private FontFamilyDefinition(FontName name,
                                  String wordFamily,
                                  Standard14Family standard14Family,
-                                 FontSourceSet fontSourceSet) {
+                                 FontSourceSet fontSourceSet,
+                                 List<FontName> fallbacks) {
         this.name = Objects.requireNonNull(name, "name");
         this.wordFamily = Objects.requireNonNull(wordFamily, "wordFamily");
         this.standard14Family = standard14Family;
         this.fontSourceSet = fontSourceSet;
+        this.fallbacks = FontFallbackResolver.normalizeChain(name, fallbacks);
         if ((standard14Family == null) == (fontSourceSet == null)) {
             throw new IllegalArgumentException("Exactly one font descriptor must be provided.");
         }
@@ -74,6 +81,50 @@ public final class FontFamilyDefinition {
     }
 
     /**
+     * Returns the families tried, in order, for a character this family cannot draw.
+     *
+     * <p>Each member is resolved through {@link FontLibrary#resolveFamily(FontName)}; the
+     * chain holds no duplicates and never this family itself. A family's chain is not
+     * transitive: the chains of its members are not consulted. A character no member
+     * covers is drawn in this family, as it is with no chain. The chain is walked in the
+     * face the text is set in; see {@link FontFallbackResolver} for the full rule.</p>
+     *
+     * <p><b>Experimental</b> — see {@code docs/api-stability.md}. Layout and the
+     * render backends do not consult the chain yet: until they do, a character the
+     * family cannot draw is replaced as before.</p>
+     *
+     * @return the chain, unmodifiable; empty by default
+     * @since 2.6.0
+     */
+    @Beta
+    public List<FontName> fallbacks() {
+        return fallbacks;
+    }
+
+    /**
+     * Returns a copy of this definition with {@code chain} as its fallback chain.
+     *
+     * <p>The way to give a chain to a definition the library ships, such as a
+     * {@link DefaultFonts#bundledFamilies() bundled family} or a standard-14 one:
+     * register the copy in its place. The chain replaces the current one; an empty chain
+     * removes it. Members are normalized as {@link #fallbacks()} describes.</p>
+     *
+     * <p><b>Experimental</b> — see {@code docs/api-stability.md}. Layout and the
+     * render backends do not consult the chain yet: until they do, a character the
+     * family cannot draw is replaced as before.</p>
+     *
+     * @param chain the families tried after this one, in order
+     * @return a definition identical to this one in every other respect
+     * @throws NullPointerException if {@code chain} or a member is {@code null}
+     * @since 2.6.0
+     */
+    @Beta
+    public FontFamilyDefinition withFallbacks(List<FontName> chain) {
+        return new FontFamilyDefinition(name, wordFamily, standard14Family, fontSourceSet,
+                Objects.requireNonNull(chain, "chain"));
+    }
+
+    /**
      * Creates a standard 14 font family descriptor.
      *
      * @param name logical family name
@@ -92,7 +143,8 @@ public final class FontFamilyDefinition {
                 name,
                 name.name(),
                 new Standard14Family(regular, bold, italic, boldItalic),
-                null);
+                null,
+                List.of());
     }
 
     /**
@@ -212,6 +264,7 @@ public final class FontFamilyDefinition {
         private FontBinarySource italic;
         private FontBinarySource boldItalic;
         private String wordFamily;
+        private final List<FontName> fallbacks = new ArrayList<>();
 
         private Builder(FontName name, FontBinarySource regular) {
             this.name = Objects.requireNonNull(name, "name");
@@ -297,6 +350,26 @@ public final class FontFamilyDefinition {
         }
 
         /**
+         * Appends {@code next} to the families tried for a character this family cannot
+         * draw. Call it once per family, in the order they are tried; the built chain is
+         * normalized as {@link FontFamilyDefinition#fallbacks()} describes.
+         *
+         * <p><b>Experimental</b> — see {@code docs/api-stability.md}. Layout and the
+         * render backends do not consult the chain yet: until they do, a character the
+         * family cannot draw is replaced as before.</p>
+         *
+         * @param next the family tried after those already added
+         * @return this builder
+         * @throws NullPointerException if {@code next} is {@code null}
+         * @since 2.6.0
+         */
+        @Beta
+        public Builder fallback(FontName next) {
+            fallbacks.add(Objects.requireNonNull(next, "next"));
+            return this;
+        }
+
+        /**
          * Builds an immutable custom font family definition.
          *
          * @return font family definition
@@ -312,7 +385,8 @@ public final class FontFamilyDefinition {
                     name,
                     wordFamily,
                     null,
-                    new FontSourceSet(regular, resolvedBold, resolvedItalic, resolvedBoldItalic));
+                    new FontSourceSet(regular, resolvedBold, resolvedItalic, resolvedBoldItalic),
+                    fallbacks);
         }
     }
 

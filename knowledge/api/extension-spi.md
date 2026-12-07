@@ -28,7 +28,7 @@ note: "Generated from the pinned artifact's class files. Authoritative closed se
 
 **GraphCompose version:** 2.5.6-SNAPSHOT
 
-Types: 9 · methods: 28 · constants: 0 · compiler-generated members: 28
+Types: 10 · methods: 29 · constants: 0 · compiler-generated members: 29
 
 ## com.demcha.compose.document.backend.fixed
 
@@ -85,3 +85,8 @@ Types: 9 · methods: 28 · constants: 0 · compiler-generated members: 28
 - `List<LayoutFragment> emitFragments(PreparedNode<E>, FragmentContext, FragmentPlacement)   [beta]`
 - `List<LayoutFragment> emitOverlayFragments(PreparedNode<E>, FragmentContext, FragmentPlacement)   [beta]`
 - `double firstSliceHeight(PreparedNode<E>)   [beta]`
+
+## com.demcha.compose.font
+
+### GlyphCoverage (interface)   [beta]
+- `boolean covers(FontName, FontFace, int)   [beta]`

@@ -29,6 +29,7 @@ class PdfBackendIsolationGuardTest {
     private static final String PDFBOX_IMPORT_PREFIX = "import org.apache.pdfbox.";
     private static final String PDFBOX_REFERENCE = "org.apache.pdfbox.";
     private static final String DOCUMENT_IMPORT_PREFIX = "import com.demcha.compose.document.";
+    private static final String BETA_MARKER_IMPORT = "import com.demcha.compose.document.api.Beta;";
 
     private static final Path FONT_ROOT =
             PROJECT_ROOT.resolve("src/main/java/com/demcha/compose/font");
@@ -105,7 +106,9 @@ class PdfBackendIsolationGuardTest {
         Set<String> references = new TreeSet<>();
         for (String line : Files.readAllLines(file)) {
             String trimmed = line.trim();
-            if (trimmed.startsWith(DOCUMENT_IMPORT_PREFIX)) {
+            // The @Beta stability marker is metadata, not a dependency on the document
+            // layer: the font catalog may carry it.
+            if (trimmed.startsWith(DOCUMENT_IMPORT_PREFIX) && !trimmed.equals(BETA_MARKER_IMPORT)) {
                 int semicolon = trimmed.indexOf(';');
                 if (semicolon >= 0) {
                     references.add(trimmed.substring("import ".length(), semicolon).trim());

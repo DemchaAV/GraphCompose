@@ -1,10 +1,13 @@
 package com.demcha.compose.font;
 
+import com.demcha.compose.document.api.Beta;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.Collections;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -49,6 +52,7 @@ public class FontLibrary {
 
     private final Map<FontName, Map<Class<?>, Object>> fonts = new ConcurrentHashMap<>();
     private final Map<FontName, Map<Class<?>, Supplier<?>>> fontFactories = new ConcurrentHashMap<>();
+    private final Map<FontName, List<FontName>> fallbackChains = new ConcurrentHashMap<>();
 
     /**
      * Resolves a font family to a concrete backend font object.
@@ -155,6 +159,73 @@ public class FontLibrary {
         all.addAll(fonts.keySet());
         all.addAll(fontFactories.keySet());
         return Collections.unmodifiableSet(all);
+    }
+
+    /**
+     * Records the families tried, in order, for a character {@code family} cannot draw.
+     *
+     * <p>The family and every member are resolved through {@link #resolveFamily(FontName)};
+     * the chain loses its duplicates (the first occurrence stays) and any mention of the
+     * family itself. A later call for the same family replaces the chain, and an empty
+     * chain removes it. A backend is expected to register here the chain of each
+     * {@link FontFamilyDefinition} it materializes ({@link FontFamilyDefinition#fallbacks()}).</p>
+     *
+     * <p>Members are names, not registrations: a member this library does not know is
+     * accepted here, and a {@link GlyphCoverage} that does not know it skips it.</p>
+     *
+     * <p><b>Experimental</b> — see {@code docs/api-stability.md}. Layout and the
+     * render backends do not consult the chain yet: until they do, a character the
+     * family cannot draw is replaced as before.</p>
+     *
+     * @param family the family whose text falls back
+     * @param chain the families tried after it, in order; empty for none
+     * @throws NullPointerException if {@code family}, {@code chain} or a member is {@code null}
+     * @since 2.6.0
+     */
+    @Beta
+    public void registerFallbacks(FontName family, List<FontName> chain) {
+        FontName resolved = resolveFamily(Objects.requireNonNull(family, "family"));
+        List<FontName> normalized = FontFallbackResolver.normalizeChain(resolved, chain);
+        if (normalized.isEmpty()) {
+            fallbackChains.remove(resolved);
+        } else {
+            fallbackChains.put(resolved, normalized);
+        }
+    }
+
+    /**
+     * Returns the fallback chain registered for {@code family}.
+     *
+     * <p><b>Experimental</b> — see {@code docs/api-stability.md}.</p>
+     *
+     * @param family the family; {@code null} and {@code DEFAULT} mean {@code HELVETICA},
+     *               and a standard-14 face means its family
+     * @return the chain as {@link #registerFallbacks} stored it, unmodifiable; empty when
+     *         the family has none
+     * @since 2.6.0
+     */
+    @Beta
+    public List<FontName> fallbacksOf(FontName family) {
+        return fallbackChains.getOrDefault(resolveFamily(family), List.of());
+    }
+
+    /**
+     * Creates a resolver over the chains registered in this library now.
+     *
+     * <p>The resolver takes a copy: a chain registered after this call does not reach it.
+     * Create it once the document's families are all registered, and share it for the
+     * document — its memo of coverage answers is what makes repeated text cheap.</p>
+     *
+     * <p><b>Experimental</b> — see {@code docs/api-stability.md}.</p>
+     *
+     * @param coverage the backend's answer to which face draws which code point
+     * @return a resolver over a copy of this library's chains
+     * @throws NullPointerException if {@code coverage} is {@code null}
+     * @since 2.6.0
+     */
+    @Beta
+    public FontFallbackResolver fallbackResolver(GlyphCoverage coverage) {
+        return FontFallbackResolver.of(fallbackChains, coverage);
     }
 
     /**

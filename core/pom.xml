@@ -90,7 +90,7 @@
         <enforcer.requireJavaVersion>17</enforcer.requireJavaVersion>
 
         <!-- Binary compatibility baseline (japicmp profile) -->
-        <japicmp.version>0.27.0</japicmp.version>
+        <japicmp.version>0.28.0</japicmp.version>
         <!-- 2.x binary-compatibility baseline: the published graph-compose-core on
              Maven Central. The 2.0 major transition is complete, so the gate
              enforces binary compatibility against 2.0.0 (see the japicmp profile)

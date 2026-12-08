@@ -4338,7 +4338,8 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         } catch (Exception failure) {
             throw new IllegalStateException("could not write a page zone's picture", failure);
         }
-        describe(run, "");
+        String altText = altTextOf(image.altText());
+        describe(run, altText != null ? altText : "");
     }
 
     /**
@@ -16740,7 +16741,10 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         InlineImageAlignment alignment;
         double baselineOffset;
         DocumentLinkTarget link;
+        // The text an icon stands for, which the report names; an author's own picture carries
+        // its alternative text instead, written the same way and not reported.
         String description = null;
+        String altText = null;
         // The height of the box the page places, and how far below it the picture reaches — a
         // shape's stroke and frame — and so how much lower than that box's bottom it stands.
         double placedHeight;
@@ -16766,6 +16770,7 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
             alignment = image.alignment();
             baselineOffset = image.baselineOffset();
             link = image.linkTarget();
+            altText = altTextOf(image.altText());
         } else if (run instanceof InlineSvgRun svg) {
             bytes = InlineSvgRasters.rasterize(InlineSvgLayers.of(svg.icon(), svg.width()),
                     svg.width(), svg.height()).getBytes();
@@ -16809,8 +16814,9 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         } catch (Exception failure) {
             throw new IllegalStateException("could not write an inline picture", failure);
         }
-        // The description is the text the icon stands for, or nothing.
-        describe(picture, description == null ? "" : description);
+        // The description is the text the icon stands for, the picture's alternative text, or nothing.
+        String described = description != null ? description : altText;
+        describe(picture, described != null ? described : "");
         if (reported) {
             reportInlinePicture(run, description, path, widthNotGivenBack);
         }
@@ -17488,6 +17494,12 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         holdInAcross(para, room[1]);
         XWPFRun run = para.createRun();
         XWPFPicture picture = addFittedPicture(run, bytes, resolved, fitMode, box);
+        // A picture with no alternative text keeps the description POI gives it, the name it is
+        // handed: a file written before the description existed is written the same.
+        String altText = altTextOf(node.altText());
+        if (altText != null) {
+            describe(run, altText);
+        }
         // A portrait clipped to a circle: the picture takes the circle's shape, which both
         // editors crop it to, instead of standing square over the ring drawn round it.
         if (fillsItsEllipse(node, clipContainer) && picture.getCTPicture().getSpPr().isSetPrstGeom()) {
@@ -17591,6 +17603,16 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         String kept = DocxTextControls.kept(description);
         run.getCTR().getDrawingArray(0).getInlineArray(0).getDocPr().setDescr(kept);
         run.getEmbeddedPictures().get(0).getCTPicture().getNvPicPr().getCNvPr().setDescr(kept);
+    }
+
+    /**
+     * A picture's alternative text as the file holds it, cleaned of the characters the page draws
+     * nothing for ({@link DocxTextControls#kept}), or {@code null} where nothing is left: the
+     * picture is then written as one with none.
+     */
+    private static String altTextOf(String altText) {
+        String kept = DocxTextControls.kept(altText);
+        return kept == null || kept.isEmpty() ? null : kept;
     }
 
     /**
@@ -17868,8 +17890,9 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         String relationship = document.addPictureData(bytes, pictureType(bytes));
         double x = placed.placementX() + (placed.placementWidth() - width) / 2;
         double top = canvasHeight - placed.placementY() - (placed.placementHeight() + height) / 2;
+        // Described only where it has alternative text: one with none is written as before, undescribed.
         DocxDrawings.Shape picture = DocxDrawings.Shape.picture(x, top, width, height, placed.startPage(),
-                relationship);
+                relationship, altTextOf(image.altText()));
         drewInCell = false;
         DocxDrawingAnchors.Owner outerOwner = drawingFor;
         drawingFor = new DocxDrawingAnchors.Owner(image.nodeKind(), layout.pathOf(image));

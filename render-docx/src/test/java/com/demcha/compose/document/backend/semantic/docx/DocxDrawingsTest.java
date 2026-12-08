@@ -1189,7 +1189,7 @@ class DocxDrawingsTest {
     void aShapeCopiedInFrontHoldingTextOrRestrokedKeepsItsDirectionAndDashes() {
         DocxDrawings.Shape dashed = new DocxDrawings.Shape(DocxDrawings.Kind.LINE, 10, 10, 0, 60, null,
                 java.awt.Color.BLACK, 2, 0, true, 0, List.of(), false, null, null, false, 0, 0, null, null,
-                true, List.of(4.0, 2.0));
+                true, List.of(4.0, 2.0), null);
 
         assertThat(List.of(dashed.inFront(), dashed.holding("<w:p/>", 0, 0),
                 dashed.strokedWith(DocumentLineCap.ROUND, null)))

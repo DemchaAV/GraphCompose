@@ -742,6 +742,75 @@ public final class NodeDefinitionSupport {
     }
 
     /**
+     * Splits a table piece after its first body row, where that row does not fit the
+     * height the request leaves under the table's padding: the split this row opens
+     * gives no head there ({@link #splitTable}), and on an empty page the table could
+     * not be placed at all. The head is that row alone, without the copy of the header
+     * rows a continuing piece opens with (a page that opens with a row that does not
+     * fit below the copy carries none); the tail is the rest of the table below a copy
+     * of the header rows, or {@code null} when the row is the piece's last, and the head
+     * then keeps the table's bottom insets. The row is cut at its boundary, whatever
+     * {@code rowSpan} cell crosses it.
+     *
+     * <p>Gives {@code null} for anything that does not carry a table's prepared layout,
+     * for a piece that opens with the table's own repeated header rows (the split ends
+     * a page after them, or a header taller than the page is refused), and for a piece
+     * whose first body row fits: the split gave no head for another reason.</p>
+     *
+     * @param piece   any prepared node, split on an empty page
+     * @param request the split request on that page
+     * @param <E>     node type
+     * @return the split after the first body row, or {@code null}
+     */
+    static <E extends DocumentNode> PreparedSplitResult<E> splitAfterTallFirstRow(PreparedNode<E> piece,
+                                                                                SplitRequest request) {
+        if (!(piece.preparedLayout() instanceof TableLayoutSupport.PreparedTableLayout preparedTable)
+            || !(piece.node() instanceof TableNode node)) {
+            return null;
+        }
+        List<Double> rowHeights = preparedTable.resolvedLayout().rowHeights();
+        int totalRows = rowHeights.size();
+        int headerCount = Math.min(node.repeatedHeaderRowCount(), totalRows);
+        boolean opensWithCopy = headerCount > 0 && preparedTable.headerRowsRepeated();
+        if (headerCount > 0 && !opensWithCopy) {
+            return null;
+        }
+        int row = opensWithCopy ? headerCount : 0;
+        double innerAvailableHeight = Math.max(0.0, request.remainingHeight() - node.padding().vertical());
+        if (row >= totalRows || rowHeights.get(row) <= innerAvailableHeight + EPS) {
+            return null;
+        }
+        @SuppressWarnings("unchecked")
+        PreparedNode<TableNode> table = (PreparedNode<TableNode>) (PreparedNode<?>) piece;
+        boolean lastRow = row + 1 >= totalRows;
+        PreparedNode<TableNode> head = slice(table, row, row + 1, !opensWithCopy, lastRow, 0);
+        PreparedNode<TableNode> tail = lastRow ? null : slice(table, row + 1, totalRows, false, true, headerCount);
+        @SuppressWarnings("unchecked")
+        PreparedSplitResult<E> split = (PreparedSplitResult<E>) (PreparedSplitResult<?>) new PreparedSplitResult<>(head, tail);
+        return split;
+    }
+
+    /**
+     * The rows of a table piece that are not a copy of the header rows: every row of a
+     * table as authored, and the rows a continuing piece carries below its copy. A table
+     * piece is always the authored table's last rows, below any copy, so the difference
+     * between the table's count and a piece's is the index of the piece's first row in
+     * the table. A prepared node that does not carry a table's prepared layout gives 0.
+     *
+     * @param piece any prepared node
+     * @return the piece's own rows
+     */
+    static int tableOwnRowCount(PreparedNode<?> piece) {
+        if (!(piece.preparedLayout() instanceof TableLayoutSupport.PreparedTableLayout preparedTable)
+            || !(piece.node() instanceof TableNode node)) {
+            return 0;
+        }
+        int totalRows = preparedTable.resolvedLayout().rowHeights().size();
+        int copied = preparedTable.headerRowsRepeated() ? Math.min(node.repeatedHeaderRowCount(), totalRows) : 0;
+        return totalRows - copied;
+    }
+
+    /**
      * Moves a table cut that a {@code rowSpan} cell crosses up to the last boundary
      * no span crosses, when the group of rows the spans hold together fits an empty
      * page as the piece that would start it. Returns {@code cut} unchanged when page

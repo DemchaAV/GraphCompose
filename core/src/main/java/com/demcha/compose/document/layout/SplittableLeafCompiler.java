@@ -22,8 +22,22 @@ import static com.demcha.compose.document.layout.DocumentNodeAdapters.toPadding;
  * <p>A built-in table that a {@code keepWithNext} run standing at the top of the page introduces,
  * and whose split moves its first {@code rowSpan} group whole and so gives no head
  * there, is split a second time with that group cut after the last row that fits
- * ({@link NodeDefinitionSupport#withSpanGroupMoves}). Only the first piece is split
+ * ({@link NodeDefinitionSupport#withSpanGroupMoves}). Only the table's first piece is split
  * twice, and the rest of the table moves its later groups whole again.</p>
+ *
+ * <p>A piece with bottom padding whose split head an empty page would refuse is split once
+ * more, asked for a little less than its units' height: the built-in list and paragraph
+ * splits measure their units under the top padding only, and return the whole piece when
+ * its units fit there but not together with the bottom padding. The second split ends the
+ * piece one unit (item or line) earlier and sends the bottom padding on with the rest.
+ * Only a piece that would otherwise be refused is split twice.</p>
+ *
+ * <p>A built-in table whose piece opens an empty page with a body row that does not fit
+ * there ({@link NodeDefinitionSupport#splitAfterTallFirstRow}) gives that row alone as the
+ * head, and the rest of the table goes on from the next page. Where the row is taller than
+ * the page, the compile's refusals decide ({@link CapacityRefusals#placeTallTableRow}): a
+ * document's layout places it whole, past the page's bottom, and reports it; a strict
+ * compile refuses the table.</p>
  *
  * <p>Where an empty page cannot hold a piece, the leaf is refused. If the refusal is
  * deferred ({@link CapacityRefusals}), everything still unplaced goes on the page that
@@ -45,6 +59,12 @@ import static com.demcha.compose.document.layout.DocumentNodeAdapters.toPadding;
 final class SplittableLeafCompiler {
 
     private static final double EPS = 1e-6;
+
+    /**
+     * How far short of a piece's units the second split asks: far above the splits'
+     * {@code 1e-6} tolerance, so the last unit is left out, and far below any real unit.
+     */
+    private static final double SHORT_OF_LAST_UNIT = 1e-3;
 
     private SplittableLeafCompiler() {
         // Utility class, no instantiation.
@@ -174,19 +194,45 @@ final class SplittableLeafCompiler {
                 }
             }
 
+            // Set where the piece's first row is too tall for the empty page it opens and
+            // is placed there whole, past the page's bottom if need be.
+            boolean tallTableRow = false;
             if (head == null) {
                 if (state.usedHeight > EPS || state.followsCutShortInset()) {
                     state.newPage();
                     continue;
                 }
-                state.capacityRefusals.refuse(path, pieceOuterHeight, fullPageOuterHeight);
-                refused = true;
-                continue;
+                PreparedSplitResult<DocumentNode> tallRow = definition.getClass() == TableDefinition.class
+                        ? NodeDefinitionSupport.splitAfterTallFirstRow(current, splitRequest)
+                        : null;
+                if (tallRow == null || !placesTallRow(tallRow.head(), prepared, current, path, state)) {
+                    state.capacityRefusals.refuse(path, pieceOuterHeight, fullPageOuterHeight);
+                    refused = true;
+                    continue;
+                }
+                head = tallRow.head();
+                tail = tallRow.tail();
+                tallTableRow = true;
             }
             if (tail != null && tail.equals(current)) {
                 throw new IllegalStateException("Split did not make progress for node '" + path
                                                 + "'. The node's NodeDefinition.split() returned the original input as the tail — "
                                                 + "check the definition for an infinite split loop and ensure each split advances.");
+            }
+
+            if (!tallTableRow
+                && outerHeight(head) > state.remainingHeight() + EPS
+                && state.usedHeight <= EPS && !state.followsCutShortInset()) {
+                // An empty page is about to refuse the piece. A split that measured its
+                // units against the room under the piece's top padding can return them
+                // all although they do not fit together with its bottom padding; asked
+                // again for less than all of them, it ends the piece one unit earlier.
+                PreparedSplitResult<DocumentNode> roomForBottomPadding = splitBeforeLastUnit(
+                        definition, current, currentPadding, splitRequest, state.remainingHeight());
+                if (roomForBottomPadding != null) {
+                    head = roomForBottomPadding.head();
+                    tail = roomForBottomPadding.tail();
+                }
             }
 
             DocumentNode headNode = head.node();
@@ -195,7 +241,7 @@ final class SplittableLeafCompiler {
             MeasureResult headMeasure = head.measureResult();
             double headOuterHeight = headMeasure.height() + headMargin.vertical();
 
-            if (headOuterHeight > state.remainingHeight() + EPS) {
+            if (!tallTableRow && headOuterHeight > state.remainingHeight() + EPS) {
                 if (state.usedHeight > EPS || state.followsCutShortInset()) {
                     state.newPage();
                     continue;
@@ -263,5 +309,75 @@ final class SplittableLeafCompiler {
                 originalMeasure.height(),
                 originalMargin,
                 originalPadding));
+    }
+
+    /**
+     * Splits a piece with bottom padding again, asking for a little less than the height
+     * of everything above its bottom padding, so that a split measuring its units under the
+     * top padding leaves out its last unit. The bottom padding goes with the tail, so the
+     * head need not leave room for it. The smaller request no longer looks like an empty
+     * page to a split that infers one from {@code remainingHeight >= pageInnerHeight}.
+     *
+     * @param pageRemainingHeight the page's remaining height, margins included
+     * @return the new split, or {@code null} when the request would be no smaller than the
+     *         first one (as for a piece without bottom padding), or when the new split gives
+     *         no head, a head that still does not fit, or no progress
+     */
+    private static PreparedSplitResult<DocumentNode> splitBeforeLastUnit(
+            NodeDefinition<DocumentNode> definition,
+            PreparedNode<DocumentNode> current,
+            Padding currentPadding,
+            SplitRequest request,
+            double pageRemainingHeight) {
+        double aboveBottomPadding = current.measureResult().height() - currentPadding.bottom();
+        double height = Math.max(0.0, aboveBottomPadding - SHORT_OF_LAST_UNIT);
+        if (height >= request.remainingHeight()) {
+            return null;
+        }
+        SplitRequest smaller = new SplitRequest(
+                new BoxConstraints(request.constraints().availableWidth(), height),
+                height,
+                request.pageInnerHeight(),
+                request.context());
+        PreparedSplitResult<DocumentNode> split = definition.split(current, smaller);
+        if (split.head() == null
+            || outerHeight(split.head()) > pageRemainingHeight + EPS
+            || current.equals(split.tail())) {
+            return null;
+        }
+        return split;
+    }
+
+    /**
+     * Whether the head that holds a table piece's first row alone, on the empty page
+     * that cannot hold that row with the table's insets, is placed there. It is where it
+     * fits: the split counted the table's bottom padding and margin, which the head of a
+     * row that is not the piece's last does not carry, and the copy of the header rows,
+     * which the head leaves out. Otherwise it is where the compile's refusals place a table row
+     * past the page's bottom, and they report the row.
+     *
+     * @param head  the head holding the row
+     * @param table the table as compiled, every row its own
+     * @param piece the piece the head was split from
+     * @param path  the table's layout path
+     * @param state the compile's state on the empty page
+     * @return whether the head is placed on this page
+     */
+    private static boolean placesTallRow(PreparedNode<DocumentNode> head,
+                                         PreparedNode<DocumentNode> table,
+                                         PreparedNode<DocumentNode> piece,
+                                         String path,
+                                         CompilerState state) {
+        double headOuterHeight = outerHeight(head);
+        if (headOuterHeight <= state.remainingHeight() + EPS) {
+            return true;
+        }
+        int row = NodeDefinitionSupport.tableOwnRowCount(table) - NodeDefinitionSupport.tableOwnRowCount(piece);
+        return state.capacityRefusals.placeTallTableRow(
+                path, row, headOuterHeight, state.activeInnerHeight(), state.pageIndex);
+    }
+
+    private static double outerHeight(PreparedNode<DocumentNode> piece) {
+        return piece.measureResult().height() + toMargin(piece.node().margin()).vertical();
     }
 }

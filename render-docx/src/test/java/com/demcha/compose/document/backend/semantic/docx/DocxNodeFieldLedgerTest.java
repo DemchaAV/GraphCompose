@@ -213,6 +213,20 @@ class DocxNodeFieldLedgerTest {
                                               + "not written, not named";
     static final String LINE_GAP_UNREAD = "composed in a table cell, where no line the layout set carries its text, "
                                           + "no line gap written, not named";
+    // A marker's role says what it means beside what it draws; the export reads only what it draws, for now.
+    static final String MARKER_ROLE_UNREAD = "a numbered or task marker's meaning, which the export does not read: a "
+                                             + "number written as the text its marker draws, not as a Word list that "
+                                             + "numbers itself, and a task box as its runs are written, not as a Word "
+                                             + "check box; that meaning not named";
+    // The model carries an item's blocks; no layout places them yet. A gap, not inert, though the page
+    // drops them too: they are the author's content, lost without a word, and the entry moves when a
+    // layout places them.
+    static final String ITEM_BLOCKS_UNLAID = "an item's blocks after its lead content, which the page does not lay "
+                                             + "out either: not written, not named";
+    // A picture's description is its own, wherever the picture is written (DocxImageAltTextTest).
+    static final String DESCRIPTION = "as the picture's description, Word's alternative text, in the flow, drawn "
+                                      + "where the page puts it, in a page zone or inline in a line; characters "
+                                      + "that draw nothing left out";
     // Where the export writes these off the page's, the report says so (DocxUnmeasuredPlacementNotesTest).
     static final String CELL_PADDING = "a top or bottom a cell keeps where Word sets it, one opening with a table or "
                                        + "spanning rows, which Word gives the row's other cells too, named from a "
@@ -253,7 +267,7 @@ class DocxNodeFieldLedgerTest {
     /** The known cases: a gap's note opens with one of them, or the ledger fails. */
     private static final List<String> GAPS = List.of(TOP_PULL, BOTTOM_PULL, PADDING_BELOW_ZERO, SPACE_BELOW_AT_THE_FOOT,
             PULL_UNRECKONED, SEAT_UNREAD, DRAWING_OVER_TEXT, LAYER_PAST_THE_EDGE, STAND_IN_LEFT_EMPTY,
-            LINE_GAP_UNREAD);
+            LINE_GAP_UNREAD, MARKER_ROLE_UNREAD, ITEM_BLOCKS_UNLAID);
 
     private static final Map<Class<?>, Map<String, Entry>> NODES = new LinkedHashMap<>();
     private static final Map<String, Entry> OUTPUT_OPTIONS = fields(
@@ -364,7 +378,8 @@ class DocxNodeFieldLedgerTest {
                 "margin:GAP:" + TOP_PULL + "; its left side; its right moves nothing in a paragraph set from the "
                 + "left",
                 "transform:REPORTED",
-                "anchor:WRITTEN");
+                "anchor:WRITTEN",
+                "altText:WRITTEN:" + DESCRIPTION);
         node(LayerStackNode.class, "name:INERT",
                 "layers:GAP:" + DRAWING_OVER_TEXT + "; " + LAYER_PAST_THE_EDGE + "; " + COMPOSED_STACK_LAYER + "; "
                 + LAYER_UNLAID + "; one the page starts above where the layers before it end, which is written under "
@@ -400,10 +415,11 @@ class DocxNodeFieldLedgerTest {
                 + "marks of one "
                 + "the page reads as markdown, and a chip's translucent fill, flattened against the colour under "
                 + "it; any other is written",
-                "nestedItems:REPORTED:" + LIST_PICTURE + "; the marks of one the page reads as markdown, and a chip's "
+                "nestedItems:GAP:" + MARKER_ROLE_UNREAD + "; " + ITEM_BLOCKS_UNLAID + "; " + LIST_PICTURE
+                + "; the marks of one the page reads as markdown, and a chip's "
                 + "translucent fill, "
                 + "flattened against the colour under it; any other is written",
-                "marker:REPORTED:" + LIST_PICTURE + "; any other is written",
+                "marker:GAP:" + MARKER_ROLE_UNREAD + "; " + LIST_PICTURE + "; any other is written",
                 "textStyle:WRITTEN", "align:REPORTED",
                 "lineSpacing:REPORTED:where the layout's items are not its own and one wraps, an item run "
                 + "onto the next page among them; composed in a table cell, its wrapping not measured; "

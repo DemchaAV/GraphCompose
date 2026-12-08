@@ -62,7 +62,8 @@ public final class ImageDefinition implements NodeDefinition<ImageNode> {
                         toImageData(node.imageData()),
                         node.fitMode(),
                         node.linkTarget(),
-                        node.bookmarkOptions()));
+                        node.bookmarkOptions(),
+                        node.altText()));
         return withAnchorMarker(
                 wrapAtomicWithTransform(leaf, placement, node.transform()),
                 node.anchor(),

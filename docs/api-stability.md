@@ -144,6 +144,20 @@ matrix.
 > the text a drawing stands for — an inline emoji's character — in the page's
 > text layer as an invisible glyph. The text layer it writes is settled; the
 > shape of the call may still move.
+>
+> The **font fallback chain** is Experimental in 2.6.0: the `FontFace`,
+> `GlyphCoverage` and `FontFallbackResolver` types (with the nested
+> `FontFallbackResolver.Segment`), and on the otherwise-Stable font catalog
+> `FontFamilyDefinition.fallbacks`, `FontFamilyDefinition.withFallbacks`,
+> `FontFamilyDefinition.Builder.fallback`, `FontLibrary.registerFallbacks`,
+> `FontLibrary.fallbacksOf` and `FontLibrary.fallbackResolver`. A family names
+> the families tried, in order, for a character it cannot draw; the resolver
+> picks one per character through a `GlyphCoverage` the backend implements —
+> an Extension SPI, so the catalog never loads a font. It is marked
+> Experimental because measurement and the backends adopt it in stages, and
+> what they need from the seam may still move its shape. Layout and the
+> render backends do not consult the chain yet, so every family, with a chain
+> or without, renders exactly as before.
 
 ### What each tier promises
 

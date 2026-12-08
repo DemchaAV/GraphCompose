@@ -5,6 +5,7 @@ import com.demcha.compose.document.dsl.AbstractFlowBuilder;
 import com.demcha.compose.document.dsl.SectionBuilder;
 import com.demcha.compose.document.dsl.SpacerBuilder;
 import com.demcha.compose.document.exceptions.AtomicNodeTooLargeException;
+import com.demcha.compose.document.layout.payloads.TableRowFragmentPayload;
 import com.demcha.compose.document.node.DocumentNode;
 import com.demcha.compose.document.style.DocumentColor;
 import com.demcha.compose.document.style.DocumentInsets;
@@ -25,6 +26,7 @@ import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 import static org.mockito.Mockito.mock;
@@ -33,7 +35,9 @@ import static org.mockito.Mockito.when;
 /**
  * A box whose closing inset the end of page 1 cuts short, and a page 2 too short for the
  * first piece of the block after it. A block that can split moves on to page 3 where page 3
- * is taller, and page 2 is left to the inset. Any other block is still refused on page 2.
+ * is taller, and page 2 is left to the inset. Any other block is still refused on page 2,
+ * where a document's layout places the table's first row, too tall for it, past its
+ * bottom instead.
  *
  * <p>The canvas is 400×400 with 20pt margins, 360pt of content. Page 2 has 100pt, page 3
  * 360pt, unless a test says otherwise. The box holds 350pt and has 16pt of bottom padding,
@@ -303,8 +307,10 @@ class CutShortInsetPageTest {
 
     /**
      * The block is refused on {@code page}, counted from 0, whose content height is
-     * {@code capacity}. The refusal is deferred, so the compile goes on and shows the page
-     * it was refused on; the strict compile throws it.
+     * {@code capacity}: the strict compile throws it. A document's layout defers the
+     * refusal, so the compile goes on and shows the page it was refused on, except for the
+     * table: its first row, too tall for that page, is placed there, past the page's
+     * bottom, and nothing is refused.
      */
     private static void assertRefusedOn(String name, double height, int page, double capacity,
                                         PageGeometry geometry, Consumer<AbstractFlowBuilder<?, ?>> flow) {
@@ -318,10 +324,22 @@ class CutShortInsetPageTest {
                 .filteredOn(node -> name.equals(node.semanticName()))
                 .singleElement()
                 .satisfies(node -> assertThat(node.startPage()).as(name + " start page").isEqualTo(page));
-        assertThatThrownBy(refusals::throwIfRefused)
-                .isInstanceOf(AtomicNodeTooLargeException.class)
-                .hasMessageContaining(refusal)
-                .hasMessageContaining(message);
+        if ("T".equals(name)) {
+            assertThatCode(refusals::throwIfRefused).doesNotThrowAnyException();
+            double bottom = geometry.marginForPage(page).bottom();
+            assertThat(graph.fragments())
+                    .as("the table's first row, placed on page %d past its bottom", page)
+                    .anySatisfy(fragment -> {
+                        assertThat(fragment.payload()).isInstanceOf(TableRowFragmentPayload.class);
+                        assertThat(fragment.pageIndex()).isEqualTo(page);
+                        assertThat(fragment.y()).isLessThan(bottom - 1);
+                    });
+        } else {
+            assertThatThrownBy(refusals::throwIfRefused)
+                    .isInstanceOf(AtomicNodeTooLargeException.class)
+                    .hasMessageContaining(refusal)
+                    .hasMessageContaining(message);
+        }
         assertThatThrownBy(() -> compile(geometry, flow))
                 .isInstanceOf(AtomicNodeTooLargeException.class)
                 .hasMessageContaining(refusal)

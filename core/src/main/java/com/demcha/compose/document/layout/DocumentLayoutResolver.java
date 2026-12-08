@@ -26,6 +26,11 @@ import java.util.Objects;
  * on. Only the last pass's refusal is thrown: that of the layout that would be
  * returned, or that of a pass another exception stops after it.</p>
  *
+ * <p>A row of a table the flow splits, taller than the page it opens, is not refused
+ * here: it is placed whole, past the page's bottom, and reported, in a document of
+ * several passes only for the layout that is returned. A table that cannot split — in
+ * a row's column, say — is refused as any other block.</p>
+ *
  * <p>Everything the loop needs is read through the small {@link Context} interface
  * that {@code DocumentSession} implements internally — including the inputs that
  * derive from canonical/debug types (page geometry, page-reference resolution),
@@ -82,7 +87,7 @@ public final class DocumentLayoutResolver {
         boolean hasPageReference = context.hasPageReference();
 
         if (!hasMargins && !hasPageReference) {
-            return compilePass(Map.of(), geometry, Map.of(), CapacityRefusals.strict());
+            return compilePass(Map.of(), geometry, Map.of(), CapacityRefusals.forDocument());
         }
         // Each pass keeps its own refusals, and only the last pass's are thrown. An
         // earlier pass can send a block to a page it does not reach once the start pages
@@ -102,6 +107,7 @@ public final class DocumentLayoutResolver {
             Map<String, Integer> renderedStarts = hasMargins ? nodeStartPages(graph) : Map.of();
             if (renderedPages.equals(resolved) && renderedStarts.equals(startPages)) {
                 refusals.throwIfRefused();
+                refusals.reportTallTableRows();
                 return graph;
             }
             resolved = renderedPages;
@@ -115,6 +121,7 @@ public final class DocumentLayoutResolver {
         }
         LIFECYCLE_LOG.debug("document.layout.unconverged sessionId={} passes={}", context.sessionId(), MAX_PASSES);
         refusals.throwIfRefused();
+        refusals.reportTallTableRows();
         return graph;
     }
 

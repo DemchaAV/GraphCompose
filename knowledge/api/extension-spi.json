@@ -22,10 +22,10 @@
     "graph-compose-testing:sources"
   ],
   "counts": {
-    "types": 9,
-    "methods": 28,
+    "types": 10,
+    "methods": 29,
     "constants": 0,
-    "generated": 28
+    "generated": 29
   },
   "packages": [
     {
@@ -562,6 +562,44 @@
               "params": [
                 {
                   "type": "PreparedNode<E>",
+                  "name": null
+                }
+              ],
+              "stability": "beta"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "com.demcha.compose.font",
+      "types": [
+        {
+          "name": "GlyphCoverage",
+          "binaryName": "com.demcha.compose.font.GlyphCoverage",
+          "kind": "interface",
+          "modifiers": [],
+          "artifact": "graph-compose-core",
+          "stability": "beta",
+          "members": [
+            {
+              "kind": "method",
+              "name": "covers",
+              "static": false,
+              "origin": "generated",
+              "typeParameters": null,
+              "returns": "boolean",
+              "params": [
+                {
+                  "type": "FontName",
+                  "name": null
+                },
+                {
+                  "type": "FontFace",
+                  "name": null
+                },
+                {
+                  "type": "int",
                   "name": null
                 }
               ],

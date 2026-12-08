@@ -22,10 +22,10 @@
     "graph-compose-testing:sources"
   ],
   "counts": {
-    "types": 237,
-    "methods": 2135,
-    "constants": 236,
-    "generated": 1130
+    "types": 243,
+    "methods": 2181,
+    "constants": 245,
+    "generated": 1147
   },
   "packages": [
     {
@@ -8319,6 +8319,20 @@
             },
             {
               "kind": "method",
+              "name": "altText",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "ImageBuilder",
+              "params": [
+                {
+                  "type": "String",
+                  "name": "altText"
+                }
+              ]
+            },
+            {
+              "kind": "method",
               "name": "bookmark",
               "static": false,
               "origin": "source",
@@ -9350,6 +9364,109 @@
             },
             {
               "kind": "method",
+              "name": "item",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "ListBuilder",
+              "params": [
+                {
+                  "type": "Consumer<ListItemBuilder>",
+                  "name": "spec"
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "addTask",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "ListBuilder",
+              "params": [
+                {
+                  "type": "boolean",
+                  "name": "checked"
+                },
+                {
+                  "type": "Consumer<RichText>",
+                  "name": "content"
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "numbered",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "ListBuilder",
+              "params": []
+            },
+            {
+              "kind": "method",
+              "name": "numbered",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "ListBuilder",
+              "params": [
+                {
+                  "type": "ListNumberFormat",
+                  "name": "format"
+                },
+                {
+                  "type": "String",
+                  "name": "prefix"
+                },
+                {
+                  "type": "String",
+                  "name": "suffix"
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "numberedFor",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "ListBuilder",
+              "params": [
+                {
+                  "type": "int",
+                  "name": "depth"
+                },
+                {
+                  "type": "ListNumberFormat",
+                  "name": "format"
+                },
+                {
+                  "type": "String",
+                  "name": "prefix"
+                },
+                {
+                  "type": "String",
+                  "name": "suffix"
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "start",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "ListBuilder",
+              "params": [
+                {
+                  "type": "int",
+                  "name": "first"
+                }
+              ]
+            },
+            {
+              "kind": "method",
               "name": "markerFor",
               "static": false,
               "origin": "source",
@@ -9644,6 +9761,101 @@
               "typeParameters": null,
               "returns": "Map<Integer, ListMarker>",
               "params": []
+            }
+          ]
+        },
+        {
+          "name": "ListItemBuilder",
+          "binaryName": "com.demcha.compose.document.dsl.ListItemBuilder",
+          "kind": "class",
+          "modifiers": [
+            "final"
+          ],
+          "artifact": "graph-compose-core",
+          "members": [
+            {
+              "kind": "method",
+              "name": "text",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "ListItemBuilder",
+              "params": [
+                {
+                  "type": "String",
+                  "name": "label"
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "rich",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "ListItemBuilder",
+              "params": [
+                {
+                  "type": "Consumer<RichText>",
+                  "name": "content"
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "marker",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "ListItemBuilder",
+              "params": [
+                {
+                  "type": "ListMarker",
+                  "name": "marker"
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "checked",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "ListItemBuilder",
+              "params": [
+                {
+                  "type": "boolean",
+                  "name": "checked"
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "blocks",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "ListItemBuilder",
+              "params": [
+                {
+                  "type": "Consumer<SectionBuilder>",
+                  "name": "body"
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "subItems",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "ListItemBuilder",
+              "params": [
+                {
+                  "type": "Consumer<ListBuilder>",
+                  "name": "body"
+                }
+              ]
             }
           ]
         },
@@ -10620,6 +10832,44 @@
             },
             {
               "kind": "method",
+              "name": "inlineImage",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "ParagraphBuilder",
+              "params": [
+                {
+                  "type": "DocumentImageData",
+                  "name": "imageData"
+                },
+                {
+                  "type": "double",
+                  "name": "width"
+                },
+                {
+                  "type": "double",
+                  "name": "height"
+                },
+                {
+                  "type": "InlineImageAlignment",
+                  "name": "alignment"
+                },
+                {
+                  "type": "double",
+                  "name": "baselineOffset"
+                },
+                {
+                  "type": "DocumentLinkOptions",
+                  "name": "linkOptions"
+                },
+                {
+                  "type": "String",
+                  "name": "altText"
+                }
+              ]
+            },
+            {
+              "kind": "method",
               "name": "inlineImageLinkTo",
               "static": false,
               "origin": "source",
@@ -10675,6 +10925,44 @@
                 {
                   "type": "String",
                   "name": "anchor"
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "inlineImageLinkTo",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "ParagraphBuilder",
+              "params": [
+                {
+                  "type": "DocumentImageData",
+                  "name": "imageData"
+                },
+                {
+                  "type": "double",
+                  "name": "width"
+                },
+                {
+                  "type": "double",
+                  "name": "height"
+                },
+                {
+                  "type": "InlineImageAlignment",
+                  "name": "alignment"
+                },
+                {
+                  "type": "double",
+                  "name": "baselineOffset"
+                },
+                {
+                  "type": "String",
+                  "name": "anchor"
+                },
+                {
+                  "type": "String",
+                  "name": "altText"
                 }
               ]
             },
@@ -12292,6 +12580,44 @@
             },
             {
               "kind": "method",
+              "name": "image",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "RichText",
+              "params": [
+                {
+                  "type": "DocumentImageData",
+                  "name": "imageData"
+                },
+                {
+                  "type": "double",
+                  "name": "width"
+                },
+                {
+                  "type": "double",
+                  "name": "height"
+                },
+                {
+                  "type": "InlineImageAlignment",
+                  "name": "alignment"
+                },
+                {
+                  "type": "double",
+                  "name": "baselineOffset"
+                },
+                {
+                  "type": "DocumentLinkOptions",
+                  "name": "linkOptions"
+                },
+                {
+                  "type": "String",
+                  "name": "altText"
+                }
+              ]
+            },
+            {
+              "kind": "method",
               "name": "imageLinkTo",
               "static": false,
               "origin": "source",
@@ -12347,6 +12673,44 @@
                 {
                   "type": "String",
                   "name": "anchor"
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "imageLinkTo",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "RichText",
+              "params": [
+                {
+                  "type": "DocumentImageData",
+                  "name": "imageData"
+                },
+                {
+                  "type": "double",
+                  "name": "width"
+                },
+                {
+                  "type": "double",
+                  "name": "height"
+                },
+                {
+                  "type": "InlineImageAlignment",
+                  "name": "alignment"
+                },
+                {
+                  "type": "double",
+                  "name": "baselineOffset"
+                },
+                {
+                  "type": "String",
+                  "name": "anchor"
+                },
+                {
+                  "type": "String",
+                  "name": "altText"
                 }
               ]
             },
@@ -18199,6 +18563,68 @@
                 {
                   "type": "String",
                   "name": null
+                },
+                {
+                  "type": "String",
+                  "name": null
+                }
+              ]
+            },
+            {
+              "kind": "constructor",
+              "name": "ImageNode",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": null,
+              "params": [
+                {
+                  "type": "String",
+                  "name": "name"
+                },
+                {
+                  "type": "DocumentImageData",
+                  "name": "imageData"
+                },
+                {
+                  "type": "Double",
+                  "name": "width"
+                },
+                {
+                  "type": "Double",
+                  "name": "height"
+                },
+                {
+                  "type": "Double",
+                  "name": "scale"
+                },
+                {
+                  "type": "DocumentImageFitMode",
+                  "name": "fitMode"
+                },
+                {
+                  "type": "DocumentLinkTarget",
+                  "name": "linkTarget"
+                },
+                {
+                  "type": "DocumentBookmarkOptions",
+                  "name": "bookmarkOptions"
+                },
+                {
+                  "type": "DocumentInsets",
+                  "name": "padding"
+                },
+                {
+                  "type": "DocumentInsets",
+                  "name": "margin"
+                },
+                {
+                  "type": "DocumentTransform",
+                  "name": "transform"
+                },
+                {
+                  "type": "String",
+                  "name": "anchor"
                 }
               ]
             },
@@ -18489,6 +18915,15 @@
               "typeParameters": null,
               "returns": "String",
               "params": []
+            },
+            {
+              "kind": "method",
+              "name": "altText",
+              "static": false,
+              "origin": "generated",
+              "typeParameters": null,
+              "returns": "String",
+              "params": []
             }
           ]
         },
@@ -18692,6 +19127,44 @@
                 {
                   "type": "DocumentLinkTarget",
                   "name": null
+                },
+                {
+                  "type": "String",
+                  "name": null
+                }
+              ]
+            },
+            {
+              "kind": "constructor",
+              "name": "InlineImageRun",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": null,
+              "params": [
+                {
+                  "type": "DocumentImageData",
+                  "name": "imageData"
+                },
+                {
+                  "type": "double",
+                  "name": "width"
+                },
+                {
+                  "type": "double",
+                  "name": "height"
+                },
+                {
+                  "type": "InlineImageAlignment",
+                  "name": "alignment"
+                },
+                {
+                  "type": "double",
+                  "name": "baselineOffset"
+                },
+                {
+                  "type": "DocumentLinkTarget",
+                  "name": "linkTarget"
                 }
               ]
             },
@@ -18829,6 +19302,15 @@
               "origin": "generated",
               "typeParameters": null,
               "returns": "DocumentLinkTarget",
+              "params": []
+            },
+            {
+              "kind": "method",
+              "name": "altText",
+              "static": false,
+              "origin": "generated",
+              "typeParameters": null,
+              "returns": "String",
               "params": []
             }
           ]
@@ -20534,6 +21016,36 @@
                 {
                   "type": "List<ListItem>",
                   "name": null
+                },
+                {
+                  "type": "List<DocumentNode>",
+                  "name": null
+                }
+              ]
+            },
+            {
+              "kind": "constructor",
+              "name": "ListItem",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": null,
+              "params": [
+                {
+                  "type": "String",
+                  "name": "label"
+                },
+                {
+                  "type": "List<InlineRun>",
+                  "name": "runs"
+                },
+                {
+                  "type": "ListMarker",
+                  "name": "marker"
+                },
+                {
+                  "type": "List<ListItem>",
+                  "name": "children"
                 }
               ]
             },
@@ -20643,6 +21155,15 @@
             },
             {
               "kind": "method",
+              "name": "hasBlocks",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "boolean",
+              "params": []
+            },
+            {
+              "kind": "method",
               "name": "label",
               "static": false,
               "origin": "generated",
@@ -20676,6 +21197,15 @@
               "typeParameters": null,
               "returns": "List<ListItem>",
               "params": []
+            },
+            {
+              "kind": "method",
+              "name": "blocks",
+              "static": false,
+              "origin": "generated",
+              "typeParameters": null,
+              "returns": "List<DocumentNode>",
+              "params": []
             }
           ]
         },
@@ -20703,6 +21233,28 @@
                 {
                   "type": "List<InlineRun>",
                   "name": null
+                },
+                {
+                  "type": "ListMarkerRole",
+                  "name": null
+                }
+              ]
+            },
+            {
+              "kind": "constructor",
+              "name": "ListMarker",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": null,
+              "params": [
+                {
+                  "type": "String",
+                  "name": "value"
+                },
+                {
+                  "type": "List<InlineRun>",
+                  "name": "runs"
                 }
               ]
             },
@@ -20719,6 +21271,90 @@
                   "name": "value"
                 }
               ]
+            },
+            {
+              "kind": "method",
+              "name": "number",
+              "static": true,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "ListMarker",
+              "params": [
+                {
+                  "type": "ListNumberFormat",
+                  "name": "format"
+                },
+                {
+                  "type": "int",
+                  "name": "ordinal"
+                },
+                {
+                  "type": "String",
+                  "name": "prefix"
+                },
+                {
+                  "type": "String",
+                  "name": "suffix"
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "decimal",
+              "static": true,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "ListMarker",
+              "params": [
+                {
+                  "type": "int",
+                  "name": "ordinal"
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "checkbox",
+              "static": true,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "ListMarker",
+              "params": [
+                {
+                  "type": "boolean",
+                  "name": "checked"
+                },
+                {
+                  "type": "double",
+                  "name": "size"
+                },
+                {
+                  "type": "DocumentColor",
+                  "name": "boxColor"
+                },
+                {
+                  "type": "DocumentColor",
+                  "name": "checkColor"
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "isNumbered",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "boolean",
+              "params": []
+            },
+            {
+              "kind": "method",
+              "name": "isCheckbox",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "boolean",
+              "params": []
             },
             {
               "kind": "method",
@@ -20851,8 +21487,25 @@
               "typeParameters": null,
               "returns": "List<InlineRun>",
               "params": []
+            },
+            {
+              "kind": "method",
+              "name": "role",
+              "static": false,
+              "origin": "generated",
+              "typeParameters": null,
+              "returns": "ListMarkerRole",
+              "params": []
             }
           ]
+        },
+        {
+          "name": "ListMarkerRole",
+          "binaryName": "com.demcha.compose.document.node.ListMarkerRole",
+          "kind": "interface",
+          "modifiers": [],
+          "artifact": "graph-compose-core",
+          "members": []
         },
         {
           "name": "ListNode",
@@ -21173,6 +21826,66 @@
               "typeParameters": null,
               "returns": "double",
               "params": []
+            }
+          ]
+        },
+        {
+          "name": "ListNumberFormat",
+          "binaryName": "com.demcha.compose.document.node.ListNumberFormat",
+          "kind": "enum",
+          "modifiers": [
+            "final"
+          ],
+          "artifact": "graph-compose-core",
+          "members": [
+            {
+              "kind": "constant",
+              "name": "DECIMAL",
+              "static": true,
+              "origin": "generated",
+              "type": "ListNumberFormat"
+            },
+            {
+              "kind": "constant",
+              "name": "LOWER_ALPHA",
+              "static": true,
+              "origin": "generated",
+              "type": "ListNumberFormat"
+            },
+            {
+              "kind": "constant",
+              "name": "UPPER_ALPHA",
+              "static": true,
+              "origin": "generated",
+              "type": "ListNumberFormat"
+            },
+            {
+              "kind": "constant",
+              "name": "LOWER_ROMAN",
+              "static": true,
+              "origin": "generated",
+              "type": "ListNumberFormat"
+            },
+            {
+              "kind": "constant",
+              "name": "UPPER_ROMAN",
+              "static": true,
+              "origin": "generated",
+              "type": "ListNumberFormat"
+            },
+            {
+              "kind": "method",
+              "name": "format",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "String",
+              "params": [
+                {
+                  "type": "int",
+                  "name": "ordinal"
+                }
+              ]
             }
           ]
         },
@@ -34786,6 +35499,207 @@
           ]
         },
         {
+          "name": "FontFace",
+          "binaryName": "com.demcha.compose.font.FontFace",
+          "kind": "enum",
+          "modifiers": [
+            "final"
+          ],
+          "artifact": "graph-compose-core",
+          "stability": "beta",
+          "members": [
+            {
+              "kind": "constant",
+              "name": "REGULAR",
+              "static": true,
+              "origin": "generated",
+              "type": "FontFace",
+              "stability": "beta"
+            },
+            {
+              "kind": "constant",
+              "name": "BOLD",
+              "static": true,
+              "origin": "generated",
+              "type": "FontFace",
+              "stability": "beta"
+            },
+            {
+              "kind": "constant",
+              "name": "ITALIC",
+              "static": true,
+              "origin": "generated",
+              "type": "FontFace",
+              "stability": "beta"
+            },
+            {
+              "kind": "constant",
+              "name": "BOLD_ITALIC",
+              "static": true,
+              "origin": "generated",
+              "type": "FontFace",
+              "stability": "beta"
+            }
+          ]
+        },
+        {
+          "name": "FontFallbackResolver",
+          "binaryName": "com.demcha.compose.font.FontFallbackResolver",
+          "kind": "class",
+          "modifiers": [
+            "final"
+          ],
+          "artifact": "graph-compose-core",
+          "stability": "beta",
+          "members": [
+            {
+              "kind": "method",
+              "name": "of",
+              "static": true,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "FontFallbackResolver",
+              "params": [
+                {
+                  "type": "Map<FontName, List<FontName>>",
+                  "name": "chains"
+                },
+                {
+                  "type": "GlyphCoverage",
+                  "name": "coverage"
+                }
+              ],
+              "stability": "beta"
+            },
+            {
+              "kind": "method",
+              "name": "hasFallbacks",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "boolean",
+              "params": [
+                {
+                  "type": "FontName",
+                  "name": "family"
+                }
+              ],
+              "stability": "beta"
+            },
+            {
+              "kind": "method",
+              "name": "resolve",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "FontName",
+              "params": [
+                {
+                  "type": "FontName",
+                  "name": "family"
+                },
+                {
+                  "type": "FontFace",
+                  "name": "face"
+                },
+                {
+                  "type": "int",
+                  "name": "codePoint"
+                }
+              ],
+              "stability": "beta"
+            },
+            {
+              "kind": "method",
+              "name": "split",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "List<FontFallbackResolver.Segment>",
+              "params": [
+                {
+                  "type": "FontName",
+                  "name": "family"
+                },
+                {
+                  "type": "FontFace",
+                  "name": "face"
+                },
+                {
+                  "type": "CharSequence",
+                  "name": "text"
+                }
+              ],
+              "stability": "beta"
+            }
+          ]
+        },
+        {
+          "name": "FontFallbackResolver.Segment",
+          "binaryName": "com.demcha.compose.font.FontFallbackResolver$Segment",
+          "kind": "record",
+          "modifiers": [
+            "final"
+          ],
+          "artifact": "graph-compose-core",
+          "stability": "beta",
+          "members": [
+            {
+              "kind": "constructor",
+              "name": "Segment",
+              "static": false,
+              "origin": "generated",
+              "typeParameters": null,
+              "returns": null,
+              "params": [
+                {
+                  "type": "int",
+                  "name": null
+                },
+                {
+                  "type": "int",
+                  "name": null
+                },
+                {
+                  "type": "FontName",
+                  "name": null
+                }
+              ],
+              "stability": "beta"
+            },
+            {
+              "kind": "method",
+              "name": "start",
+              "static": false,
+              "origin": "generated",
+              "typeParameters": null,
+              "returns": "int",
+              "params": [],
+              "stability": "beta"
+            },
+            {
+              "kind": "method",
+              "name": "end",
+              "static": false,
+              "origin": "generated",
+              "typeParameters": null,
+              "returns": "int",
+              "params": [],
+              "stability": "beta"
+            },
+            {
+              "kind": "method",
+              "name": "family",
+              "static": false,
+              "origin": "generated",
+              "typeParameters": null,
+              "returns": "FontName",
+              "params": [],
+              "stability": "beta"
+            }
+          ]
+        },
+        {
           "name": "FontFamilyDefinition",
           "binaryName": "com.demcha.compose.font.FontFamilyDefinition",
           "kind": "class",
@@ -34829,6 +35743,31 @@
               "typeParameters": null,
               "returns": "Optional<FontFamilyDefinition.FontSourceSet>",
               "params": []
+            },
+            {
+              "kind": "method",
+              "name": "fallbacks",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "List<FontName>",
+              "params": [],
+              "stability": "beta"
+            },
+            {
+              "kind": "method",
+              "name": "withFallbacks",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "FontFamilyDefinition",
+              "params": [
+                {
+                  "type": "List<FontName>",
+                  "name": "chain"
+                }
+              ],
+              "stability": "beta"
             },
             {
               "kind": "method",
@@ -35040,6 +35979,21 @@
                   "name": "path"
                 }
               ]
+            },
+            {
+              "kind": "method",
+              "name": "fallback",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "FontFamilyDefinition.Builder",
+              "params": [
+                {
+                  "type": "FontName",
+                  "name": "next"
+                }
+              ],
+              "stability": "beta"
             },
             {
               "kind": "method",
@@ -35343,6 +36297,55 @@
               "typeParameters": null,
               "returns": "Set<FontName>",
               "params": []
+            },
+            {
+              "kind": "method",
+              "name": "registerFallbacks",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "void",
+              "params": [
+                {
+                  "type": "FontName",
+                  "name": "family"
+                },
+                {
+                  "type": "List<FontName>",
+                  "name": "chain"
+                }
+              ],
+              "stability": "beta"
+            },
+            {
+              "kind": "method",
+              "name": "fallbacksOf",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "List<FontName>",
+              "params": [
+                {
+                  "type": "FontName",
+                  "name": "family"
+                }
+              ],
+              "stability": "beta"
+            },
+            {
+              "kind": "method",
+              "name": "fallbackResolver",
+              "static": false,
+              "origin": "source",
+              "typeParameters": null,
+              "returns": "FontFallbackResolver",
+              "params": [
+                {
+                  "type": "GlyphCoverage",
+                  "name": "coverage"
+                }
+              ],
+              "stability": "beta"
             },
             {
               "kind": "method",

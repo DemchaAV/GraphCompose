@@ -23,6 +23,19 @@ import java.util.List;
  * is non-empty it is the content, and {@code label} is its plain-text reading,
  * kept so that anything reading an item as text still can.</p>
  *
+ * <p>An item may hold more than its lead content: {@code blocks} are whole
+ * blocks — paragraphs, tables, code, a separate list — that belong to the item
+ * and sit in its text column, after the lead content and before its
+ * {@code children}. That is a list item as Markdown and Word know it, where an
+ * item can run to several paragraphs. A sub-list of the same list goes in
+ * {@code children}, which keeps its numbering; a {@link ListNode} in
+ * {@code blocks} is a list of its own.</p>
+ *
+ * <p><b>Not laid out yet.</b> The model carries {@code blocks}, but list layout
+ * does not place them in this version: the fixed layout and the backends skip an
+ * item's blocks, so they reach neither PDF, PPTX nor DOCX. The lead content and
+ * the children render as before.</p>
+ *
  * @param label    visible item text; the plain-text reading when {@code runs} is
  *                 set
  * @param runs     inline runs making up the content, empty when the item is
@@ -30,17 +43,50 @@ import java.util.List;
  * @param marker   per-item marker override, or {@code null} to inherit
  *                 the per-depth default from the parent list
  * @param children nested child items, empty for leaves
+ * @param blocks   blocks the item holds after its lead content, empty when it
+ *                 has none
  * @author Artem Demchyshyn
  */
 public record ListItem(String label, List<InlineRun> runs, ListMarker marker,
-                       List<ListItem> children) {
+                       List<ListItem> children, List<DocumentNode> blocks) {
     /**
-     * Normalizes nullable inputs and copy-protects {@code runs} and {@code children}.
+     * Normalizes nullable inputs and copy-protects {@code runs}, {@code children}
+     * and {@code blocks}.
+     *
+     * @param label    visible item text; {@code null} reads as empty
+     * @param runs     inline runs, or {@code null} for none
+     * @param marker   per-item marker override, or {@code null} to inherit
+     * @param children nested child items, or {@code null} for none
+     * @param blocks   blocks the item holds, or {@code null} for none
+     * @throws NullPointerException when {@code runs}, {@code children} or
+     *                              {@code blocks} contains a {@code null} element
+     * @since 2.6.0
      */
     public ListItem {
         label = label == null ? "" : label;
         runs = runs == null ? List.of() : List.copyOf(runs);
         children = children == null ? List.of() : List.copyOf(children);
+        blocks = blocks == null ? List.of() : List.copyOf(blocks);
+    }
+
+    /**
+     * Creates an item without blocks, which is every item a list could hold
+     * before items could hold blocks.
+     *
+     * <p>Kept as its own constructor rather than folded into the canonical one,
+     * so code written against the four-argument shape still compiles and still
+     * links.</p>
+     *
+     * @param label    visible item text; the plain-text reading when {@code runs}
+     *                 is set
+     * @param runs     inline runs making up the content, or {@code null} for none
+     * @param marker   per-item marker override, or {@code null} to inherit
+     * @param children nested child items, empty for leaves
+     * @since 2.4.0
+     */
+    public ListItem(String label, List<InlineRun> runs, ListMarker marker,
+                    List<ListItem> children) {
+        this(label, runs, marker, children, List.of());
     }
 
     /**
@@ -128,5 +174,15 @@ public record ListItem(String label, List<InlineRun> runs, ListMarker marker,
      */
     public boolean isLeaf() {
         return children.isEmpty();
+    }
+
+    /**
+     * Returns whether this item holds blocks after its lead content.
+     *
+     * @return {@code true} when {@code blocks} is non-empty
+     * @since 2.6.0
+     */
+    public boolean hasBlocks() {
+        return !blocks.isEmpty();
     }
 }

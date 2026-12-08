@@ -4338,7 +4338,8 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         } catch (Exception failure) {
             throw new IllegalStateException("could not write a page zone's picture", failure);
         }
-        describe(run, "");
+        String altText = altTextOf(image.altText());
+        describe(run, altText != null ? altText : "");
     }
 
     /**
@@ -7755,7 +7756,7 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         }
         writeItemText(para, style, numId != null ? "" : "  ".repeat(depth) + marker, label, reading, laidOut);
         styleTheMark(para, style);
-        seatTheItem(para, laidOut, numId != null);
+        seatTheItem(para, laidOut, numId != null, 0, false);
         lineStartHyphens.record(para.getCTP(), lines);
     }
 
@@ -7774,7 +7775,9 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
      * point by their text's and their mark's, stood 1.15pt under their bullets there (measured). Set
      * low, its line keeps what the space above does not take of it; set high, it is lowered by the
      * space above it instead, marker and text together, as far as the items under it and what
-     * follows give that back ({@link #lowerIntoTheSpaceAbove}).</p>
+     * follows give that back ({@link #lowerIntoTheSpaceAbove}). A line held to its pictures
+     * ({@link #holdPicturesInTheLine}) took its room from the space above already, and is moved by
+     * its position alone, however little, as a paragraph's held line is.</p>
      *
      * <p>Not raised into the space above, though still moved by its position where it takes one: an
      * item the layout opens a page with — the first of a list it starts on a new page in the flow, or
@@ -7789,8 +7792,14 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
      * @param laidOut            how the layout set the item, or {@code null} where its items are
      *                           not matched
      * @param wordDrawsTheMarker whether the item is a Word list's, its marker drawn by Word
+     * @param lineTopAbove       how far above the page's line the Word line starts, in points: the
+     *                           room a line held to its pictures took from the space above it
+     * @param heldExact          whether the line was held to its pictures' reach
+     *                           ({@link #holdPicturesInTheLine}), and so stays exact and is seated
+     *                           however little, as a paragraph's held line is
      */
-    private void seatTheItem(XWPFParagraph para, DocxLayoutMetrics.ItemText laidOut, boolean wordDrawsTheMarker) {
+    private void seatTheItem(XWPFParagraph para, DocxLayoutMetrics.ItemText laidOut, boolean wordDrawsTheMarker,
+                             double lineTopAbove, boolean heldExact) {
         if (laidOut == null) {
             return;
         }
@@ -7811,8 +7820,11 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
             takeBack(itemsLowered, grownBy(itemsLowered));
         }
         giveBack(itemsLowered, giveBackFromTheSpaceAbove(para, grownBy(itemsLowered)));
-        letTheLinesGrow(para, laidOut.lines(), listLineGap, false);
-        double shift = shiftToThePagesBaseline(para, laidOut.lines(), listLineGap, 0, false, true, staysOnItsPage);
+        if (!heldExact) {
+            letTheLinesGrow(para, laidOut.lines(), listLineGap, false);
+        }
+        double shift = shiftToThePagesBaseline(para, laidOut.lines(), listLineGap, lineTopAbove, heldExact, true,
+                staysOnItsPage);
         if (!wordDrawsTheMarker) {
             // Its marker is its text, and its position moves the two together.
             raiseRunsFrom(para, 0, Math.round(shift * HALF_POINTS_PER_POINT));
@@ -8233,6 +8245,8 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
                 }
             }
         }
+        // Whether the marker drew a picture, before the item's own pictures join its reach.
+        boolean drawnMarker = pictures.reach() > 0;
         // The mark takes what the item's text ends in, its last run's style where it has one.
         DocumentTextStyle markStyle = style;
         if (item.isRich()) {
@@ -8247,9 +8261,21 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         } else {
             writeItemText(para, style, "", item.label(), reading, laidOut);
         }
-        makeRoomForPicturesInItsLines(para, pictures);
+        // An item of one line whose marker is a picture holds its pictures in its line as a
+        // paragraph of one line does. Grown "at least" to a checkbox marker taller than its text,
+        // 9pt items 14.8pt apart on the page stood 17pt apart in Word and 19 in LibreOffice; held,
+        // 14.8 in both. Once the marker is a picture the item's own pictures count with it; an item
+        // with a marker of text is grown to its pictures as before.
+        double heldAbove = drawnMarker && laidOut != null && laidOut.lines().size() == 1
+                           && linesHoldText(laidOut.lines())
+                ? holdPicturesInTheLine(para, pictures, 0) : Double.NaN;
+        boolean cutToTheInk = !Double.isNaN(heldAbove);
+        if (!cutToTheInk) {
+            makeRoomForPicturesInItsLines(para, pictures);
+            heldAbove = 0;
+        }
         styleTheMark(para, markStyle);
-        seatTheItem(para, laidOut, false);
+        seatTheItem(para, laidOut, false, heldAbove, cutToTheInk);
         lineStartHyphens.record(para.getCTP(), laidOut == null ? null : laidOut.lines());
         return atItsText || textTab || pictureTab || depth == 0 && drawsNoMarker(marker);
     }
@@ -15778,7 +15804,12 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
 
     /** Whether a paragraph laid out a line holding text, which its seat is read from. */
     private boolean holdsText(ParagraphNode node) {
-        return layout.lines(node).stream().anyMatch(line -> line.spans().stream().anyMatch(
+        return linesHoldText(layout.lines(node));
+    }
+
+    /** Whether laid-out lines hold text, which their seat is read from: a paragraph's or an item's. */
+    private static boolean linesHoldText(List<com.demcha.compose.document.layout.payloads.ParagraphLine> lines) {
+        return lines.stream().anyMatch(line -> line.spans().stream().anyMatch(
                 span -> span instanceof com.demcha.compose.document.layout.payloads.ParagraphTextSpan));
     }
 
@@ -16506,8 +16537,9 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
      * where the page makes only the line holding the picture taller. A paragraph written with
      * no exact height — one with no layout, a page zone's the layout does not measure — grows
      * to its pictures on its own and is left alone; a page zone's exact line is already as tall
-     * as its pictures need ({@link #zonePlacement}). A paragraph of one line is held to the
-     * page's line instead where it can be ({@link #holdPicturesInTheLine}).</p>
+     * as its pictures need ({@link #zonePlacement}). A paragraph of one line, and a list item of
+     * one line whose marker is a picture, is held to the page's line instead where it can be
+     * ({@link #holdPicturesInTheLine}).</p>
      */
     private static void makeRoomForPictures(XWPFParagraph para, PictureReach pictures) {
         CTPPr properties = para.getCTP().getPPr();
@@ -16528,8 +16560,8 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
     }
 
     /**
-     * Holds a paragraph of one line and its pictures at the page's height, where Word sets them
-     * as the page does.
+     * Holds a paragraph of one line, or a list item of one line whose marker is a picture, and its
+     * pictures at the page's height, where Word sets them as the page does.
      *
      * <p>The line stays exact, at the page's height of it: Word then sets its text on the
      * page's baseline ({@link #seatInTheLine}) and the pictures with it, where the page puts
@@ -16709,7 +16741,10 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         InlineImageAlignment alignment;
         double baselineOffset;
         DocumentLinkTarget link;
+        // The text an icon stands for, which the report names; an author's own picture carries
+        // its alternative text instead, written the same way and not reported.
         String description = null;
+        String altText = null;
         // The height of the box the page places, and how far below it the picture reaches — a
         // shape's stroke and frame — and so how much lower than that box's bottom it stands.
         double placedHeight;
@@ -16735,6 +16770,7 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
             alignment = image.alignment();
             baselineOffset = image.baselineOffset();
             link = image.linkTarget();
+            altText = altTextOf(image.altText());
         } else if (run instanceof InlineSvgRun svg) {
             bytes = InlineSvgRasters.rasterize(InlineSvgLayers.of(svg.icon(), svg.width()),
                     svg.width(), svg.height()).getBytes();
@@ -16778,8 +16814,9 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         } catch (Exception failure) {
             throw new IllegalStateException("could not write an inline picture", failure);
         }
-        // The description is the text the icon stands for, or nothing.
-        describe(picture, description == null ? "" : description);
+        // The description is the text the icon stands for, the picture's alternative text, or nothing.
+        String described = description != null ? description : altText;
+        describe(picture, described != null ? described : "");
         if (reported) {
             reportInlinePicture(run, description, path, widthNotGivenBack);
         }
@@ -17457,6 +17494,12 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         holdInAcross(para, room[1]);
         XWPFRun run = para.createRun();
         XWPFPicture picture = addFittedPicture(run, bytes, resolved, fitMode, box);
+        // A picture with no alternative text keeps the description POI gives it, the name it is
+        // handed: a file written before the description existed is written the same.
+        String altText = altTextOf(node.altText());
+        if (altText != null) {
+            describe(run, altText);
+        }
         // A portrait clipped to a circle: the picture takes the circle's shape, which both
         // editors crop it to, instead of standing square over the ring drawn round it.
         if (fillsItsEllipse(node, clipContainer) && picture.getCTPicture().getSpPr().isSetPrstGeom()) {
@@ -17560,6 +17603,16 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         String kept = DocxTextControls.kept(description);
         run.getCTR().getDrawingArray(0).getInlineArray(0).getDocPr().setDescr(kept);
         run.getEmbeddedPictures().get(0).getCTPicture().getNvPicPr().getCNvPr().setDescr(kept);
+    }
+
+    /**
+     * A picture's alternative text as the file holds it, cleaned of the characters the page draws
+     * nothing for ({@link DocxTextControls#kept}), or {@code null} where nothing is left: the
+     * picture is then written as one with none.
+     */
+    private static String altTextOf(String altText) {
+        String kept = DocxTextControls.kept(altText);
+        return kept == null || kept.isEmpty() ? null : kept;
     }
 
     /**
@@ -17837,8 +17890,9 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         String relationship = document.addPictureData(bytes, pictureType(bytes));
         double x = placed.placementX() + (placed.placementWidth() - width) / 2;
         double top = canvasHeight - placed.placementY() - (placed.placementHeight() + height) / 2;
+        // Described only where it has alternative text: one with none is written as before, undescribed.
         DocxDrawings.Shape picture = DocxDrawings.Shape.picture(x, top, width, height, placed.startPage(),
-                relationship);
+                relationship, altTextOf(image.altText()));
         drewInCell = false;
         DocxDrawingAnchors.Owner outerOwner = drawingFor;
         drawingFor = new DocxDrawingAnchors.Owner(image.nodeKind(), layout.pathOf(image));
@@ -19715,7 +19769,7 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
                 if (marginsEven) {
                     cellsGivingTheirPadding.add(cell.getCTTc());
                 }
-                if (layout.placedRow(node, rowIdx)) {
+                if (layout.placedRowOnItsPage(node, rowIdx)) {
                     rowsPlacedWhole.add(row.getCtRow());
                 }
                 // What the cell holds sits on the cell's fill — a stripe, not the card around
@@ -19780,17 +19834,19 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
      * repeats a leading row, and keep-with-next on a row's paragraphs keeps it on the page of
      * the row after it.</p>
      *
-     * <p>A row is kept whole only where the layout placed it. The layout refuses a row taller
-     * than a page, so a placed row is one a page can hold; a document it could not lay out is
-     * exported without one, and there a row may be taller than a page — which no page holds
-     * whole, however Word is told to keep it.</p>
+     * <p>A row is kept whole only where the layout placed it on a page that holds it
+     * ({@link DocxLayoutMetrics#placedRowOnItsPage}). The layout places a row taller than its
+     * page whole on that page, past its bottom margin, and a document it could not lay out is
+     * exported without a layout; either way such a row is one no page holds whole, however Word
+     * is told to keep it, so it is left free to break — and the rows around it, and the keeps,
+     * stay as the layout gives them.</p>
      */
     private void breakRowsWhereTheLayoutDoes(XWPFTable table, TableNode node) {
         int rowCount = table.getRows().size();
         int headerRows = Math.min(node.repeatedHeaderRowCount(), rowCount);
         for (int index = 0; index < rowCount; index++) {
             XWPFTableRow row = rowOf(table, index);
-            if (layout.placedRow(node, index)) {
+            if (layout.placedRowOnItsPage(node, index)) {
                 row.setCantSplitRow(true);
             }
             if (index < headerRows) {

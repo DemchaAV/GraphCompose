@@ -29,6 +29,7 @@ public final class ImageBuilder implements Transformable<ImageBuilder> {
     private DocumentImageFitMode fitMode = DocumentImageFitMode.STRETCH;
     private DocumentLinkTarget linkTarget;
     private String anchor;
+    private String altText;
     private DocumentBookmarkOptions bookmarkOptions;
     private DocumentInsets padding = DocumentInsets.zero();
     private DocumentInsets margin = DocumentInsets.zero();
@@ -214,6 +215,22 @@ public final class ImageBuilder implements Transformable<ImageBuilder> {
     }
 
     /**
+     * Sets a text description of the image for readers that cannot see it
+     * (alternative text).
+     *
+     * <p>{@code null}, empty or whitespace-only clears the description; any
+     * other value is kept stripped of leading and trailing whitespace.</p>
+     *
+     * @param altText text description, or {@code null}/blank for none
+     * @return this builder
+     * @since 2.6.0
+     */
+    public ImageBuilder altText(String altText) {
+        this.altText = altText;
+        return this;
+    }
+
+    /**
      * Attaches image-level bookmark metadata.
      *
      * @param bookmarkOptions bookmark metadata
@@ -279,6 +296,7 @@ public final class ImageBuilder implements Transformable<ImageBuilder> {
                 padding,
                 margin,
                 transform,
-                anchor);
+                anchor,
+                altText);
     }
 }

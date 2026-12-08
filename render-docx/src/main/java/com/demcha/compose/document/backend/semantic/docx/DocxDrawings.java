@@ -106,12 +106,14 @@ final class DocxDrawings {
      * @param dash        its outline's dashes and gaps, alternating from a dash, in points; empty
      *                    for a solid outline. A list of odd length is repeated once, as the page
      *                    repeats it, so it alternates the other way round the second time
+     * @param description a picture's description, its alternative text, written on the drawing
+     *                    and the picture as their {@code descr}; {@code null} writes none
      */
     record Shape(Kind kind, double x, double top, double width, double height, Color fill,
                  Color stroke, double strokeWidth, double radius, boolean flipH, int page,
                  List<DocumentPathSegment> path, boolean front, String picture, String text, boolean textAtTop,
                  double textRise, double textLine, DocumentLineCap lineCap, DocumentLineJoin lineJoin,
-                 boolean flipV, List<Double> dash) {
+                 boolean flipV, List<Double> dash, String description) {
         Shape {
             path = path == null ? List.of() : List.copyOf(path);
             lineCap = lineCap == null ? DocumentLineCap.BUTT : lineCap;
@@ -131,7 +133,7 @@ final class DocxDrawings {
               Color stroke, double strokeWidth, double radius, boolean flipH, int page,
               List<DocumentPathSegment> path, boolean front, String picture) {
             this(kind, x, top, width, height, fill, stroke, strokeWidth, radius, flipH, page, path, front, picture,
-                    null, false, 0, 0, null, null, false, List.of());
+                    null, false, 0, 0, null, null, false, List.of(), null);
         }
 
         Shape(Kind kind, double x, double top, double width, double height, Color fill,
@@ -154,7 +156,7 @@ final class DocxDrawings {
         /** The same shape in front of the text rather than behind it. */
         Shape inFront() {
             return new Shape(kind, x, top, width, height, fill, stroke, strokeWidth, radius, flipH, page, path, true,
-                    picture, text, textAtTop, textRise, textLine, lineCap, lineJoin, flipV, dash);
+                    picture, text, textAtTop, textRise, textLine, lineCap, lineJoin, flipV, dash, description);
         }
 
         /**
@@ -167,7 +169,7 @@ final class DocxDrawings {
          */
         Shape holding(String paragraph, double rise, double line) {
             return new Shape(kind, x, top, width, height, fill, stroke, strokeWidth, radius, flipH, page, path, front,
-                    picture, paragraph, false, rise, line, lineCap, lineJoin, flipV, dash);
+                    picture, paragraph, false, rise, line, lineCap, lineJoin, flipV, dash, description);
         }
 
         /**
@@ -178,7 +180,7 @@ final class DocxDrawings {
          */
         Shape strokedWith(DocumentLineCap cap, DocumentLineJoin join) {
             return new Shape(kind, x, top, width, height, fill, stroke, strokeWidth, radius, flipH, page, path, front,
-                    picture, text, textAtTop, textRise, textLine, cap, join, flipV, dash);
+                    picture, text, textAtTop, textRise, textLine, cap, join, flipV, dash, description);
         }
 
         /**
@@ -190,7 +192,7 @@ final class DocxDrawings {
         Shape dashedWith(DocumentDashPattern pattern) {
             return new Shape(kind, x, top, width, height, fill, stroke, strokeWidth, radius, flipH, page, path, front,
                     picture, text, textAtTop, textRise, textLine, lineCap, lineJoin, flipV,
-                    pattern == null ? List.of() : pattern.segments());
+                    pattern == null ? List.of() : pattern.segments(), description);
         }
 
         /**
@@ -208,17 +210,19 @@ final class DocxDrawings {
          */
         static Shape textBox(double x, double top, double width, double height, int page, String paragraph) {
             return new Shape(Kind.RECT, x, top, width, height, null, null, 0, 0, false, page, List.of(), true,
-                    null, paragraph, true, 0, 0, null, null, false, List.of());
+                    null, paragraph, true, 0, 0, null, null, false, List.of(), null);
         }
 
         /**
          * A picture the document holds, measured from the page's top-left corner.
          *
          * @param relationship the picture's relationship in the document part
+         * @param description  its alternative text, or {@code null} for none
          */
-        static Shape picture(double x, double top, double width, double height, int page, String relationship) {
+        static Shape picture(double x, double top, double width, double height, int page, String relationship,
+                             String description) {
             return new Shape(Kind.PICTURE, x, top, width, height, null, null, 0, 0, false, page, List.of(), false,
-                    relationship);
+                    relationship, null, false, 0, 0, null, null, false, List.of(), description);
         }
     }
 
@@ -268,7 +272,7 @@ final class DocxDrawings {
             add(shapes, visible(new Shape(Kind.LINE, Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1),
                     Math.abs(y2 - y1), null, colourOf(line.stroke()), widthOf(line.stroke()), 0, flipH, page,
                     List.of(), false, null, null, false, 0, 0, line.lineCap(), null, flipV,
-                    line.dashPattern().segments())));
+                    line.dashPattern().segments(), null)));
         } else if (fragment.payload() instanceof PathFragmentPayload path) {
             // Custom geometry runs as the path's segments do, so each part's first dash is where the
             // page's is: both editors start a part's dashes again at its first point, as the page does.
@@ -492,10 +496,33 @@ final class DocxDrawings {
         // the editors draw nothing.
         XmlOptions options = new XmlOptions();
         options.setLoadReplaceDocumentElement(null);
+        CTDrawing drawing;
         try {
-            return CTDrawing.Factory.parse(xml, options);
+            drawing = CTDrawing.Factory.parse(xml, options);
         } catch (XmlException failure) {
             throw new IllegalStateException("could not build a drawing", failure);
+        }
+        if (picture && shape.description() != null) {
+            describe(drawing, shape.description());
+        }
+        return drawing;
+    }
+
+    /**
+     * Describes a drawn picture as a screen reader reads it out, on the drawing and on the
+     * picture, as an inline picture is described: set as attributes rather than written into the
+     * markup, so the text is escaped as any other attribute the file holds, and cleaned of the
+     * characters the page draws nothing for ({@link DocxTextControls#kept}).
+     */
+    private static void describe(CTDrawing drawing, String text) {
+        String description = DocxTextControls.kept(text);
+        drawing.getAnchorArray(0).getDocPr().setDescr(description);
+        org.apache.xmlbeans.XmlObject[] pictures = drawing.selectPath(
+                "declare namespace pic='http://schemas.openxmlformats.org/drawingml/2006/picture' .//pic:cNvPr");
+        for (org.apache.xmlbeans.XmlObject picture : pictures) {
+            try (org.apache.xmlbeans.XmlCursor cursor = picture.newCursor()) {
+                cursor.setAttributeText(new javax.xml.namespace.QName("descr"), description);
+            }
         }
     }
 

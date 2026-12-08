@@ -28,7 +28,7 @@ note: "Generated from the pinned artifact's class files. Authoritative closed se
 
 **GraphCompose version:** 2.5.6-SNAPSHOT
 
-Types: 237 · methods: 2135 · constants: 236 · compiler-generated members: 1130
+Types: 243 · methods: 2181 · constants: 245 · compiler-generated members: 1147
 
 ## com.demcha.compose
 
@@ -683,6 +683,7 @@ Types: 237 · methods: 2135 · constants: 236 · compiler-generated members: 113
 - `ImageBuilder linkTarget(DocumentLinkTarget linkTarget)`
 - `ImageBuilder linkTo(String anchor)`
 - `ImageBuilder anchor(String anchor)`
+- `ImageBuilder altText(String altText)`
 - `ImageBuilder bookmark(DocumentBookmarkOptions bookmarkOptions)`
 - `ImageBuilder padding(DocumentInsets padding)`
 - `ImageBuilder margin(DocumentInsets margin)`
@@ -760,6 +761,12 @@ Types: 237 · methods: 2135 · constants: 236 · compiler-generated members: 113
 - `ListBuilder addItem(String label, Consumer<ListBuilder> body)`
 - `ListBuilder addItem(Consumer<RichText> content)`
 - `ListBuilder addItem(Consumer<RichText> content, Consumer<ListBuilder> body)`
+- `ListBuilder item(Consumer<ListItemBuilder> spec)`
+- `ListBuilder addTask(boolean checked, Consumer<RichText> content)`
+- `ListBuilder numbered()`
+- `ListBuilder numbered(ListNumberFormat format, String prefix, String suffix)`
+- `ListBuilder numberedFor(int depth, ListNumberFormat format, String prefix, String suffix)`
+- `ListBuilder start(int first)`
 - `ListBuilder markerFor(int depth, ListMarker marker)`
 - `ListBuilder marker(ListMarker marker)`
 - `ListBuilder marker(String marker)`
@@ -781,6 +788,14 @@ Types: 237 · methods: 2135 · constants: 236 · compiler-generated members: 113
 - `ListBuilder margin(float top, float right, float bottom, float left)`
 - `ListNode build()`
 - `Map<Integer, ListMarker> markerOverrides()`
+
+### ListItemBuilder (class)
+- `ListItemBuilder text(String label)`
+- `ListItemBuilder rich(Consumer<RichText> content)`
+- `ListItemBuilder marker(ListMarker marker)`
+- `ListItemBuilder checked(boolean checked)`
+- `ListItemBuilder blocks(Consumer<SectionBuilder> body)`
+- `ListItemBuilder subItems(Consumer<ListBuilder> body)`
 
 ### ModuleBuilder (class)
 - `new ModuleBuilder()`
@@ -849,8 +864,10 @@ Types: 237 · methods: 2135 · constants: 236 · compiler-generated members: 113
 - `ParagraphBuilder inlineImage(DocumentImageData imageData, double width, double height)`
 - `ParagraphBuilder inlineImage(DocumentImageData imageData, double width, double height, InlineImageAlignment alignment)`
 - `ParagraphBuilder inlineImage(DocumentImageData imageData, double width, double height, InlineImageAlignment alignment, double baselineOffset, DocumentLinkOptions linkOptions)`
+- `ParagraphBuilder inlineImage(DocumentImageData imageData, double width, double height, InlineImageAlignment alignment, double baselineOffset, DocumentLinkOptions linkOptions, String altText)`
 - `ParagraphBuilder inlineImageLinkTo(DocumentImageData imageData, double width, double height, String anchor)`
 - `ParagraphBuilder inlineImageLinkTo(DocumentImageData imageData, double width, double height, InlineImageAlignment alignment, double baselineOffset, String anchor)`
+- `ParagraphBuilder inlineImageLinkTo(DocumentImageData imageData, double width, double height, InlineImageAlignment alignment, double baselineOffset, String anchor, String altText)`
 - `ParagraphBuilder dot(double diameter, DocumentColor fill)`
 - `ParagraphBuilder dot(double diameter, DocumentColor fill, DocumentStroke stroke)`
 - `ParagraphBuilder ellipse(double width, double height, DocumentColor fill, DocumentStroke stroke)`
@@ -941,8 +958,10 @@ Types: 237 · methods: 2135 · constants: 236 · compiler-generated members: 113
 - `RichText image(DocumentImageData imageData, double width, double height)`
 - `RichText image(DocumentImageData imageData, double width, double height, InlineImageAlignment alignment)`
 - `RichText image(DocumentImageData imageData, double width, double height, InlineImageAlignment alignment, double baselineOffset, DocumentLinkOptions linkOptions)`
+- `RichText image(DocumentImageData imageData, double width, double height, InlineImageAlignment alignment, double baselineOffset, DocumentLinkOptions linkOptions, String altText)`
 - `RichText imageLinkTo(DocumentImageData imageData, double width, double height, String anchor)`
 - `RichText imageLinkTo(DocumentImageData imageData, double width, double height, InlineImageAlignment alignment, double baselineOffset, String anchor)`
+- `RichText imageLinkTo(DocumentImageData imageData, double width, double height, InlineImageAlignment alignment, double baselineOffset, String anchor, String altText)`
 - `RichText svgIcon(SvgIcon icon, double size)`
 - `RichText svgIcon(SvgIcon icon, double size, InlineImageAlignment alignment)`
 - `RichText svgIcon(SvgIcon icon, double size, InlineImageAlignment alignment, double baselineOffset, DocumentLinkOptions linkOptions)`
@@ -1371,7 +1390,8 @@ Types: 237 · methods: 2135 · constants: 236 · compiler-generated members: 113
 - constants: `LEFT`, `CENTER`, `RIGHT`
 
 ### ImageNode (record)
-- `new ImageNode(String, DocumentImageData, Double, Double, Double, DocumentImageFitMode, DocumentLinkTarget, DocumentBookmarkOptions, DocumentInsets, DocumentInsets, DocumentTransform, String)`
+- `new ImageNode(String, DocumentImageData, Double, Double, Double, DocumentImageFitMode, DocumentLinkTarget, DocumentBookmarkOptions, DocumentInsets, DocumentInsets, DocumentTransform, String, String)`
+- `new ImageNode(String name, DocumentImageData imageData, Double width, Double height, Double scale, DocumentImageFitMode fitMode, DocumentLinkTarget linkTarget, DocumentBookmarkOptions bookmarkOptions, DocumentInsets padding, DocumentInsets margin, DocumentTransform transform, String anchor)`
 - `new ImageNode(String name, DocumentImageData imageData, Double width, Double height, Double scale, DocumentImageFitMode fitMode, DocumentLinkOptions linkOptions, DocumentBookmarkOptions bookmarkOptions, DocumentInsets padding, DocumentInsets margin, DocumentTransform transform)`
 - `new ImageNode(String name, DocumentImageData imageData, Double width, Double height, DocumentInsets padding, DocumentInsets margin)`
 - `new ImageNode(String name, DocumentImageData imageData, Double width, Double height, DocumentLinkOptions linkOptions, DocumentBookmarkOptions bookmarkOptions, DocumentInsets padding, DocumentInsets margin)`
@@ -1388,6 +1408,7 @@ Types: 237 · methods: 2135 · constants: 236 · compiler-generated members: 113
 - `DocumentInsets margin()`
 - `DocumentTransform transform()`
 - `String anchor()`
+- `String altText()`
 
 ### InlineHighlightRun (record)
 - `new InlineHighlightRun(String, DocumentTextStyle, InlineBackground, DocumentLinkTarget)`
@@ -1402,7 +1423,8 @@ Types: 237 · methods: 2135 · constants: 236 · compiler-generated members: 113
 - constants: `BASELINE`, `CENTER`, `TEXT_TOP`, `TEXT_BOTTOM`
 
 ### InlineImageRun (record)
-- `new InlineImageRun(DocumentImageData, double, double, InlineImageAlignment, double, DocumentLinkTarget)`
+- `new InlineImageRun(DocumentImageData, double, double, InlineImageAlignment, double, DocumentLinkTarget, String)`
+- `new InlineImageRun(DocumentImageData imageData, double width, double height, InlineImageAlignment alignment, double baselineOffset, DocumentLinkTarget linkTarget)`
 - `new InlineImageRun(DocumentImageData imageData, double width, double height)`
 - `new InlineImageRun(DocumentImageData imageData, double width, double height, InlineImageAlignment alignment)`
 - `new InlineImageRun(DocumentImageData imageData, double width, double height, InlineImageAlignment alignment, double baselineOffset, DocumentLinkOptions linkOptions)`
@@ -1412,6 +1434,7 @@ Types: 237 · methods: 2135 · constants: 236 · compiler-generated members: 113
 - `InlineImageAlignment alignment()`
 - `double baselineOffset()`
 - `DocumentLinkTarget linkTarget()`
+- `String altText()`
 
 ### InlineRun (interface)
 - `String plainText(List<InlineRun>)`
@@ -1512,7 +1535,8 @@ Types: 237 · methods: 2135 · constants: 236 · compiler-generated members: 113
 - `boolean keepWithNext()`
 
 ### ListItem (record)
-- `new ListItem(String, List<InlineRun>, ListMarker, List<ListItem>)`
+- `new ListItem(String, List<InlineRun>, ListMarker, List<ListItem>, List<DocumentNode>)`
+- `new ListItem(String label, List<InlineRun> runs, ListMarker marker, List<ListItem> children)`
 - `new ListItem(String label, ListMarker marker, List<ListItem> children)`
 - `ListItem ofRuns(List<InlineRun> runs)`
 - `ListItem ofRuns(String label, List<InlineRun> runs)`
@@ -1520,14 +1544,22 @@ Types: 237 · methods: 2135 · constants: 236 · compiler-generated members: 113
 - `ListItem of(String label)`
 - `ListItem of(String label, List<ListItem> children)`
 - `boolean isLeaf()`
+- `boolean hasBlocks()`
 - `String label()`
 - `List<InlineRun> runs()`
 - `ListMarker marker()`
 - `List<ListItem> children()`
+- `List<DocumentNode> blocks()`
 
 ### ListMarker (record)
-- `new ListMarker(String, List<InlineRun>)`
+- `new ListMarker(String, List<InlineRun>, ListMarkerRole)`
+- `new ListMarker(String value, List<InlineRun> runs)`
 - `new ListMarker(String value)`
+- `ListMarker number(ListNumberFormat format, int ordinal, String prefix, String suffix)`
+- `ListMarker decimal(int ordinal)`
+- `ListMarker checkbox(boolean checked, double size, DocumentColor boxColor, DocumentColor checkColor)`
+- `boolean isNumbered()`
+- `boolean isCheckbox()`
 - `ListMarker ofRuns(List<InlineRun> runs)`
 - `boolean isRich()`
 - `ListMarker bullet()`
@@ -1540,6 +1572,9 @@ Types: 237 · methods: 2135 · constants: 236 · compiler-generated members: 113
 - `String prefix()`
 - `String value()`
 - `List<InlineRun> runs()`
+- `ListMarkerRole role()`
+
+### ListMarkerRole (interface)
 
 ### ListNode (record)
 - `new ListNode(String, List<String>, List<ListItem>, ListMarker, DocumentTextStyle, TextAlign, double, double, String, boolean, DocumentInsets, DocumentInsets, boolean, double)`
@@ -1560,6 +1595,10 @@ Types: 237 · methods: 2135 · constants: 236 · compiler-generated members: 113
 - `boolean hangingIndent()`
 - `double markerGap()`
 - constants: `DEFAULT_MARKER_GAP`
+
+### ListNumberFormat (enum)
+- `String format(int ordinal)`
+- constants: `DECIMAL`, `LOWER_ALPHA`, `UPPER_ALPHA`, `LOWER_ROMAN`, `UPPER_ROMAN`
 
 ### PageBreakNode (record)
 - `new PageBreakNode(String, DocumentInsets)`
@@ -2672,11 +2711,28 @@ Types: 237 · methods: 2135 · constants: 236 · compiler-generated members: 113
 - `List<FontFamilyDefinition> googleFamilies()`
 - `List<FontName> bundledFontNames()`
 
+### FontFace (enum)   [beta]
+- constants: `REGULAR`, `BOLD`, `ITALIC`, `BOLD_ITALIC`
+
+### FontFallbackResolver (class)   [beta]
+- `FontFallbackResolver of(Map<FontName, List<FontName>> chains, GlyphCoverage coverage)   [beta]`
+- `boolean hasFallbacks(FontName family)   [beta]`
+- `FontName resolve(FontName family, FontFace face, int codePoint)   [beta]`
+- `List<FontFallbackResolver.Segment> split(FontName family, FontFace face, CharSequence text)   [beta]`
+
+### FontFallbackResolver.Segment (record)   [beta]
+- `new Segment(int, int, FontName)   [beta]`
+- `int start()   [beta]`
+- `int end()   [beta]`
+- `FontName family()   [beta]`
+
 ### FontFamilyDefinition (class)
 - `FontName name()`
 - `String wordFamily()`
 - `Optional<FontFamilyDefinition.Standard14Family> standard14Family()`
 - `Optional<FontFamilyDefinition.FontSourceSet> fontSourceSet()`
+- `List<FontName> fallbacks()   [beta]`
+- `FontFamilyDefinition withFallbacks(List<FontName> chain)   [beta]`
 - `FontFamilyDefinition standard14(FontName name, String regular, String bold, String italic, String boldItalic)`
 - `FontFamilyDefinition.Builder classpath(FontName name, String regularResource)`
 - `FontFamilyDefinition.Builder classpath(String name, String regularResource)`
@@ -2691,6 +2747,7 @@ Types: 237 · methods: 2135 · constants: 236 · compiler-generated members: 113
 - `FontFamilyDefinition.Builder boldPath(Path path)`
 - `FontFamilyDefinition.Builder italicPath(Path path)`
 - `FontFamilyDefinition.Builder boldItalicPath(Path path)`
+- `FontFamilyDefinition.Builder fallback(FontName next)   [beta]`
 - `FontFamilyDefinition build()`
 
 ### FontFamilyDefinition.FontBinarySource (interface)
@@ -2719,6 +2776,9 @@ Types: 237 · methods: 2135 · constants: 236 · compiler-generated members: 113
 - `<F> void addFont(FontName name, F font)`
 - `<F> void addFont(FontSet<F> set)`
 - `Set<FontName> availableFonts()`
+- `void registerFallbacks(FontName family, List<FontName> chain)   [beta]`
+- `List<FontName> fallbacksOf(FontName family)   [beta]`
+- `FontFallbackResolver fallbackResolver(GlyphCoverage coverage)   [beta]`
 - `FontName resolveFamily(FontName fontName)`
 
 ### FontName (class)

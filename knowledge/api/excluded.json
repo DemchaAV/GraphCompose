@@ -3,7 +3,7 @@
   "verifiedAgainst": "2.5.6-SNAPSHOT",
   "generator": "knowledge/tools/api-surface/extract-api.mjs",
   "note": "Public types and members deliberately kept out of every surface. An exclusion nobody can see is indistinguishable from a bug, so each one records why.",
-  "count": 192,
+  "count": 193,
   "excluded": [
     {
       "binaryName": "com.demcha.compose.document.backend.fixed.pdf.handlers.BarcodeMatrices",
@@ -406,6 +406,13 @@
     },
     {
       "binaryName": "com.demcha.compose.document.layout.DocumentLayoutResolver$Context",
+      "package": "com.demcha.compose.document.layout",
+      "kind": "interface",
+      "artifact": "graph-compose-core",
+      "reason": "package @Internal (com.demcha.compose.document.layout)"
+    },
+    {
+      "binaryName": "com.demcha.compose.document.layout.FallbackLineMetrics",
       "package": "com.demcha.compose.document.layout",
       "kind": "interface",
       "artifact": "graph-compose-core",

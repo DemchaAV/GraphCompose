@@ -184,9 +184,12 @@ final class ParagraphWrapping {
                                                         TextMeasurementSystem measurement,
                                                         BidiParagraphResolver.BaseDirection baseDirection) {
         List<ParagraphLine> result = new ArrayList<>(wrappedLines.size());
-        double textLineHeight = metrics.lineHeight();
         for (String line : wrappedLines) {
             String safeLine = line == null ? "" : line;
+            // A line drawn partly in a taller fallback face grows to that face.
+            TextMeasurementSystem.LineMetrics lineMetrics =
+                    FallbackLineMetrics.grow(metrics, measurement, style, safeLine);
+            double textLineHeight = lineMetrics.lineHeight();
             // Checked before resolving, not inside it: a line with nothing to reorder must
             // not pay for a copy of itself, a run record and a list, on every line of every
             // document. It is the difference between a scan and an allocation per line.
@@ -194,7 +197,7 @@ final class ParagraphWrapping {
                 List<BidiParagraphResolver.DirectionalRun> runs =
                         BidiParagraphResolver.resolve(safeLine, baseDirection);
                 if (runs.size() > 1 || (runs.size() == 1 && runs.get(0).isRightToLeft())) {
-                    result.add(directionalLine(runs, style, metrics, measurement, textLineHeight));
+                    result.add(directionalLine(runs, style, lineMetrics, measurement, textLineHeight));
                     continue;
                 }
             }
@@ -207,8 +210,8 @@ final class ParagraphWrapping {
                     width,
                     textLineHeight,
                     textLineHeight,
-                    metrics.ascent(),
-                    metrics.baselineOffsetFromBottom(),
+                    lineMetrics.ascent(),
+                    lineMetrics.baselineOffsetFromBottom(),
                     List.of(new ParagraphTextSpan(safeLine, style, width, textLineHeight))));
         }
         return List.copyOf(result);
@@ -631,7 +634,13 @@ final class ParagraphWrapping {
             return emptyParagraphLine(metrics);
         }
 
-        double textLineHeight = metrics.lineHeight();
+        // A line drawn partly in a taller fallback face grows to that face.
+        TextMeasurementSystem.LineMetrics lineMetrics = metrics;
+        for (TextDataBody body : trimmedBodies) {
+            TextStyle style = body.textStyle() == null ? TextStyle.DEFAULT_STYLE : body.textStyle();
+            lineMetrics = FallbackLineMetrics.grow(lineMetrics, measurement, style, body.text());
+        }
+        double textLineHeight = lineMetrics.lineHeight();
         List<ParagraphSpan> spans = new ArrayList<>(trimmedBodies.size());
         StringBuilder text = new StringBuilder();
         double width = 0.0;
@@ -649,8 +658,8 @@ final class ParagraphWrapping {
                 width,
                 textLineHeight,
                 textLineHeight,
-                metrics.ascent(),
-                metrics.baselineOffsetFromBottom(),
+                lineMetrics.ascent(),
+                lineMetrics.baselineOffsetFromBottom(),
                 direction.spans(),
                 direction.visualOrder());
     }
@@ -739,27 +748,30 @@ final class ParagraphWrapping {
             return emptyParagraphLine(defaultMetrics);
         }
 
-        double dominantTextLineHeight = 0.0;
-        double dominantAscent = 0.0;
-        double dominantBaselineFromBottom = defaultMetrics.baselineOffsetFromBottom();
-        boolean sawText = false;
+        TextMeasurementSystem.LineMetrics dominant = null;
+        double dominantLineHeight = 0.0;
         for (InlineLayoutToken token : trimmedTokens) {
             if (token instanceof InlineTextToken textToken) {
                 TextMeasurementSystem.LineMetrics metrics = measurement.lineMetrics(textToken.textStyle());
                 double textLineHeight = metrics.lineHeight();
-                if (textLineHeight > dominantTextLineHeight) {
-                    dominantTextLineHeight = textLineHeight;
-                    dominantAscent = metrics.ascent();
-                    dominantBaselineFromBottom = metrics.baselineOffsetFromBottom();
-                    sawText = true;
+                if (textLineHeight > dominantLineHeight) {
+                    dominantLineHeight = textLineHeight;
+                    dominant = metrics;
                 }
             }
         }
-        if (!sawText) {
-            dominantTextLineHeight = defaultMetrics.lineHeight();
-            dominantAscent = defaultMetrics.ascent();
-            dominantBaselineFromBottom = defaultMetrics.baselineOffsetFromBottom();
+        if (dominant == null) {
+            dominant = defaultMetrics;
         }
+        // A line drawn partly in a taller fallback face grows to that face.
+        for (InlineLayoutToken token : trimmedTokens) {
+            if (token instanceof InlineTextToken textToken) {
+                dominant = FallbackLineMetrics.grow(dominant, measurement, textToken.textStyle(), textToken.text());
+            }
+        }
+        double dominantTextLineHeight = dominant.lineHeight();
+        double dominantAscent = dominant.ascent();
+        double dominantBaselineFromBottom = dominant.baselineOffsetFromBottom();
 
         double maxInlineGraphicHeight = 0.0;
         for (InlineLayoutToken token : trimmedTokens) {

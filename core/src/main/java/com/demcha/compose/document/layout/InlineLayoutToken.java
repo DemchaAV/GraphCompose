@@ -96,7 +96,8 @@ record InlineImageToken(
         double height,
         InlineImageAlignment alignment,
         double baselineOffset,
-        DocumentLinkTarget linkTarget
+        DocumentLinkTarget linkTarget,
+        String altText
 ) implements InlineLayoutToken {
     InlineImageToken {
         Objects.requireNonNull(imageData, "imageData");
@@ -110,7 +111,8 @@ record InlineImageToken(
                 run.height(),
                 run.alignment(),
                 run.baselineOffset(),
-                run.linkTarget());
+                run.linkTarget(),
+                run.altText());
     }
 }
 

@@ -223,6 +223,15 @@ class DocxNodeFieldLedgerTest {
     // layout places them.
     static final String ITEM_BLOCKS_UNLAID = "an item's blocks after its lead content, which the page does not lay "
                                              + "out either: not written, not named";
+    // A standard font family's runs carry its registered name; the face the page draws it in is
+    // not read, so a name that is not the face's reaches Word as a name Word may not know.
+    static final String STANDARD_FACE_UNREAD = "a standard font family registered under a name that is not its "
+                                               + "face's, written under that name and not as the face the page "
+                                               + "draws, not named";
+    // The font table reads the text it ships faces for apart from the writer that cuts it.
+    static final String FALLBACK_UNSHIPPED = "a fallback member only a badge's joined text, a band's resolved date "
+                                             + "or a page field's digits draw, named in its run and not embedded, "
+                                             + "not named";
     // A picture's description is its own, wherever the picture is written (DocxImageAltTextTest).
     static final String DESCRIPTION = "as the picture's description, Word's alternative text, in the flow, drawn "
                                       + "where the page puts it, in a page zone or inline in a line; characters "
@@ -267,7 +276,7 @@ class DocxNodeFieldLedgerTest {
     /** The known cases: a gap's note opens with one of them, or the ledger fails. */
     private static final List<String> GAPS = List.of(TOP_PULL, BOTTOM_PULL, PADDING_BELOW_ZERO, SPACE_BELOW_AT_THE_FOOT,
             PULL_UNRECKONED, SEAT_UNREAD, DRAWING_OVER_TEXT, LAYER_PAST_THE_EDGE, STAND_IN_LEFT_EMPTY,
-            LINE_GAP_UNREAD, MARKER_ROLE_UNREAD, ITEM_BLOCKS_UNLAID);
+            LINE_GAP_UNREAD, MARKER_ROLE_UNREAD, ITEM_BLOCKS_UNLAID, STANDARD_FACE_UNREAD, FALLBACK_UNSHIPPED);
 
     private static final Map<Class<?>, Map<String, Entry>> NODES = new LinkedHashMap<>();
     private static final Map<String, Entry> OUTPUT_OPTIONS = fields(
@@ -323,16 +332,21 @@ class DocxNodeFieldLedgerTest {
     private static final Map<String, Entry> FONT_FAMILY = fields(
             "name:INERT:the identity a style's font name resolves the family by; nothing Word reads",
             "wordFamily:REPORTED:a Word name another family ships faces under already, its own faces not "
-            + "shipped, named; any other is written as the name its runs and the font table carry",
-            "standard14Family:WRITTEN:as the family's Word name, with no file to ship",
-            "fontSourceSet:REPORTED:a face that may not travel or cannot be read, named as an embedded font; "
-            + "any other is embedded, in the slots the document's text is set in",
-            "fallbacks:REPORTED:a font of the chain that cannot be read, its text written whole in the "
-            + "family, named once; any other is written: a run's text cut where the fonts the layout measured "
-            + "with cut it, each stretch a member draws written as a run of its own, all four of its w:rFonts "
-            + "slots naming that member's Word name, and the member declared in the font table and embedded "
-            + "as its own fontSourceSet entry says where a stretch uses it; a member no stretch uses is not "
-            + "named; with no chain on any family registered, text is written as one run, as before");
+            + "shipped, named; any other is written as the name its runs carry, and the font table's where a "
+            + "face of it is shipped",
+            "standard14Family:GAP:" + STANDARD_FACE_UNREAD + "; not read: the family is written under its "
+            + "wordFamily, with no file to ship",
+            "fontSourceSet:REPORTED:a face that may not travel or cannot be read, named as an embedded font; a "
+            + "face of another typeface than the regular's, embedded and named; any other is embedded, in the "
+            + "slots the document's text is set in",
+            "fallbacks:GAP:" + FALLBACK_UNSHIPPED + "; a font of the chain that cannot be read, its text "
+            + "written whole in the family, named once; a member no family registers, the chain refused and "
+            + "the document written without a layout, as the layoutFailure entry says, the member named "
+            + "nowhere; any other is written: a run's text cut where the fonts the layout measured with cut "
+            + "it, each stretch a member draws written as a run of its own, all four of its w:rFonts slots "
+            + "naming that member's Word name, and the member declared in the font table and embedded as its "
+            + "own fontSourceSet entry says where a stretch uses it; a member no stretch uses is not named; "
+            + "with no chain on any family registered, text is written as one run, as before");
 
     static {
         node(AlignNode.class, "name:INERT", "child:WRITTEN",
@@ -692,6 +706,14 @@ class DocxNodeFieldLedgerTest {
                 .as("the parts of each font family the export context hands: a part with no entry is one "
                     + "nobody decided the DOCX export's answer for")
                 .containsExactlyInAnyOrderElementsOf(FONT_FAMILY.keySet());
+        // The two descriptors are read as their four faces, which the entries above speak of: a
+        // part added to either is one those entries do not cover.
+        assertThat(components(com.demcha.compose.font.FontFamilyDefinition.FontSourceSet.class))
+                .as("the faces a family's files give").containsExactlyInAnyOrder("regular", "bold", "italic",
+                        "boldItalic");
+        assertThat(components(com.demcha.compose.font.FontFamilyDefinition.Standard14Family.class))
+                .as("the faces a standard font family names").containsExactlyInAnyOrder("regular", "bold",
+                        "italic", "boldItalic");
     }
 
     private static void node(Class<? extends DocumentNode> kind, String... specs) {

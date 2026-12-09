@@ -78,12 +78,14 @@ public final class PdfFontLibraryFactory {
      * Standard-14 families are unaffected — they never embed. The resolved
      * font metrics are byte-identical to the render library, so layout geometry is
      * unchanged. Fallback chains are registered as {@link #library(PDDocument, Collection)}
-     * registers them.</p>
+     * registers them, but not checked: a document session rebuilds this library on every
+     * family it registers, so a chain may name a family the session has yet to register.
+     * The session checks the chains once it lays the document out; a chain member never
+     * registered is drawn by no family, as {@link PdfGlyphCoverage} answers for a family
+     * the library does not know.</p>
      *
      * @param customFamilies document-local custom font families
      * @return measurement-backed font library that needs no owning document
-     * @throws IllegalArgumentException if a fallback chain names a family that is
-     *         neither bundled nor among {@code customFamilies}
      */
     public static FontLibrary measurementLibrary(Collection<FontFamilyDefinition> customFamilies) {
         return buildLibrary(null, customFamilies, true);
@@ -100,7 +102,9 @@ public final class PdfFontLibraryFactory {
         for (FontFamilyDefinition definition : customFamilies) {
             register(fontLibrary, document, definition, measurement);
         }
-        requireRegisteredFallbacks(fontLibrary, customFamilies);
+        if (!measurement) {
+            requireRegisteredFallbacks(fontLibrary, customFamilies);
+        }
 
         return fontLibrary;
     }

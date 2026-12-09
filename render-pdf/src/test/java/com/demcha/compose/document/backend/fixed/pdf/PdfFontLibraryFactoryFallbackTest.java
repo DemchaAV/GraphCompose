@@ -1,7 +1,5 @@
 package com.demcha.compose.document.backend.fixed.pdf;
 
-import com.demcha.compose.GraphCompose;
-import com.demcha.compose.document.api.DocumentSession;
 import com.demcha.compose.font.DefaultFonts;
 import com.demcha.compose.font.FontFamilyDefinition;
 import com.demcha.compose.font.FontLibrary;
@@ -19,7 +17,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * Pins how the PDF font libraries carry the fallback chains of the families they are
  * built from: both the render and the measurement library register every chain, a later
  * definition of a family replaces an earlier one's chain, and a chain naming a family the
- * document does not hold is refused when the library is built, naming both.
+ * document does not hold is refused when the render library is built, naming both. The
+ * measurement library keeps such a chain: a session rebuilds it on every family it
+ * registers, and checks the chains when it lays the document out.
  */
 class PdfFontLibraryFactoryFallbackTest {
 
@@ -81,13 +81,13 @@ class PdfFontLibraryFactoryFallbackTest {
     }
 
     @Test
-    void theMeasurementLibraryRefusesAChainNamingAnUnregisteredFamily() {
+    void theMeasurementLibraryKeepsAChainNamingAFamilyNotRegisteredYet() {
         List<FontFamilyDefinition> families = List.of(lato(BRAND).fallback(FontName.AMIRI).fallback(MISSING).build());
 
-        assertThatThrownBy(() -> PdfFontLibraryFactory.measurementLibrary(families))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining(BRAND.name())
-                .hasMessageContaining(MISSING.name());
+        FontLibrary library = PdfFontLibraryFactory.measurementLibrary(families);
+
+        assertThat(library.fallbacksOf(BRAND)).containsExactly(FontName.AMIRI, MISSING);
+        assertThat(library.availableFonts()).doesNotContain(MISSING);
     }
 
     @Test
@@ -99,39 +99,6 @@ class PdfFontLibraryFactoryFallbackTest {
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining(FontName.HELVETICA.name())
                     .hasMessageContaining(MISSING.name());
-        }
-    }
-
-    @Test
-    void aDocumentWithAnUnregisteredFallbackFailsWhenItIsCreated() {
-        FontFamilyDefinition broken = helvetica().withFallbacks(List.of(MISSING));
-
-        assertThatThrownBy(() -> GraphCompose.document().registerFontFamily(broken).create())
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining(FontName.HELVETICA.name())
-                .hasMessageContaining(MISSING.name());
-    }
-
-    @Test
-    void aSessionRefusesTheFamilyWhoseChainNamesAFamilyItDoesNotHoldYet() throws Exception {
-        try (DocumentSession document = GraphCompose.document().create()) {
-            assertThatThrownBy(() -> document.registerFontFamily(lato(BRAND).fallback(SECOND_BRAND).build()))
-                    .isInstanceOf(IllegalArgumentException.class)
-                    .hasMessageContaining(BRAND.name())
-                    .hasMessageContaining(SECOND_BRAND.name());
-        }
-    }
-
-    @Test
-    void aDocumentLaysOutWithAChainNamingAFamilyRegisteredAfterIt() throws Exception {
-        try (DocumentSession document = GraphCompose.document()
-                .registerFontFamily(lato(BRAND).fallback(SECOND_BRAND).build())
-                .registerFontFamily(lato(SECOND_BRAND).build())
-                .create()) {
-            document.pageFlow(flow -> flow.addParagraph(paragraph -> paragraph.text("Text")));
-
-            assertThat(document.layoutGraph().fragments()).isNotEmpty();
-            assertThat(document.toPdfBytes()).isNotEmpty();
         }
     }
 

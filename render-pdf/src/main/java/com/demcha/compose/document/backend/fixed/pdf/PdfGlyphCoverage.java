@@ -29,8 +29,9 @@ import java.util.Objects;
  * resolver leaves it there.</p>
  *
  * <p>A family the library has no PDF font for is covered by nothing. A face is loaded on
- * the first question about it, as a style selecting it would load it. Safe to share
- * between threads: the library, the lazily loaded faces and the probe's memo are.</p>
+ * the first question about it, as a style selecting it would load it. Meant for the one
+ * layout or render pass that owns its library; it holds no state of its own beyond what
+ * the library and the probe keep.</p>
  */
 final class PdfGlyphCoverage implements GlyphCoverage {
 

@@ -42,15 +42,14 @@ public final class PdfMeasurementResources implements MeasurementResources {
      *
      * @param customFontFamilies document-local font families
      * @return owned measurement resources
-     * @throws IllegalArgumentException if a fallback chain names a family that is
-     *         neither bundled nor among {@code customFontFamilies}
      */
     public static PdfMeasurementResources open(Collection<FontFamilyDefinition> customFontFamilies) {
         FontLibrary fontLibrary = PdfFontLibraryFactory.measurementLibrary(customFontFamilies);
         TextMeasurementSystem measurement = new FontLibraryTextMeasurementSystem(fontLibrary, PdfFont.class);
         if (hasFallbackChain(fontLibrary)) {
+            PdfGlyphCoverage coverage = new PdfGlyphCoverage(fontLibrary);
             measurement = new PdfFallbackTextMeasurement(
-                    measurement, fontLibrary.fallbackResolver(new PdfGlyphCoverage(fontLibrary)));
+                    measurement, fontLibrary.fallbackResolver(coverage), new OwnFaceCoverage(coverage));
         }
         return new PdfMeasurementResources(fontLibrary, measurement);
     }

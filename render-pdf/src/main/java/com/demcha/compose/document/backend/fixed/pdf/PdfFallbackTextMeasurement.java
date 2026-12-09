@@ -10,6 +10,8 @@ import com.demcha.compose.font.FontFallbackResolver.Segment;
 import com.demcha.compose.font.FontLibrary;
 import com.demcha.compose.font.FontName;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -28,18 +30,22 @@ import java.util.Objects;
  * tallest face it is drawn in.</p>
  *
  * <p>Text in a family with no chain goes straight to the wrapped measurement, uncut and
- * uncached here; text in a family with a chain that resolves to that family alone is
- * measured as one piece in the original style, so it measures exactly as it would
- * without the chain. Results for a family with a chain are cached per style and text,
- * like the wrapped measurement's own widths. One instance serves one layout session and
- * is not safe to share between threads.</p>
+ * uncached here. Text in a family with a chain whose own face draws every character of
+ * it ({@link OwnFaceCoverage}) is measured in one piece by the wrapped measurement, so it
+ * measures exactly as it would without the chain; other text is cut. Either result is
+ * cached per style and text, like the wrapped measurement's own widths. One instance
+ * serves one layout session and is not safe to share between threads.</p>
  */
 final class PdfFallbackTextMeasurement implements TextMeasurementSystem, FallbackLineMetrics {
 
     private static final int SESSION_TEXT_CACHE_LIMIT = 10_000;
 
+    /** Marks a style whose family has no chain: its text goes to the wrapped measurement. */
+    private static final Map<String, Measured> NO_CHAIN = Collections.unmodifiableMap(new HashMap<>());
+
     private final TextMeasurementSystem delegate;
     private final FontFallbackResolver resolver;
+    private final OwnFaceCoverage ownFace;
     private final Map<TextStyle, Map<String, Measured>> measuredByStyle = new HashMap<>();
 
     /**
@@ -47,10 +53,13 @@ final class PdfFallbackTextMeasurement implements TextMeasurementSystem, Fallbac
      *
      * @param delegate the measurement each run is measured with, in its own family
      * @param resolver the document's fallback chains over the backend's glyph coverage
+     * @param ownFace  the same coverage, asked whether a text's own face draws all of it
      */
-    PdfFallbackTextMeasurement(TextMeasurementSystem delegate, FontFallbackResolver resolver) {
+    PdfFallbackTextMeasurement(TextMeasurementSystem delegate, FontFallbackResolver resolver,
+                               OwnFaceCoverage ownFace) {
         this.delegate = Objects.requireNonNull(delegate, "delegate");
         this.resolver = Objects.requireNonNull(resolver, "resolver");
+        this.ownFace = Objects.requireNonNull(ownFace, "ownFace");
     }
 
     @Override
@@ -63,10 +72,11 @@ final class PdfFallbackTextMeasurement implements TextMeasurementSystem, Fallbac
     @Override
     public double textWidth(TextStyle style, String text) {
         TextStyle safeStyle = style == null ? TextStyle.DEFAULT_STYLE : style;
-        if (text == null || text.isEmpty() || !resolver.hasFallbacks(safeStyle.fontName())) {
+        Map<String, Measured> byText = text == null || text.isEmpty() ? NO_CHAIN : measuredFor(safeStyle);
+        if (byText == NO_CHAIN) {
             return delegate.textWidth(safeStyle, text);
         }
-        return measured(safeStyle, text).width();
+        return measured(byText, safeStyle, text).width();
     }
 
     @Override
@@ -77,10 +87,11 @@ final class PdfFallbackTextMeasurement implements TextMeasurementSystem, Fallbac
     @Override
     public LineMetrics fallbackLineMetrics(TextStyle style, String text) {
         TextStyle safeStyle = style == null ? TextStyle.DEFAULT_STYLE : style;
-        if (text == null || text.isEmpty() || !resolver.hasFallbacks(safeStyle.fontName())) {
+        Map<String, Measured> byText = text == null || text.isEmpty() ? NO_CHAIN : measuredFor(safeStyle);
+        if (byText == NO_CHAIN) {
             return null;
         }
-        return measured(safeStyle, text).fallbackMetrics();
+        return measured(byText, safeStyle, text).fallbackMetrics();
     }
 
     @Override
@@ -89,13 +100,25 @@ final class PdfFallbackTextMeasurement implements TextMeasurementSystem, Fallbac
         delegate.clearCaches();
     }
 
-    private Measured measured(TextStyle style, String text) {
-        Map<String, Measured> byText = measuredByStyle.computeIfAbsent(style, key -> new HashMap<>());
+    /** The style's cache, or {@link #NO_CHAIN} when its family has no chain. */
+    private Map<String, Measured> measuredFor(TextStyle style) {
+        Map<String, Measured> byText = measuredByStyle.get(style);
+        if (byText == null) {
+            byText = resolver.hasFallbacks(style.fontName()) ? new HashMap<>() : NO_CHAIN;
+            measuredByStyle.put(style, byText);
+        }
+        return byText;
+    }
+
+    private Measured measured(Map<String, Measured> byText, TextStyle style, String text) {
         Measured cached = byText.get(text);
         if (cached != null) {
             return cached;
         }
-        Measured measured = measure(style, text, resolver.split(style.fontName(), faceOf(style), text));
+        FontFace face = faceOf(style);
+        Measured measured = ownFace.drawsAll(style.fontName(), face, text)
+                ? new Measured(delegate.textWidth(style, text), null)
+                : measure(style, text, cut(resolver, style.fontName(), face, text));
         if (byText.size() >= SESSION_TEXT_CACHE_LIMIT) {
             byText.clear();
         }
@@ -135,6 +158,49 @@ final class PdfFallbackTextMeasurement implements TextMeasurementSystem, Fallbac
 
     private static TextStyle withFamily(TextStyle style, FontName family) {
         return new TextStyle(family, style.size(), style.decoration(), style.color(), style.letterSpacing());
+    }
+
+    /**
+     * Cuts {@code text} into the runs it is measured and drawn in: each stretch of
+     * whitespace and each stretch between them is cut by the resolver on its own, and
+     * neighbouring runs in one family are merged.
+     *
+     * <p>Layout measures a line of several spans word by word and space by space, then
+     * draws the words of one style as one span; a chip is measured the same way. Cutting
+     * each stretch on its own makes the cut of the joined text the cut of its words, so the
+     * joined text is drawn exactly as wide as its words were measured. The price is the
+     * resolver's rule that a space stays in the run before it: a space between two words
+     * a fallback family draws is drawn in the text's own family when that family has it,
+     * as it is when it is measured alone.</p>
+     *
+     * @param resolver the document's fallback chains
+     * @param family the text's family
+     * @param face the face the text is set in
+     * @param text the text
+     * @return the runs in text order
+     */
+    static List<Segment> cut(FontFallbackResolver resolver, FontName family, FontFace face, String text) {
+        List<Segment> segments = new ArrayList<>();
+        int start = 0;
+        while (start < text.length()) {
+            boolean whitespace = Character.isWhitespace(text.charAt(start));
+            int end = start + 1;
+            while (end < text.length() && Character.isWhitespace(text.charAt(end)) == whitespace) {
+                end++;
+            }
+            for (Segment segment : resolver.split(family, face, text.substring(start, end))) {
+                int segmentStart = start + segment.start();
+                int segmentEnd = start + segment.end();
+                int last = segments.size() - 1;
+                if (last >= 0 && segments.get(last).family().equals(segment.family())) {
+                    segments.set(last, new Segment(segments.get(last).start(), segmentEnd, segment.family()));
+                } else {
+                    segments.add(new Segment(segmentStart, segmentEnd, segment.family()));
+                }
+            }
+            start = end;
+        }
+        return segments;
     }
 
     /**

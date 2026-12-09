@@ -13,6 +13,7 @@ import com.demcha.compose.engine.text.TextControlSanitizer;
 import com.demcha.compose.engine.text.bidi.ArabicShaper;
 import com.demcha.compose.engine.text.bidi.BidiParagraphResolver;
 import com.demcha.compose.engine.text.bidi.BidiVisualOrder;
+import com.demcha.compose.font.FontFallbackResolver;
 import com.demcha.compose.font.FontLibrary;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.font.PDFont;
@@ -190,7 +191,7 @@ public final class PdfTableRowFragmentRenderHandler
                                 double cellX,
                                 double cellY) throws IOException {
         PdfFont font = fonts.getFont(cell.style().textStyle().fontName(), PdfFont.class).orElseThrow();
-        List<ResolvedTextLine> lines = resolveTextLines(font, cell, cellX, cellY);
+        List<ResolvedTextLine> lines = resolveTextLines(environment, fonts, font, cell, cellX, cellY);
 
         stream.saveGraphicsState();
         try {
@@ -204,13 +205,18 @@ public final class PdfTableRowFragmentRenderHandler
             // line it would draw, handed over joined on line breaks. A reordered line — every line
             // of a right-to-left cell, and any line that needs bidi — keeps the plain face and Tc.
             // Only a tracked cell sanitises its lines ahead of drawing them, because only it needs
-            // their text for that decision.
+            // their text for that decision. A line fallback families draw part of is not the
+            // face's to serve either: each of its pieces asks for a letter-spaced face of its
+            // own family, unless the line is reordered.
             String[] trackedTexts = letterSpacing == 0.0 ? null : new String[lines.size()];
             PdfRenderEnvironment.LetterSpacedFont spaced = null;
             if (trackedTexts != null) {
                 StringBuilder drawn = new StringBuilder();
                 for (int index = 0; index < lines.size(); index++) {
                     ResolvedTextLine line = lines.get(index);
+                    if (line.pieces() != null) {
+                        continue;
+                    }
                     trackedTexts[index] = font.sanitizeForRender(cell.style().textStyle(), line.text());
                     if (!line.reordered() && !trackedTexts[index].isEmpty()) {
                         drawn.append(trackedTexts[index]).append('\n');
@@ -241,6 +247,58 @@ public final class PdfTableRowFragmentRenderHandler
                 }
                 // Sanitise per-line so a single unsupported glyph in a
                 // cell does not crash the whole table render.
+                if (line.pieces() != null) {
+                    // Pieces in their own families, one after another in one text block, so
+                    // the pen advances by each piece's width as layout measured them.
+                    if (line.written() != null) {
+                        stream.beginMarkedContent(PdfActualText.tag(),
+                                PdfActualText.properties(line.written()));
+                    }
+                    if (line.reordered()) {
+                        environment.markReorderedText();
+                    }
+                    stream.beginText();
+                    stream.newLineAtOffset((float) line.x(), (float) line.baselineY());
+                    for (FallbackPieces.Piece piece : line.pieces()) {
+                        if (piece.text().isEmpty()) {
+                            continue;
+                        }
+                        PDFont pieceFace = piece.face();
+                        float pieceSpacing = (float) letterSpacing;
+                        if (pieceSpacing != 0f && !line.reordered()) {
+                            PdfRenderEnvironment.LetterSpacedFont pieceSpaced = environment.letterSpacedFont(
+                                    pieceFace, size, letterSpacing, piece.text());
+                            if (pieceSpaced != null) {
+                                pieceFace = pieceSpaced.font();
+                                pieceSpacing = pieceSpaced.characterSpacing();
+                            }
+                        }
+                        if (pieceFace != currentFace) {
+                            stream.setFont(pieceFace, size);
+                            currentFace = pieceFace;
+                        }
+                        if (pieceSpacing != currentSpacing) {
+                            stream.setCharacterSpacing(pieceSpacing);
+                            currentSpacing = pieceSpacing;
+                        }
+                        stream.showText(piece.text());
+                    }
+                    stream.endText();
+                    if (line.written() != null) {
+                        stream.endMarkedContent();
+                    }
+                    if (PdfTextDecorations.drawsMark(cell.style().textStyle().decoration())) {
+                        if (decorations == null) {
+                            decorations = new ArrayList<>();
+                        }
+                        decorations.add(new PdfTextDecorations.Segment(
+                                line.x(), line.baselineY(), line.width(),
+                                cell.style().textStyle().size(),
+                                cell.style().textStyle().color(),
+                                cell.style().textStyle().decoration()));
+                    }
+                    continue;
+                }
                 String safeText = trackedTexts != null
                         ? trackedTexts[index]
                         : font.sanitizeForRender(cell.style().textStyle(), line.text());
@@ -296,7 +354,9 @@ public final class PdfTableRowFragmentRenderHandler
         }
     }
 
-    private List<ResolvedTextLine> resolveTextLines(PdfFont font,
+    private List<ResolvedTextLine> resolveTextLines(PdfRenderEnvironment environment,
+                                                    FontLibrary fonts,
+                                                    PdfFont font,
                                                     TableResolvedCell cell,
                                                     double cellX,
                                                     double cellY) {
@@ -338,8 +398,26 @@ public final class PdfTableRowFragmentRenderHandler
             // order. The cell's own text stays logical for everyone else to read.
             String shaped = ArabicShaper.shape(logical);
             boolean reordered = rightToLeft || BidiParagraphResolver.requiresBidi(shaped);
-            String drawn = reordered ? BidiVisualOrder.visualize(shaped, rightToLeft) : shaped;
-            double lineWidth = font.getTextWidth(cell.style().textStyle(), drawn);
+            // Cut on the shaped logical line, the string layout measured the column by; a
+            // line its own family draws whole keeps the single-font path.
+            List<FontFallbackResolver.Segment> fallbackRuns =
+                    environment.fallbackRuns(cell.style().textStyle(), shaped);
+            List<FallbackPieces.Piece> pieces = fallbackRuns.isEmpty()
+                    ? null
+                    : FallbackPieces.ofMixedText(fonts, cell.style().textStyle(), shaped, fallbackRuns, rightToLeft);
+            String drawn;
+            double lineWidth;
+            if (pieces == null) {
+                drawn = reordered ? BidiVisualOrder.visualize(shaped, rightToLeft) : shaped;
+                lineWidth = font.getTextWidth(cell.style().textStyle(), drawn);
+            } else {
+                StringBuilder joined = new StringBuilder();
+                for (FallbackPieces.Piece piece : pieces) {
+                    joined.append(piece.text());
+                }
+                drawn = joined.toString();
+                lineWidth = FallbackPieces.width(pieces);
+            }
             double lineX = switch (anchor.h()) {
                 case RIGHT -> innerX + innerWidth - lineWidth;
                 case CENTER -> innerX + (innerWidth - lineWidth) / 2.0;
@@ -354,7 +432,7 @@ public final class PdfTableRowFragmentRenderHandler
             boolean states = reordered || cell.style().textStyle().letterSpacing() != 0.0;
             resolved.add(new ResolvedTextLine(drawn,
                     states ? PdfActualText.writtenTextOf(logical) : null,
-                    reordered, lineX, baselineY));
+                    reordered, lineX, baselineY, pieces, lineWidth));
         }
 
         return List.copyOf(resolved);
@@ -409,8 +487,12 @@ public final class PdfTableRowFragmentRenderHandler
      * wide enough that an extractor invents word breaks. Only reordering needs
      * the shaped-glyph ToUnicode correction, and that correction costs a second
      * serialization pass over the whole document.</p>
+     *
+     * <p>{@code pieces} is set only for a line fallback families draw part of: its
+     * pieces in drawing order, each in its own family, and {@code width} their sum.</p>
      */
     private record ResolvedTextLine(String text, String written, boolean reordered,
-                                    double x, double baselineY) {
+                                    double x, double baselineY,
+                                    List<FallbackPieces.Piece> pieces, double width) {
     }
 }

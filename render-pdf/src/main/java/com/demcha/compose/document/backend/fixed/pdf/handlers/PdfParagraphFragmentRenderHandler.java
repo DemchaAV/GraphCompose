@@ -14,7 +14,9 @@ import com.demcha.compose.engine.text.bidi.BidiMirroring;
 import com.demcha.compose.engine.text.bidi.BidiParagraphResolver;
 import com.demcha.compose.engine.text.bidi.BidiText;
 import com.demcha.compose.engine.text.bidi.BidiVisualOrder;
+import com.demcha.compose.engine.components.content.text.TextStyle;
 import com.demcha.compose.engine.render.pdf.PdfFont;
+import com.demcha.compose.font.FontFallbackResolver;
 import com.demcha.compose.font.FontLibrary;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.font.PDFont;
@@ -97,26 +99,43 @@ public final class PdfParagraphFragmentRenderHandler
                                    ParagraphLine line,
                                    TextRenderState textState) throws IOException {
         PdfFont font = fonts.getFont(span.textStyle().fontName(), PdfFont.class).orElseThrow();
-        // A chip is one unsplittable span, so it is the one span that can reach this
-        // point carrying both directions' levels — the wrapper splits everything else
-        // at level boundaries. Reversing it whole inverted its interior: a chip reading
-        // "(a > b)" after a Hebrew word drew as "(b < a)", the comparison flipped. The
-        // level-aware transform reverses and mirrors only what UAX #9 moves; for a
-        // single-level chip it is the same reverse-and-mirror the plain path does.
-        // Sanitize-then-resolve, as in renderLine, so a degraded ligature keeps its
-        // letter order.
-        String sanitizedLogical = font.sanitizeForRender(span.textStyle(), span.text());
-        String text = sanitizedLogical;
+        List<FontFallbackResolver.Segment> fallbackRuns = environment.fallbackRuns(span.textStyle(), span.text());
+        List<FallbackPieces.Piece> pieces = null;
+        String text;
+        boolean reordered;
+        if (fallbackRuns.isEmpty()) {
+            // A chip is one unsplittable span, so it is the one span that can reach this
+            // point carrying both directions' levels — the wrapper splits everything else
+            // at level boundaries. Reversing it whole inverted its interior: a chip reading
+            // "(a > b)" after a Hebrew word drew as "(b < a)", the comparison flipped. The
+            // level-aware transform reverses and mirrors only what UAX #9 moves; for a
+            // single-level chip it is the same reverse-and-mirror the plain path does.
+            // Sanitize-then-resolve, as in renderLine, so a degraded ligature keeps its
+            // letter order.
+            String sanitizedLogical = font.sanitizeForRender(span.textStyle(), span.text());
+            // Not gated on the chip's own direction: that flag is its FIRST character's, and
+            // it settles where the chip sits in the line, not what the chip holds. A chip
+            // opening on Latin is a left-to-right run that may still carry Hebrew, and
+            // skipping the resolution handed that Hebrew to the content stream logically —
+            // drawn left to right, the word came out backwards. The flag is the base the
+            // resolution runs against, not the question of whether to run it.
+            reordered = span.rightToLeft() || BidiParagraphResolver.requiresBidi(sanitizedLogical);
+            text = reordered ? BidiVisualOrder.visualize(sanitizedLogical, span.rightToLeft()) : sanitizedLogical;
+        } else {
+            // Part of the chip is drawn by a fallback family. Its direction is read from the
+            // text itself: sanitized in its own family alone, the fallback letters would be
+            // '?' and say nothing about direction.
+            reordered = span.rightToLeft() || BidiParagraphResolver.requiresBidi(span.text());
+            pieces = FallbackPieces.ofMixedText(fonts, span.textStyle(), span.text(), fallbackRuns,
+                    span.rightToLeft());
+            StringBuilder drawn = new StringBuilder();
+            for (FallbackPieces.Piece piece : pieces) {
+                drawn.append(piece.text());
+            }
+            text = drawn.toString();
+        }
         String written = null;
-        // Not gated on the chip's own direction: that flag is its FIRST character's, and
-        // it settles where the chip sits in the line, not what the chip holds. A chip
-        // opening on Latin is a left-to-right run that may still carry Hebrew, and
-        // skipping the resolution handed that Hebrew to the content stream logically —
-        // drawn left to right, the word came out backwards. The flag is the base the
-        // resolution runs against, not the question of whether to run it.
-        boolean reordered = span.rightToLeft() || BidiParagraphResolver.requiresBidi(sanitizedLogical);
         if (reordered) {
-            text = BidiVisualOrder.visualize(sanitizedLogical, span.rightToLeft());
             written = PdfActualText.writtenTextOf(span);
             environment.markReorderedText();
         } else if (span.textStyle().letterSpacing() != 0.0) {
@@ -143,6 +162,11 @@ public final class PdfParagraphFragmentRenderHandler
         stream.beginText();
         stream.newLineAtOffset((float) (cursorX + pad.left()), (float) baselineY);
         textState.invalidate();
+        if (pieces != null) {
+            drawPieces(stream, environment, textState, pieces, span.textStyle(), !reordered, written);
+            stream.endText();
+            return true;
+        }
         PDFont face = font.fontType(span.textStyle().decoration());
         float characterSpacing = (float) span.textStyle().letterSpacing();
         if (!reordered && characterSpacing != 0f) {
@@ -371,6 +395,38 @@ public final class PdfParagraphFragmentRenderHandler
                         cursorX += textSpan.width();
                         continue;
                     }
+                    List<FontFallbackResolver.Segment> fallbackRuns =
+                            environment.fallbackRuns(textSpan.textStyle(), textSpan.text());
+                    if (!fallbackRuns.isEmpty()) {
+                        // Text a fallback family draws part of: each piece in its own
+                        // family, one after another in the same text block, so the pen
+                        // advances by each piece's width as layout measured them. A run
+                        // its own family draws whole takes the path below unchanged.
+                        List<FallbackPieces.Piece> pieces = FallbackPieces.ofDirectionalRun(
+                                fonts, textSpan.textStyle(), textSpan.text(), fallbackRuns, textSpan.rightToLeft());
+                        String written = null;
+                        if (textSpan.rightToLeft()) {
+                            written = PdfActualText.writtenTextOf(textSpan);
+                            environment.markReorderedText();
+                        } else if (textSpan.textStyle().letterSpacing() != 0.0) {
+                            written = PdfActualText.writtenTextOf(textSpan);
+                        }
+                        if (!inTextBlock) {
+                            stream.beginText();
+                            stream.newLineAtOffset((float) cursorX, (float) baselineY);
+                            inTextBlock = true;
+                        }
+                        drawPieces(stream, environment, textState, pieces, textSpan.textStyle(),
+                                !textSpan.rightToLeft(), written);
+                        if (PdfTextDecorations.drawsMark(textSpan.textStyle().decoration())) {
+                            decorations = addDecoration(decorations, new PdfTextDecorations.Segment(
+                                    cursorX, baselineY, textSpan.width(),
+                                    textSpan.textStyle().size(), textSpan.textStyle().color(),
+                                    textSpan.textStyle().decoration()));
+                        }
+                        cursorX += textSpan.width();
+                        continue;
+                    }
                     PdfFont font = fonts.getFont(textSpan.textStyle().fontName(), PdfFont.class).orElseThrow();
                     // Font-aware sanitization keeps width measurement
                     // (PdfFont.getTextWidth) and the bytes emitted here
@@ -519,6 +575,50 @@ public final class PdfParagraphFragmentRenderHandler
             // opacity first; each mark then applies its own colour's alpha.
             textState.resetAlpha(stream);
             PdfTextDecorations.draw(environment, stream, decorations);
+        }
+    }
+
+    /**
+     * Draws the pieces of a run that fallback families draw part of, one after another in
+     * the open text block, each in its own family's face. The run's colour and tracking
+     * apply to every piece; a piece that may take a letter-spaced face asks for one of its
+     * own, since a letter-spaced face shares one family's program.
+     *
+     * @param letterSpacedFaces whether the pieces are drawn in reading order, so a tracked
+     *                          piece may carry its tracking in a letter-spaced face
+     * @param written           the run's text for {@code ActualText}, or {@code null}
+     */
+    private static void drawPieces(PDPageContentStream stream,
+                                   PdfRenderEnvironment environment,
+                                   TextRenderState textState,
+                                   List<FallbackPieces.Piece> pieces,
+                                   TextStyle style,
+                                   boolean letterSpacedFaces,
+                                   String written) throws IOException {
+        if (written != null) {
+            stream.beginMarkedContent(PdfActualText.tag(), PdfActualText.properties(written));
+        }
+        for (FallbackPieces.Piece piece : pieces) {
+            if (piece.text().isEmpty()) {
+                continue;
+            }
+            PDFont face = piece.face();
+            float characterSpacing = (float) style.letterSpacing();
+            if (letterSpacedFaces && characterSpacing != 0f) {
+                PdfRenderEnvironment.LetterSpacedFont spaced = environment.letterSpacedFont(
+                        face, style.size(), style.letterSpacing(), piece.text());
+                if (spaced != null) {
+                    face = spaced.font();
+                    characterSpacing = spaced.characterSpacing();
+                }
+            }
+            textState.applyFont(stream, face, (float) style.size());
+            textState.applyColor(stream, style.color());
+            textState.applyCharacterSpacing(stream, characterSpacing);
+            stream.showText(piece.text());
+        }
+        if (written != null) {
+            stream.endMarkedContent();
         }
     }
 

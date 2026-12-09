@@ -77,13 +77,14 @@ class PdfFallbackTextMeasurementTest {
     void mixedTextIsAsWideAsEachRunInTheFamilyThatDrawsIt() {
         String text = "Latin " + ARABIC + " kana " + KANA + " end";
         TextMeasurementSystem measured = plain.textMeasurementSystem();
-        // Runs as the resolver cuts them: a space stays in the run before it.
+        // Each word and each space is cut on its own: a space between words is set in
+        // the text's own family, which draws it.
         double expected = 0.0;
         expected += measured.textWidth(style(FontName.HELVETICA), "Latin ");
-        expected += measured.textWidth(style(FontName.AMIRI), ARABIC + " ");
-        expected += measured.textWidth(style(FontName.HELVETICA), "kana ");
-        expected += measured.textWidth(style(FontName.GOTHIC_A1), KANA + " ");
-        expected += measured.textWidth(style(FontName.HELVETICA), "end");
+        expected += measured.textWidth(style(FontName.AMIRI), ARABIC);
+        expected += measured.textWidth(style(FontName.HELVETICA), " kana ");
+        expected += measured.textWidth(style(FontName.GOTHIC_A1), KANA);
+        expected += measured.textWidth(style(FontName.HELVETICA), " end");
 
         double width = chained.textMeasurementSystem().textWidth(style(FontName.HELVETICA), text);
 
@@ -91,6 +92,21 @@ class PdfFallbackTextMeasurementTest {
         assertThat(width)
                 .as("without the chain every Arabic and kana letter measures as a '?'")
                 .isNotCloseTo(measured.textWidth(style(FontName.HELVETICA), text), within(1.0));
+    }
+
+    @Test
+    void textIsAsWideAsItsWordsAndSpacesMeasuredApart() {
+        // Layout measures a line of several spans word by word and draws the words of one
+        // style as one span, so the whole must measure as the sum of its parts.
+        TextMeasurementSystem measurement = chained.textMeasurementSystem();
+        List<String> parts = List.of(KANA, " ", KANA, "  ", ARABIC, " ", ARABIC, " ", "end", " ", KANA);
+        double sum = 0.0;
+        for (String part : parts) {
+            sum += measurement.textWidth(style(FontName.HELVETICA), part);
+        }
+
+        assertThat(measurement.textWidth(style(FontName.HELVETICA), String.join("", parts)))
+                .isCloseTo(sum, within(1e-9));
     }
 
     @Test

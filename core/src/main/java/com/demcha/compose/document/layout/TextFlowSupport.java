@@ -533,6 +533,8 @@ public final class TextFlowSupport {
             }
             if (prefixes != null) {
                 prefixes.add(prefix.toString());
+            }
+            if (blocks != null) {
                 blocks.add(item.blocks());
             }
             output.add(prefix.append(item.label()).toString());

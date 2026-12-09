@@ -447,8 +447,9 @@ class DocxFontFallbackRunsTest {
     void thePublicBackendCutsARunInTheFaceItsStyleSelects() throws Exception {
         // A family whose regular and bold-italic faces draw no Arabic and whose bold and italic
         // faces do: the page cuts the regular and bold-italic text and leaves the bold and italic
-        // text whole, so a cut asked in one face for every run, or in a face that drops the bold
-        // or the italic of the run's, writes one of the four paragraphs wrong.
+        // text whole, so a cut asked in one face for every run, or in a face that drops one of
+        // the run's bold or italic, writes one of the four paragraphs wrong. A wrong face of the
+        // same coverage (bold for italic, regular for bold-italic) cuts the same and is not seen.
         FontFamilyDefinition mixed = FontFamilyDefinition
                 .classpath("Two Coverages", "fonts/google/lato/Lato-Regular.ttf")
                 .boldResource("fonts/google/amiri/Amiri-Bold.ttf")
@@ -456,39 +457,39 @@ class DocxFontFallbackRunsTest {
                 .boldItalicResource("fonts/google/lato/Lato-BoldItalic.ttf")
                 .fallback(FontName.AMIRI)
                 .build();
-        record Face(String word, DocumentTextDecoration decoration, boolean cut) {
+        record Case(String word, DocumentTextDecoration decoration, boolean cut) {
             String text() {
                 return word + " " + ARABIC;
             }
         }
-        List<Face> faces = List.of(
-                new Face("Plain", DocumentTextDecoration.DEFAULT, true),
-                new Face("Heavy", DocumentTextDecoration.BOLD, false),
-                new Face("Slanted", DocumentTextDecoration.ITALIC, false),
-                new Face("Both", DocumentTextDecoration.BOLD_ITALIC, true));
+        List<Case> cases = List.of(
+                new Case("Plain", DocumentTextDecoration.DEFAULT, true),
+                new Case("Heavy", DocumentTextDecoration.BOLD, false),
+                new Case("Slanted", DocumentTextDecoration.ITALIC, false),
+                new Case("Both", DocumentTextDecoration.BOLD_ITALIC, true));
         PdfFallbackRuns page = PdfFallbackRuns.of(PdfFontLibraryFactory.measurementLibrary(List.of(mixed)));
 
-        PublicExport export = exportThroughThePublicBackend(mixed, flow -> faces.forEach(face -> flow.addParagraph(
-                p -> p.text(face.text()).textStyle(DocumentTextStyle.builder().fontName(mixed.name()).size(11)
-                        .decoration(face.decoration()).build()))));
+        PublicExport export = exportThroughThePublicBackend(mixed, flow -> cases.forEach(c -> flow.addParagraph(
+                p -> p.text(c.text()).textStyle(DocumentTextStyle.builder().fontName(mixed.name()).size(11)
+                        .decoration(c.decoration()).build()))));
         assertThat(export.layoutFailed()).as("the export had its layout").isFalse();
         try (XWPFDocument document = export.document()) {
-            for (Face face : faces) {
+            for (Case each : cases) {
                 List<FontFallbackResolver.Segment> pageRuns = page.runs(new TextStyle(mixed.name(), 11,
-                        TextDecoration.valueOf(face.decoration().name()), java.awt.Color.BLACK), face.text());
-                assertThat(pageRuns.isEmpty()).as("the page leaves the %s text whole", face.word())
-                        .isEqualTo(!face.cut());
-                List<String> expected = pageRuns.isEmpty() ? List.of(face.text())
-                        : pageRuns.stream().map(run -> face.text().substring(run.start(), run.end())).toList();
+                        TextDecoration.valueOf(each.decoration().name()), java.awt.Color.BLACK), each.text());
+                assertThat(pageRuns.isEmpty()).as("the page leaves the %s text whole", each.word())
+                        .isEqualTo(!each.cut());
+                List<String> expected = pageRuns.isEmpty() ? List.of(each.text())
+                        : pageRuns.stream().map(run -> each.text().substring(run.start(), run.end())).toList();
 
-                List<XWPFRun> runs = bodyParagraph(document, face.word()).getRuns();
-                assertThat(runs).extracting(XWPFRun::text).as(face.word()).containsExactlyElementsOf(expected);
+                List<XWPFRun> runs = bodyParagraph(document, each.word()).getRuns();
+                assertThat(runs).extracting(XWPFRun::text).as(each.word()).containsExactlyElementsOf(expected);
                 for (int index = 0; index < runs.size(); index++) {
                     if (!pageRuns.isEmpty() && pageRuns.get(index).family().equals(FontName.AMIRI)) {
                         assertEverySlot(runs.get(index), AMIRI);
                     } else {
                         // The family is the document's default, so its own stretches name none.
-                        assertThat(family(runs.get(index))).as("%s own stretch %d", face.word(), index).isNull();
+                        assertThat(family(runs.get(index))).as("%s own stretch %d", each.word(), index).isNull();
                     }
                 }
             }

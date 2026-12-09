@@ -124,9 +124,16 @@ The model and the DSL land first; the outputs do not change yet.
   back at the left edge, an author-typed `"- "` kept — which is why the
   `numbered()` Javadoc asks for the hanging indent.
 
+  *Done since.* Under `hangingIndent(true)` the layout now gives the items whose
+  marker carries a role — a number or a task box — the column of the widest
+  such marker at their depth anywhere in the list, so their text starts at one
+  x and their sub-items hang from it. A marker without a role keeps a column as
+  wide as itself, also beside numbered items. The marker is still drawn from
+  the column's left edge at its own width.
+
 Nothing an existing builder call produces sets a role or a block, and the layout
-never reads either, so every list built without the new calls exports byte for
-byte as it did.
+reads a role only to share a marker column, so every list built without the new
+calls exports byte for byte as it did.
 
 ## Consequences
 

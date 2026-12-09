@@ -417,10 +417,13 @@ public final class ListBuilder {
      * layout: the number is a prefix on the item's first line, the lines an item
      * wraps onto start at the list's left edge rather than under its text, and
      * an author-typed marker such as {@code "- "} is kept rather than stripped.
-     * With it, every line of an item starts at one x — but that x is measured
-     * from the item's own number, so items {@code 9.} and {@code 10.}, or
-     * {@code i)} and {@code iv)}, do not yet share one text column the way a
-     * Word list level does.</p>
+     * With it, every line of an item starts at one x, and the numbered items and
+     * {@link #addTask(boolean, Consumer) tasks} at one depth share one marker
+     * column, as wide as the widest of their markers anywhere in the list: the
+     * text of {@code 9.} and {@code 10.}, or of {@code i)} and {@code iv)},
+     * starts at one x, the way a Word list level shares one text position, and
+     * their sub-items hang from it. An item with a marker of its own that is
+     * neither a number nor a task box keeps a column as wide as that marker.</p>
      *
      * <p>Numbering is this level's marker, so it replaces whatever
      * {@link #marker(ListMarker)} or {@code markerFor(0, …)} set before it, and a

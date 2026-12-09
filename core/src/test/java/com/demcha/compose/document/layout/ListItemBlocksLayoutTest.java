@@ -30,6 +30,7 @@ import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 import static org.mockito.Mockito.mock;
 
@@ -219,6 +220,32 @@ class ListItemBlocksLayoutTest {
         assertThat(text(graph, "Kept").x()).isCloseTo(LEFT, within(EPS));
         // The item keeps its row, empty, and its blocks follow it.
         assertThat(text(graph, "Kept").top()).isCloseTo(text(graph, "Before").bottom() - 10, within(EPS));
+    }
+
+    @Test
+    void aLegacyItemThatDrawsNothingHasItsBlocksFollowTheRowAbove() {
+        LayoutGraph graph = compile(flow -> flow.addList(list -> list.noMarker()
+                .addItem("Before")
+                .item(item -> item.text("").blocks(b -> b.addParagraph("Kept")))));
+
+        assertThat(texts(graph)).containsExactly("Before", "Kept");
+        assertThat(text(graph, "Kept").x()).isCloseTo(LEFT, within(EPS));
+        assertThat(text(graph, "Kept").top()).isCloseTo(text(graph, "Before").bottom(), within(EPS));
+    }
+
+    /** A table of fixed columns wider than the item's column is refused, as in a padded section. */
+    @Test
+    void aFixedTableWiderThanTheItemsColumnIsRefusedAsInAPaddedSection() {
+        // 355pt of columns: the page's 360 hold it, the item's 346 do not.
+        assertThat(named(compile(flow -> flow.addTable(t -> t.name("T").columns(DocumentTableColumn.fixed(355))
+                .row("Cell"))), "T").startPage()).isZero();
+        assertThatThrownBy(() -> compile(flow -> flow.addSection("S", s -> s.padding(new DocumentInsets(0, 0, 0, 14))
+                .addTable(t -> t.columns(DocumentTableColumn.fixed(355)).row("Cell")))))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> compile(flow -> flow.addList(list -> list.hangingIndent(true)
+                .item(item -> item.text("Lead").blocks(b -> b.addTable(t -> t
+                        .columns(DocumentTableColumn.fixed(355)).row("Cell")))))))
+                .isInstanceOf(IllegalStateException.class);
     }
 
     // --- a list among the blocks --------------------------------------------

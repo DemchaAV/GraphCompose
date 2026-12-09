@@ -53,8 +53,9 @@ class ListItemBlocksPdfTest {
         assertThat(textX).as("past the widest number").isGreaterThan(LEFT + 15);
         assertThat(leads).allSatisfy(x -> assertThat(x).isCloseTo(textX, within(0.01)));
         assertThat(bodies).allSatisfy(x -> assertThat(x).isCloseTo(textX, within(0.01)));
+        // The table's edge is at the text; its cell's text, past the cell's padding.
         assertThat(lineStarts(lines, "Cell")).singleElement()
-                .satisfies(x -> assertThat(x).isGreaterThanOrEqualTo(textX - 0.01));
+                .satisfies(x -> assertThat(x).isBetween(textX - 0.01, textX + 10));
         // Each item reads lead, then body, then the next item.
         List<String> order = lines.stream().map(ListItemBlocksPdfTest::text).toList();
         assertThat(order).startsWith("1.Lead1", "Body1", "2.Lead2", "Body2");

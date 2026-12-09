@@ -197,7 +197,8 @@ public final class TextFlowSupport {
      * A list without blocks never reaches that path.
      *
      * <p>This is the one place the public {@code hangingIndent} flag becomes a
-     * decision. Below this method each strategy owns its own preparation, and
+     * decision for a list without blocks; a list with blocks makes it once in
+     * {@code ListItemBlocks}. Below this method each strategy owns its own preparation, and
      * neither re-reads the flag — so the legacy path cannot acquire a branch it
      * has to be re-proven against.</p>
      *

@@ -30,10 +30,14 @@ class DocxListItemBlocksTest {
             List<String> texts = document.getParagraphs().stream()
                     .map(XWPFParagraph::getText).filter(t -> !t.isBlank()).toList();
 
-            assertThat(String.join("\n", texts)).contains("Install").contains("Restart").contains("Wait")
-                    .contains("Done");
-            assertThat(texts.indexOf(texts.stream().filter(t -> t.contains("Install")).findFirst().orElseThrow()))
-                    .isLessThan(texts.indexOf(texts.stream().filter(t -> t.contains("Done")).findFirst().orElseThrow()));
+            // Every item once, in the list's order.
+            List<String> items = List.of("Install", "Restart", "Wait", "Done");
+            List<Integer> at = items.stream()
+                    .map(item -> texts.stream().filter(t -> t.contains(item)).toList())
+                    .peek(found -> assertThat(found).hasSize(1))
+                    .map(found -> texts.indexOf(found.get(0)))
+                    .toList();
+            assertThat(at).isSorted();
         }
     }
 

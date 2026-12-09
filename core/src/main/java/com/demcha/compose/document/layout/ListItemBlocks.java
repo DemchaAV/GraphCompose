@@ -2,7 +2,6 @@ package com.demcha.compose.document.layout;
 
 import com.demcha.compose.document.layout.payloads.ListItemSpec;
 import com.demcha.compose.document.layout.payloads.MarkerContentItem;
-import com.demcha.compose.document.layout.payloads.PreparedListLayout;
 import com.demcha.compose.document.node.DocumentNode;
 import com.demcha.compose.document.node.ListItem;
 import com.demcha.compose.document.node.ListNode;
@@ -62,7 +61,15 @@ import static com.demcha.compose.document.layout.NodeDefinitionSupport.toPadding
  * <p>An item with blocks keeps its row even when its lead is empty: a visible
  * marker stands on a row of its own above the blocks, as a marker-only item
  * already does. A marker that sat on the first block's first line could not be
- * drawn for a block that is not text, such as a table or an image.</p>
+ * drawn for a block that is not text, such as a table or an image. The legacy
+ * layout keeps no empty row, as it keeps none for an item without blocks: an
+ * item there that draws nothing has its blocks follow the row above.</p>
+ *
+ * <h2>Blocks wider than the column</h2>
+ * <p>A block is laid out in the item's column as in any column that narrow: one
+ * that takes the width it is given wraps to it, and one of a fixed width that
+ * does not fit, such as a table of fixed columns, is refused as it is in a
+ * padded section.</p>
  *
  * <p>A {@link ListNode} among an item's blocks is a list of its own, numbered
  * from its own start; a sub-list of the same list belongs in the item's
@@ -198,7 +205,9 @@ final class ListItemBlocks {
      * the run's flattened labels, and {@code rows} is empty.</p>
      *
      * @param list the list the rows are laid out as, with no insets
-     * @param rows the rows' resolved geometry; empty under the legacy layout
+     * @param rows the rows' resolved geometry; empty under the legacy layout, and in
+     *             a piece split off a run, which is placed as split and never
+     *             prepared again
      */
     record Rows(ListNode list, List<MarkerContentItem> rows) implements DocumentNode {
 
@@ -345,12 +354,9 @@ final class ListItemBlocks {
             if (piece == whole) {
                 return prepared;
             }
-            // The piece keeps its rows' geometry, so it would be prepared again as the rows
-            // it holds; under the legacy layout it has none, as the run had none.
-            List<MarkerContentItem> rows = piece.preparedLayout() instanceof PreparedListLayout layout
-                    ? layout.markerContentItems()
-                    : List.of();
-            return new PreparedNode<>(new Rows(piece.node(), rows), piece.measureResult(),
+            // A piece split off a run is placed as it was split, from its prepared layout, and
+            // never prepared again: it may hold part of an item, which no geometry describes.
+            return new PreparedNode<>(new Rows(piece.node(), List.of()), piece.measureResult(),
                     piece.preparedLayout(), Optional.empty());
         }
     }

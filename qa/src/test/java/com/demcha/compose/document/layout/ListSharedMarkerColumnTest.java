@@ -298,7 +298,69 @@ class ListSharedMarkerColumnTest {
                 .hasSize(12).allSatisfy(x -> assertThat(x).isEqualTo(12.0, within(0.01)));
     }
 
+    @Test
+    void aColumnSetByANumberOnALaterPageHoldsOnTheFirstPage() throws Exception {
+        byte[] pdf;
+        try (DocumentSession session = GraphCompose.document()
+                .pageSize(300, 120)
+                .margin(DocumentInsets.of(12))
+                .create()) {
+            session.pageFlow().name("Root").addList(l -> numberedItems(l.name("L").hangingIndent(true).numbered(), 12))
+                    .build();
+            pdf = session.toPdfBytes();
+        }
+        List<List<TextPosition>> pages = glyphsByPage(pdf);
+        assertThat(pages).as("the list splits across pages").hasSizeGreaterThan(1);
+        List<TextPosition> first = pages.get(0);
+        List<TextPosition> last = pages.get(pages.size() - 1);
+        assertThat(text(first)).as("the first page holds no two-digit number").doesNotContain("10.");
+        assertThat(text(last)).contains("12.");
+
+        // "Item" opens every item's text, and no marker holds an I.
+        List<Double> firstPageStarts = textStarts(first);
+        List<Double> lastPageStarts = textStarts(last);
+        double column = lastPageStarts.get(lastPageStarts.size() - 1);
+        assertThat(firstPageStarts).as("items on the first page start where 12. does, a page later")
+                .isNotEmpty().allSatisfy(x -> assertThat(x).isEqualTo(column, within(0.01)));
+        assertThat(lastPageStarts).allSatisfy(x -> assertThat(x).isEqualTo(column, within(0.01)));
+    }
+
+    private static List<Double> textStarts(List<TextPosition> glyphs) {
+        return glyphs.stream()
+                .filter(g -> g.getUnicode().equals("I"))
+                .map(g -> (double) g.getXDirAdj())
+                .toList();
+    }
+
     // ------------------------------------------------------------------
+
+    private static String text(List<TextPosition> glyphs) {
+        StringBuilder out = new StringBuilder();
+        glyphs.forEach(g -> out.append(g.getUnicode()));
+        return out.toString();
+    }
+
+    private static List<List<TextPosition>> glyphsByPage(byte[] pdf) throws IOException {
+        List<List<TextPosition>> out = new ArrayList<>();
+        try (PDDocument document = Loader.loadPDF(pdf)) {
+            for (int page = 1; page <= document.getNumberOfPages(); page++) {
+                List<TextPosition> onPage = new ArrayList<>();
+                PDFTextStripper stripper = new PDFTextStripper() {
+                    @Override
+                    protected void processTextPosition(TextPosition text) {
+                        if (!text.getUnicode().isBlank()) {
+                            onPage.add(text);
+                        }
+                    }
+                };
+                stripper.setStartPage(page);
+                stripper.setEndPage(page);
+                stripper.getText(document);
+                out.add(onPage);
+            }
+        }
+        return out;
+    }
 
     private static ListBuilder numberedItems(ListBuilder list, int count) {
         for (int i = 1; i <= count; i++) {

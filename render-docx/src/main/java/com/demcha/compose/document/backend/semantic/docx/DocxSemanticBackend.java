@@ -8513,7 +8513,8 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
             // A chip cut into stretches is shaded in each, its properties copied; its closing
             // spaces are in its last, which followTheChip takes as the chip's.
             DocxFallbackRuns.Written last = lastOf(writeText(para, docRun, runStyle, text.text()));
-            followTheChip(docRun, spaceAfterTheLastLetter(para, last.run(), last.text(), roomAfter(runs, index)));
+            followTheChip(docRun, spaceAfterTheLastLetter(para, last.run(), last.text(),
+                    takesSpaceAfter(text.text()) ? roomAfter(runs, index) : 0));
         }
         return pictures;
     }
@@ -13614,8 +13615,33 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         if (fallbackCut == null) {
             boolean chained = measuredFamilies.stream().anyMatch(family -> !family.fallbacks().isEmpty());
             fallbackCut = cutting == null || !chained ? DocxFallbackRuns.Cut.NONE : cutting.apply(measuredFonts());
+            if (fallbackCut != DocxFallbackRuns.Cut.NONE) {
+                fallbackCut = notFailingTheExport(fallbackCut);
+            }
         }
         return fallbackCut;
+    }
+
+    /**
+     * A cut that leaves a text whole where its fonts cannot be read: a face the layout could not
+     * load fails the layout, and the export goes on without one (beginSection) — the cut must not
+     * fail it in its stead. Said once, as the text is then written in its own family alone.
+     */
+    private DocxFallbackRuns.Cut notFailingTheExport(DocxFallbackRuns.Cut cut) {
+        boolean[] said = {false};
+        return (style, text) -> {
+            try {
+                return cut.runs(style, text);
+            } catch (RuntimeException unreadable) {
+                if (!said[0]) {
+                    said[0] = true;
+                    report.add(DocxExportReport.Severity.APPROXIMATED, "font fallback", null,
+                            "a font of a fallback chain could not be read ("
+                            + unreadable.getMessage() + "); text it would cut is written in its own family");
+                }
+                return List.of();
+            }
+        };
     }
 
     /**
@@ -15739,8 +15765,10 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
                 givenBack.merge(docRun, widthOwed, Double::sum);
             }
             widthOwed = 0;
+            // Spaced only where the whole text takes it, as the report reads it (chipLost): a
+            // last stretch of Latin after Arabic would take it where the run does not.
             XWPFRun lastLetter = spaceAfterTheLastLetter(para, last.run(), last.text(),
-                    rightToLeft ? 0 : roomAfter(inlineRuns, index));
+                    rightToLeft || !takesSpaceAfter(text.text()) ? 0 : roomAfter(inlineRuns, index));
             followTheChip(docRun, lastLetter);
             lettersOf.put(docRun, docRun.text());
             lettersOf.put(lastLetter, lastLetter.text());
@@ -20419,10 +20447,11 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
             List<DocxFallbackRuns.Written> written = fallbackRuns().write(para, lineRun, textStyle,
                     lines.get(i) == null ? "" : lines.get(i),
                     (into, letters) -> into.setText(letters, into == lineRun ? at : 0));
-            if (written.stream().anyMatch(DocxFallbackRuns.Written::fallback) && i + 1 < lines.size()
-                && !paragraphPerLine) {
-                // The next line goes on in a run of the cell's own face, not in one a fallback
-                // family of this line's was named on.
+            boolean leftItsRun = lastOf(written).run() != lineRun
+                                 || written.stream().anyMatch(DocxFallbackRuns.Written::fallback);
+            if (leftItsRun && i + 1 < lines.size() && !paragraphPerLine) {
+                // The next line goes on in a run of the cell's own face, after this line's last
+                // stretch, not in one a fallback family of this line's was named on.
                 run = newCellRun(para, textStyle, rightToLeft);
                 inRun = 0;
             }

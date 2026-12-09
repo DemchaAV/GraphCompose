@@ -71,11 +71,11 @@ class DocxFontFallbackRunsTest {
         FontName own = FontLibrary.resolveFamily(style.fontName());
         List<FontFallbackResolver.Segment> segments = new ArrayList<>();
         int start = 0;
-        FontName current = null;
+        FontName current = own;
         for (int index = 0; index < text.length(); ) {
             int codePoint = text.codePointAt(index);
             FontName family = familyOf(codePoint, own);
-            if (current != null && !family.equals(current)) {
+            if (index > start && !family.equals(current)) {
                 segments.add(new FontFallbackResolver.Segment(start, index, current));
                 start = index;
             }
@@ -184,6 +184,67 @@ class DocxFontFallbackRunsTest {
             assertThat(chip).extracting(XWPFRun::text).containsExactly(KANA, " ok");
             assertThat(chip).allSatisfy(run -> assertThat(run.getCTR().getRPr().sizeOfShdArray()).isEqualTo(1));
             assertThat(family(chip.get(0))).isEqualTo(GOTHIC);
+        }
+    }
+
+    @Test
+    void aPaddedChipsClosingSpaceGoesAfterTheLastLetterOfItsLastStretch() throws Exception {
+        try (XWPFDocument document = export(BY_SCRIPT, page -> page.addParagraph(p -> p
+                .textStyle(BODY)
+                .inlineText("state ")
+                .inlineHighlight(KANA + " ok", BODY, DocumentColor.rgb(255, 240, 150), 0,
+                        DocumentInsets.symmetric(0, 4))
+                .inlineText(" after")))) {
+            List<XWPFRun> runs = bodyParagraph(document, "state").getRuns();
+            List<XWPFRun> chip = shaded(runs);
+
+            assertThat(chip).extracting(XWPFRun::text).containsExactly(KANA, " o", "k");
+            assertThat(chip).extracting(XWPFRun::getCharacterSpacing).containsExactly(0, 0, 80);
+        }
+    }
+
+    @Test
+    void aPaddedChipHoldingArabicIsNotSpacedAfterItsLatinStretch() throws Exception {
+        // The report reads the whole chip's text: Arabic in it in a left-to-right paragraph
+        // gives its closing padding up, so its last stretch, Latin though it is, is not spaced.
+        try (XWPFDocument document = export(BY_SCRIPT, page -> page.addParagraph(p -> p
+                .textStyle(BODY)
+                .inlineText("state ")
+                .inlineHighlight(ARABIC + " ok", BODY, DocumentColor.rgb(255, 240, 150), 0,
+                        DocumentInsets.symmetric(0, 4))
+                .inlineText(" after")))) {
+            List<XWPFRun> runs = bodyParagraph(document, "state").getRuns();
+
+            List<XWPFRun> chip = shaded(runs);
+
+            assertThat(chip).extracting(XWPFRun::text).containsExactly(ARABIC, " ok");
+            assertThat(chip).noneMatch(run -> run.getCharacterSpacing() > 0);
+        }
+    }
+
+    @Test
+    void aChainedFamilyWhoseFaceCannotBeReadIsExportedUncut() throws Exception {
+        // Its bold file is missing: the layout fails and the export goes on without it, writing
+        // the text it cannot cut whole and saying so, rather than failing in the layout's stead.
+        FontFamilyDefinition broken = FontFamilyDefinition
+                .classpath("Broken Lato", "fonts/google/lato/Lato-Regular.ttf")
+                .boldResource("fonts/google/lato/No-Such-Bold.ttf")
+                .fallback(FontName.AMIRI)
+                .build();
+        DocumentTextStyle bold = DocumentTextStyle.builder().fontName(FontName.of("Broken Lato"))
+                .size(11).decoration(DocumentTextDecoration.BOLD).build();
+        java.util.concurrent.atomic.AtomicReference<DocxExportReport> report =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        byte[] docx;
+        try (DocumentSession session = GraphCompose.document().pageSize(400, 600).margin(DocumentInsets.of(24))
+                .registerFontFamily(broken).create()) {
+            session.pageFlow(page -> page.addParagraph(p -> p.text("Bold " + ARABIC).textStyle(bold)));
+            docx = session.export(new DocxSemanticBackend(report::set));
+        }
+        try (XWPFDocument document = new XWPFDocument(new ByteArrayInputStream(docx))) {
+            assertThat(bodyParagraph(document, "Bold").getRuns()).extracting(XWPFRun::text)
+                    .containsExactly("Bold " + ARABIC);
+            assertThat(report.get().notes()).anyMatch(note -> note.subject().equals("font fallback"));
         }
     }
 
@@ -433,6 +494,12 @@ class DocxFontFallbackRunsTest {
             boolean failed = report.get().notes().stream().anyMatch(note -> note.subject().equals("measured geometry"));
             return new PublicExport(docx, failed);
         }
+    }
+
+    /** A paragraph's runs shaded as a chip is. */
+    private static List<XWPFRun> shaded(List<XWPFRun> runs) {
+        return runs.stream().filter(run -> run.getCTR().isSetRPr() && run.getCTR().getRPr().sizeOfShdArray() > 0)
+                .toList();
     }
 
     private static void assertRefused(DocxFallbackRuns.Cut cut, String text) {

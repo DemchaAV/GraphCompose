@@ -103,8 +103,11 @@ final class DocxFallbackRuns {
      */
     List<Written> write(XWPFParagraph para, XWPFRun run, DocumentTextStyle style, String text,
                         BiConsumer<XWPFRun, String> writer) {
-        List<FontFallbackResolver.Segment> segments = style == null || text == null || text.isEmpty()
-                ? List.of() : cut.runs(style, text);
+        if (style == null || text == null || text.isEmpty()) {
+            writer.accept(run, text);
+            return List.of(new Written(run, text, false));
+        }
+        List<FontFallbackResolver.Segment> segments = cut.runs(style, text);
         if (segments.isEmpty()) {
             writer.accept(run, text);
             return List.of(new Written(run, text, false));

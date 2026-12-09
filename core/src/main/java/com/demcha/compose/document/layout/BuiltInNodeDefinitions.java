@@ -28,6 +28,9 @@ public final class BuiltInNodeDefinitions {
         return registry
                 .register(new ParagraphDefinition())
                 .register(new ListDefinition())
+                // The pieces a list whose items hold blocks is laid out as.
+                .register(new ListItemBlocks.RowsDefinition())
+                .register(new ListItemBlocks.BlocksDefinition())
                 .register(new ShapeDefinition())
                 .register(new SpacerDefinition())
                 .register(new LineDefinition())

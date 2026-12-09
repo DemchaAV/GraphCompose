@@ -376,7 +376,7 @@ public final class LayoutCompiler {
         nodes.add(null);
 
         state.advanceBlankSpace(startReservation);
-        List<DocumentNode> children = definition.children(node);
+        List<DocumentNode> children = PreparedChildren.of(node, prepared, definition);
         double childRegionX = placementX + padding.left();
         // A fixed-width box seats its children inside the width it was MEASURED at,
         // not inside the one re-derived here. The two are not always the same
@@ -1091,7 +1091,7 @@ public final class LayoutCompiler {
             int nodeIndex = nodes.size();
             nodes.add(null);
 
-            List<DocumentNode> children = definition.children(node);
+            List<DocumentNode> children = PreparedChildren.of(node, prepared, definition);
 
             if (layoutSpec.axis() == CompositeLayoutSpec.Axis.STACK) {
                 PreparedStackLayout stackLayout =
@@ -1474,7 +1474,7 @@ public final class LayoutCompiler {
             CompositeLayoutSpec layoutSpec = prepared.requireCompositeLayout();
             @SuppressWarnings("unchecked")
             NodeDefinition<DocumentNode> definition = (NodeDefinition<DocumentNode>) registry.definitionFor(node);
-            List<DocumentNode> children = definition.children(node);
+            List<DocumentNode> children = PreparedChildren.of(node, prepared, definition);
             // A horizontal row or layer stack is atomic (never splits) and an empty
             // vertical box has no first line — the whole box is the leading unit.
             if (layoutSpec.axis() != CompositeLayoutSpec.Axis.VERTICAL || children.isEmpty()) {
@@ -1522,7 +1522,8 @@ public final class LayoutCompiler {
         // that margin reads as it did. The keepWithNext lookahead still reads the whole
         // first item. Only the built-in definition is read this way, so no other
         // definition's prepared layout is taken for a list's.
-        if (forBox && definition.getClass() == ListDefinition.class) {
+        if (forBox && (definition.getClass() == ListDefinition.class
+                       || definition.getClass() == ListItemBlocks.RowsDefinition.class)) {
             double firstLine = TextFlowSupport.listFirstLineHeight(prepared);
             if (!Double.isNaN(firstLine)) {
                 firstSlice = Math.min(firstSlice, firstLine + margin.bottom());

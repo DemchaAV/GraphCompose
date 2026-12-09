@@ -39,6 +39,8 @@ class TableCellFallbackLineHeightTest {
     private static final LineMetrics TALL = new LineMetrics(16.0, 5.0, 1.0);
     /** The face text holding {@code '%'} falls back to: lower than the style's own, no higher. */
     private static final LineMetrics DEEP = new LineMetrics(9.0, 6.0, 0.0);
+    /** The face text holding {@code '~'} falls back to: no taller than the style's own anywhere. */
+    private static final LineMetrics SHORT = new LineMetrics(8.0, 1.0, 0.0);
 
     private static final TextMeasurementSystem FALLBACKS = new MarkedFallbacks();
     private static final TextMeasurementSystem NO_FALLBACKS = new OwnOnly();
@@ -84,6 +86,15 @@ class TableCellFallbackLineHeightTest {
 
         assertThat(fallbacks.cell(0, 0).lineHeight()).isEqualTo(OWN.lineHeight());
         assertThat(fallbacks.rowHeight(0)).isEqualTo(own.rowHeight(0));
+    }
+
+    @Test
+    void aFallbackFaceNoTallerThanTheStylesOwnKeepsTheStylesLine() {
+        ResolvedTable plain = resolve(FALLBACKS, row("plain", "v"));
+        ResolvedTable shorter = resolve(FALLBACKS, row("has ~", "v"));
+
+        assertThat(shorter.cell(0, 0).lineHeight()).isEqualTo(OWN.lineHeight());
+        assertThat(shorter.rowHeight(0)).isEqualTo(plain.rowHeight(0));
     }
 
     @Test
@@ -236,7 +247,7 @@ class TableCellFallbackLineHeightTest {
 
     /**
      * Text holding {@code '#'} or an Arabic presentation form falls back to {@link #TALL},
-     * text holding {@code '%'} to {@link #DEEP}.
+     * text holding {@code '%'} to {@link #DEEP}, text holding only {@code '~'} to {@link #SHORT}.
      */
     private static final class MarkedFallbacks extends OwnOnly implements FallbackLineMetrics {
 
@@ -245,6 +256,9 @@ class TableCellFallbackLineHeightTest {
             LineMetrics metrics = null;
             if (text.indexOf('#') >= 0 || text.codePoints().anyMatch(cp -> cp >= 0xFB50 && cp <= 0xFEFF)) {
                 metrics = TALL;
+            }
+            if (text.indexOf('~') >= 0 && metrics == null) {
+                metrics = SHORT;
             }
             if (text.indexOf('%') >= 0) {
                 metrics = metrics == null ? DEEP : new LineMetrics(

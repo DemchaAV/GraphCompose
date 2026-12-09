@@ -32,6 +32,21 @@ import static com.demcha.compose.document.layout.DocumentNodeAdapters.toTextStyl
  * pass — no tree walk, no per-item search, and nothing that grows with the
  * square of the item count.</p>
  *
+ * <h2>Numbered and task markers share a column</h2>
+ * <p>A marker's column is normally its own measured width. A marker that carries
+ * a {@linkplain ListMarker#role() role} — a {@linkplain ListMarker#isNumbered()
+ * number} or a {@linkplain ListMarker#isCheckbox() task box} — instead takes the
+ * widest role-carrying marker at its depth anywhere in the list, the way a Word
+ * list level shares one text position: the text of {@code 10.} starts where the
+ * text of {@code 9.} does, of {@code iv)} where that of {@code i)} does, and a
+ * task beside them where theirs does. Their children hang from that shared
+ * origin. At a depth that mixes them with plain markers only the role-carrying
+ * items share the column; a bullet or a typed marker keeps its own width, as
+ * does every marker of a list that carries no role, whose geometry is what it
+ * was before roles existed. The marker is still drawn left-aligned from its
+ * {@code markerX}. One pass ahead of the main one reads each item's role; it
+ * measures and allocates only when some marker carries one.</p>
+ *
  * @author Artem Demchyshyn
  * @since 2.4.0
  */
@@ -70,6 +85,9 @@ final class ListMarkerGeometry {
         // rather than once per row. The measurement system caches too, but that
         // still costs a lookup per item, and there is nothing to look up here.
         Map<String, Double> markerWidths = new HashMap<>();
+        // null for a list whose markers carry no role, which is every list built
+        // without numbering or tasks: those take no column but their own.
+        double[] sharedColumnByDepth = sharedColumns(specs, style, measurement, drawnMarkers, markerWidths);
 
         for (ListItemSpec spec : specs) {
             int depth = spec.depth();
@@ -81,29 +99,13 @@ final class ListMarkerGeometry {
             double markerX = depth == 0 ? 0.0 : contentXByDepth[depth - 1];
 
             boolean hasMarker = spec.hasMarker();
-            // A drawn marker was measured as a line of inline runs before this
-            // loop, by the same pipeline that measures the item's own content, so
-            // its width is the width of what it actually draws — a disc's
-            // diameter, an icon's box — rather than of any text.
             ParagraphLine drawn = drawnMarkers.get(spec.marker());
-            double markerWidth;
-            if (!hasMarker) {
-                markerWidth = 0.0;
-            } else if (drawn != null) {
-                markerWidth = drawn.width();
-            } else {
-                markerWidth = markerWidths.computeIfAbsent(spec.markerText(),
-                        text -> measurement.textWidth(style, text));
-            }
-            // Tracking is added once per code point, so a negative value larger
-            // than a narrow marker's advance measures it narrower than nothing.
-            // The marker column counts that as nothing: the text starts the gap
-            // after markerX, and the marker is still drawn from markerX. Its
-            // fragment and its line take the clamped width too; the marker is
-            // always left-aligned, so nothing places it by where it ends.
-            markerWidth = Math.max(0.0, markerWidth);
+            double markerWidth = markerWidth(spec, drawn, style, measurement, markerWidths);
+            double columnWidth = sharedColumnByDepth != null && sharesColumn(spec)
+                    ? sharedColumnByDepth[depth]
+                    : markerWidth;
             double gap = hasMarker ? node.markerGap() : 0.0;
-            double contentX = markerX + markerWidth + gap;
+            double contentX = markerX + columnWidth + gap;
             // Floored at the width the text pipeline already treats as its
             // minimum, so a marker column wider than its container overflows the
             // way an over-long word does — rather than dropping to the engine's
@@ -114,10 +116,75 @@ final class ListMarkerGeometry {
                     ParagraphWrapping.MIN_TEXT_WIDTH, availableItemWidth - contentX);
 
             contentXByDepth[depth] = contentX;
-            out.add(new MarkerContentItem(spec, markerX, markerWidth, gap, contentX, contentWidth,
+            out.add(new MarkerContentItem(spec, markerX, markerWidth, columnWidth, gap, contentX, contentWidth,
                     drawn == null || !hasMarker ? List.of() : drawn.spans()));
         }
         return List.copyOf(out);
+    }
+
+    /**
+     * The shared marker column of each depth — the widest role-carrying marker
+     * measured there anywhere in the list — or {@code null} when no marker in
+     * the list carries a role. Indexed by depth; a depth with no such marker
+     * holds 0 and is never read.
+     */
+    private static double[] sharedColumns(List<ListItemSpec> specs,
+                                          TextStyle style,
+                                          TextMeasurementSystem measurement,
+                                          Map<ListMarker, ParagraphLine> drawnMarkers,
+                                          Map<String, Double> markerWidths) {
+        double[] columns = null;
+        for (ListItemSpec spec : specs) {
+            if (!sharesColumn(spec)) {
+                continue;
+            }
+            int depth = spec.depth();
+            columns = columns == null ? new double[Math.max(8, depth + 1)] : ensureCapacity(columns, depth + 1);
+            double width = markerWidth(spec, drawnMarkers.get(spec.marker()), style, measurement, markerWidths);
+            columns[depth] = Math.max(columns[depth], width);
+        }
+        return columns;
+    }
+
+    /**
+     * Whether an item's marker takes its depth's shared column: a visible marker
+     * that says what it is — a number or a task box. The role is read first: it
+     * is one field, and for a list without roles it is all this reads per item.
+     */
+    private static boolean sharesColumn(ListItemSpec spec) {
+        return spec.marker().role() != null && spec.hasMarker();
+    }
+
+    /**
+     * The measured width of an item's marker, 0 for a markerless item.
+     *
+     * <p>A drawn marker was measured as a line of inline runs before the
+     * geometry pass, by the same pipeline that measures the item's own content,
+     * so its width is the width of what it actually draws — a disc's diameter,
+     * an icon's box — rather than of any text. A text marker is measured once
+     * per distinct text for the whole list.</p>
+     */
+    private static double markerWidth(ListItemSpec spec,
+                                      ParagraphLine drawn,
+                                      TextStyle style,
+                                      TextMeasurementSystem measurement,
+                                      Map<String, Double> markerWidths) {
+        double width;
+        if (!spec.hasMarker()) {
+            width = 0.0;
+        } else if (drawn != null) {
+            width = drawn.width();
+        } else {
+            width = markerWidths.computeIfAbsent(spec.markerText(),
+                    text -> measurement.textWidth(style, text));
+        }
+        // Tracking is added once per code point, so a negative value larger
+        // than a narrow marker's advance measures it narrower than nothing.
+        // The marker column counts that as nothing: the text starts the gap
+        // after markerX, and the marker is still drawn from markerX. Its
+        // fragment and its line take the clamped width too; the marker is
+        // always left-aligned, so nothing places it by where it ends.
+        return Math.max(0.0, width);
     }
 
     private static double[] ensureCapacity(double[] values, int needed) {

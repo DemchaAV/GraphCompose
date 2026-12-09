@@ -20,7 +20,7 @@ import java.util.Objects;
  * that stay with the run before them stay with that one run. So a caller that gets
  * {@code true} can measure or draw the text as if the family had no chain, without asking
  * the resolver about each character. Text in a family with a chain is mostly such text,
- * and asking this costs a bit test per character once the face's answer for it is known.</p>
+ * and asking this costs two bit tests per character once the face's answer for it is known.</p>
  *
  * <p>Answers are kept per family and face for the Basic Multilingual Plane; text holding a
  * supplementary character is answered {@code false}, which only sends it to the resolver.

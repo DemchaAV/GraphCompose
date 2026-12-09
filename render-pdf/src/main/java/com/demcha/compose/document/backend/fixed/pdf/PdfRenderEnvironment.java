@@ -218,11 +218,13 @@ public final class PdfRenderEnvironment {
      * Cuts {@code text} set in {@code style} into the runs the document's font fallback
      * chains draw it in.
      *
-     * <p>The cut is the one layout measured the text by: the same resolver rule, over the
-     * same glyph coverage, in the face the style's decoration selects, applied to each
-     * word and each stretch of whitespace on its own. So a handler that draws each run in
-     * its family, run after run, advances exactly as far as the layout placed the text,
-     * also when layout measured it word by word.</p>
+     * <p>The cut is the one layout measured the text by: the same resolver rule, over an
+     * equivalent glyph coverage of the render library, in the face the style's decoration
+     * selects, applied to each word and each stretch of whitespace on its own. So a handler
+     * that draws each run in its family, run after run, advances as far as the layout
+     * placed the text, also when layout measured it word by word. Text layout joined from
+     * spans that meet without whitespace between them is the exception: a space-like or
+     * combining character opening the second span was measured without the run before it.</p>
      *
      * <p>Built-in handlers only; custom handlers should not rely on it.</p>
      *

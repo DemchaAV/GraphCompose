@@ -3,7 +3,7 @@
   "verifiedAgainst": "2.5.6-SNAPSHOT",
   "generator": "knowledge/tools/api-surface/extract-api.mjs",
   "note": "Public types and members deliberately kept out of every surface. An exclusion nobody can see is indistinguishable from a bug, so each one records why.",
-  "count": 192,
+  "count": 194,
   "excluded": [
     {
       "binaryName": "com.demcha.compose.document.backend.fixed.pdf.handlers.BarcodeMatrices",
@@ -32,6 +32,13 @@
       "kind": "class",
       "artifact": "graph-compose-render-pdf",
       "reason": "type @Internal"
+    },
+    {
+      "binaryName": "com.demcha.compose.document.backend.fixed.pdf.PdfRenderEnvironment#fallbackRuns",
+      "package": "com.demcha.compose.document.backend.fixed.pdf",
+      "kind": "method",
+      "artifact": "graph-compose-render-pdf",
+      "reason": "member @Internal"
     },
     {
       "binaryName": "com.demcha.compose.document.backend.fixed.pptx.handlers.PptxChromeRenderer",
@@ -406,6 +413,13 @@
     },
     {
       "binaryName": "com.demcha.compose.document.layout.DocumentLayoutResolver$Context",
+      "package": "com.demcha.compose.document.layout",
+      "kind": "interface",
+      "artifact": "graph-compose-core",
+      "reason": "package @Internal (com.demcha.compose.document.layout)"
+    },
+    {
+      "binaryName": "com.demcha.compose.document.layout.FallbackLineMetrics",
       "package": "com.demcha.compose.document.layout",
       "kind": "interface",
       "artifact": "graph-compose-core",

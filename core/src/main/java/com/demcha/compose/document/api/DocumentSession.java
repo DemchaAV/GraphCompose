@@ -26,6 +26,8 @@ import com.demcha.compose.document.style.DocumentColor;
 import com.demcha.compose.document.style.DocumentInsets;
 import com.demcha.compose.document.table.DocumentTableCell;
 import com.demcha.compose.font.FontFamilyDefinition;
+import com.demcha.compose.font.FontLibrary;
+import com.demcha.compose.font.FontName;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -39,6 +41,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
@@ -122,7 +125,7 @@ public final class DocumentSession implements AutoCloseable {
         this.registry = BuiltInNodeDefinitions.registerDefaults(new InvalidatingNodeRegistry());
         this.compiler = new LayoutCompiler(registry);
         this.customFontFamilies.addAll(List.copyOf(customFontFamilies));
-        refreshMeasurementServices();
+        refreshMeasurementServices(this.customFontFamilies);
         LIFECYCLE_LOG.debug(
                 "document.session.created sessionId={} outputConfigured={} pageSize={}x{} customFontFamilies={} markdown={} guideLines={}",
                 sessionId,
@@ -629,13 +632,30 @@ public final class DocumentSession implements AutoCloseable {
     /**
      * Registers a document-local font family for text measurement and PDF rendering.
      *
+     * <p>Families may be registered in any order: a family whose
+     * {@link FontFamilyDefinition#fallbacks() fallback chain} names a family registered
+     * after it is accepted here. The chains are checked once the document is laid out
+     * &mdash; by {@link #layoutGraph()}, and so by every fixed-layout render such as PDF
+     * &mdash; against the families registered by then, which is the set the layout
+     * measures with: a chain naming a family that is still not registered is refused there
+     * with an {@link IllegalArgumentException} naming the family and the missing member. A
+     * semantic export that asks for the layout, such as DOCX, logs that refusal and exports
+     * without measured geometry, as it does for any document that cannot be laid out.</p>
+     *
+     * <p>Registration is atomic. When the session's measurement cannot be rebuilt with
+     * {@code definition}, the exception leaves the session as it was: the definition is
+     * not kept, and the measurement already in place stays open and in use.</p>
+     *
      * @param definition custom font family definition
      * @return this session
      */
     public DocumentSession registerFontFamily(FontFamilyDefinition definition) {
         ensureOpen();
-        customFontFamilies.add(Objects.requireNonNull(definition, "definition"));
-        refreshMeasurementServices();
+        Objects.requireNonNull(definition, "definition");
+        List<FontFamilyDefinition> families = new ArrayList<>(customFontFamilies);
+        families.add(definition);
+        refreshMeasurementServices(families);
+        customFontFamilies.add(definition);
         invalidate();
         return this;
     }
@@ -784,6 +804,7 @@ public final class DocumentSession implements AutoCloseable {
      * run inside the cache compute, so the result is cached once per revision.
      */
     private LayoutGraph computeLayout() {
+        requireRegisteredFallbacks();
         // Backgrounds go under the body, zones over it, so the two splices bracket
         // the compiled graph in that order.
         // Passes run before the backgrounds: a background prepends its fragments, so a
@@ -1363,16 +1384,42 @@ public final class DocumentSession implements AutoCloseable {
         }
     }
 
-    private void refreshMeasurementServices() {
+    /**
+     * Replaces the measurement with one built over {@code families}. The new resources
+     * are opened before the old ones are closed, so a failure to open them leaves the
+     * session measuring as it did.
+     */
+    private void refreshMeasurementServices(List<FontFamilyDefinition> families) {
+        MeasurementResources opened = BackendProviders.fontMetrics().openMeasurement(List.copyOf(families));
+        MeasurementResources previous = measurementResources;
+        measurementResources = opened;
         try {
-            if (measurementResources != null) {
-                measurementResources.close();
+            if (previous != null) {
+                previous.close();
             }
         } catch (Exception ignored) {
-            // Best-effort close while reloading measurement resources.
+            // Best-effort close of the replaced measurement resources.
         }
+    }
 
-        measurementResources = BackendProviders.fontMetrics().openMeasurement(customFontFamilies);
+    /**
+     * Refuses a fallback chain that names a family the layout's font library does not
+     * hold. Run before each layout rather than at registration, so families can be
+     * registered in any order; the library asked is the one the layout measures with.
+     */
+    private void requireRegisteredFallbacks() {
+        FontLibrary library = measurementResources.fontLibrary();
+        Set<FontName> registered = library.availableFonts();
+        for (FontFamilyDefinition definition : customFontFamilies) {
+            for (FontName member : library.fallbacksOf(definition.name())) {
+                if (!registered.contains(member)) {
+                    throw new IllegalArgumentException("Font family " + definition.name().name()
+                            + " falls back to " + member.name()
+                            + ", which is not registered with the document. Register "
+                            + member.name() + " or remove it from the chain.");
+                }
+            }
+        }
     }
 
     private void invalidate() {

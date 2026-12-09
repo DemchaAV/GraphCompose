@@ -284,6 +284,23 @@ public final class GlyphFallbackLogger {
         return true;
     }
 
+    /**
+     * Returns whether {@code font} has a glyph for {@code codePoint}.
+     *
+     * <p>The probe {@link #sanitize(PDFont, String)} keeps or replaces a code point by,
+     * through the same memo, so a caller choosing a font by this answer chooses one that
+     * draws the code point rather than a {@code '?'}. An embedded font answers from its
+     * {@code cmap}, a standard-14 font from its encoding.</p>
+     *
+     * @param font      the font to ask
+     * @param codePoint a Unicode code point
+     * @return {@code true} when the font can encode the code point
+     * @since 2.6.0
+     */
+    public static boolean encodable(PDFont font, int codePoint) {
+        return isEncodable(font, coverageOf(font), codePoint);
+    }
+
     private static boolean isEncodable(PDFont font, Map<Integer, Boolean> coverage, int codePoint) {
         Boolean cached = coverage.get(codePoint);
         if (cached != null) {

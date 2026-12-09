@@ -232,8 +232,8 @@ public final class PdfRenderEnvironment {
      *
      * @param style the style the text is set in; {@code null} for the default style
      * @param text  the text as layout measured it
-     * @return the runs in text order, or an empty list when the style's own family draws
-     *         all of the text &mdash; always the case when that family has no chain
+     * @return the runs in text order, or an empty list when all of the text stays in the
+     *         style's own family, as {@link PdfFallbackRuns#runs} answers
      * @since 2.6.0
      */
     @Internal

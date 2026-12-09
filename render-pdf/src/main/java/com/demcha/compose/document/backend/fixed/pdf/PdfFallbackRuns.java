@@ -32,7 +32,8 @@ import java.util.Objects;
  * <p>Built-in backends only: a custom backend or handler should not rely on it. Nothing is
  * looked up until the first {@link #runs} call with text, and a family's font is loaded on
  * the first question about it. An instance keeps per-face answers and is not safe to share
- * between threads; create one per render or export pass.</p>
+ * between threads; create one per render or export pass, on the thread that uses its
+ * library (a measurement library's embedded faces belong to the thread that loaded them).</p>
  *
  * @since 2.6.0
  */

@@ -14,13 +14,16 @@ import com.demcha.compose.engine.components.content.text.TextStyle;
 import com.demcha.compose.engine.measurement.FontLibraryTextMeasurementSystem;
 import com.demcha.compose.engine.measurement.TextMeasurementSystem;
 import com.demcha.compose.engine.render.pdf.PdfFont;
+import com.demcha.compose.engine.text.bidi.ArabicShaper;
 import com.demcha.compose.font.DefaultFonts;
+import com.demcha.compose.font.FontFace;
 import com.demcha.compose.font.FontFallbackResolver.Segment;
 import com.demcha.compose.font.FontFamilyDefinition;
 import com.demcha.compose.font.FontLibrary;
 import com.demcha.compose.font.FontName;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.font.PDFont;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.apache.pdfbox.text.TextPosition;
 import org.junit.jupiter.api.Test;
@@ -110,6 +113,31 @@ class PdfFallbackRunsTest {
     }
 
     @Test
+    void theMeasurementAndRenderFacesEncodeTheSameCodePoints() throws Exception {
+        // The coverage both libraries answer through shares one memo, so the run equality
+        // above could not see two load paths disagree: ask each face's encoder directly.
+        PdfGlyphCoverage measurement = new PdfGlyphCoverage(PdfFontLibraryFactory.measurementLibrary(CHAINED));
+        String text = MIXED + ArabicShaper.shape(MIXED);
+        int asked = 0;
+        try (PDDocument document = new PDDocument()) {
+            PdfGlyphCoverage render = new PdfGlyphCoverage(PdfFontLibraryFactory.library(document, CHAINED));
+            for (FontName family : List.of(FontName.HELVETICA, FontName.AMIRI, FontName.GOTHIC_A1)) {
+                for (FontFace face : FontFace.values()) {
+                    PDFont measured = measurement.face(family, face);
+                    PDFont rendered = render.face(family, face);
+                    for (int codePoint : text.codePoints().distinct().toArray()) {
+                        assertThat(encodes(measured, codePoint))
+                                .as("%s %s U+%04X", family.name(), face, codePoint)
+                                .isEqualTo(encodes(rendered, codePoint));
+                        asked++;
+                    }
+                }
+            }
+        }
+        assertThat(asked).isPositive();
+    }
+
+    @Test
     void aBoldStyleIsCutInTheBoldFacesAsThePdfCutsIt() throws Exception {
         TextStyle bold = new TextStyle(FontName.HELVETICA, 12, TextDecoration.BOLD, Color.BLACK);
         PdfFallbackRuns measured = PdfFallbackRuns.of(PdfFontLibraryFactory.measurementLibrary(CHAINED));
@@ -182,6 +210,15 @@ class PdfFallbackRunsTest {
         }
         for (Segment run : runs) {
             glyphs.merge(fontOf(run.family()), text.codePointCount(run.start(), run.end()), Integer::sum);
+        }
+    }
+
+    private static boolean encodes(PDFont font, int codePoint) {
+        try {
+            font.encode(new String(Character.toChars(codePoint)));
+            return true;
+        } catch (Exception e) {
+            return false;
         }
     }
 

@@ -1120,6 +1120,13 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
     private final java.util.function.Consumer<DocxExportReport> reportSink;
     // The instant every clock in the package is pinned to, or null for live timestamps.
     private final Instant deterministicTimestamp;
+    // How the fonts the layout measured with cut a run's text into the families that draw it
+    // (DocxFallbackRuns), or null where nothing is cut.
+    private final java.util.function.Function<FontLibrary, DocxFallbackRuns.Cut> cutting;
+    // This export's writer of cut runs, built when first asked for.
+    private DocxFallbackRuns fallbackRuns;
+    // This export's cut, built when first asked for: none unless a family it registered has a chain.
+    private DocxFallbackRuns.Cut fallbackCut;
 
     /** The instant deterministic output pins to by default — the PDF and PPTX backends' own. */
     private static final Instant DEFAULT_DETERMINISTIC_INSTANT = Instant.parse("2000-01-01T00:00:00Z");
@@ -1166,13 +1173,27 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
      */
     @com.demcha.compose.document.api.Beta
     public DocxSemanticBackend(java.util.function.Consumer<DocxExportReport> reportSink) {
+        this(DocxSemanticBackend::cutAsThePageDoes, reportSink);
+    }
+
+    /**
+     * Creates a backend whose runs are cut into the families that draw them as {@code cutting}
+     * says for the fonts the layout measured with ({@link DocxFallbackRuns}).
+     *
+     * @param cutting    the cut for the layout's fonts, or null to cut nothing
+     * @param reportSink where the report goes, or null
+     */
+    DocxSemanticBackend(java.util.function.Function<FontLibrary, DocxFallbackRuns.Cut> cutting,
+                        java.util.function.Consumer<DocxExportReport> reportSink) {
         this.reportSink = reportSink;
         this.deterministicTimestamp = null;
+        this.cutting = cutting;
     }
 
     private DocxSemanticBackend(Builder builder) {
         this.reportSink = builder.reportSink;
         this.deterministicTimestamp = builder.deterministicTimestamp;
+        this.cutting = DocxSemanticBackend::cutAsThePageDoes;
     }
 
     /**
@@ -1520,6 +1541,8 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         seatFonts = null;
         styleMetrics = null;
         measurement = null;
+        fallbackRuns = null;
+        fallbackCut = null;
         grownLines = DocxGrownLines.NONE;
         documentDefaultStyle = dominantTextStyle(whole);
         currentCell = null;
@@ -1552,7 +1575,8 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
                 if (index == 0) {
                     writeStylesPart(document);
                     grownLines = new DocxGrownLines(DocxFontTable.write(document, whole, zoneContentsIn(sections),
-                            bandStylesIn(sections), fonts, report), documentDefaultStyle, document::getNumbering);
+                            bandTextsIn(sections), fonts, fallbackCut(), report), documentDefaultStyle,
+                            document::getNumbering);
                     applyMetadata(document, metadataOf(sections));
                     reportUnwrittenOutputOptions(sections);
                 }
@@ -1914,18 +1938,28 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         return contents;
     }
 
-    /** The style of every section's header and footer band that sets any text, read as {@link #zoneContentsIn}. */
-    private static List<DocumentTextStyle> bandStylesIn(List<SemanticSection> sections) {
-        List<DocumentTextStyle> styles = new ArrayList<>();
+    /**
+     * The style and the slots' text of every section's header and footer band that sets any text,
+     * read as {@link #zoneContentsIn}.
+     */
+    private static List<DocxFontTable.Band> bandTextsIn(List<SemanticSection> sections) {
+        List<DocxFontTable.Band> texts = new ArrayList<>();
         for (SemanticSection section : sections) {
             List<DocumentHeaderFooter> bands = section.context().outputOptions().headersAndFooters();
             for (DocumentHeaderFooter band : bands == null ? List.<DocumentHeaderFooter>of() : bands) {
                 if (setsText(band.getLeftText()) || setsText(band.getCenterText()) || setsText(band.getRightText())) {
-                    styles.add(bandStyleOf(band));
+                    List<String> slots = new ArrayList<>(3);
+                    for (String slot : java.util.Arrays.asList(band.getLeftText(), band.getCenterText(),
+                            band.getRightText())) {
+                        if (slot != null) {
+                            slots.add(slot);
+                        }
+                    }
+                    texts.add(new DocxFontTable.Band(bandStyleOf(band), slots));
                 }
             }
         }
-        return styles;
+        return texts;
     }
 
     private static boolean setsText(String text) {
@@ -2980,7 +3014,7 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
                 case TEXT -> {
                     XWPFRun run = para.createRun();
                     applyStyle(run, style);
-                    run.setText(segment.text());
+                    writePlainText(para, run, style, segment.text());
                 }
                 case PAGE -> appendField(para, " PAGE" + format + " ", numerals.format(1), style);
                 case PAGES -> {
@@ -2992,8 +3026,9 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
                     XWPFRun run = para.createRun();
                     applyStyle(run, style);
                     // The date the page prints, pinned the way the page pins it.
-                    run.setText(com.demcha.compose.engine.components.content.header_footer.HeaderFooterConfig
-                            .resolvePlaceholders("{date}", 1, 1));
+                    writePlainText(para, run, style,
+                            com.demcha.compose.engine.components.content.header_footer.HeaderFooterConfig
+                                    .resolvePlaceholders("{date}", 1, 1));
                 }
             }
         }
@@ -4384,7 +4419,7 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         code.setStringValue(instruction);
         code.setSpace(org.apache.xmlbeans.impl.xb.xmlschema.SpaceAttribute.Space.PRESERVE);
         fieldRun(para, style).getCTR().addNewFldChar().setFldCharType(STFldCharType.SEPARATE);
-        fieldRun(para, style).setText(placeholder);
+        writePlainText(para, fieldRun(para, style), style, placeholder);
         fieldRun(para, style).getCTR().addNewFldChar().setFldCharType(STFldCharType.END);
         return code;
     }
@@ -7433,17 +7468,18 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         if (split == null) {
             XWPFRun run = para.createRun();
             applyStyle(run, style);
-            setTextBrokenAtLines(run, before + label);
+            writeText(para, run, style, before + label);
         } else {
             if (!before.isEmpty()) {
                 XWPFRun lead = para.createRun();
-                applyStyle(lead, split.leadStyle() != null ? split.leadStyle() : style);
-                setTextBrokenAtLines(lead, before);
+                DocumentTextStyle leadStyle = split.leadStyle() != null ? split.leadStyle() : style;
+                applyStyle(lead, leadStyle);
+                writeText(para, lead, leadStyle, before);
             }
             for (DocxMarkdown.Piece piece : split.after()) {
                 XWPFRun run = para.createRun();
                 applyStyle(run, piece.style());
-                setTextBrokenAtLines(run, piece.text());
+                writeText(para, run, piece.style(), piece.text());
             }
         }
         listItemsWritten.add(new ItemWritten(reading, laidOut == null ? List.of() : laidOut.lines(),
@@ -8206,7 +8242,8 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         // wrapped lines back under the number.
         boolean textTab = measured != null && depth == 0 && setInAColumn(measured, marker);
         String letters = markerLetters(marker);
-        leading.setText((atItsText ? "" : "  ".repeat(depth)) + (marker.isRich() ? "" : textTab ? letters : marker.prefix()));
+        writePlainText(para, leading, style,
+                (atItsText ? "" : "  ".repeat(depth)) + (marker.isRich() ? "" : textTab ? letters : marker.prefix()));
         if (textTab && !marker.isRich()) {
             tabToTheMarkerColumn(para, style, measured, letters);
         }
@@ -8241,7 +8278,7 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
                     hangFrom(para, markerToText.getAsDouble());
                     pictureTab = true;
                 } else {
-                    gap.setText(" ");
+                    writePlainText(para, gap, style, " ");
                 }
             }
         }
@@ -8470,10 +8507,14 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
             // the paragraph path learned links and this one did not, so the same phrase was
             // a link in a sentence and dead text in a bullet.
             XWPFRun docRun = newRun(para, text.linkTarget());
-            applyStyle(docRun, text.textStyle() == null ? style : text.textStyle());
+            DocumentTextStyle runStyle = text.textStyle() == null ? style : text.textStyle();
+            applyStyle(docRun, runStyle);
             applyInlineBackground(docRun, runs, index, path, false);
-            setTextBrokenAtLines(docRun, text.text());
-            followTheChip(docRun, spaceAfterTheLastLetter(para, docRun, text.text(), roomAfter(runs, index)));
+            // A chip cut into stretches is shaded in each, its properties copied; its closing
+            // spaces are in its last, which followTheChip takes as the chip's.
+            DocxFallbackRuns.Written last = lastOf(writeText(para, docRun, runStyle, text.text()));
+            followTheChip(docRun, spaceAfterTheLastLetter(para, last.run(), last.text(),
+                    takesSpaceAfter(text.text()) ? roomAfter(runs, index) : 0));
         }
         return pictures;
     }
@@ -13565,6 +13606,89 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         return new double[]{reach[0] + seated, reach[1] - seated};
     }
 
+    /**
+     * How the fonts the layout measured with cut a run's text into the families that draw it:
+     * {@link DocxFallbackRuns.Cut#NONE} unless a family the export registered has a fallback chain,
+     * so an export without one never loads the fonts for it.
+     */
+    private DocxFallbackRuns.Cut fallbackCut() {
+        if (fallbackCut == null) {
+            boolean chained = measuredFamilies.stream().anyMatch(family -> !family.fallbacks().isEmpty());
+            fallbackCut = cutting == null || !chained ? DocxFallbackRuns.Cut.NONE : cutting.apply(measuredFonts());
+            if (fallbackCut != DocxFallbackRuns.Cut.NONE) {
+                fallbackCut = notFailingTheExport(fallbackCut);
+            }
+        }
+        return fallbackCut;
+    }
+
+    /**
+     * A cut that leaves a text whole where its fonts cannot be read: a face the layout could not
+     * load fails the layout, and the export goes on without one (beginSection) — the cut must not
+     * fail it in its stead. Said once, as the text is then written in its own family alone.
+     */
+    private DocxFallbackRuns.Cut notFailingTheExport(DocxFallbackRuns.Cut cut) {
+        boolean[] said = {false};
+        return (style, text) -> {
+            try {
+                return cut.runs(style, text);
+            } catch (RuntimeException unreadable) {
+                if (!said[0]) {
+                    said[0] = true;
+                    report.add(DocxExportReport.Severity.APPROXIMATED, "font fallback", null,
+                            "a font of a fallback chain could not be read ("
+                            + unreadable.getMessage() + "); text it would cut is written in its own family");
+                }
+                return List.of();
+            }
+        };
+    }
+
+    /**
+     * The cut the PDF backend draws a text in, over the fonts layout measured it with
+     * ({@link com.demcha.compose.document.backend.fixed.pdf.PdfFallbackRuns}). It is asked about
+     * the text as the file holds it, in logical order and unshaped, since Word shapes Arabic
+     * itself: what is cut is what is written, character for character.
+     */
+    static DocxFallbackRuns.Cut cutAsThePageDoes(FontLibrary fonts) {
+        com.demcha.compose.document.backend.fixed.pdf.PdfFallbackRuns runs =
+                com.demcha.compose.document.backend.fixed.pdf.PdfFallbackRuns.of(fonts);
+        // The cut reads the family and the face; size and colour only make the style whole.
+        return (style, text) -> runs.runs(new TextStyle(style.fontName(), style.size(),
+                DocxMarkdown.pageFace(style.decoration()), java.awt.Color.BLACK), text);
+    }
+
+    /** This export's writer of runs cut into the families that draw them. */
+    private DocxFallbackRuns fallbackRuns() {
+        if (fallbackRuns == null) {
+            fallbackRuns = new DocxFallbackRuns(fallbackCut(), this::wordFamilyOf);
+        }
+        return fallbackRuns;
+    }
+
+    /**
+     * Writes a run's text broken at its lines ({@link #setTextBrokenAtLines}), cut into the
+     * families that draw it ({@link DocxFallbackRuns}).
+     *
+     * @param style the style {@code run} was written in
+     * @return the runs written, {@code run} first
+     */
+    private List<DocxFallbackRuns.Written> writeText(XWPFParagraph para, XWPFRun run, DocumentTextStyle style,
+                                                     String text) {
+        return fallbackRuns().write(para, run, style, text, DocxSemanticBackend::setTextBrokenAtLines);
+    }
+
+    /** Writes a run's text as it is, cut into the families that draw it ({@link DocxFallbackRuns}). */
+    private List<DocxFallbackRuns.Written> writePlainText(XWPFParagraph para, XWPFRun run, DocumentTextStyle style,
+                                                          String text) {
+        return fallbackRuns().write(para, run, style, text, XWPFRun::setText);
+    }
+
+    /** The last of the runs a text was written in. */
+    private static DocxFallbackRuns.Written lastOf(List<DocxFallbackRuns.Written> written) {
+        return written.get(written.size() - 1);
+    }
+
     /** The fonts the layout measured with, loaded when first asked for. */
     private FontLibrary measuredFonts() {
         if (seatFonts == null) {
@@ -15634,13 +15758,17 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
             applyStyle(docRun, runStyle);
             applyRunDirection(docRun, rightToLeft);
             applyInlineBackground(docRun, inlineRuns, index, path, rightToLeft);
-            setTextBrokenAtLines(docRun, text.text());
+            // Cut into stretches, the text's last is where its last letter and a chip's closing
+            // spaces are; the room given back after a shape stays on its first.
+            DocxFallbackRuns.Written last = lastOf(writeText(para, docRun, runStyle, text.text()));
             if (widthOwed > 0) {
                 givenBack.merge(docRun, widthOwed, Double::sum);
             }
             widthOwed = 0;
-            XWPFRun lastLetter = spaceAfterTheLastLetter(para, docRun, text.text(),
-                    rightToLeft ? 0 : roomAfter(inlineRuns, index));
+            // Spaced only where the whole text takes it, as the report reads it (chipLost): a
+            // last stretch of Latin after Arabic would take it where the run does not.
+            XWPFRun lastLetter = spaceAfterTheLastLetter(para, last.run(), last.text(),
+                    rightToLeft || !takesSpaceAfter(text.text()) ? 0 : roomAfter(inlineRuns, index));
             followTheChip(docRun, lastLetter);
             lettersOf.put(docRun, docRun.text());
             lettersOf.put(lastLetter, lastLetter.text());
@@ -15657,7 +15785,7 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
                 docRun = docRun == null ? newRun(para, node.linkTarget()) : runAfter(para, docRun);
                 applyStyle(docRun, piece.style());
                 applyRunDirection(docRun, rightToLeft);
-                setTextBrokenAtLines(docRun, piece.text());
+                docRun = lastOf(writeText(para, docRun, piece.style(), piece.text())).run();
                 markStyle = piece.style();
             }
             markdownWritten.put(node, pieces);
@@ -15665,7 +15793,7 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
             XWPFRun docRun = newRun(para, node.linkTarget());
             applyStyle(docRun, written);
             applyRunDirection(docRun, rightToLeft);
-            setTextBrokenAtLines(docRun, node.text());
+            writeText(para, docRun, written, node.text());
         }
         // A line pair's or a stack's line is cut to its own measure, not the paragraph's. A line
         // with no text is not seated on the page's baseline (shiftToThePagesBaseline), and held
@@ -16490,7 +16618,7 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
      * A new run straight after the last one written, inside the same link where that is in
      * one: a second {@code w:hyperlink} would make one linked phrase two links.
      */
-    private static XWPFRun runAfter(XWPFParagraph para, XWPFRun run) {
+    static XWPFRun runAfter(XWPFParagraph para, XWPFRun run) {
         try (org.apache.xmlbeans.XmlCursor cursor = run.getCTR().newCursor()) {
             if (cursor.toParent() && cursor.getObject() instanceof CTHyperlink link) {
                 return new XWPFRun(link.addNewR(), (IRunBody) para);
@@ -17834,7 +17962,8 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         }
         XWPFRun run = para.createRun();
         applyStyle(run, style);
-        run.setText(text.strip());
+        // Held in the shape as markup, out of the body's runs: cut here, as the page draws it.
+        writePlainText(para, run, style, text.strip());
         return paragraphXml(para);
     }
 
@@ -20313,7 +20442,19 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
                 // A joined "\n" is not a line break in Word; it renders as one line.
                 run.addBreak();
             }
-            run.setText(lines.get(i) == null ? "" : lines.get(i), inRun++);
+            XWPFRun lineRun = run;
+            int at = inRun++;
+            List<DocxFallbackRuns.Written> written = fallbackRuns().write(para, lineRun, textStyle,
+                    lines.get(i) == null ? "" : lines.get(i),
+                    (into, letters) -> into.setText(letters, into == lineRun ? at : 0));
+            boolean leftItsRun = lastOf(written).run() != lineRun
+                                 || written.stream().anyMatch(DocxFallbackRuns.Written::fallback);
+            if (leftItsRun && i + 1 < lines.size() && !paragraphPerLine) {
+                // The next line goes on in a run of the cell's own face, after this line's last
+                // stretch, not in one a fallback family of this line's was named on.
+                run = newCellRun(para, textStyle, rightToLeft);
+                inRun = 0;
+            }
         }
         styleTheMark(para, textStyle);
         if (lines.stream().allMatch(line -> line == null || line.isBlank())) {
@@ -20663,7 +20804,7 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
      * <p>The same order the layout pipeline merges in: the table's default, then the
      * column's, then the row's, then the cell's own.</p>
      */
-    private static DocumentTextStyle resolveCellTextStyle(TableNode node, TableGrid.Placement placement) {
+    static DocumentTextStyle resolveCellTextStyle(TableNode node, TableGrid.Placement placement) {
         DocumentTextStyle authored = resolveCellValue(node, placement, DocumentTableStyle::textStyle);
         return authored != null ? authored : DEFAULT_CELL_FACE;
     }

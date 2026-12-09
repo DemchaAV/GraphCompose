@@ -6,7 +6,6 @@ import com.demcha.compose.document.layout.PlacedFragment;
 import com.demcha.compose.document.node.DocumentBookmarkOptions;
 import com.demcha.compose.engine.components.content.ImageData;
 import com.demcha.compose.engine.components.content.text.TextStyle;
-import com.demcha.compose.font.FontFace;
 import com.demcha.compose.font.FontFallbackResolver;
 import com.demcha.compose.font.FontLibrary;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -48,8 +47,7 @@ public final class PdfRenderEnvironment {
     private final List<DeferredInternalLink> deferredInternalLinks = new ArrayList<>();
     private final PdfTrackedFontResources letterSpacedFonts;
     private final PdfTextLayer textLayer;
-    private FontFallbackResolver fallbackResolver;
-    private OwnFaceCoverage ownFace;
+    private PdfFallbackRuns fallbackCutter;
     private boolean reorderedText;
 
     PdfRenderEnvironment(PDDocument document, FontLibrary fonts, PdfRenderSession session,
@@ -226,6 +224,10 @@ public final class PdfRenderEnvironment {
      * spans that meet without whitespace between them is the exception: a space-like or
      * combining character opening the second span was measured without the run before it.</p>
      *
+     * <p>Answered by one {@link PdfFallbackRuns} over the render library, created on the
+     * first call; a backend that has no PDF document asks one over the library it laid
+     * the text out with.</p>
+     *
      * <p>Built-in handlers only; custom handlers should not rely on it.</p>
      *
      * @param style the style the text is set in; {@code null} for the default style
@@ -236,28 +238,10 @@ public final class PdfRenderEnvironment {
      */
     @Internal
     public List<FontFallbackResolver.Segment> fallbackRuns(TextStyle style, String text) {
-        TextStyle safeStyle = style == null ? TextStyle.DEFAULT_STYLE : style;
-        if (text == null || text.isEmpty()) {
-            return List.of();
+        if (fallbackCutter == null) {
+            fallbackCutter = PdfFallbackRuns.of(fonts);
         }
-        if (fallbackResolver == null) {
-            PdfGlyphCoverage coverage = new PdfGlyphCoverage(fonts);
-            fallbackResolver = fonts.fallbackResolver(coverage);
-            ownFace = new OwnFaceCoverage(coverage);
-        }
-        if (!fallbackResolver.hasFallbacks(safeStyle.fontName())) {
-            return List.of();
-        }
-        FontFace face = PdfFallbackTextMeasurement.faceOf(safeStyle);
-        if (ownFace.drawsAll(safeStyle.fontName(), face, text)) {
-            return List.of();
-        }
-        List<FontFallbackResolver.Segment> runs =
-                PdfFallbackTextMeasurement.cut(fallbackResolver, safeStyle.fontName(), face, text);
-        if (runs.size() == 1 && runs.get(0).family().equals(FontLibrary.resolveFamily(safeStyle.fontName()))) {
-            return List.of();
-        }
-        return runs;
+        return fallbackCutter.runs(style, text);
     }
 
     /**

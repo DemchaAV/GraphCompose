@@ -1,6 +1,7 @@
 package com.demcha.compose.document.layout;
 
 import com.demcha.compose.document.layout.payloads.ListItemSpec;
+import com.demcha.compose.document.node.DocumentNode;
 import com.demcha.compose.document.node.ListItem;
 import com.demcha.compose.document.node.ListMarker;
 import com.demcha.compose.document.node.ListNode;
@@ -39,17 +40,35 @@ final class ListItemNormalizer {
      * @return one spec per rendered row; empty when the list renders nothing
      */
     static List<ListItemSpec> normalize(ListNode node) {
+        return normalize(node, null);
+    }
+
+    /**
+     * Normalizes every rendered row of a list and reports the blocks each row's
+     * item holds.
+     *
+     * @param node   authored list node
+     * @param blocks receives one entry per returned row, in the same order: the
+     *               blocks of the row's item, empty for an item without any (and
+     *               for every row of a flat list); {@code null} when the caller
+     *               does not need them
+     * @return one spec per rendered row; empty when the list renders nothing
+     */
+    static List<ListItemSpec> normalize(ListNode node, List<List<DocumentNode>> blocks) {
         List<ListItemSpec> out = new ArrayList<>();
         if (node.nestedItems().isEmpty()) {
             for (String item : node.items()) {
                 String content = ListMarker.normalizeItemText(item, node.normalizeMarkers());
                 if (rendersSomething(node.marker(), content)) {
                     out.add(new ListItemSpec(0, node.marker(), content));
+                    if (blocks != null) {
+                        blocks.add(List.of());
+                    }
                 }
             }
             return List.copyOf(out);
         }
-        normalizeNested(node, node.nestedItems(), 0, out);
+        normalizeNested(node, node.nestedItems(), 0, out, blocks);
         return List.copyOf(out);
     }
 
@@ -71,7 +90,8 @@ final class ListItemNormalizer {
     private static void normalizeNested(ListNode node,
                                         List<ListItem> items,
                                         int depth,
-                                        List<ListItemSpec> out) {
+                                        List<ListItemSpec> out,
+                                        List<List<DocumentNode>> blocks) {
         for (ListItem item : items) {
             ListMarker marker = item.marker() != null
                     ? item.marker()
@@ -79,10 +99,15 @@ final class ListItemNormalizer {
             String content = ListMarker.normalizeItemText(item.label(), node.normalizeMarkers());
             // A rich item renders whatever its runs draw, which its label — their
             // plain-text reading — need not describe: runs of an icon and a chip
-            // carry no text at all and are still content.
-            boolean rendered = item.isRich() || rendersSomething(marker, content);
+            // carry no text at all and are still content. An item holding blocks
+            // keeps its row even when its lead draws nothing: the row is what
+            // places its blocks, in the column its text would start in.
+            boolean rendered = item.isRich() || item.hasBlocks() || rendersSomething(marker, content);
             if (rendered) {
                 out.add(new ListItemSpec(depth, marker, content, item.runs()));
+                if (blocks != null) {
+                    blocks.add(item.blocks());
+                }
             }
             // Children are walked either way: an item that draws nothing is a
             // reason to skip that one row, never a reason to lose the sub-tree
@@ -91,7 +116,7 @@ final class ListItemNormalizer {
             // and indenting them past a level that was never drawn would leave
             // them looking inset from nothing.
             if (!item.children().isEmpty()) {
-                normalizeNested(node, item.children(), rendered ? depth + 1 : depth, out);
+                normalizeNested(node, item.children(), rendered ? depth + 1 : depth, out, blocks);
             }
         }
     }

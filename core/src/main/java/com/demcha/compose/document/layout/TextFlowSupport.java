@@ -192,21 +192,32 @@ public final class TextFlowSupport {
 
     /**
      * Measures a list node and wraps it into a prepared leaf carrying its
-     * per-item layout.
+     * per-item layout — or, when an item at any depth holds blocks, into a
+     * prepared composite of rows and blocks pieces (see {@code ListItemBlocks}).
+     * A list without blocks never reaches that path.
      *
      * <p>This is the one place the public {@code hangingIndent} flag becomes a
-     * decision. Below this method each strategy owns its own preparation, and
+     * decision for a list without blocks; a list with blocks makes it once in
+     * {@code ListItemBlocks}. Below this method each strategy owns its own preparation, and
      * neither re-reads the flag — so the legacy path cannot acquire a branch it
      * has to be re-proven against.</p>
      *
      * @param node        list node to prepare
      * @param ctx         prepare-phase context
      * @param constraints box constraints for measurement
-     * @return prepared list node with its item layout
+     * @return prepared list node with its item layout; for a list with blocks, a
+     *         composite, which the list split, emit and first-slice helpers here
+     *         do not take
      */
     public static PreparedNode<ListNode> prepareList(ListNode node,
                                                      PrepareContext ctx,
                                                      BoxConstraints constraints) {
+        // A list whose items hold blocks is laid out as a column of pieces
+        // rather than as one leaf (ListItemBlocks). Every other list takes the
+        // leaf path below, which this check leaves exactly as it was.
+        if (ListItemBlocks.holdsBlocks(node)) {
+            return ListItemBlocks.prepare(node, ctx, constraints);
+        }
         return switch (ListItemLayout.of(node)) {
             case LEGACY_PREFIX -> prepareLegacyPrefixList(node, ctx, constraints);
             case MARKER_CONTENT -> prepareMarkerContentList(node, ctx, constraints);
@@ -250,9 +261,45 @@ public final class TextFlowSupport {
                                                                    BoxConstraints constraints) {
         double availableItemWidth = Math.max(0.0, constraints.availableWidth() - node.padding().horizontal());
         List<ListItemSpec> specs = ListItemNormalizer.normalize(node);
-        List<MarkerContentItem> geometry = ListMarkerGeometry.resolve(
-                specs, node, availableItemWidth, ctx.textMeasurement(), prepareDrawnMarkers(specs, node, ctx));
+        List<MarkerContentItem> geometry = resolveMarkerGeometry(specs, node, availableItemWidth, ctx);
+        return prepareMarkerContentRows(node, geometry, constraints.availableWidth(), ctx);
+    }
 
+    /**
+     * Resolves the marker/content geometry of a list's normalized rows: its drawn
+     * markers measured once each, then every row's marker column and content
+     * origin. Shared by the leaf list and by the rows of a list whose items hold
+     * blocks, which is how both place a row at the same x.
+     *
+     * @param specs              the list's normalized rows
+     * @param node               the list
+     * @param availableItemWidth the width a row may occupy, inside the list padding
+     * @param ctx                prepare-phase context
+     * @return the resolved geometry, one per row
+     */
+    static List<MarkerContentItem> resolveMarkerGeometry(List<ListItemSpec> specs,
+                                                         ListNode node,
+                                                         double availableItemWidth,
+                                                         PrepareContext ctx) {
+        return ListMarkerGeometry.resolve(
+                specs, node, availableItemWidth, ctx.textMeasurement(), prepareDrawnMarkers(specs, node, ctx));
+    }
+
+    /**
+     * Prepares rows whose marker/content geometry is already resolved, as a leaf
+     * list: each row's content wrapped inside its own content width.
+     *
+     * @param node           the list the rows are laid out for; its padding is the
+     *                       leaf's padding
+     * @param geometry       the rows, with their geometry
+     * @param availableWidth the width the leaf is measured at, padding included
+     * @param ctx            prepare-phase context
+     * @return the prepared leaf
+     */
+    static PreparedNode<ListNode> prepareMarkerContentRows(ListNode node,
+                                                           List<MarkerContentItem> geometry,
+                                                           double availableWidth,
+                                                           PrepareContext ctx) {
         List<PreparedListItemLayout> items = new ArrayList<>(geometry.size());
         for (MarkerContentItem item : geometry) {
             // A rich item's content is its runs, wrapped by the same inline
@@ -293,10 +340,10 @@ public final class TextFlowSupport {
 
         double totalHeight = listItemsHeight(items, node.itemSpacing());
         double maxLineWidth = markerContentMaxLineWidth(items);
-        double measuredWidth = Math.min(constraints.availableWidth(), maxLineWidth + node.padding().horizontal());
+        double measuredWidth = Math.min(availableWidth, maxLineWidth + node.padding().horizontal());
         double resolvedWidth = node.align() == TextAlign.LEFT
                 ? measuredWidth
-                : constraints.availableWidth();
+                : availableWidth;
 
         return PreparedNode.leaf(
                 node,
@@ -386,10 +433,46 @@ public final class TextFlowSupport {
      */
     private static ListNode flattenNestedListNode(ListNode node) {
         List<String> flatItems = new ArrayList<>();
-        flattenNestedItems(node.nestedItems(), 0, flatItems);
+        flattenNestedItems(node.nestedItems(), 0, flatItems, null, null);
+        return flatLegacyList(node, node.name(), flatItems, node.padding(), node.margin());
+    }
+
+    /**
+     * Walks a nested list as {@link #flattenNestedListNode} does, and reports for each
+     * flattened row the blocks its item holds and the prefix its label starts with: the
+     * depth indent and the marker, the text in front of the item's own.
+     *
+     * @param node     the nested list
+     * @param labels   receives each row's flattened label
+     * @param blocks   receives each row's blocks, empty for an item without any
+     * @param prefixes receives each row's prefix
+     */
+    static void flattenLegacyRows(ListNode node,
+                                  List<String> labels,
+                                  List<List<DocumentNode>> blocks,
+                                  List<String> prefixes) {
+        flattenNestedItems(node.nestedItems(), 0, labels, blocks, prefixes);
+    }
+
+    /**
+     * The flat legacy list a nested one flattens into, holding the given flattened
+     * labels: the markers are inside them, so it carries no marker of its own.
+     *
+     * @param node    the authored list, for its style and spacing
+     * @param name    the flat list's name
+     * @param labels  flattened labels
+     * @param padding the flat list's padding
+     * @param margin  the flat list's margin
+     * @return the flat list
+     */
+    static ListNode flatLegacyList(ListNode node,
+                                   String name,
+                                   List<String> labels,
+                                   DocumentInsets padding,
+                                   DocumentInsets margin) {
         return new ListNode(
-                node.name(),
-                flatItems,
+                name,
+                labels,
                 List.of(),
                 ListMarker.none(),
                 node.textStyle(),
@@ -398,8 +481,8 @@ public final class TextFlowSupport {
                 node.itemSpacing(),
                 node.continuationIndent(),
                 false,
-                node.padding(),
-                node.margin(),
+                padding,
+                margin,
                 false,
                 node.markerGap());
     }
@@ -419,7 +502,11 @@ public final class TextFlowSupport {
         }
     }
 
-    private static void flattenNestedItems(List<ListItem> items, int depth, List<String> output) {
+    private static void flattenNestedItems(List<ListItem> items,
+                                           int depth,
+                                           List<String> output,
+                                           List<List<DocumentNode>> blocks,
+                                           List<String> prefixes) {
         for (ListItem item : items) {
             // A rich item's content is a sequence of independently styled runs and
             // a label is a single string: there is no flattening of one into the
@@ -444,9 +531,15 @@ public final class TextFlowSupport {
                 // is "<marker> " and we don't append another space.
                 prefix.append(marker.prefix());
             }
+            if (prefixes != null) {
+                prefixes.add(prefix.toString());
+            }
+            if (blocks != null) {
+                blocks.add(item.blocks());
+            }
             output.add(prefix.append(item.label()).toString());
             if (!item.children().isEmpty()) {
-                flattenNestedItems(item.children(), depth + 1, output);
+                flattenNestedItems(item.children(), depth + 1, output, blocks, prefixes);
             }
         }
     }

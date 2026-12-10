@@ -638,7 +638,8 @@ class DocxNodeFieldLedgerTest {
     @Test
     void everyNodeKindGraphComposeShipsHasAnEntry() throws Exception {
         // Every concrete one, nested or not, public or not: the export counts all of them as its
-        // own (DocxSemanticBackend.isBuiltIn), so none may go undecided.
+        // own (DocxSemanticBackend.isBuiltIn), so none may go undecided — but the layout pieces no
+        // document holds.
         assertThat(names(nodeClasses()))
                 .as("the node classes of %s: a kind with no entry has fields nobody decided "
                     + "the DOCX export's answer for", PACKAGES)
@@ -753,8 +754,29 @@ class DocxNodeFieldLedgerTest {
             com.demcha.compose.document.layout.LayoutAnchorNode.class.getPackageName());
 
     /**
+     * Node kinds of {@link #PACKAGES} the export never receives: the pieces a list whose items
+     * hold blocks is laid out as, which live only in that list's prepared layout. No author can
+     * build one, and the document the export reads holds the list itself, so they have no field
+     * for the export to answer for.
+     */
+    private static final Set<String> LAYOUT_PIECES = Set.of(
+            "com.demcha.compose.document.layout.ListItemBlocks$Rows",
+            "com.demcha.compose.document.layout.ListItemBlocks$Blocks");
+
+    @Test
+    void theLayoutPiecesLeftOutAreNodesNoAuthorCanBuild() throws Exception {
+        for (String name : LAYOUT_PIECES) {
+            Class<?> piece = Class.forName(name, false, DocumentNode.class.getClassLoader());
+            assertThat(DocumentNode.class.isAssignableFrom(piece)).as("%s is a node", name).isTrue();
+            assertThat(Modifier.isPublic(piece.getModifiers())
+                       || Modifier.isPublic(piece.getEnclosingClass().getModifiers()))
+                    .as("%s or the class it is nested in is public", name).isFalse();
+        }
+    }
+
+    /**
      * The concrete node classes the core module ships in {@link #PACKAGES} — nested ones, and
-     * ones not public, included.
+     * ones not public, included — but the {@link #LAYOUT_PIECES}.
      */
     static List<Class<?>> nodeClasses() throws IOException, URISyntaxException, ClassNotFoundException {
         Path source = Path.of(DocumentNode.class.getProtectionDomain().getCodeSource().getLocation().toURI());
@@ -782,7 +804,8 @@ class DocxNodeFieldLedgerTest {
             Class<?> type = Class.forName(file.substring(0, file.length() - ".class".length()).replace('/', '.'),
                     false, DocumentNode.class.getClassLoader());
             if (DocumentNode.class.isAssignableFrom(type)
-                && !type.isInterface() && !Modifier.isAbstract(type.getModifiers())) {
+                && !type.isInterface() && !Modifier.isAbstract(type.getModifiers())
+                && !LAYOUT_PIECES.contains(type.getName())) {
                 kinds.add(type);
             }
         }

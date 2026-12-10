@@ -13,6 +13,10 @@ import static com.demcha.compose.document.layout.TextFlowSupport.*;
  * paginate independently. Delegates the heavy lifting to
  * {@link com.demcha.compose.document.layout.TextFlowSupport}.
  *
+ * <p>A list whose items hold blocks prepares as a composite instead: its rows
+ * and its items' blocks are laid out as children, and the list itself emits
+ * no fragment.</p>
+ *
  * @author Artem Demchyshyn
  */
 public final class ListDefinition implements NodeDefinition<ListNode> {
@@ -47,6 +51,11 @@ public final class ListDefinition implements NodeDefinition<ListNode> {
     public List<LayoutFragment> emitFragments(PreparedNode<ListNode> prepared,
                                               FragmentContext ctx,
                                               FragmentPlacement placement) {
+        // A list whose items hold blocks is a composite: its pieces emit the
+        // rows and the blocks, and the list itself draws nothing.
+        if (prepared.isComposite()) {
+            return List.of();
+        }
         return emitListFragments(prepared, placement);
     }
 

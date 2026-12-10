@@ -41,7 +41,7 @@ part matters more than it sounds: a character is drawn in the paragraph's family
 whenever that family draws it — a fallback chain is consulted only for what it cannot —
 so a Korean sentence holding a European name is drawn entirely in the Korean font, and a
 family with
-ASCII but no accents turns *Müller* into *M?ller*. Hanja are not covered.
+ASCII but no accents, and no chain, turns *Müller* into *M?ller*. Hanja are not covered.
 
 ## Which script needs which family
 
@@ -77,8 +77,8 @@ A paragraph is drawn in its own family. A character that family cannot draw is s
 another only where the family names a **fallback chain** — the families tried in order,
 given with `FontFamilyDefinition.withFallbacks(...)` or the builder's `fallback(...)`, both
 `@Beta` ([font fallback recipe](../docs/recipes/font-fallback.md)). PDF body text and DOCX
-follow the chain; the text slots of a PDF's running header or footer, and every PPTX run,
-do not, and draw `?` there. Without a chain, a run mixing two scripts needs a single family
+follow the chain; the text slots of a PDF's running header or footer, a PDF watermark, and
+every PPTX run do not, and draw `?` there. Without a chain, a run mixing two scripts needs a single family
 that carries both. For Arabic, Georgian, Armenian and Hangul there is exactly one bundled
 family each and it carries none of the others, so mixing any two of those means a chain
 from one to the other, or a font of your own registered through `FontFamilyDefinition`.

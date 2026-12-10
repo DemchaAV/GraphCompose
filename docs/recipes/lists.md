@@ -254,11 +254,11 @@ not.
 ## Numbered, task and block items in other outputs
 
 PDF draws the numbers, the boxes and the blocks the layout places. In **DOCX**
-they are real Word lists: a numbered depth is a Word list level of the same format
-and start, so the numbers are Word's own. That holds where Word counts as the page
-does — among other conditions, decimals up to 65535, letters from 1 to 780 and Roman
-numerals from 1 to 3999; any other numbered list, such as one numbered past those
-ranges, is written as the text of its numbers, a paragraph per item. A
+they are written as Word lists where Word can count them as the page does: a
+numbered depth is a Word list level of the same format and start, so the numbers
+are Word's own. Among the conditions: decimals up to 65535, letters from 1 to 780
+and Roman numerals from 1 to 3999; any other numbered list, such as one numbered
+past those ranges, is written as the text of its numbers, a paragraph per item. A
 task's box is the picture the page draws, not a Word content control, so Word does
 not tick it. An item's blocks are written after its paragraph, in the column Word
 sets the item's text in, with no number of their own. **PPTX** draws numbers and

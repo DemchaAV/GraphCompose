@@ -25,7 +25,8 @@ bullet `•` (U+2022) **is** in WinAnsi, but the larger black circle `●`
 - Keep the family and give it a **fallback chain** — families tried in order
   for a character it cannot draw ([font fallback](recipes/font-fallback.md),
   `@Beta`). PDF body text and DOCX follow it. The text slots of a running
-  header or footer in a PDF, and every PPTX run, do not: there the `?` stays.
+  header or footer in a PDF, a PDF watermark, and every PPTX run do not:
+  there the `?` stays.
 - Stay inside WinAnsi (`•` not `●`, `-` / `–` not arrows).
 
 Full detail and the coverage table: [font coverage and glyph fallback](font-coverage.md).

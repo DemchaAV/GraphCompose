@@ -40,6 +40,7 @@ GraphCompose itself.
 | Design a custom CV style | [Authoring presets](templates/v2-layered/authoring-presets.md) |
 | Upgrade a pre-2.0 caller | [2.0 migration guide](migration/v2.0.0-modules.md) |
 | Upgrade a 2.4 Word export | [2.5 Word export migration note](migration/v2.5.0-docx.md) |
+| Upgrade from 2.5 to 2.6 | [2.6 upgrade note](migration/v2.6.0-upgrade.md) |
 | Add a new template family | [Template contributor guide](templates/v2-layered/contributor-guide.md) |
 | Add a node or backend handler | [Extension guide](contributing/extension-guide.md) → [Package map](architecture/package-map.md) |
 | Operate GraphCompose in production | [Production rendering](operations/production-rendering.md) → [Performance](operations/performance.md) → [Logging](operations/logging.md) |
@@ -103,6 +104,7 @@ GraphCompose itself.
 - **[api-stability.md](api-stability.md)** — stability tier per package, and what a tier promises.
 
 ### Migrations
+- **[migration/v2.6.0-upgrade.md](migration/v2.6.0-upgrade.md)** — from 2.5 to 2.6: nothing removed, the output changes an upgrade can bring, and where the new list, font fallback and alt-text APIs are.
 - **[migration/v2.5.0-docx.md](migration/v2.5.0-docx.md)** — the Word export from 2.4 to 2.5: what code keeps working, what changes in the file, and what the export report now tells you.
 - **[migration/v2.0.0-modules.md](migration/v2.0.0-modules.md)** — the 1.x → 2.x upgrade guide: the module split, the one dependency-level break, and every removed API with its replacement.
 - **[migration/v1.8.0-fonts.md](migration/v1.8.0-fonts.md)** — the fonts artifact split, still relevant to anyone adding `graph-compose-fonts`.

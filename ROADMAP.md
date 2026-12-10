@@ -11,16 +11,16 @@ The live threads are tracked in [issues](https://github.com/DemchaAV/GraphCompos
 **2.6.0** is the current release. It leads with **richer lists**: numbered items in
 decimals, letters or Roman numerals from a chosen start, task items drawn with a ticked or
 empty box, and list items that hold paragraphs, tables, images and nested lists under their
-text. A numbered list that Word can count as the page does is exported as a Word list, which
+text. A numbered list whose numbers Word can reproduce is exported as a Word list, which
 Word keeps numbering as the document is edited.
 
 A font family can name **fallback families** for the characters its own face cannot draw
 (`@Beta`): a Latin line holding an Arabic or Korean word is measured in each script's own
 font and drawn in it in the PDF, and the Word export names that family on each stretch of
 text. An image can carry **alt text**, which the Word export writes as the picture's
-description. A table row taller than its page gets a page of its own, running past the bottom
-margin, instead of failing the document, and a list inside a section splits at the page end
-as it does outside one.
+description. A table body row taller than its page gets a page of its own, running past the
+bottom margin, instead of failing the document, and a list inside a section splits at the page
+end as it does outside one.
 
 Full detail in [CHANGELOG.md](CHANGELOG.md) under `v2.6.0`.
 

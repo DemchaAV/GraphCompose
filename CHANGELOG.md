@@ -3,7 +3,7 @@
 All notable changes to GraphCompose are documented here. Versions
 follow semantic versioning; release dates are ISO 8601.
 
-## v2.6.0 — Planned
+## v2.6.0 — 2026-12-10
 
 - **Numbered lists, task lists, and list items that hold paragraphs, tables, images or lists**,
   drawn in PDF and written to Word as real lists that Word numbers on as you edit.

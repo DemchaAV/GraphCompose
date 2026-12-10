@@ -6,7 +6,7 @@ GraphCompose is solo-maintained. This roadmap is a direction, not a contract. Da
 
 The live threads are tracked in [issues](https://github.com/DemchaAV/GraphCompose/issues): moving the office backends to Apache POI 6, growing the built-in layered template line-up, and keeping the knowledge pack current as the API moves. Vector clipping for the PPTX backend remains open.
 
-## Upcoming — 2.6
+## Current stable — 2.6
 
 **2.6.0** is the current release. It leads with **richer lists**: numbered items in
 decimals, letters or Roman numerals from a chosen start, task items drawn with a ticked or
@@ -24,7 +24,7 @@ end as it does outside one.
 
 Full detail in [CHANGELOG.md](CHANGELOG.md) under `v2.6.0`.
 
-## Current stable — 2.5
+## Previously — 2.5
 
 **2.5.5** is the current release. From this line **PDF, PowerPoint and Word are three full
 outputs** of one document. It leads with a **DOCX export that writes the page the engine

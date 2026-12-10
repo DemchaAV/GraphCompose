@@ -89,9 +89,15 @@ public final class FontFamilyDefinition {
      * covers is drawn in this family, as it is with no chain. The chain is walked in the
      * face the text is set in; see {@link FontFallbackResolver} for the full rule.</p>
      *
-     * <p><b>Experimental</b> — see {@code docs/api-stability.md}. Layout and the
-     * render backends do not consult the chain yet: until they do, a character the
-     * family cannot draw is replaced as before.</p>
+     * <p><b>Experimental</b> — see {@code docs/api-stability.md}. Layout measures
+     * text through the chain; the PDF backend draws each run of a paragraph, a
+     * highlight chip or a table cell in the family the chain gives it, and the DOCX
+     * export writes each run in that family. All three cut text at whitespace first
+     * and resolve each stretch on its own, so a space this family draws stays in this
+     * family also between two words a fallback family draws. The PDF backend does not
+     * consult the chain for the text of a repeating header or footer, and the PPTX
+     * backend consults none: in both, a character the family cannot draw is still
+     * replaced with {@code '?'}.</p>
      *
      * @return the chain, unmodifiable; empty by default
      * @since 2.6.0
@@ -109,9 +115,8 @@ public final class FontFamilyDefinition {
      * register the copy in its place. The chain replaces the current one; an empty chain
      * removes it. Members are normalized as {@link #fallbacks()} describes.</p>
      *
-     * <p><b>Experimental</b> — see {@code docs/api-stability.md}. Layout and the
-     * render backends do not consult the chain yet: until they do, a character the
-     * family cannot draw is replaced as before.</p>
+     * <p><b>Experimental</b> — see {@code docs/api-stability.md}. Which backends
+     * consult the chain is listed under {@link #fallbacks()}.</p>
      *
      * @param chain the families tried after this one, in order
      * @return a definition identical to this one in every other respect
@@ -354,9 +359,8 @@ public final class FontFamilyDefinition {
          * draw. Call it once per family, in the order they are tried; the built chain is
          * normalized as {@link FontFamilyDefinition#fallbacks()} describes.
          *
-         * <p><b>Experimental</b> — see {@code docs/api-stability.md}. Layout and the
-         * render backends do not consult the chain yet: until they do, a character the
-         * family cannot draw is replaced as before.</p>
+         * <p><b>Experimental</b> — see {@code docs/api-stability.md}. Which backends
+         * consult the chain is listed under {@link FontFamilyDefinition#fallbacks()}.</p>
          *
          * @param next the family tried after those already added
          * @return this builder

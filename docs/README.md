@@ -148,7 +148,11 @@ it does.
 - **[adr/0013-composed-table-cell.md](adr/0013-composed-table-cell.md)** — composed table cell model.
 - **[adr/0014-controlled-absolute-placement.md](adr/0014-controlled-absolute-placement.md)** — controlled absolute placement strategy.
 - **[adr/0015-layered-template-architecture.md](adr/0015-layered-template-architecture.md)** — the layered `templates.cv` / `templates.coverletter` authoring model (current standard); supersedes the preset/builder portion of 0011.
+- **[adr/0016-multi-module-packaging.md](adr/0016-multi-module-packaging.md)** — the 2.0 split of the single jar into a lean core, render backends found through a `ServiceLoader` SPI, and templates, versioned in lockstep.
 - **[adr/0017-page-chrome-two-paths.md](adr/0017-page-chrome-two-paths.md)** — why the text header/footer and the node page zone coexist instead of one replacing the other.
+- **[adr/0018-rich-list-items.md](adr/0018-rich-list-items.md)** — a number or a task box as a role on the list marker, and whole blocks (paragraphs, tables, code) on a list item.
+- **[adr/0019-font-fallback.md](adr/0019-font-fallback.md)** — a fallback chain on the font family, resolved per character through a backend's glyph coverage.
+- **[adr/0020-image-alt-text.md](adr/0020-image-alt-text.md)** — one optional alt-text string on the block image and the inline image.
 
 > **ADR numbering gap (0005–0010)** is intentional — those numbers
 > were reserved during a v1.5 restructure that landed under ADR 0011

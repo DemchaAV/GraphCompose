@@ -173,9 +173,9 @@ public class FontLibrary {
      * <p>Members are names, not registrations: a member this library does not know is
      * accepted here, and a {@link GlyphCoverage} that does not know it skips it.</p>
      *
-     * <p><b>Experimental</b> — see {@code docs/api-stability.md}. Layout and the
-     * render backends do not consult the chain yet: until they do, a character the
-     * family cannot draw is replaced as before.</p>
+     * <p><b>Experimental</b> — see {@code docs/api-stability.md}. Which backends
+     * consult a family's chain is listed under
+     * {@link FontFamilyDefinition#fallbacks()}.</p>
      *
      * @param family the family whose text falls back
      * @param chain the families tried after it, in order; empty for none

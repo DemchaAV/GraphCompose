@@ -86,3 +86,13 @@ descriptions, so the text belongs to the node that places the image, not to
 - **Out of scope:** `InlineSvgRun` (whose icon text the DOCX export already
   writes as the picture's description), charts, barcodes, block SVG and
   watermark images. Each can take a description additively if asked.
+
+*Update, 2026-12-10 (2.6.0).* The carry and the DOCX side have landed.
+Layout carries the description into `ImageFragmentPayload` and
+`ParagraphImageSpan` (#1146). The DOCX export writes it as the picture's
+description (`descr`) on both `wp:docPr` and `pic:cNvPr`, for a picture in the
+flow, a floating one, one in a page zone and one among the words (#1147); a
+picture without alt text is written as before. The PDF still writes no `/Alt`,
+which waits for tagged PDF, and PPTX writes no `p:cNvPr/@descr`, although the
+carried text reaches both backends' handlers. Per backend, in full:
+[Image alt text](../architecture/backend-capability-details.md#image-alt-text).

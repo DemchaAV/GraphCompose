@@ -155,9 +155,15 @@ matrix.
 > picks one per character through a `GlyphCoverage` the backend implements —
 > an Extension SPI, so the catalog never loads a font. It is marked
 > Experimental because measurement and the backends adopt it in stages, and
-> what they need from the seam may still move its shape. Layout and the
-> render backends do not consult the chain yet, so every family, with a chain
-> or without, renders exactly as before.
+> what they need from the seam may still move its shape. In 2.6.0 layout
+> measures text through the chain; the PDF backend draws each run of a
+> paragraph, a highlight chip or a table cell in the family the chain gives it,
+> and the DOCX export writes each run in that family. The PDF backend does not
+> cut the text of a repeating header or footer, and the PPTX backend consults
+> no chain yet: there a character the family cannot draw is still replaced
+> with `?`.
+> A family with no chain renders exactly as before. Per backend:
+> [Font fallback](architecture/backend-capability-details.md#font-fallback).
 
 ### What each tier promises
 

@@ -173,9 +173,12 @@ public class FontLibrary {
      * <p>Members are names, not registrations: a member this library does not know is
      * accepted here, and a {@link GlyphCoverage} that does not know it skips it.</p>
      *
-     * <p><b>Experimental</b> — see {@code docs/api-stability.md}. Layout and the
-     * render backends do not consult the chain yet: until they do, a character the
-     * family cannot draw is replaced as before.</p>
+     * <p><b>Experimental</b> — see {@code docs/api-stability.md}. Layout measures
+     * text through the chain; the PDF backend draws each run of a paragraph, a
+     * highlight chip or a table cell in the family the chain gives it, and the DOCX
+     * export writes each run in that family. The PDF backend does not cut the text of
+     * a repeating header or footer, and the PPTX backend consults no chain: there a
+     * character the family cannot draw is still replaced with {@code '?'}.</p>
      *
      * @param family the family whose text falls back
      * @param chain the families tried after it, in order; empty for none

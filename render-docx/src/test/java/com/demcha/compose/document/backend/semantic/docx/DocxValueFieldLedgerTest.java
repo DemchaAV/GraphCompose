@@ -30,7 +30,6 @@ import static com.demcha.compose.document.backend.semantic.docx.DocxNodeFieldLed
 import static com.demcha.compose.document.backend.semantic.docx.DocxNodeFieldLedgerTest.COMPOSED_STACK_LAYER;
 import static com.demcha.compose.document.backend.semantic.docx.DocxNodeFieldLedgerTest.DESCRIPTION;
 import static com.demcha.compose.document.backend.semantic.docx.DocxNodeFieldLedgerTest.DRAWING_OVER_TEXT;
-import static com.demcha.compose.document.backend.semantic.docx.DocxNodeFieldLedgerTest.ITEM_BLOCKS_UNLAID;
 import static com.demcha.compose.document.backend.semantic.docx.DocxNodeFieldLedgerTest.LAYER_PAST_THE_EDGE;
 import static com.demcha.compose.document.backend.semantic.docx.DocxNodeFieldLedgerTest.LAYER_UNLAID;
 import static com.demcha.compose.document.backend.semantic.docx.DocxNodeFieldLedgerTest.LEFT_EDGE;
@@ -204,8 +203,10 @@ class DocxValueFieldLedgerTest {
                 + "paragraph carries as its own, named on that node; an anchor several nodes declare or a "
                 + "repeated header row holds, named");
         value(com.demcha.compose.document.node.ListItem.class,
-                "blocks:GAP:" + ITEM_BLOCKS_UNLAID + "; an item with none is written as its other parts say",
-                "children:GAP:" + ITEM_BLOCKS_UNLAID + "; each a depth further in, "
+                "blocks:REPORTED:after the item's paragraph and before its children, each as its own kind is "
+                + "written, with no number of its own, in the column Word sets the item's text in: where that "
+                + "is a stated column the list's note names the item, its blocks standing with it",
+                "children:REPORTED:each a depth further in, "
                 + "as the next level of a Word list or two spaces more; where an item stands against the page's "
                 + "column is the list's note",
                 "label:REPORTED:where the page reads it as markdown, its marks named where they are written as "

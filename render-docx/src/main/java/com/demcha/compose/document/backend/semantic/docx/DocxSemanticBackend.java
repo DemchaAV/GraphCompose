@@ -725,6 +725,9 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
     private int listDefinitions;
     // The Word list the task items of the list being written belong to, or null where it has none.
     private BigInteger listTaskNumbering;
+    // The paragraph of the list item written last, whose blocks follow it in its text's column
+    // (writeItemBlocks).
+    private XWPFParagraph itemParagraph;
     // The marker column, in twips, of the list definitions whose top level takes the page's.
     private final java.util.Map<BigInteger, Long> measuredColumns = new java.util.HashMap<>();
     // Of those, the ones whose column is the page's prefix of spaces, the marker a space ahead.
@@ -1402,6 +1405,7 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         listOnOnePage = false;
         itemPage = -1;
         itemsLowered = new java.util.ArrayDeque<>();
+        itemParagraph = null;
         listTextLeft = Double.NaN;
         listPath = null;
         listItemsMatched = false;
@@ -7357,7 +7361,7 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
      * set, falling back to {@code ListMarker.defaultForDepth} otherwise.
      */
     private void writeList(XWPFDocument document,
-                           com.demcha.compose.document.node.ListNode list) {
+                           com.demcha.compose.document.node.ListNode list) throws Exception {
         BigInteger previousTasks = listTaskNumbering;
         ListNumbering numbering = numberingFor(document, list);
         BigInteger numId = numbering.main();
@@ -7446,13 +7450,7 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         int atTheirColumn;
         try {
             atTheirColumn = writeListItems(document, list, numId);
-            // What the last items still stand lower, the space above what follows gives back, as
-            // it gives a line hanging below the block above it: the line reaches that much further.
-            long left = grownBy(itemsLowered);
-            if (left > 0) {
-                hangingBelow += left / POINT_TO_TWIP;
-                loweringHung.add(new HungLowering(new java.util.ArrayDeque<>(itemsLowered), left, itemPage));
-            }
+            hangWhatTheItemsAreLowered();
         } finally {
             insetLeft = outerLeft;
             insetRight = outerRight;
@@ -7834,6 +7832,7 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         // with the list (writeList): the gap between the item's lines comes out of that line, as a
         // paragraph's does there. Left in the item's lines, a wrapped first item with a 4pt gap
         // stood 2.2pt low in Word and LibreOffice.
+        itemParagraph = item;
         boolean underTheEdgeLine = listEdgeLine != null;
         if (underTheEdgeLine) {
             topEdgeLine = listEdgeLine;
@@ -7887,7 +7886,7 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
      */
     private int writeListItems(XWPFDocument document,
                                com.demcha.compose.document.node.ListNode list,
-                               BigInteger numId) {
+                               BigInteger numId) throws Exception {
         int atTheirColumn = 0;
         for (String item : list.items()) {
             // Same normalization as the fixed-layout pipeline: strip an
@@ -7938,7 +7937,7 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
                                 com.demcha.compose.document.node.ListNode list,
                                 com.demcha.compose.document.node.ListItem item,
                                 int depth,
-                                BigInteger numId) {
+                                BigInteger numId) throws Exception {
         // prefix() carries its own trailing space (and is empty for
         // markerless lists). Items without an explicit (or markerFor-baked)
         // marker fall back to the same depth cascade the fixed-layout
@@ -7980,10 +7979,99 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
             atItsColumn = standsAsItsLetters(list, depth, marker);
         }
         int atTheirColumn = counted(atItsColumn);
+        if (item.hasBlocks()) {
+            writeItemBlocks(document, item, depth);
+        }
         for (com.demcha.compose.document.node.ListItem child : item.children()) {
             atTheirColumn += writeNestedItem(document, list, child, depth + 1, numId);
         }
         return atTheirColumn;
+    }
+
+    /**
+     * Writes an item's blocks after its paragraph and before the items under it, as the page lays
+     * them out: each as any block is written — a paragraph, a table, a picture, a list of its own —
+     * in the column the item's text stands in ({@link #itemTextColumn}), the list's itemSpacing
+     * above each.
+     *
+     * <p>A block takes no list numbering: Word reads a paragraph of a list's column with no
+     * {@code w:numPr} as the item's own paragraph, so the item before it keeps its number, Enter at
+     * the end of the item goes on with the list, and the item after it takes the next number. A
+     * list among the blocks is a list of its own, numbered from its own start, as on the page.</p>
+     *
+     * <p>Its items' lines are seated as the list's are ({@link #seatTheItem}); what they still stand
+     * lower, the space above the first block gives back, as the space above what follows a list
+     * does. The next item opens a page only where the layout set it on a later page than the
+     * blocks' last.</p>
+     */
+    private void writeItemBlocks(XWPFDocument document, com.demcha.compose.document.node.ListItem item, int depth)
+            throws Exception {
+        XWPFParagraph lead = itemParagraph;
+        itemParagraph = null;
+        hangWhatTheItemsAreLowered();
+        itemsLowered = new java.util.ArrayDeque<>();
+        if (itemPage >= 0 && currentCell == null) {
+            // The items above stand on their pages: a block opens a page only past the item's.
+            lastEndPage = Math.max(lastEndPage, itemPage);
+        }
+        double outerLeft = insetLeft;
+        insetLeft += itemTextColumn(lead, item, depth);
+        try {
+            for (DocumentNode block : item.blocks()) {
+                spaceBeforeTheNextItem();
+                writeNode(document, block);
+                com.demcha.compose.document.layout.PlacedNode placed = layout.placement(block);
+                if (placed != null) {
+                    itemPage = Math.max(itemPage, placed.endPage());
+                }
+            }
+        } finally {
+            insetLeft = outerLeft;
+        }
+    }
+
+    /**
+     * What the items written last still stand lower, the space above what follows gives back, as it
+     * gives a line hanging below the block above it: the line reaches that much further.
+     */
+    private void hangWhatTheItemsAreLowered() {
+        long lowered = grownBy(itemsLowered);
+        if (lowered > 0) {
+            hangingBelow += lowered / POINT_TO_TWIP;
+            loweringHung.add(new HungLowering(new java.util.ArrayDeque<>(itemsLowered), lowered, itemPage));
+        }
+    }
+
+    /**
+     * How far past the list's own left side an item's blocks stand, in points: where Word sets the
+     * item's text, past its marker — for an item of a Word list, or one whose lines hang from its
+     * text, the left indent its wrapped lines take, its level's where the paragraph states none;
+     * for any other, whose marker is written as letters before its text, where the layout set the
+     * first block, measured from the list's text edge on its first page; with no layout to read,
+     * the item paragraph's own indent, or the list's left side where it has none.
+     *
+     * @param lead the item's paragraph, {@code null} where none was written
+     */
+    private double itemTextColumn(XWPFParagraph lead, com.demcha.compose.document.node.ListItem item, int depth) {
+        CTPPr properties = lead == null ? null : lead.getCTP().getPPr();
+        CTInd indent = properties != null && properties.isSetInd() ? properties.getInd() : null;
+        long left = indent != null && indent.isSetLeft() ? twipsOf(indent.getLeft()) : 0;
+        boolean hangs = indent != null && indent.isSetHanging() && twipsOf(indent.getHanging()) > 0;
+        BigInteger numId = lead == null ? null : lead.getNumID();
+        if (numId != null && (indent == null || !indent.isSetLeft())) {
+            Long measured = depth == 0 ? measuredColumns.get(numId) : null;
+            left = measured != null ? measured : (long) LIST_HANGING_TWIPS + (long) LIST_NESTING_STEP_TWIPS * depth;
+            hangs = true;
+        }
+        if (hangs || numId != null) {
+            return left / POINT_TO_TWIP - cellTextShift - insetLeft;
+        }
+        com.demcha.compose.document.layout.PlacedNode first = layout.placement(item.blocks().get(0));
+        if (first != null && Double.isFinite(listTextLeft)) {
+            return first.placementX() - item.blocks().get(0).margin().left() - listTextLeft;
+        }
+        return lead == null || indent == null || !indent.isSetLeft() ? 0
+                : left / POINT_TO_TWIP - cellTextShift - insetLeft;
     }
 
     /**
@@ -11617,6 +11705,11 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
             } else if (list.textStyle() != null) {
                 long weight = list.items().stream().mapToLong(DocxSemanticBackend::textWeight).sum();
                 weigh(list.textStyle(), weight, weights, byKey);
+            }
+            for (List<DocumentNode> blocks : DocxWrittenTree.itemBlocks(list)) {
+                for (DocumentNode block : blocks) {
+                    weighTextStyles(block, weights, byKey);
+                }
             }
         } else if (node instanceof TableNode table) {
             for (List<TableGrid.Placement> row : TableGrid.resolve(table)) {

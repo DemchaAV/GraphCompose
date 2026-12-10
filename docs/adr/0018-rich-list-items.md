@@ -120,10 +120,10 @@ The model and the DSL land first; the outputs do not change yet.
   added twice and two equal lists one after the other each count from their
   start. It does so where Word and LibreOffice count as the page does: ordinals
   one after the other at a depth, a sub-list starting alike under every item,
-  decimals to 65535, letters to 780 and Roman numerals to 3999 (measured in
-  Word 16 and LibreOffice 24.2: past them LibreOffice counts from 0 again, Word
-  restarts the letters, and both write `MMMM` where the page writes the
-  number), and affixes holding no `%` before a digit; any other numbered list
+  decimals to 65535, letters from 1 to 780 and Roman numerals from 1 to 3999
+  (measured in Word 16 and LibreOffice 24.2: past them LibreOffice counts from
+  0 again, Word restarts the letters and draws nothing for 0, and both write
+  `MMMM` where the page writes the number), and affixes holding no `%` before a digit; any other numbered list
   keeps its drawn text. A task
   stands in a Word list of its own whose levels number nothing, its box the
   drawn picture before its text — not a content control, so Enter after a task

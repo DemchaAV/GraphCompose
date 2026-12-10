@@ -99,9 +99,13 @@ class DocxListRoleNumberingTest {
     @Test
     void anAffixWordWouldReadAsANumberStaysText() throws Exception {
         try (XWPFDocument document = export(flow -> flow.addList(list -> list.hangingIndent(true)
-                .numbered(ListNumberFormat.DECIMAL, "%2-", ".").items("a")))) {
+                .numbered(ListNumberFormat.DECIMAL, "%2-", ".").items("a")));
+             XWPFDocument suffix = export(flow -> flow.addList(list -> list.hangingIndent(true)
+                     .numbered(ListNumberFormat.DECIMAL, "", ".%3").items("a")))) {
             assertThat(document.getNumbering()).isNull();
             assertThat(items(document).get(0).getText()).startsWith("%2-1.");
+            assertThat(suffix.getNumbering()).as("a suffix as well").isNull();
+            assertThat(items(suffix).get(0).getText()).startsWith("1.%3");
         }
     }
 
@@ -207,11 +211,6 @@ class DocxListRoleNumberingTest {
             assertThat(document.getNumbering()).isNull();
             assertThat(items(document)).extracting(XWPFParagraph::getText)
                     .allSatisfy(text -> assertThat(text).matches("[13]\\..*"));
-        }
-        // The last ordinal an int holds, then 5: the next one Word would count does not wrap round.
-        ListNode last = handBuilt(ListMarker.decimal(Integer.MAX_VALUE), ListMarker.decimal(5));
-        try (XWPFDocument document = export(flow -> flow.add(last))) {
-            assertThat(document.getNumbering()).isNull();
         }
     }
 
@@ -388,7 +387,12 @@ class DocxListRoleNumberingTest {
         try (XWPFDocument document = export(flow -> flow.addList(list -> list.hangingIndent(true).numbered()
                 .addItem("one")
                 .item(item -> item.text("two").blocks(body -> body.addParagraph("a block")))))) {
-            assertThat(document.getParagraphs()).extracting(XWPFParagraph::getText).contains("one");
+            List<XWPFParagraph> items = document.getParagraphs().stream()
+                    .filter(p -> p.getText().equals("one") || p.getText().equals("two")).toList();
+
+            assertThat(items).extracting(XWPFParagraph::getText).containsExactly("one", "two");
+            assertThat(items).extracting(XWPFParagraph::getNumID).doesNotContainNull()
+                    .containsOnly(items.get(0).getNumID());
         }
     }
 

@@ -6989,7 +6989,7 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
                 // line in the list's style, so its mark is too (styleTheMark); the level states
                 // the list's face, size and colour as well, the ones the column was measured
                 // against. The page draws the marker in the list's style, decoration included.
-                // So does every level of a list Word numbers, and of one holding an item of runs,
+                // So does every numbered level, and every level of a list holding an item of runs,
                 // whose mark takes its last run's style (writeRichListLine).
                 // Over a translucent Normal style an opaque marker writes an opaque fill of its own, as
                 // a run does, so it does not take the style's.
@@ -7319,7 +7319,7 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         return switch (format) {
             case DECIMAL -> ordinal <= LIBREOFFICE_LAST_ORDINAL;
             case LOWER_ALPHA, UPPER_ALPHA -> ordinal >= 1 && ordinal <= WORD_LAST_LETTER_ORDINAL;
-            case LOWER_ROMAN, UPPER_ROMAN -> ordinal >= 1 && ordinal <= WORD_LAST_ROMAN_ORDINAL;
+            case LOWER_ROMAN, UPPER_ROMAN -> ordinal >= 1 && ordinal <= LAST_ROMAN_ORDINAL;
         };
     }
 
@@ -7327,7 +7327,7 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
     private static final int WORD_LAST_LETTER_ORDINAL = 26 * 30;
 
     /** The last ordinal the page writes in Roman numerals. */
-    private static final int WORD_LAST_ROMAN_ORDINAL = 3999;
+    private static final int LAST_ROMAN_ORDINAL = 3999;
 
     /** The last ordinal LibreOffice counts to, its counter's sixteen bits. */
     private static final int LIBREOFFICE_LAST_ORDINAL = 65535;

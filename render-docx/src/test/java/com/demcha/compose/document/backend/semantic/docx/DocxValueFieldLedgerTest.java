@@ -85,8 +85,8 @@ class DocxValueFieldLedgerTest {
     // A numbered marker's number is Word's to count where Word counts it as the page does.
     private static final String NUMBER_COUNTED = "where Word and LibreOffice count as the page does: one after the "
                                                  + "other at each depth, a sub-list from the same start under every "
-                                                 + "item and not under a task, decimals to 65535, letters to 780, "
-                                                 + "Roman numerals to 3999, and "
+                                                 + "item and not under a task, decimals to 65535, letters from 1 to "
+                                                 + "780, Roman numerals from 1 to 3999, and "
                                                  + "a prefix and suffix holding no percent sign before a digit; "
                                                  + "otherwise drawn as the number's text before the item, as the "
                                                  + "page draws it";

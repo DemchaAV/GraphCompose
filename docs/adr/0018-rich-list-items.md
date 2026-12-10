@@ -111,14 +111,14 @@ The model and the DSL land first; the outputs do not change yet.
 
   *Done since.* The layout sets an item's blocks in its text column, under its
   lead and above its sub-items, and breaks them over pages as any block; PDF
-  and PPTX draw what it lays out. The DOCX export writes them after the item's
-  paragraph and before its sub-items, each as its kind is written, with no
-  number of its own, in the column Word sets the item's text in — a table's
-  border there — and matches the list's items to the layout's lines as a list
-  without blocks, except in a list composed in a table cell. In Word 16, Enter at the end
-  of an item still gives the next item and Enter at the end of a block a
-  paragraph in the same column with no number; a list among the blocks is
-  numbered on its own.
+  draws what it lays out, and PPTX draws the same fragments, not yet checked
+  there. The DOCX export writes them after the item's paragraph and before its
+  sub-items, each as its kind is written, with no number of its own, in the
+  column Word sets the item's text in — a table's border there — and matches
+  the list's items to the layout's lines as a list without blocks, except in a
+  list composed in a table cell. In Word 16, Enter at the end of an item still
+  gives the next item and Enter at the end of a block a paragraph in the same
+  column with no number; a list among the blocks is numbered on its own.
 - **The DOCX export still writes the drawn text.** A numbered list reaches Word as its
   drawn text, as `custom("1.")` did. Rebuilding a native Word list from the
   roles — `w:numFmt` from the format, `w:lvlText` from the affixes, `w:start`

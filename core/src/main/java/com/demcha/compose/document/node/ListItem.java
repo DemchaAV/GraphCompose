@@ -33,7 +33,8 @@ import java.util.List;
  *
  * <p>The layout sets an item's blocks in its text column, under its lead
  * content and above its children, and breaks them over pages as it breaks any
- * block; PDF and PPTX draw what it lays out. The DOCX export writes them after
+ * block; PDF draws what it lays out, and PPTX the same fragments, not yet
+ * checked there. The DOCX export writes them after
  * the item's paragraph, each as its kind is written and with no number of its
  * own, in the column Word sets the item's text in.</p>
  *

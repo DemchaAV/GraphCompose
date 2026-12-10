@@ -7,7 +7,8 @@ entry links to the canonical doc where there is more depth.
 
 **Cause.** The built-in base-14 fonts (`HELVETICA`, `TIMES`, `COURIER`)
 use **WinAnsi** encoding — roughly 220 characters (Latin-1 plus a few
-typographic extras). A code point the resolved font cannot encode is
+typographic extras). A code point the resolved font — and no family in its
+fallback chain, where the text follows one — cannot encode is
 replaced with `?` at render time (`PdfFont.sanitizeForRender`) so width
 measurement and emitted bytes stay in lockstep. The classic trap: the
 bullet `•` (U+2022) **is** in WinAnsi, but the larger black circle `●`
@@ -21,6 +22,10 @@ bullet `•` (U+2022) **is** in WinAnsi, but the larger black circle `●`
   status markers.
 - Register a font family that covers the glyphs you need and select it
   via `DocumentTextStyle.fontName(...)`.
+- Keep the family and give it a **fallback chain** — families tried in order
+  for a character it cannot draw ([font fallback](recipes/font-fallback.md),
+  `@Beta`). PDF body text and DOCX follow it. The text slots of a running
+  header or footer in a PDF, and every PPTX run, do not: there the `?` stays.
 - Stay inside WinAnsi (`•` not `●`, `-` / `–` not arrows).
 
 Full detail and the coverage table: [font coverage and glyph fallback](font-coverage.md).

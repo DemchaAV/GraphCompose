@@ -99,6 +99,14 @@ measurement and the bytes emitted in lockstep (so wrapping never drifts). A
 stray `?` in your output is the signal that a character fell outside the font's
 coverage.
 
+A family can name a **fallback chain**: families tried in order for a character
+it cannot draw ([font fallback](recipes/font-fallback.md), `@Beta`). The
+character is then measured and drawn in the first family of the chain that has
+it, and the `?` is what remains when none does. The PDF backend draws the text
+slots of a running header or footer in their own family alone, and the PPTX
+backend writes every run in the style's own family: neither consults the chain,
+and there the `?` stays.
+
 ## Three ways to get the symbol you wanted
 
 ### 1. Draw it as geometry (recommended for shapes)
@@ -133,13 +141,15 @@ bundled family fails fast with a message naming the dependency. See the
 Five scripts gained a covering family in fonts **1.1.0**: `FontName.AMIRI`
 for Arabic, `FontName.DAVID_LIBRE` for Hebrew, `FontName.NOTO_SANS_GEORGIAN`,
 `FontName.NOTO_SANS_ARMENIAN`, and `FontName.GOTHIC_A1` for Korean. Each carries
-its own script plus Latin and none of the other four, and a paragraph is drawn in
-a single family, so a run mixing two of them needs a font of your own. Chinese and
-Japanese have no bundled family. The full table is in the
+its own script plus Latin and none of the other four, so a run mixing two of them
+needs a font of your own, or a family whose
+[fallback chain](recipes/font-fallback.md) names the other. Chinese and Japanese
+have no bundled family. The full table is in the
 [fonts artifact README](../fonts/README.md#which-script-needs-which-family).
 
 For glyphs no bundled family covers, register a custom font family that includes
-them and select it through `DocumentTextStyle.fontName(...)`.
+them and select it through `DocumentTextStyle.fontName(...)`, or name it in the
+fallback chain of the family your text is set in.
 
 ### 3. Stay inside WinAnsi
 

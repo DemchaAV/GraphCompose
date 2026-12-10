@@ -22,7 +22,8 @@ catalog when it is on the classpath. `graph-compose-bundle` includes it.
 contextual letter joining needs — a PDF draws text through the font's `cmap` without
 executing OpenType `GSUB`, so a family that shapes only through `GSUB` can never join its
 letters here. Neither family covers the other's script, so a run mixing both needs a font
-of your own registered through `FontFamilyDefinition`. Select them with `FontName.AMIRI`
+of your own registered through `FontFamilyDefinition`, or a fallback chain from one family
+to the other ([below](#which-script-needs-which-family)). Select them with `FontName.AMIRI`
 and `FontName.DAVID_LIBRE`.
 
 The same release adds **Noto Sans Georgian** and **Noto Sans Armenian**
@@ -36,8 +37,10 @@ Korean arrives with **Gothic A1** (`FontName.GOTHIC_A1`), in a drawn regular and
 It carries all 11 172 precomposed Hangul syllables, both jamo forms, and — unlike the
 better-known Korean families — Latin-1, Latin Extended-A, the whole Cyrillic block and
 the modern Greek alphabet. That last
-part matters more than it sounds: one paragraph is drawn in one family, so a Korean
-sentence holding a European name is drawn entirely in the Korean font, and a family with
+part matters more than it sounds: a character is drawn in the paragraph's family
+whenever that family draws it — a fallback chain is consulted only for what it cannot —
+so a Korean sentence holding a European name is drawn entirely in the Korean font, and a
+family with
 ASCII but no accents turns *Müller* into *M?ller*. Hanja are not covered.
 
 ## Which script needs which family
@@ -70,11 +73,15 @@ stale.
 | Korean (Hangul) | `GOTHIC_A1` | 1 |
 | Chinese, Japanese | — | **0** |
 
-One paragraph is drawn in one family — the engine does not fall back across families — so
-a run mixing two scripts needs a single family that carries both. For Arabic, Georgian,
-Armenian and Hangul there is exactly one bundled family each and it carries none of the
-others, so mixing any two of those means registering a font of your own through
-`FontFamilyDefinition`.
+A paragraph is drawn in its own family. A character that family cannot draw is set in
+another only where the family names a **fallback chain** — the families tried in order,
+given with `FontFamilyDefinition.withFallbacks(...)` or the builder's `fallback(...)`, both
+`@Beta` ([font fallback recipe](../docs/recipes/font-fallback.md)). PDF body text and DOCX
+follow the chain; the text slots of a PDF's running header or footer, and every PPTX run,
+do not, and draw `?` there. Without a chain, a run mixing two scripts needs a single family
+that carries both. For Arabic, Georgian, Armenian and Hangul there is exactly one bundled
+family each and it carries none of the others, so mixing any two of those means a chain
+from one to the other, or a font of your own registered through `FontFamilyDefinition`.
 
 Chinese and Japanese have no bundled family and cannot get one from the usual sources:
 the official static Noto CJK faces use CFF outlines, which the PDF backend cannot embed,

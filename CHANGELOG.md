@@ -19,14 +19,13 @@ New public API, all of it additive: rich list items and image alt text are Stabl
 fallback chain is Experimental (`@Beta`). Nothing to change in your code when you upgrade from
 2.5.5, unless it takes the model apart with record patterns: `ListItem`, `ListMarker`,
 `ImageNode` and `InlineImageRun` each gained a component, and keep their earlier constructors.
-A document that uses none of the new features lays out and renders as it did in 2.5.5, with five
+A document that uses none of the new features lays out and renders as it did in 2.5.5, with six
 exceptions:
 
-- a list inside a section whose first item does not fit the rest of a page now starts on that
-  page and splits there, instead of moving whole to the next one;
-- a list or paragraph that 2.5.5 refused for its bottom padding, and a table with a body row
-  taller than its page, now lay out, so code that caught `AtomicNodeTooLargeException` for them
-  no longer sees it;
+- a list inside a section whose first item does not fit the rest of a page, but whose first line
+  does, now starts on that page and splits there, instead of moving whole to the next one;
+- a list or paragraph that 2.5.5 refused for its bottom padding now lays out;
+- a table with a body row taller than its page now lays out;
 - in DOCX, a list whose items carry formatting (a bold label, a link) is now a Word list: 7 of
   the 105 documents of the DOCX fidelity corpus change bytes, all CV presets with skill lines,
   and in LibreOffice every word in them stands where it stood;
@@ -34,6 +33,10 @@ exceptions:
   so each counts from its own start;
 - in DOCX, a one-line list item whose marker is a picture taller than its text, such as a task
   box, keeps the line height the page gives it.
+
+For those two kinds of document, which 2.5.5 refused, the PDF and PPTX exports no longer throw
+`AtomicNodeTooLargeException`, and the DOCX export, which wrote them without the layout and said
+so in its report's `measured geometry` note, now writes them from the layout.
 
 The same notes, grouped for an upgrade, are in
 [docs/migration/v2.6.0-upgrade.md](docs/migration/v2.6.0-upgrade.md).
@@ -43,14 +46,15 @@ The same notes, grouped for an upgrade, are in
 - **Numbered and task list items, and list items that hold blocks.** _(Stable.)_
   - `ListBuilder.numbered()`, `numbered(ListNumberFormat, prefix, suffix)`,
     `numberedFor(depth, ListNumberFormat, prefix, suffix)` and `start(int)` number a list or one
-    of its depths, in decimals, letters or Roman numerals (`ListNumberFormat`), from any start.
+    of its depths, in decimals, letters or Roman numerals (`ListNumberFormat`), from any start of
+    0 or more.
   - `ListBuilder.addTask(boolean, Consumer<RichText>)` adds a task item drawn with a ticked or
     empty box. A drawn marker needs `hangingIndent(true)`; without it the layout refuses the list
     with an `IllegalStateException`.
   - `ListBuilder.item(Consumer<ListItemBuilder>)` builds one item at a time: its text or runs,
     its marker, `checked(...)`, `subItems(...)`, and `blocks(...)`, which places paragraphs,
-    tables, images and nested lists under the item, in its text column, in that order and before
-    its sub-items.
+    tables, images and lists of their own under the item, in its text column, in that order and
+    before its sub-items.
   - In the model, a marker says what it means through `ListMarker.role()`: a `ListMarkerRole.Number`
     (format, ordinal, prefix, suffix) or a `ListMarkerRole.Checkbox`, built with
     `ListMarker.number(...)`, `decimal(int)` and `checkbox(...)`. `ListItem.blocks()` holds an
@@ -58,9 +62,10 @@ The same notes, grouped for an upgrade, are in
   - With `hangingIndent(true)`, the numbers and boxes of one depth share one marker column, so
     the text of `9.` and `10.` starts at the same place. A list without numbers, boxes or blocks
     lays out as before.
-  - In DOCX a numbered depth becomes a Word list level of the same format and start, where Word
-    and LibreOffice count as the page does: decimals up to 65535, letters from 1 to 780, Roman
-    numerals from 1 to 3999. Other numbered lists keep their numbers as text. A task's box is the
+  - In DOCX a numbered depth becomes a Word list level of the same format and start where Word
+    and LibreOffice count as the page does — among other conditions, decimals up to 65535, letters
+    from 1 to 780, Roman numerals from 1 to 3999. Other numbered lists keep their numbers as
+    text. A task's box is the
     picture the page draws, not a Word check box. An item's blocks follow its paragraph, in the
     column Word sets the item's text in. PPTX draws the layout's numbers and boxes; a list holding
     blocks has not been checked there yet.
@@ -84,7 +89,8 @@ The same notes, grouped for an upgrade, are in
     Word, every line of a paragraph holding a grown line is set at that line's height.
   - A chain member the document never registers is refused at the first layout or render, with
     an `IllegalArgumentException` naming the family and the member; families may be registered in
-    any order.
+    any order. A DOCX export of such a document is written without the layout, and its report's
+    `measured geometry` note says why.
   - A document without a chain, or whose own families draw all of its text, lays out and renders
     to the same bytes as before.
   - See [Font fallback](docs/recipes/font-fallback.md) and
@@ -128,12 +134,13 @@ The same notes, grouped for an upgrade, are in
   - When its last items or lines fit an empty page but not together with its bottom padding, the
     layout threw `AtomicNodeTooLargeException`. It now ends that page one item or line earlier and
     carries the rest, padding and all, to the next page.
-  - Every one of the 28,748 generated documents 2.5.5 lays out is placed the same, and all 78 it
+  - This fix alone moves none of the 28,748 generated documents 2.5.5 lays out, and all 78 it
     refused this way lay out.
 - **A table body row taller than its page is placed instead of refused.**
-  - A table splits only between its rows, so such a row fit nowhere and the document failed with
-    `AtomicNodeTooLargeException`. The row is now placed whole on a page of its own, running past
-    the bottom margin, and the rest of the table starts on the next page.
+  - A table splits only between its rows, so such a row fit nowhere: the PDF failed with
+    `AtomicNodeTooLargeException`, and the DOCX export went on without the layout, losing its
+    keep-with-next and its rows kept whole. The row is now placed whole on a page of its own,
+    running past the bottom margin, and the rest of the table starts on the next page.
   - In the PDF, what runs past the page edge is cut off; a WARN on the
     `com.demcha.compose.engine.pagination` logger (`pagination.table.rowTallerThanPage`) names the
     table, the row and the page. In DOCX the row is written free to break across pages, without
@@ -150,7 +157,8 @@ The same notes, grouped for an upgrade, are in
   taller than its text, such as a task box, made the line grow in Word and LibreOffice: items 14.8pt
   apart on the page stood 17.0pt apart in Word and 19.0pt in LibreOffice. The item now holds its
   exact line, as a one-line paragraph with the same picture already did; the DOCX fidelity corpus
-  is byte-identical.
+  is byte-identical. In Word, a list placed directly under a block with no space between them
+  still grows its first item, and every item when `itemSpacing` is 0.
 
 ### Documentation
 

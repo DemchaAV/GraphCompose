@@ -31,10 +31,12 @@ import java.util.List;
  * {@code children}, which keeps its numbering; a {@link ListNode} in
  * {@code blocks} is a list of its own.</p>
  *
- * <p><b>Not laid out yet.</b> The model carries {@code blocks}, but list layout
- * does not place them in this version: the fixed layout and the backends skip an
- * item's blocks, so they reach neither PDF, PPTX nor DOCX. The lead content and
- * the children render as before.</p>
+ * <p>The layout sets an item's blocks in its text column, under its lead
+ * content and above its children, and breaks them over pages as it breaks any
+ * block; PDF draws what it lays out, and PPTX the same fragments, not yet
+ * checked there. The DOCX export writes them after
+ * the item's paragraph, each as its kind is written and with no number of its
+ * own, in the column Word sets the item's text in.</p>
  *
  * @param label    visible item text; the plain-text reading when {@code runs} is
  *                 set

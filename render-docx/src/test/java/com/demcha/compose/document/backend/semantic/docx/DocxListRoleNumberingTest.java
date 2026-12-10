@@ -383,7 +383,7 @@ class DocxListRoleNumberingTest {
 
     @Test
     void aNumberedItemHoldingBlocksExports() throws Exception {
-        // The DOCX export does not write an item's blocks yet; the list around them still exports.
+        // The item's block follows it, with no number of its own (DocxListItemBlocksTest).
         try (XWPFDocument document = export(flow -> flow.addList(list -> list.hangingIndent(true).numbered()
                 .addItem("one")
                 .item(item -> item.text("two").blocks(body -> body.addParagraph("a block")))))) {
@@ -393,6 +393,8 @@ class DocxListRoleNumberingTest {
             assertThat(items).extracting(XWPFParagraph::getText).containsExactly("one", "two");
             assertThat(items).extracting(XWPFParagraph::getNumID).doesNotContainNull()
                     .containsOnly(items.get(0).getNumID());
+            assertThat(document.getParagraphs()).filteredOn(p -> p.getText().equals("a block")).singleElement()
+                    .satisfies(block -> assertThat(block.getNumID()).isNull());
         }
     }
 

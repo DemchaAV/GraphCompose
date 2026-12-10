@@ -131,6 +131,23 @@ class DocxDocumentStyleTest {
     }
 
     @Test
+    void textInAListItemsBlocksShouldWeighToo() throws Exception {
+        // A list keeps its items' blocks in the items, not among its children: read by the children
+        // alone, the blocks' text weighed nothing.
+        try (XWPFDocument document = exported(page -> {
+            page.addParagraph(p -> p.text("Steps").textStyle(HEADING));
+            page.addList(list -> list.hangingIndent(true).numbered()
+                    .item(item -> item.text("One").blocks(b -> b
+                            .addParagraph(p -> p.text("Run the installer and wait until it settles.").textStyle(BODY))
+                            .addParagraph(p -> p.text("Then restart the machine and sign in again.").textStyle(BODY)))));
+        })) {
+            CTRPr defaults = document.getStyles().getCtStyles().getDocDefaults()
+                    .getRPrDefault().getRPr();
+            assertThat(defaults.getSzArray(0).getVal().toString()).as("the blocks' 10.5pt").isEqualTo("21");
+        }
+    }
+
+    @Test
     void emptyTableCellsShouldWeighNothing() throws Exception {
         // A grid of empty cells in the engine's default face holds no body text; counted at a
         // character each, forty of them outweighed the body's paragraph.

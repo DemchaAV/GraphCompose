@@ -213,11 +213,6 @@ class DocxNodeFieldLedgerTest {
                                               + "not written, not named";
     static final String LINE_GAP_UNREAD = "composed in a table cell, where no line the layout set carries its text, "
                                           + "no line gap written, not named";
-    // The model carries an item's blocks; no layout places them yet. A gap, not inert, though the page
-    // drops them too: they are the author's content, lost without a word, and the entry moves when a
-    // layout places them.
-    static final String ITEM_BLOCKS_UNLAID = "an item's blocks after its lead content, which the page does not lay "
-                                             + "out either: not written, not named";
     // A standard font family's runs carry its registered name; the face the page draws it in is
     // not read, so a name that is not the face's reaches Word as a name Word may not know.
     static final String STANDARD_FACE_UNREAD = "a standard font family registered under a name that is not its "
@@ -271,7 +266,7 @@ class DocxNodeFieldLedgerTest {
     /** The known cases: a gap's note opens with one of them, or the ledger fails. */
     private static final List<String> GAPS = List.of(TOP_PULL, BOTTOM_PULL, PADDING_BELOW_ZERO, SPACE_BELOW_AT_THE_FOOT,
             PULL_UNRECKONED, SEAT_UNREAD, DRAWING_OVER_TEXT, LAYER_PAST_THE_EDGE, STAND_IN_LEFT_EMPTY,
-            LINE_GAP_UNREAD, ITEM_BLOCKS_UNLAID, STANDARD_FACE_UNREAD, FALLBACK_UNSHIPPED);
+            LINE_GAP_UNREAD, STANDARD_FACE_UNREAD, FALLBACK_UNSHIPPED);
 
     private static final Map<Class<?>, Map<String, Entry>> NODES = new LinkedHashMap<>();
     private static final Map<String, Entry> OUTPUT_OPTIONS = fields(
@@ -440,7 +435,7 @@ class DocxNodeFieldLedgerTest {
                 + "marks of one "
                 + "the page reads as markdown, and a chip's translucent fill, flattened against the colour under "
                 + "it; any other is written",
-                "nestedItems:GAP:" + ITEM_BLOCKS_UNLAID + "; " + LIST_PICTURE
+                "nestedItems:REPORTED:" + LIST_PICTURE
                 + "; the marks of one the page reads as markdown, and a chip's "
                 + "translucent fill, "
                 + "flattened against the colour under it; any other is written",

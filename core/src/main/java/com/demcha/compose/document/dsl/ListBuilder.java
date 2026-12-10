@@ -322,9 +322,9 @@ public final class ListBuilder {
      * {@code addItem(Consumer<ListItemBuilder>)} would have the same erasure as
      * {@link #addItem(Consumer)} and could not exist beside it.</p>
      *
-     * <p><b>Blocks are not laid out yet.</b> An item's blocks are carried on the
-     * built {@link ListItem}, but list layout does not place them in this
-     * version, so they reach no output; see {@link ListItem}.</p>
+     * <p>An item's blocks are laid out in its text column, under its text and
+     * above its sub-items; see {@link ListItem} for what each output does with
+     * them.</p>
      *
      * @param spec callback that describes the item
      * @return this builder

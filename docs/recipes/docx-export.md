@@ -511,6 +511,10 @@ sees the document rather than a substitution. What is shipped is narrow on purpo
   registered. The standard PDF faces are names rather than files: nothing bundles
   Helvetica, and a reader gets the editor's substitution for it, the same one a PDF viewer
   applies.
+- **A fallback family only where it draws.** Text set in a family with a fallback chain is
+  written as one run per stretch, each naming the family that draws it, and a fallback
+  family is declared and shipped only where some stretch is set in it
+  ([font fallback](font-fallback.md#what-each-output-draws)).
 - **Only the faces the document uses.** One family's four faces are about 2.5 MB, so the
   face is chosen from each style's decoration. A reader who later bolds a word gets
   whatever their machine does for a missing bold face.
@@ -732,19 +736,24 @@ size: a large first line claims nothing about structure.
 A list exports as a list Word owns: a `numbering.xml` definition, `w:numPr` on each item,
 and the authored marker as the level's text. That is what makes Enter continue the list
 and Tab demote an item, instead of producing a plain paragraph beside a bullet character
-that only looked like one.
+that only looked like one. An item of runs — bold, a link — is written into the list too;
+numbered lists, task items and the blocks an item holds are in the
+[lists recipe](lists.md#numbered-task-and-block-items-in-other-outputs) and in
+[Numbered and task lists](../architecture/backend-capability-details.md#numbered-and-task-lists).
 
 Nesting is a level rather than padding, so no indent characters reach the text, and the
 `ListMarker.defaultForDepth` cascade the PDF path uses becomes the levels' markers —
 `markerFor(depth, ...)` still chooses a level's own.
 
-Five kinds of list stay plain paragraphs, because Word could not express them without
+Four kinds of list stay plain paragraphs, because Word could not express them without
 changing what was asked for:
 
 - **A markerless list.** Numbering always draws something and indents; a list that asked
   for neither would gain both.
 - **A drawn marker** — one made of runs, an icon or a disc. It has no Word list analogue,
-  so the item keeps the run path it already used. A top-level item of a
+  so the item keeps the run path it already used. A task's box is the exception: a task
+  stands in a Word list of its own whose levels number nothing, its box the picture the
+  page draws. A top-level item of a
   `hangingIndent(true)` list whose marker is a picture alone is followed by a tab to a stop
   where the layout starts its text, its lines hanging there — the picture's width and
   `markerGap` past the item's start, where the picture, its edges included, clears that stop,
@@ -753,7 +762,6 @@ changing what was asked for:
 - **A list whose siblings at one depth carry different markers.** A Word list definition
   names one marker per level, and silently replacing one of them with the other would be
   worse than writing both as text.
-- **Rich items**, whose runs the numbered path does not write.
 - **A marker holding a percent sign before a digit** — `%1 `, `Step %2: `. Word reads `%1`
   to `%9` in a level's text as that level's number: written as a level, neither marker showed
   in Word (measured).
@@ -766,7 +774,7 @@ set in the same widths, so that is nothing at a size on the half-point grid and 
 a point otherwise (`10.` at 10.25pt is set a third of a point wider); the gap must leave half
 a point past it. (A face the export may not embed is the reader's editor's to substitute, and may set
 the marker wider.) A Word list's top level then takes that column as its indent and hanging;
-a list that is not one — rich items, a drawn marker — writes the marker, a tab to a stop
+a list that is not one — a drawn marker, say — writes the marker, a tab to a stop
 there, and hangs the item's lines there, so its wrapped lines stand under its text as on the
 page. A marker made of runs of text alone takes that column too, each run weighed at its own
 size; one that holds a chip, draws a picture beside its text, or has a space at either end

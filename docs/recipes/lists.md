@@ -96,7 +96,7 @@ It is off by default and stays off; existing lists are untouched.
 
 > **In DOCX, the top level's column.** PDF and PPTX honour this in full. A
 > DOCX list exports the same either way — the same Word list, or the same
-> paragraphs for rich items and drawn markers, with the same text and nesting.
+> paragraphs for drawn markers, with the same text and nesting.
 > Its top level takes the column the layout set
 > the marker in, the marker's width and the gap — its text and wrapped lines
 > stand where the page puts them — where the gap covers what Word may set the

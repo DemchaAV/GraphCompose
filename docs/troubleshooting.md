@@ -7,8 +7,8 @@ entry links to the canonical doc where there is more depth.
 
 **Cause.** The built-in base-14 fonts (`HELVETICA`, `TIMES`, `COURIER`)
 use **WinAnsi** encoding — roughly 220 characters (Latin-1 plus a few
-typographic extras). A code point the resolved font — and no family in its
-fallback chain, where the text follows one — cannot encode is
+typographic extras). A code point that neither the resolved font nor any family
+in a fallback chain the text follows can encode is
 replaced with `?` at render time (`PdfFont.sanitizeForRender`) so width
 measurement and emitted bytes stay in lockstep. The classic trap: the
 bullet `•` (U+2022) **is** in WinAnsi, but the larger black circle `●`

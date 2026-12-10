@@ -127,10 +127,11 @@ document.footer(DocumentHeaderFooter.builder()
         .build());
 ```
 
-A zone's text consults no fallback chain. The PDF backend draws it in the
-family you named alone and substitutes `?` for what that family cannot
-encode, even where the family names a [fallback chain](font-fallback.md)
-that body text follows — so the zone's family has to cover the script.
+In a PDF, a zone's text consults no fallback chain (the DOCX export cuts it
+as it cuts body text). The PDF backend draws it in the family you named
+alone and substitutes `?` for what that family cannot encode, even where
+the family names a [fallback chain](font-fallback.md) that body text
+follows — so the zone's family has to cover the script.
 A [zone of nodes](#a-zone-nodes-in-the-band-not-text-slots) is drawn as body
 text is, so in the PDF it follows the chain. Custom families registered
 on the session are resolved here too. A family the session's font

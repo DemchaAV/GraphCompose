@@ -103,9 +103,9 @@ A family can name a **fallback chain**: families tried in order for a character
 it cannot draw ([font fallback](recipes/font-fallback.md), `@Beta`). The
 character is then measured and drawn in the first family of the chain that has
 it, and the `?` is what remains when none does. The PDF backend draws the text
-slots of a running header or footer in their own family alone, and the PPTX
-backend writes every run in the style's own family: neither consults the chain,
-and there the `?` stays.
+slots of a running header or footer in their own family alone, and a watermark
+in one font; the PPTX backend writes every run in the style's own family. None of
+these consults the chain, and there the `?` stays.
 
 ## Three ways to get the symbol you wanted
 

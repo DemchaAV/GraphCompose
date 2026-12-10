@@ -134,7 +134,7 @@ chains existed.
 
 | Output | With a chain |
 | --- | --- |
-| PDF | Each stretch in its family: paragraphs, inline chips, table cells, and the node [zones](pdf-chrome.md#a-zone-nodes-in-the-band-not-text-slots) a page chrome holds. **Not** the text slots of a running header or footer (`DocumentHeaderFooter`): those are drawn in the zone's family alone, and a character it cannot draw is a `?`. |
+| PDF | Each stretch in its family: paragraphs, inline chips, table cells, and the node [zones](pdf-chrome.md#a-zone-nodes-in-the-band-not-text-slots) a page chrome holds. **Not** the text slots of a running header or footer (`DocumentHeaderFooter`): those are drawn in the zone's family alone, and a character it cannot draw is a `?`. Nor a watermark, which is drawn in one font. |
 | DOCX | One Word run per stretch, naming its family in `w:rFonts`; a fallback family is declared and embedded only where some stretch is set in it. Running header and footer text is cut too. |
 | PPTX | No chain is consulted. A run names the style's own family, and a character that family cannot draw is written as `?`. A paragraph's frames still take the widths and heights the layout measured through the chain; a table cell's line is measured again in the style's own face to be placed in a centred or right-aligned cell. |
 

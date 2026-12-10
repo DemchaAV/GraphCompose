@@ -114,21 +114,22 @@ changed is listed here; what each backend does in full is in the
 [Font fallback](../architecture/backend-capability-details.md#font-fallback) entry of
 the capability details.
 
-- **A space is resolved on its own.** Layout measures a line of several spans, and a
-  highlight chip, word by word and space by space, then draws the words of one style
+- **Whitespace is resolved on its own.** Layout measures a line of several spans, and
+  a highlight chip, word by word and space by space, then draws the words of one style
   as one span. To draw that joined text as wide as its words were measured,
   measurement and drawing cut text the same way (`PdfFallbackTextMeasurement.cut`):
-  each stretch of whitespace, and each stretch of other text between them, goes to the
-  resolver on its own, and neighbouring runs in one family are merged. A space the
-  text's own family draws is therefore set in that family, also between two words a
-  fallback family draws — two kana words in a Helvetica paragraph whose chain names Gothic A1 are set
-  in Gothic A1 with a Helvetica space between them — where the rule in Decision keeps
-  it in the run before it. `Latin العربية` is still two runs: its space joins the Latin
-  word, both being in the text's own family. Inside a word the rule is unchanged: a
-  combining mark or a format character stays in the run before it when that run's
-  family draws it. One case still parts measurement from drawing: where two spans of
-  one style meet without whitespace, the first ending in fallback text and the second
-  opening with a no-break space, a combining mark or a joiner, that character is
+  each stretch of whitespace (`Character.isWhitespace`), and each stretch of other text
+  between them, goes to the resolver on its own, and neighbouring runs in one family
+  are merged. A space the text's own family draws is therefore set in that family, also
+  between two words a fallback family draws — two kana words in a Helvetica paragraph
+  whose chain names Gothic A1 are set in Gothic A1 with a Helvetica space between
+  them — where the rule in Decision keeps it in the run before it. `Latin العربية` is
+  still two runs: its space joins the Latin word, both being in the text's own family.
+  A no-break space is not whitespace there, so it keeps the rule in Decision, as a
+  combining mark or a format character does: it stays in the run before it when that
+  run's family draws it. One case still parts measurement from drawing: where two spans
+  of one style meet without whitespace, the first ending in fallback text and the
+  second opening with a no-break space or a combining mark, that character can be
   measured in the text's own family and drawn in the fallback family.
 - **Emoji presentation keeps the rule.** The change that wired measurement left a
   keycap `1️⃣` and `❤️` as the resolver cuts them: the base in the text's family, the

@@ -92,9 +92,12 @@ public final class FontFamilyDefinition {
      * <p><b>Experimental</b> — see {@code docs/api-stability.md}. Layout measures
      * text through the chain; the PDF backend draws each run of a paragraph, a
      * highlight chip or a table cell in the family the chain gives it, and the DOCX
-     * export writes each run in that family. The PDF backend does not cut the text of
-     * a repeating header or footer, and the PPTX backend consults no chain: there a
-     * character the family cannot draw is still replaced with {@code '?'}.</p>
+     * export writes each run in that family. All three cut text at whitespace first
+     * and resolve each stretch on its own, so a space this family draws stays in this
+     * family also between two words a fallback family draws. The PDF backend does not
+     * consult the chain for the text of a repeating header or footer, and the PPTX
+     * backend consults none: in both, a character the family cannot draw is still
+     * replaced with {@code '?'}.</p>
      *
      * @return the chain, unmodifiable; empty by default
      * @since 2.6.0

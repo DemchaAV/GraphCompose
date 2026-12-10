@@ -159,9 +159,9 @@ matrix.
 > measures text through the chain; the PDF backend draws each run of a
 > paragraph, a highlight chip or a table cell in the family the chain gives it,
 > and the DOCX export writes each run in that family. The PDF backend does not
-> cut the text of a repeating header or footer, and the PPTX backend consults
-> no chain yet: there a character the family cannot draw is still replaced
-> with `?`.
+> consult the chain for the text of a repeating header or footer, and the PPTX
+> backend consults none: in both, a character the family cannot draw is still
+> replaced with `?`.
 > A family with no chain renders exactly as before. Per backend:
 > [Font fallback](architecture/backend-capability-details.md#font-fallback).
 

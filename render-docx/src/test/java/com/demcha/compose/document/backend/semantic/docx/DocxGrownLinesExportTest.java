@@ -194,20 +194,28 @@ class DocxGrownLinesExportTest {
 
     @Test
     void aListsItemGrowsWhetherItsMarkerIsItsTextOrWordDrawsIt() throws Exception {
-        // An item of runs, under a hanging marker, has its marker written as its first run; a
+        // An item under a hanging marker of runs has its marker written as its first run; a
         // Word list's has Word draw it in its level's face, the list's.
         try (XWPFDocument document = DocxExports.withLayout(400, 600, 20, page -> page
-                .addList(list -> list.textStyle(face(FontName.LATO, 10)).marker("•").hangingIndent(true).markerGap(6)
+                .addList(list -> list.textStyle(face(FontName.LATO, 10))
+                        .marker(m -> m.style("•", face(FontName.LATO, 10))).hangingIndent(true).markerGap(6)
                         .addItem(text -> text.style("Written", face(FontName.LATO, 10))))
-                .addList(list -> list.textStyle(face(FontName.LATO, 10)).items("Drawn")))) {
+                .addList(list -> list.textStyle(face(FontName.LATO, 10)).items("Drawn"))
+                .addList(list -> list.textStyle(face(FontName.LATO, 10)).hangingIndent(true).markerGap(6)
+                        .addItem(text -> text.style("Runs", face(FontName.LATO, 10)))))) {
             XWPFParagraph written = paragraph(document, "•");
             XWPFParagraph drawn = paragraph(document, "Drawn");
+            XWPFParagraph runs = paragraph(document, "Runs");
 
             assertThat(written.getText()).as("the premise: its marker its text").contains("Written");
             assertThat(spacing(written).getLineRule()).isEqualTo(STLineSpacingRule.AT_LEAST);
             assertThat(drawn.getCTP().getPPr().isSetNumPr()).as("the premise: a Word list's item").isTrue();
             assertThat(spacing(drawn).getLineRule()).isEqualTo(STLineSpacingRule.AT_LEAST);
             assertThat(positions(drawn)).containsOnly(0L);
+            // An item of runs under a marker of text is a Word list's too, and grows as one.
+            assertThat(runs.getCTP().getPPr().isSetNumPr()).as("the premise: a Word list's item").isTrue();
+            assertThat(spacing(runs).getLineRule()).isEqualTo(STLineSpacingRule.AT_LEAST);
+            assertThat(positions(runs)).containsOnly(0L);
         }
     }
 

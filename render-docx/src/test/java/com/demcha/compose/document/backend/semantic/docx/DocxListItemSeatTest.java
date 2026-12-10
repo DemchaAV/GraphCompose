@@ -81,10 +81,12 @@ class DocxListItemSeatTest {
     @Test
     void anItemWhoseMarkerIsWrittenAsTextIsLoweredWithItByItsPosition() throws Exception {
         // Ubuntu's 24pt exact line stands 0.84pt high in Word: moved down, the space above as
-        // written, and the marker, a run of the item's own, with it.
+        // written, and the marker, a run of the item's own, with it. (A marker of runs: an item of
+        // runs under a marker of text is a Word list's, which draws the marker.)
         try (XWPFDocument document = DocxExports.withLayout(400, 600, 20, page -> page
                 .addParagraph(p -> p.text("Lead").textStyle(LEAD))
-                .addList(list -> list.textStyle(ubuntu(24)).marker("•").hangingIndent(true).markerGap(6)
+                .addList(list -> list.textStyle(ubuntu(24)).marker(m -> m.style("•", ubuntu(24)))
+                        .hangingIndent(true).markerGap(6)
                         .margin(DocumentInsets.top(10)).addItem(text -> text.style("Heading", ubuntu(24))))
                 .addParagraph(p -> p.text("Body").textStyle(lato(10)).margin(DocumentInsets.top(10))))) {
             XWPFParagraph item = document.getParagraphs().stream()
@@ -328,7 +330,8 @@ class DocxListItemSeatTest {
     void anItemOfRunsIsSeatedAsAPlainOneIs() throws Exception {
         try (XWPFDocument document = DocxExports.withLayout(400, 600, 20, page -> page
                 .addParagraph(p -> p.text("Lead").textStyle(LEAD))
-                .addList(list -> list.textStyle(poppins(30)).marker("•").hangingIndent(true).markerGap(6)
+                .addList(list -> list.textStyle(poppins(30)).marker(m -> m.style("•", poppins(30)))
+                        .hangingIndent(true).markerGap(6)
                         .margin(DocumentInsets.top(20))
                         .addItem(text -> text.style("Rich ", poppins(30)).style("item", poppins(30)))))) {
             XWPFParagraph item = document.getParagraphs().stream()
@@ -340,6 +343,35 @@ class DocxListItemSeatTest {
                     .anySatisfy(run -> assertThat(run.sizeOfTabArray()).isPositive());
             assertThat(before(item)).isCloseTo(Math.round((20 - raise) * 20), within(1L));
             assertThat(position(item)).isZero();
+        }
+    }
+
+    @Test
+    void anItemOfRunsWhoseMarkerWordDrawsIsSeatedAsAPlainOneIs() throws Exception {
+        // Both are a Word list's items: not moved by their position, which LibreOffice does not
+        // move Word's marker by, and raised as far as the space above them holds.
+        for (double above : new double[] {20, 2}) {
+            try (XWPFDocument plain = DocxExports.withLayout(400, 600, 20, page -> page
+                         .addParagraph(p -> p.text("Lead").textStyle(LEAD))
+                         .addList(list -> list.textStyle(poppins(30)).hangingIndent(true).markerGap(6)
+                                 .margin(DocumentInsets.top(above)).items("Title"))
+                         .addParagraph(p -> p.text("Body").textStyle(lato(10))));
+                 XWPFDocument runs = DocxExports.withLayout(400, 600, 20, page -> page
+                         .addParagraph(p -> p.text("Lead").textStyle(LEAD))
+                         .addList(list -> list.textStyle(poppins(30)).hangingIndent(true).markerGap(6)
+                                 .margin(DocumentInsets.top(above))
+                                 .addItem(text -> text.style("Ti", poppins(30)).style("tle", poppins(30))))
+                         .addParagraph(p -> p.text("Body").textStyle(lato(10))))) {
+                XWPFParagraph item = paragraph(runs, "Title");
+                XWPFParagraph reference = paragraph(plain, "Title");
+
+                assertThat(item.getCTP().getPPr().isSetNumPr()).as("the premise: a Word list's item").isTrue();
+                assertThat(reference.getCTP().getPPr().isSetNumPr()).isTrue();
+                assertThat(before(item)).as("above %s", above).isEqualTo(before(reference));
+                assertThat(position(item)).isZero();
+                assertThat(markPosition(item)).isZero();
+                assertThat(before(paragraph(runs, "Body"))).isEqualTo(before(paragraph(plain, "Body")));
+            }
         }
     }
 

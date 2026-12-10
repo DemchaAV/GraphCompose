@@ -25,6 +25,7 @@ names what it cannot carry. The PPTX and DOCX Java APIs are Experimental
 |---|---|---|---|
 | [Paragraph](backend-capability-details.md#paragraph) | ✅ | ✅ one fixed frame per measured line | ⚠️ editable Word paragraphs at the page's line heights |
 | [List hanging indent](backend-capability-details.md#list-hanging-indent) | ✅ | ✅ same geometry as PDF | ⚠️ flat lists only, with a marker of text, of runs of text, or a picture alone; a nested list uses a fixed indent |
+| [Numbered and task lists](backend-capability-details.md#numbered-and-task-lists) | ✅ | ✅ | ⚠️ Word numbering where both editors count as the page does, else the numbers as text; a task's box a picture |
 | [Inline code/badge chips](backend-capability-details.md#inline-codebadge-chips) | ✅ | ✅ | ⚠️ run shading; corner radius and vertical padding lost |
 | [Inline images](backend-capability-details.md#inline-images) | ✅ | ✅ | ⚠️ inline picture; lowered ones sit higher in LibreOffice |
 | [Inline vector shapes](backend-capability-details.md#inline-vector-shapes) | ✅ | ⚠️ unequal corner radii use the top-left one | ⚠️ picture, not an editable shape |

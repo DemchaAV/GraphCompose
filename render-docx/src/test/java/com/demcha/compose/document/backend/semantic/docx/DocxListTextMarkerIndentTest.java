@@ -35,30 +35,30 @@ class DocxListTextMarkerIndentTest {
 
     @Test
     void aMarkerOfRunsOfTextHangsItsItemsAtTheColumnAsAMarkerOfTextDoes() throws Exception {
-        XWPFParagraph text = item(numbered(l -> l.marker("10."), true));
+        // The marker given as text is a Word list's level, whose column is the page's.
+        long text = column(numbered(l -> l.marker("10."), true));
         XWPFParagraph runs = item(numbered(l -> l.marker((RichText m) -> m.style("10.", BODY)), true));
         XWPFParagraph dot = item(numbered(l -> l.marker((RichText m) -> m.dot(3, DocumentColor.BLACK)), true));
 
-        assertThat(text.getText()).startsWith("10.\tMARK");
         assertThat(runs.getText()).as("the number, a tab, the item").startsWith("10.\tMARK");
         assertThat(dot.getText()).startsWith("\tMARK");
-        for (XWPFParagraph paragraph : List.of(text, runs, dot)) {
+        for (XWPFParagraph paragraph : List.of(runs, dot)) {
             assertThat(firstLineStart(paragraph)).as("the marker at the item's start").isZero();
             assertThat(leftIndent(paragraph)).as("every line after the first at the text").isEqualTo(tabStop(paragraph));
         }
         assertThat(tabStop(runs)).as("the page's column, as the marker given as text takes it")
-                .isEqualTo(tabStop(text)).isGreaterThan(Math.round(6 * 20));
+                .isEqualTo(text).isGreaterThan(Math.round(6 * 20));
         assertThat(tabStop(dot)).as("the dot's width and the gap").isEqualTo(Math.round((3 + 6) * 20));
     }
 
     @Test
     void aListOfPlainItemsWithAMarkerOfRunsHangsThemToo() throws Exception {
-        XWPFParagraph text = item(numbered(l -> l.marker("10."), true));
+        long text = column(numbered(l -> l.marker("10."), true));
         XWPFParagraph runs = item(numbered(l -> l.marker((RichText m) -> m.style("10.", BODY)), false));
 
         assertThat(runs.getText()).startsWith("10.\tMARK");
         assertThat(firstLineStart(runs)).isZero();
-        assertThat(leftIndent(runs)).isEqualTo(tabStop(runs)).isEqualTo(tabStop(text));
+        assertThat(leftIndent(runs)).isEqualTo(tabStop(runs)).isEqualTo(text);
     }
 
     @Test
@@ -179,6 +179,13 @@ class DocxListTextMarkerIndentTest {
     private static XWPFParagraph item(XWPFDocument document) throws Exception {
         try (document) {
             return document.getParagraphs().stream().filter(p -> p.getText().contains("MARK")).findFirst().orElseThrow();
+        }
+    }
+
+    /** The column the document's first Word list sets its top level in. */
+    private static long column(XWPFDocument document) throws Exception {
+        try (document) {
+            return DocxListLevels.column(document);
         }
     }
 

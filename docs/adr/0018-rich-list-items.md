@@ -113,6 +113,23 @@ The model and the DSL land first; the outputs do not change yet.
   roles — `w:numFmt` from the format, `w:lvlText` from the affixes, `w:start`
   from the first ordinal, a ballot-box bullet for a task, one `w:num` per list —
   is the export work that ships with the layout.
+
+  *Done since.* The DOCX export writes a numbered depth as a Word level of the
+  number's format, its text the affixes around `%N`, its start the group's
+  first ordinal, and a `w:num` for every place a list stands, so the same node
+  added twice and two equal lists one after the other each count from their
+  start. It does so where Word and LibreOffice count as the page does: ordinals
+  one after the other at a depth, a sub-list starting alike under every item,
+  decimals to 65535, letters to 780 and Roman numerals to 3999 (measured in
+  Word 16 and LibreOffice 24.2: past them LibreOffice counts from 0 again, Word
+  restarts the letters, and both write `MMMM` where the page writes the
+  number), and affixes holding no `%` before a digit; any other numbered list
+  keeps its drawn text. A task
+  stands in a Word list of its own whose levels number nothing, its box the
+  drawn picture before its text — not a content control, so Enter after a task
+  gives an item of the list with no box. An item of runs — bold, a link —
+  stands in the Word list as a plain item does, a bulleted one included, where
+  it was written as text after its marker.
 - **PDF and PPTX draw numbers and boxes already, not yet aligned.** A numbered
   marker is text the layout already draws, and a task box is a drawn marker the
   layout already lays out on the measured marker column (`hangingIndent(true)`).

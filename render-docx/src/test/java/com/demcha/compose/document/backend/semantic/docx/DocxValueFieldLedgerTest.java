@@ -205,7 +205,7 @@ class DocxValueFieldLedgerTest {
         value(com.demcha.compose.document.node.ListItem.class,
                 "blocks:REPORTED:after the item's paragraph and before its children, each as its own kind is "
                 + "written, with no number of its own, in the column Word sets the item's text in: where that "
-                + "is a stated column the list's note names the item, its blocks standing with it",
+                + "is a stated column the list's note counts the item, its blocks standing with it",
                 "children:REPORTED:each a depth further in, "
                 + "as the next level of a Word list or two spaces more; where an item stands against the page's "
                 + "column is the list's note",

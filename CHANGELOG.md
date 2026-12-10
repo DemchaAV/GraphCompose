@@ -11,7 +11,7 @@ follow semantic versioning; release dates are ISO 8601.
   with an Arabic or Korean word comes out in each script's own font, in PDF and in Word.
 - **An image can carry alt text**, which the Word export writes as the picture's description.
 - **A table row taller than its page no longer fails the whole document**: it gets a page of its
-  own.
+  own, and the PDF cuts what runs past the page edge.
 - **A list inside a section breaks at the page end like any other list**, and a padded list or
   paragraph that 2.5.5 refused lays out.
 
@@ -25,18 +25,20 @@ exceptions:
 - a list inside a section whose first item does not fit the rest of a page, but whose first line
   does, now starts on that page and splits there, instead of moving whole to the next one;
 - a list or paragraph that 2.5.5 refused for its bottom padding now lays out;
-- a table with a body row taller than its page now lays out;
-- in DOCX, a list whose items carry formatting (a bold label, a link) is now a Word list: 7 of
-  the 105 documents of the DOCX fidelity corpus change bytes, all CV presets with skill lines,
-  and in LibreOffice every word in them stands where it stood;
-- in DOCX, the same list added to a document twice takes a Word list definition in each place,
-  so each counts from its own start;
-- in DOCX, a one-line list item whose marker is a picture taller than its text, such as a task
-  box, keeps the line height the page gives it.
+- a table with a body row taller than its page now lays out, and the PDF cuts what runs past
+  the page edge;
+- in DOCX, a list whose items carry formatting (a bold label, a link) is now a Word list, unless
+  its markers are formatted or drawn or differ between items: 7 of the 105 documents of the DOCX
+  fidelity corpus change bytes, all CV presets with skill lines, and in LibreOffice every word in
+  them stands where it stood;
+- in DOCX, the same list added to a document twice takes its own Word list definition in each
+  place: the file changes, a bulleted list looks the same;
+- in DOCX, a one-line list item whose marker is a picture taller than its text, such as an icon,
+  keeps the line height the page gives it.
 
-For those two kinds of document, which 2.5.5 refused, the PDF and PPTX exports no longer throw
-`AtomicNodeTooLargeException`, and the DOCX export, which wrote them without the layout and said
-so in its report's `measured geometry` note, now writes them from the layout.
+For a padded list or paragraph and a tall body row, which 2.5.5 refused, the PDF and PPTX exports
+no longer throw `AtomicNodeTooLargeException`, and the DOCX export, which wrote them without the
+layout and said so in its report's `measured geometry` note, now writes them from the layout.
 
 The same notes, grouped for an upgrade, are in
 [docs/migration/v2.6.0-upgrade.md](docs/migration/v2.6.0-upgrade.md).
@@ -110,12 +112,14 @@ The same notes, grouped for an upgrade, are in
 
 - **A formatted list item in DOCX is a Word list item.** A list holding an item of runs (a bold
   label, a link) was written as the text of its markers, a paragraph per item, bulleted lists
-  included; it is now a Word list, so Enter after an item continues it. Of the 105 documents of
+  included; it is now a Word list, so Enter after an item continues it. A marker of runs, a drawn
+  marker and siblings whose markers differ are still written as text. Of the 105 documents of
   the DOCX fidelity corpus, 7 change, all CV presets whose skill lines are one-item lists with a
   bold label: in each, 6 paragraphs take Word's list numbering in place of the bullet and tab,
   with the same indent. Converted by LibreOffice 24.2, every word stands where it stood, on the
-  same pages; the other 98 documents are byte-identical. A list added to a document twice now
-  takes a Word list definition in each place, so each counts from its own start.
+  same pages; the other 98 documents are byte-identical. The same list added to a document twice
+  now takes a Word list definition in each place, so a numbered one counts from its own start in
+  each.
 
 ### Fixed
 
@@ -158,7 +162,7 @@ The same notes, grouped for an upgrade, are in
   apart on the page stood 17.0pt apart in Word and 19.0pt in LibreOffice. The item now holds its
   exact line, as a one-line paragraph with the same picture already did; the DOCX fidelity corpus
   is byte-identical. In Word, a list placed directly under a block with no space between them
-  still grows its first item, and every item when `itemSpacing` is 0.
+  still grows its first item, and with `itemSpacing` 0 every item after the first grows.
 
 ### Documentation
 

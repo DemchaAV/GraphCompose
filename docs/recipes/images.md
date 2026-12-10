@@ -106,6 +106,52 @@ section.addParagraph(p -> p
         .inlineText(" GraphCompose."));
 ```
 
+## Alt text
+
+Alt text describes a picture to a reader who cannot see it — a screen reader, or
+an editor that shows the description in place of the image. Set it with
+`ImageBuilder.altText(...)` on a block image, and with the inline-image overloads
+that end in an `altText` argument (`ParagraphBuilder.inlineImage(...)`,
+`RichText.image(...)`, and their `...LinkTo` forms) on a picture among the words:
+
+<!-- doc-example: id=image-alt-text mode=method -->
+```java
+import com.demcha.compose.GraphCompose;
+import com.demcha.compose.document.api.DocumentSession;
+import com.demcha.compose.document.backend.semantic.docx.DocxSemanticBackend;
+import com.demcha.compose.document.image.DocumentImageData;
+import com.demcha.compose.document.node.InlineImageAlignment;
+import java.nio.file.Path;
+
+try (DocumentSession document = GraphCompose.document().create()) {
+    document.pageFlow(page -> page
+            .addImage(image -> image
+                    .source(Path.of("assets/q3-revenue.png"))
+                    .fitToBounds(320, 180)
+                    .altText("Revenue by quarter: 1.2M, 1.5M, 1.9M"))
+            .addParagraph(p -> p
+                    .inlineText("Approved by ")
+                    .inlineImage(DocumentImageData.fromPath("assets/signature.png"), 60, 18,
+                            InlineImageAlignment.CENTER, 0, null,
+                            "Signature of the project lead")));
+    document.export(new DocxSemanticBackend(), Path.of("report.docx"));
+}
+```
+
+A `null`, empty or blank value means no alt text; any other is kept without its
+leading and trailing whitespace. The layout carries it to every backend; what each
+one writes:
+
+| Output | Alt text |
+| --- | --- |
+| DOCX | Written as the picture's description (`descr`) — for a picture in the flow, a floating one, one in a page zone and one among the words. A line break in it reaches Word as a space. |
+| PDF | Not written. A PDF's alt text belongs to a tagged PDF, which the backend does not write. |
+| PPTX | Not written. |
+
+The [Image alt text](../architecture/backend-capability-details.md#image-alt-text)
+entry of the capability details says what a picture without alt text is written
+with.
+
 ## Links and bookmarks
 
 `ImageBuilder.link(DocumentLinkOptions)` makes the whole image a

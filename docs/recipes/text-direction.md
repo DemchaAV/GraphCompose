@@ -68,8 +68,11 @@ the text and they are honoured; they draw nothing and never reach the page.
 
 ## Fonts
 
-A run is drawn in one font, and the engine does not fall back across families,
-so the font you pick has to cover the script:
+A run is drawn in its own family. A character that family cannot draw reaches
+another family only through a [fallback chain](font-fallback.md) on it, which
+PDF body text and DOCX follow and the text slots of a PDF running header or
+footer and PPTX do not. So the font you pick has to cover the script, or name a
+family that does:
 
 | Script | Bundled family | Since |
 | --- | --- | --- |
@@ -77,8 +80,9 @@ so the font you pick has to cover the script:
 | Arabic | `FontName.AMIRI` | `graph-compose-fonts` 1.1.0 |
 
 No bundled family covers both, so a paragraph mixing Hebrew and Arabic needs a
-font of your own registered through `FontFamilyDefinition`. Without a covering
-font every glyph is replaced with `?` — see [font coverage](../font-coverage.md).
+font of your own registered through `FontFamilyDefinition`, or a family whose
+fallback chain names the other script's family. Without a covering font every
+glyph is replaced with `?` — see [font coverage](../font-coverage.md).
 
 ## Arabic joining
 

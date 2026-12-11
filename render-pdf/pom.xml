@@ -25,7 +25,7 @@
     -->
     <groupId>io.github.demchaav</groupId>
     <artifactId>graph-compose-render-pdf</artifactId>
-    <version>2.6.0</version>
+    <version>2.6.1-SNAPSHOT</version>
 
     <name>GraphCompose Render — PDF</name>
     <description>The PDFBox-backed PDF render backend for GraphCompose.</description>
@@ -98,7 +98,7 @@
              STRICTLY OLDER than the working version. -->
         <japicmp.version>0.27.0</japicmp.version>
         <japicmp.baseline.floor>2.0.0</japicmp.baseline.floor>
-        <japicmp.baseline.previous>2.5.5</japicmp.baseline.previous>
+        <japicmp.baseline.previous>2.6.0</japicmp.baseline.previous>
         <!-- True while the working major has a published release of its own. False only
              during the cycle that opens a major, where the diff against the previous
              major is a report: a major is allowed to break. -->

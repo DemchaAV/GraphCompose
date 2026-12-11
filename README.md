@@ -18,6 +18,10 @@
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue?style=for-the-badge" alt="MIT License"/></a>
 </p>
 
+<p align="center">
+  <a href="https://trendshift.io/repositories/43446" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/43446/daily?language=Java" alt="DemchaAV/GraphCompose | Trendshift" width="250" height="55"/></a>
+</p>
+
 > **Release status** &mdash;
 > 🟢 **Latest stable**: [v2.6.0](https://github.com/DemchaAV/GraphCompose/releases/tag/v2.6.0) &mdash; **PDF, PowerPoint and Word as three full outputs** of one document. New in 2.6.0: **numbered lists, task lists and list items that hold blocks**, written to Word as real lists, **font fallback chains** for the characters a family cannot draw, in PDF and Word, alt text on images in Word, and a table row taller than its page no longer fails the document. See [CHANGELOG.md](./CHANGELOG.md).
 > &nbsp;·&nbsp; 🟡 **In development**: v2.6.1 on `develop` &mdash; see [CHANGELOG.md](./CHANGELOG.md).

@@ -75,7 +75,7 @@ class DocxListReportTest {
                 .columns(DocumentTableColumn.fixed(160))
                 .rowCells(DocumentTableCell.node(new ListBuilder().name("Highlights").lineSpacing(4).hangingIndent(true)
                         .items(LONG).addItem(text -> text.plain("Rich")).build())))))
-                .startsWith("written as a paragraph per item; its lineSpacing is not written between a wrapped item's"
+                .startsWith("written as a Word list; its lineSpacing is not written between a wrapped item's"
                             + " lines — whether an item wraps is not measured");
 
         // On one page, every item's own lines are given the gap.
@@ -175,10 +175,15 @@ class DocxListReportTest {
                 .isEqualTo("written as a paragraph per item; 2 of its 2 items" + STATED);
 
         // Rich items nesting one with a marker: it keeps its spaces a level in, and the top level
-        // a space after its marker.
+        // a space after its marker — a marker of runs, which Word does not draw.
         assertThat(listNote(page -> page.addList(list -> list.name("Skills").hangingIndent(true)
+                .markerFor(0, com.demcha.compose.document.node.ListMarker.ofRuns(com.demcha.compose.document.dsl.RichText.empty().plain("•").runs()))
                 .addItem(rich -> rich.bold("Java"), child -> child.addItem(rich -> rich.plain("Spring"))))))
                 .isEqualTo("written as a paragraph per item; 2 of its 2 items" + STATED);
+        // Under a marker of text, a Word list's: its levels nest, at the stated columns.
+        assertThat(listNote(page -> page.addList(list -> list.name("Skills").hangingIndent(true)
+                .addItem(rich -> rich.bold("Java"), child -> child.addItem(rich -> rich.plain("Spring"))))))
+                .isEqualTo("written as a Word list; 2 of its 2 items" + STATED);
         assertThat(listNotes(page -> page.addList(list -> list.name("Skills").noMarker().hangingIndent(true)
                 .addItem(rich -> rich.bold("Java"))))).as("no marker before it").isEmpty();
 

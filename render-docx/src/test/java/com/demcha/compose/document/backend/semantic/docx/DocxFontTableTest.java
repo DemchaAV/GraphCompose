@@ -449,6 +449,19 @@ class DocxFontTableTest {
     }
 
     @Test
+    void aFaceSetOnlyInAListItemsBlockTravelsToo() throws Exception {
+        // A list keeps its items' blocks in the items, not among its children: read by the children
+        // alone, a face set only in a block was named on its runs and never shipped.
+        try (XWPFDocument document = export(page -> page
+                .addParagraph("Invoice", face(FontName.LATO))
+                .addList(list -> list.hangingIndent(true).numbered()
+                        .item(item -> item.text("one").blocks(b -> b.addParagraph("Consulting", face(FontName.POPPINS))))))) {
+
+            assertThat(families(document)).containsExactlyInAnyOrder("Lato", "Poppins");
+        }
+    }
+
+    @Test
     void theFacesThePageZonesAndBandsAreSetInTravelToo() throws Exception {
         // The header and footer parts are written from the zones and the bands of text, not from
         // the document's tree.

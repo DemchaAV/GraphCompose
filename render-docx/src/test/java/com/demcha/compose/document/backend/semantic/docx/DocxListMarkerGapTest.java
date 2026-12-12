@@ -23,6 +23,9 @@ class DocxListMarkerGapTest {
 
     private static final double DOT = 3.4;
     private static final double GAP = 9.56;
+    /** A bullet of runs of text, which stays the item's own text: Word draws a bullet given as text. */
+    private static final com.demcha.compose.document.node.ListMarker RUNS_BULLET =
+            com.demcha.compose.document.node.ListMarker.ofRuns(com.demcha.compose.document.dsl.RichText.empty().plain("•").runs());
 
     @Test
     void aDrawnMarkersItemStandsTheMarkerAndItsGapPastTheItemsStart() throws Exception {
@@ -80,8 +83,9 @@ class DocxListMarkerGapTest {
 
     @Test
     void aTextMarkersRichItemWithTooLittleGapKeepsItsSpace() throws Exception {
+        // A marker of runs of text: an item of runs under a marker given as text is a Word list's.
         try (XWPFDocument document = DocxExports.withLayout(400, 300, 20, page -> page
-                .addList(list -> list.marker("•").markerGap(0).hangingIndent(true)
+                .addList(list -> list.marker(m -> m.plain("•")).markerGap(0).hangingIndent(true)
                         .addItem(rich -> rich.bold("Label:").plain(" description"))))) {
             XWPFParagraph paragraph = item(document, "description");
 
@@ -121,8 +125,9 @@ class DocxListMarkerGapTest {
 
     @Test
     void aTextMarkersRichItemHangsAtTheColumnTheLayoutSetsIt() throws Exception {
+        // A marker of runs of text, written as the item's own (aTextMarkersRichItemWithTooLittleGapKeepsItsSpace).
         try (XWPFDocument document = DocxExports.withLayout(400, 300, 20, page -> page
-                .addList(list -> list.marker("•").markerGap(GAP).hangingIndent(true)
+                .addList(list -> list.marker(m -> m.plain("•")).markerGap(GAP).hangingIndent(true)
                         .addItem(rich -> rich.bold("Label:").plain(" a description long enough to run onto a "
                                 + "second line in the column it is set in, so its lines hang"))))) {
             XWPFParagraph paragraph = item(document, "lines hang");
@@ -219,7 +224,7 @@ class DocxListMarkerGapTest {
                              .markerGap(GAP).hangingIndent(true)
                              .addItem("Parent", parent -> parent.addItem("Child"))));
              XWPFDocument text = DocxExports.withLayout(400, 300, 20, page -> page
-                     .addList(list -> list.marker("•").markerGap(GAP).hangingIndent(true)
+                     .addList(list -> list.markerFor(0, RUNS_BULLET).markerGap(GAP).hangingIndent(true)
                              .addItem(rich -> rich.bold("Label:").plain(" parent"),
                                      parent -> parent.addItem("Child"))))) {
             for (XWPFParagraph parent : java.util.List.of(item(drawn, "Parent"), item(text, "parent"))) {
@@ -263,7 +268,7 @@ class DocxListMarkerGapTest {
         // That item keeps its spaces, a level in: a top level at the page's column would stand
         // right of it.
         try (XWPFDocument document = DocxExports.withLayout(400, 300, 20, page -> page
-                .addList(list -> list.marker("•").markerGap(GAP).hangingIndent(true)
+                .addList(list -> list.markerFor(0, RUNS_BULLET).markerGap(GAP).hangingIndent(true)
                         .addItem(rich -> rich.bold("Parent"), child -> child.addItem(rich -> rich.plain("Child")))))) {
             assertThat(item(document, "Parent").getText()).isEqualTo("• Parent");
         }
@@ -272,7 +277,7 @@ class DocxListMarkerGapTest {
     @Test
     void aNestedItemWithAMarkerKeepsItsSpaces() throws Exception {
         try (XWPFDocument document = DocxExports.withLayout(400, 300, 20, page -> page
-                .addList(list -> list.marker("•").markerGap(GAP).hangingIndent(true)
+                .addList(list -> list.markerFor(0, RUNS_BULLET).markerGap(GAP).hangingIndent(true)
                         .addItem(rich -> rich.bold("Parent"), child -> child.addItem(rich -> rich.plain("Child")))))) {
             assertThat(item(document, "Child").getText()).startsWith("  ");
         }

@@ -96,7 +96,7 @@ It is off by default and stays off; existing lists are untouched.
 
 > **In DOCX, the top level's column.** PDF and PPTX honour this in full. A
 > DOCX list exports the same either way — the same Word list, or the same
-> paragraphs for rich items and drawn markers, with the same text and nesting.
+> paragraphs for drawn markers, with the same text and nesting.
 > Its top level takes the column the layout set
 > the marker in, the marker's width and the gap — its text and wrapped lines
 > stand where the page puts them — where the gap covers what Word may set the
@@ -135,6 +135,137 @@ Precedence per depth: an explicit per-item marker wins over
 `addItem(String)` and nested `addItem(label, body)` on the same builder
 is supported — flat items become depth-0 leaves and source order is
 preserved.
+
+## Numbered lists
+
+`numbered()` numbers a level `1.`, `2.`, `3.`; `numbered(format, prefix, suffix)`
+picks the numeral and the text around it, `start(n)` the first number, and
+`numberedFor(depth, …)` numbers a deeper level:
+
+<!-- doc-example: id=lists-numbered mode=method -->
+```java
+import com.demcha.compose.GraphCompose;
+import com.demcha.compose.document.api.DocumentSession;
+import com.demcha.compose.document.node.ListNumberFormat;
+
+try (DocumentSession document = GraphCompose.document().create()) {
+    document.pageFlow(page -> page
+            .addList(list -> list                       // 1. 2. 3.
+                    .numbered()
+                    .hangingIndent(true)
+                    .items("Clone the repository", "Run the build", "Open the report"))
+            .addList(list -> list                       // (d) (e)
+                    .numbered(ListNumberFormat.LOWER_ALPHA, "(", ")")
+                    .start(4)
+                    .hangingIndent(true)
+                    .items("Fourth clause", "Fifth clause"))
+            .addList(list -> list                       // 1. i. ii. 2.
+                    .numbered()
+                    .numberedFor(1, ListNumberFormat.LOWER_ROMAN, "", ".")
+                    .hangingIndent(true)
+                    .addItem("Install", steps -> steps
+                            .addItem("Download the archive")
+                            .addItem("Unpack it"))
+                    .addItem("Configure")));
+}
+```
+
+The formats are `DECIMAL`, `LOWER_ALPHA`, `UPPER_ALPHA`, `LOWER_ROMAN` and
+`UPPER_ROMAN`. Every list counts on its own — two lists, even adjacent ones, never
+continue each other's numbers — and so does every sub-list, from its own `start`.
+An item with a marker of its own, and a task, takes no number.
+
+Lay a numbered list out with `hangingIndent(true)`: the numbers at one depth then
+share one marker column, so the text of `9.` and `10.` starts at one x. Without
+it, the number is a prefix on the item's first line.
+
+## Task lists
+
+`addTask(checked, content)` adds an item whose marker is a drawn box, ticked or
+not, sized from the list's text style. A drawn marker needs `hangingIndent(true)`;
+without it the layout refuses the list with an `IllegalStateException` that says
+so.
+
+<!-- doc-example: id=lists-tasks mode=method -->
+```java
+import com.demcha.compose.GraphCompose;
+import com.demcha.compose.document.api.DocumentSession;
+
+try (DocumentSession document = GraphCompose.document().create()) {
+    document.pageFlow(page -> page
+            .addList(list -> list
+                    .hangingIndent(true)
+                    .addTask(true, t -> t.plain("Write the release notes"))
+                    .addTask(false, t -> t.plain("Tag the release"))
+                    .item(i -> i.checked(false)
+                            .rich(t -> t.plain("Announce it ").bold("after the tag")))));
+}
+```
+
+Seed the task's content with `plain(...)` on the builder it is handed, not
+`RichText.text(...)`, which is a static factory and leaves the item empty.
+`item(i -> i.checked(...))` makes any item a task, with whatever else an item can
+hold.
+
+## Items that hold blocks
+
+`item(i -> …)` builds one item in full: its text, its marker, the **blocks** it
+holds and its sub-items. Blocks are what a flow takes — paragraphs, a table, an
+image, a list of their own — and sit in the item's text column, under its text and
+above its sub-items. The column is narrower than the page: a block that takes the
+width it is given wraps to it, and one of a fixed width that does not fit, such as a
+table of fixed columns, is refused as it is in a padded section.
+
+<!-- doc-example: id=lists-item-blocks mode=method -->
+```java
+import com.demcha.compose.GraphCompose;
+import com.demcha.compose.document.api.DocumentSession;
+import com.demcha.compose.document.image.DocumentImageData;
+import java.nio.file.Path;
+
+try (DocumentSession document = GraphCompose.document().create()) {
+    document.pageFlow(page -> page
+            .addList(list -> list
+                    .numbered()
+                    .hangingIndent(true)
+                    .item(i -> i.text("Install")
+                            .blocks(b -> b
+                                    .addParagraph("Run the installer, then restart.")
+                                    .addTable(t -> t.autoColumns(2)
+                                            .headerRow("System", "Package")
+                                            .row("Windows", "setup.msi")
+                                            .row("macOS", "setup.pkg"))
+                                    .addImage(DocumentImageData.fromPath(Path.of("assets/installer.png")), 240, 120))
+                            .subItems(s -> s.numbered()
+                                    .addItem("Check the version")
+                                    .addItem("Sign in")))
+                    .item(i -> i.text("Configure")
+                            .blocks(b -> b.addList("Proxy", "Licence key")))));
+}
+```
+
+A list among the blocks is a list of its own, numbered from its own start; a
+sub-list of the same list goes in `subItems(...)`, which keeps the numbering. The
+list's `itemSpacing` separates the item's text, each block and the next item, and
+the blocks break over pages as any block does. Only the blocks are kept from the
+callback: settings of the section it is handed — padding, fill, keep rules — are
+not.
+
+## Numbered, task and block items in other outputs
+
+PDF draws the numbers, the boxes and the blocks the layout places. In **DOCX**
+they are written as Word lists where Word can count them as the page does: a
+numbered depth is a Word list level of the same format and start, so the numbers
+are Word's own. Among the conditions: decimals up to 65535, letters from 1 to 780
+and Roman numerals from 1 to 3999; any other numbered list, such as one numbered
+past those ranges, is written as the text of its numbers, a paragraph per item. A
+task's box is the picture the page draws, not a Word content control, so Word does
+not tick it. An item's blocks are written after its paragraph, in the column Word
+sets the item's text in, with no number of their own. **PPTX** draws numbers and
+boxes from the same fragments as the PDF; a list holding blocks has not been
+checked there yet. The details per backend are in
+[Numbered and task lists](../architecture/backend-capability-details.md#numbered-and-task-lists)
+and [List item blocks](../architecture/backend-capability-details.md#list-item-blocks).
 
 ## Styled items inside cards
 

@@ -108,11 +108,39 @@ The model and the DSL land first; the outputs do not change yet.
   this API lays them out — the item's content column holding the lead, the
   blocks and then the sub-items, split across pages — and does not ship without
   it.
+
+  *Done since.* The layout sets an item's blocks in its text column, under its
+  lead and above its sub-items, and breaks them over pages as any block; PDF
+  draws what it lays out, and PPTX draws the same fragments, not yet checked
+  there. The DOCX export writes them after the item's paragraph and before its
+  sub-items, each as its kind is written, with no number of its own, in the
+  column Word sets the item's text in — a table's border there — and matches
+  the list's items to the layout's lines as a list without blocks, except in a
+  list composed in a table cell. In Word 16, Enter at the end of an item still
+  gives the next item and Enter at the end of a block a paragraph in the same
+  column with no number; a list among the blocks is numbered on its own.
 - **The DOCX export still writes the drawn text.** A numbered list reaches Word as its
   drawn text, as `custom("1.")` did. Rebuilding a native Word list from the
   roles — `w:numFmt` from the format, `w:lvlText` from the affixes, `w:start`
   from the first ordinal, a ballot-box bullet for a task, one `w:num` per list —
   is the export work that ships with the layout.
+
+  *Done since.* The DOCX export writes a numbered depth as a Word level of the
+  number's format, its text the affixes around `%N`, its start the group's
+  first ordinal, and a `w:num` for every place a list stands, so the same node
+  added twice and two equal lists one after the other each count from their
+  start. It does so where Word and LibreOffice count as the page does: ordinals
+  one after the other at a depth, a sub-list starting alike under every item,
+  decimals to 65535, letters from 1 to 780 and Roman numerals from 1 to 3999
+  (measured in Word 16 and LibreOffice 24.2: past them LibreOffice counts from
+  0 again, Word restarts the letters and draws nothing for 0, and both write
+  `MMMM` where the page writes the number), and affixes holding no `%` before a digit; any other numbered list
+  keeps its drawn text. A task
+  stands in a Word list of its own whose levels number nothing, its box the
+  drawn picture before its text — not a content control, so Enter after a task
+  gives an item of the list with no box. An item of runs — bold, a link —
+  stands in the Word list as a plain item does, a bulleted one included, where
+  it was written as text after its marker.
 - **PDF and PPTX draw numbers and boxes already, not yet aligned.** A numbered
   marker is text the layout already draws, and a task box is a drawn marker the
   layout already lays out on the measured marker column (`hangingIndent(true)`).
@@ -124,9 +152,16 @@ The model and the DSL land first; the outputs do not change yet.
   back at the left edge, an author-typed `"- "` kept — which is why the
   `numbered()` Javadoc asks for the hanging indent.
 
+  *Done since.* Under `hangingIndent(true)` the layout now gives the items whose
+  marker carries a role — a number or a task box — the column of the widest
+  such marker at their depth anywhere in the list, so their text starts at one
+  x and their sub-items hang from it. A marker without a role keeps a column as
+  wide as itself, also beside numbered items. The marker is still drawn from
+  the column's left edge at its own width.
+
 Nothing an existing builder call produces sets a role or a block, and the layout
-never reads either, so every list built without the new calls exports byte for
-byte as it did.
+reads a role only to share a marker column, so every list built without the new
+calls exports byte for byte as it did.
 
 ## Consequences
 

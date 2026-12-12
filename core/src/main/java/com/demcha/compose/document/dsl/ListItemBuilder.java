@@ -111,9 +111,9 @@ public final class ListItemBuilder {
      * spacing, fill or keep rules — are not, since the blocks sit in the item and
      * not in a section.</p>
      *
-     * <p><b>Not laid out yet.</b> The blocks are carried on the built
-     * {@link ListItem}, but list layout does not place them in this version, so
-     * they reach no output.</p>
+     * <p>The blocks are laid out in the item's text column, under its text and
+     * above its sub-items; see {@link ListItem} for what each output does with
+     * them.</p>
      *
      * @param body callback that adds the blocks
      * @return this builder

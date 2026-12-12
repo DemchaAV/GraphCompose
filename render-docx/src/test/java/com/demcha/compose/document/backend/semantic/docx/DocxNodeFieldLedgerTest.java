@@ -213,16 +213,15 @@ class DocxNodeFieldLedgerTest {
                                               + "not written, not named";
     static final String LINE_GAP_UNREAD = "composed in a table cell, where no line the layout set carries its text, "
                                           + "no line gap written, not named";
-    // A marker's role says what it means beside what it draws; the export reads only what it draws, for now.
-    static final String MARKER_ROLE_UNREAD = "a numbered or task marker's meaning, which the export does not read: a "
-                                             + "number written as the text its marker draws, not as a Word list that "
-                                             + "numbers itself, and a task box as its runs are written, not as a Word "
-                                             + "check box; that meaning not named";
-    // The model carries an item's blocks; no layout places them yet. A gap, not inert, though the page
-    // drops them too: they are the author's content, lost without a word, and the entry moves when a
-    // layout places them.
-    static final String ITEM_BLOCKS_UNLAID = "an item's blocks after its lead content, which the page does not lay "
-                                             + "out either: not written, not named";
+    // A standard font family's runs carry its registered name; the face the page draws it in is
+    // not read, so a name that is not the face's reaches Word as a name Word may not know.
+    static final String STANDARD_FACE_UNREAD = "a standard font family registered under a name that is not its "
+                                               + "face's, written under that name and not as the face the page "
+                                               + "draws, not named";
+    // The font table reads the text it ships faces for apart from the writer that cuts it.
+    static final String FALLBACK_UNSHIPPED = "a fallback member only a badge's joined text, a band's resolved date "
+                                             + "or a page field's digits draw, named in its run and not embedded, "
+                                             + "not named";
     // A picture's description is its own, wherever the picture is written (DocxImageAltTextTest).
     static final String DESCRIPTION = "as the picture's description, Word's alternative text, in the flow, drawn "
                                       + "where the page puts it, in a page zone or inline in a line; characters "
@@ -267,7 +266,7 @@ class DocxNodeFieldLedgerTest {
     /** The known cases: a gap's note opens with one of them, or the ledger fails. */
     private static final List<String> GAPS = List.of(TOP_PULL, BOTTOM_PULL, PADDING_BELOW_ZERO, SPACE_BELOW_AT_THE_FOOT,
             PULL_UNRECKONED, SEAT_UNREAD, DRAWING_OVER_TEXT, LAYER_PAST_THE_EDGE, STAND_IN_LEFT_EMPTY,
-            LINE_GAP_UNREAD, MARKER_ROLE_UNREAD, ITEM_BLOCKS_UNLAID);
+            LINE_GAP_UNREAD, STANDARD_FACE_UNREAD, FALLBACK_UNSHIPPED);
 
     private static final Map<Class<?>, Map<String, Entry>> NODES = new LinkedHashMap<>();
     private static final Map<String, Entry> OUTPUT_OPTIONS = fields(
@@ -299,7 +298,7 @@ class DocxNodeFieldLedgerTest {
             "canvas:WRITTEN:the page's size, its margins with no layout, and its side margins on every page, which "
             + "the body is written against, a page's that differ from them named",
             "customFontFamilies:REPORTED:a face that may not travel or cannot be read, named as an embedded "
-            + "font; any other is embedded",
+            + "font; any other is embedded; each family's parts as their own entries",
             "outputFile:INERT:where the bytes go, nothing in them",
             "outputOptions:WRITTEN:as its own entries",
             "layoutGraph:WRITTEN:as its own entries",
@@ -317,6 +316,27 @@ class DocxNodeFieldLedgerTest {
             + "a document of sections "
             + "whose header or footer counts a section's pages, named; any other is written, a later page's top "
             + "and bottom margins as a Word section starting where it does");
+    // What each family a session registers carries. The value ledger reads the values the nodes
+    // and the output options hold, and a family is held by neither: the export context's
+    // customFontFamilies hands it over, and that entry stops at the collection.
+    private static final Map<String, Entry> FONT_FAMILY = fields(
+            "name:INERT:the identity a style's font name resolves the family by; nothing Word reads",
+            "wordFamily:REPORTED:a Word name another family ships faces under already, its own faces not "
+            + "shipped, named; any other is written as the name its runs carry, and the font table's where a "
+            + "face of it is shipped",
+            "standard14Family:GAP:" + STANDARD_FACE_UNREAD + "; not read: the family is written under its "
+            + "wordFamily, with no file to ship",
+            "fontSourceSet:REPORTED:a face that may not travel or cannot be read, named as an embedded font; a "
+            + "face of another typeface than the regular's, embedded and named; any other is embedded, in the "
+            + "slots the document's text is set in",
+            "fallbacks:GAP:" + FALLBACK_UNSHIPPED + "; a font of the chain that cannot be read, its text "
+            + "written whole in the family, named once; a member no family registers, the chain refused and "
+            + "the document written without a layout, as the layoutFailure entry says, the member named "
+            + "nowhere; any other is written: a run's text cut where the fonts the layout measured with cut "
+            + "it, each stretch a member draws written as a run of its own, all four of its w:rFonts slots "
+            + "naming that member's Word name, and the member declared in the font table and embedded as its "
+            + "own fontSourceSet entry says where a stretch uses it; a member no stretch uses is not named; "
+            + "with no chain on any family registered, text is written as one run, as before");
 
     static {
         node(AlignNode.class, "name:INERT", "child:WRITTEN",
@@ -415,11 +435,11 @@ class DocxNodeFieldLedgerTest {
                 + "marks of one "
                 + "the page reads as markdown, and a chip's translucent fill, flattened against the colour under "
                 + "it; any other is written",
-                "nestedItems:GAP:" + MARKER_ROLE_UNREAD + "; " + ITEM_BLOCKS_UNLAID + "; " + LIST_PICTURE
+                "nestedItems:REPORTED:" + LIST_PICTURE
                 + "; the marks of one the page reads as markdown, and a chip's "
                 + "translucent fill, "
                 + "flattened against the colour under it; any other is written",
-                "marker:GAP:" + MARKER_ROLE_UNREAD + "; " + LIST_PICTURE + "; any other is written",
+                "marker:REPORTED:" + LIST_PICTURE + "; any other is written",
                 "textStyle:WRITTEN", "align:REPORTED",
                 "lineSpacing:REPORTED:where the layout's items are not its own and one wraps, an item run "
                 + "onto the next page among them; composed in a table cell, its wrapping not measured; "
@@ -608,7 +628,8 @@ class DocxNodeFieldLedgerTest {
     @Test
     void everyNodeKindGraphComposeShipsHasAnEntry() throws Exception {
         // Every concrete one, nested or not, public or not: the export counts all of them as its
-        // own (DocxSemanticBackend.isBuiltIn), so none may go undecided.
+        // own (DocxSemanticBackend.isBuiltIn), so none may go undecided — but the layout pieces no
+        // document holds.
         assertThat(names(nodeClasses()))
                 .as("the node classes of %s: a kind with no entry has fields nobody decided "
                     + "the DOCX export's answer for", PACKAGES)
@@ -662,6 +683,30 @@ class DocxNodeFieldLedgerTest {
                 .containsExactlyInAnyOrderElementsOf(LAYOUT.keySet());
     }
 
+    @Test
+    void everyPartOfAFontFamilyASessionRegistersHasAnEntry() {
+        Class<?> family = com.demcha.compose.font.FontFamilyDefinition.class;
+        // A final class, read as its own instance fields: one that could be extended would have
+        // parts of its subclasses' no entry here could name.
+        assertThat(Modifier.isFinal(family.getModifiers())).as("a font family definition is final").isTrue();
+        Set<String> fields = Arrays.stream(family.getDeclaredFields())
+                .filter(field -> !Modifier.isStatic(field.getModifiers()) && !field.isSynthetic())
+                .map(java.lang.reflect.Field::getName)
+                .collect(Collectors.toCollection(TreeSet::new));
+        assertThat(fields)
+                .as("the parts of each font family the export context hands: a part with no entry is one "
+                    + "nobody decided the DOCX export's answer for")
+                .containsExactlyInAnyOrderElementsOf(FONT_FAMILY.keySet());
+        // The two descriptors are read as their four faces, which the entries above speak of: a
+        // part added to either is one those entries do not cover.
+        assertThat(components(com.demcha.compose.font.FontFamilyDefinition.FontSourceSet.class))
+                .as("the faces a family's files give").containsExactlyInAnyOrder("regular", "bold", "italic",
+                        "boldItalic");
+        assertThat(components(com.demcha.compose.font.FontFamilyDefinition.Standard14Family.class))
+                .as("the faces a standard font family names").containsExactlyInAnyOrder("regular", "bold",
+                        "italic", "boldItalic");
+    }
+
     private static void node(Class<? extends DocumentNode> kind, String... specs) {
         NODES.put(kind, fields(specs));
     }
@@ -699,8 +744,29 @@ class DocxNodeFieldLedgerTest {
             com.demcha.compose.document.layout.LayoutAnchorNode.class.getPackageName());
 
     /**
+     * Node kinds of {@link #PACKAGES} the export never receives: the pieces a list whose items
+     * hold blocks is laid out as, which live only in that list's prepared layout. No author can
+     * build one, and the document the export reads holds the list itself, so they have no field
+     * for the export to answer for.
+     */
+    private static final Set<String> LAYOUT_PIECES = Set.of(
+            "com.demcha.compose.document.layout.ListItemBlocks$Rows",
+            "com.demcha.compose.document.layout.ListItemBlocks$Blocks");
+
+    @Test
+    void theLayoutPiecesLeftOutAreNodesNoAuthorCanBuild() throws Exception {
+        for (String name : LAYOUT_PIECES) {
+            Class<?> piece = Class.forName(name, false, DocumentNode.class.getClassLoader());
+            assertThat(DocumentNode.class.isAssignableFrom(piece)).as("%s is a node", name).isTrue();
+            assertThat(Modifier.isPublic(piece.getModifiers())
+                       || Modifier.isPublic(piece.getEnclosingClass().getModifiers()))
+                    .as("%s or the class it is nested in is public", name).isFalse();
+        }
+    }
+
+    /**
      * The concrete node classes the core module ships in {@link #PACKAGES} — nested ones, and
-     * ones not public, included.
+     * ones not public, included — but the {@link #LAYOUT_PIECES}.
      */
     static List<Class<?>> nodeClasses() throws IOException, URISyntaxException, ClassNotFoundException {
         Path source = Path.of(DocumentNode.class.getProtectionDomain().getCodeSource().getLocation().toURI());
@@ -728,7 +794,8 @@ class DocxNodeFieldLedgerTest {
             Class<?> type = Class.forName(file.substring(0, file.length() - ".class".length()).replace('/', '.'),
                     false, DocumentNode.class.getClassLoader());
             if (DocumentNode.class.isAssignableFrom(type)
-                && !type.isInterface() && !Modifier.isAbstract(type.getModifiers())) {
+                && !type.isInterface() && !Modifier.isAbstract(type.getModifiers())
+                && !LAYOUT_PIECES.contains(type.getName())) {
                 kinds.add(type);
             }
         }

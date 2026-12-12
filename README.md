@@ -18,9 +18,13 @@
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue?style=for-the-badge" alt="MIT License"/></a>
 </p>
 
+<p align="center">
+  <a href="https://trendshift.io/repositories/43446" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/43446/daily?language=Java" alt="DemchaAV/GraphCompose | Trendshift" width="250" height="55"/></a>
+</p>
+
 > **Release status** &mdash;
-> 🟢 **Latest stable**: [v2.5.5](https://github.com/DemchaAV/GraphCompose/releases/tag/v2.5.5) &mdash; **PDF, PowerPoint and Word as three full outputs** of one document. New in 2.5.5: **rich text renders to PDF with far less memory**, **a long PDF with an image watermark comes out many times smaller**, and a table, paragraph or list that 2.5.4 refused on a short page after a box lays out again. See [CHANGELOG.md](./CHANGELOG.md).
-> &nbsp;·&nbsp; 🟡 **In development**: v2.5.6 on `develop` &mdash; see [CHANGELOG.md](./CHANGELOG.md).
+> 🟢 **Latest stable**: [v2.6.0](https://github.com/DemchaAV/GraphCompose/releases/tag/v2.6.0) &mdash; **PDF, PowerPoint and Word as three full outputs** of one document. New in 2.6.0: **numbered lists, task lists and list items that hold blocks**, written to Word as real lists, **font fallback chains** for the characters a family cannot draw, in PDF and Word, alt text on images in Word, and a table row taller than its page no longer fails the document. See [CHANGELOG.md](./CHANGELOG.md).
+> &nbsp;·&nbsp; 🟡 **In development**: v2.6.1 on `develop` &mdash; see [CHANGELOG.md](./CHANGELOG.md).
 
 <p align="center">
   <img src="./assets/readme/repository_showcase_render.png" alt="Documents rendered with GraphCompose" width="780"/>
@@ -101,14 +105,14 @@ Maven:
 <dependency>
     <groupId>io.github.demchaav</groupId>
     <artifactId>graph-compose</artifactId>
-    <version>2.5.5</version>
+    <version>2.6.0</version>
 </dependency>
 ```
 
 Gradle:
 
 ```kotlin
-dependencies { implementation("io.github.demchaav:graph-compose:2.5.5") }
+dependencies { implementation("io.github.demchaav:graph-compose:2.6.0") }
 ```
 
 The `graph-compose` artifact already includes PDF output.
@@ -213,7 +217,7 @@ Add the testing artifact at test scope:
 <dependency>
     <groupId>io.github.demchaav</groupId>
     <artifactId>graph-compose-testing</artifactId>
-    <version>2.5.5</version>
+    <version>2.6.0</version>
     <scope>test</scope>
 </dependency>
 ```

@@ -77,6 +77,26 @@ class DocxListItemLowerTest {
     }
 
     @Test
+    void theFirstOfAnItemsBlocksGivesBackWhatTheItemIsLoweredBy() throws Exception {
+        // The item's blocks follow it as what follows a list does: the space above the first takes
+        // back what the item stands lower, and the item after the blocks stands where the page sets it.
+        Exported exported = export(page -> page
+                .addParagraph(p -> p.text("Lead").textStyle(LEAD))
+                .addList(list -> list.marker(ARROWHEAD).textStyle(lato(24)).margin(DocumentInsets.top(10))
+                        .item(i -> i.text("Heading").blocks(b -> b.addParagraph(p -> p.text("Body")
+                                .textStyle(lato(10)).margin(DocumentInsets.top(10)))))));
+        XWPFParagraph item = paragraph(exported, "Heading");
+        long lower = Math.round(-(0.8 * line(item) - LATO_ASCENT * 24) * 20);
+
+        assertThat(lower).as("the premise: Word's baseline is the higher, by more than half a point")
+                .isGreaterThan(10);
+        assertThat(before(item)).isEqualTo(200 + lower);
+        assertThat(paragraph(exported, "Body").getNumID()).isNull();
+        assertThat(before(paragraph(exported, "Body"))).as("the space above it, less what the item took")
+                .isEqualTo(200 - lower);
+    }
+
+    @Test
     void anItemWhoseFaceHoldsItsBulletIsALeastLineAndNotLowered() throws Exception {
         // The same item under Word's bullet, which Lato holds: a least line, its text on its
         // foot where the page sets it, so its space above is as written and the paragraph under

@@ -25,6 +25,8 @@ names what it cannot carry. The PPTX and DOCX Java APIs are Experimental
 |---|---|---|---|
 | [Paragraph](backend-capability-details.md#paragraph) | ✅ | ✅ one fixed frame per measured line | ⚠️ editable Word paragraphs at the page's line heights |
 | [List hanging indent](backend-capability-details.md#list-hanging-indent) | ✅ | ✅ same geometry as PDF | ⚠️ flat lists only, with a marker of text, of runs of text, or a picture alone; a nested list uses a fixed indent |
+| [Numbered and task lists](backend-capability-details.md#numbered-and-task-lists) | ✅ | ✅ | ⚠️ Word numbering where both editors count as the page does, else the numbers as text; a task's box a picture |
+| [List item blocks](backend-capability-details.md#list-item-blocks) | ✅ | ⚠️ the layout's fragments, not yet checked | ⚠️ after the item in its text column, numbered by nothing; in a table cell the items not matched to the page's lines |
 | [Inline code/badge chips](backend-capability-details.md#inline-codebadge-chips) | ✅ | ✅ | ⚠️ run shading; corner radius and vertical padding lost |
 | [Inline images](backend-capability-details.md#inline-images) | ✅ | ✅ | ⚠️ inline picture; lowered ones sit higher in LibreOffice |
 | [Inline vector shapes](backend-capability-details.md#inline-vector-shapes) | ✅ | ⚠️ unequal corner radii use the top-left one | ⚠️ picture, not an editable shape |
@@ -39,6 +41,7 @@ names what it cannot carry. The PPTX and DOCX Java APIs are Experimental
 | [Radial gradient fill](backend-capability-details.md#radial-gradient-fill) | ✅ | ⚠️ circle shade; radius not exact | ❌ not written, same as linear; report names each |
 | [Gradient strokes](backend-capability-details.md#gradient-strokes) | ✅ | ✅ native | ❌ drawn in the stroke's solid colour; report names it |
 | [Image](backend-capability-details.md#image) | ✅ | ✅ cover fit by cropping the picture | ⚠️ fits kept; left margin and padding not written |
+| [Image alt text](backend-capability-details.md#image-alt-text) | ❌ not written; no tagged PDF | ❌ not written | ✅ the picture's description, on block, floating, zone and inline pictures |
 | [Barcode / QR](backend-capability-details.md#barcode--qr) | ✅ vector | ✅ native vector shapes | ⚠️ PNG picture; scans, data not editable |
 | [Chart](backend-capability-details.md#chart) | ✅ drawn from ordinary shapes | ✅ same shapes as PDF | ⚠️ native Word chart; Word lays out labels and legend |
 | [Table rows](backend-capability-details.md#table-rows) | ✅ | ✅ positioned shapes, not native tables | ⚠️ real Word table; Word repaginates, rows kept whole where a page holds them |
@@ -54,6 +57,7 @@ names what it cannot carry. The PPTX and DOCX Java APIs are Experimental
 | [Bidi mirroring](backend-capability-details.md#bidi-mirroring) | ✅ paired punctuation mirrored | ⚠️ brackets flipped in advance; right in PowerPoint only | n/a — Word mirrors it |
 | [Text extraction fidelity of reordered/shaped text](backend-capability-details.md#text-extraction-fidelity-of-reorderedshaped-text) | ✅ copies out as written | ⚠️ copied text has swapped brackets | n/a — runs stored as written |
 | [Font portability](backend-capability-details.md#font-portability) | ✅ subset into the file | ⚠️ fonts carried in the deck, whole; a preview-and-print face held back, a refused family, a name-sharing one and a face whose own family record is not the declared typeface are all named; a machine that has the declared family may draw from its own copy instead; a run asks for a face by its decoration, and by a style suffix ending the registered name only where the family's own faces cannot name one | ⚠️ whole faces embedded; one face set per name; a restricted face, a name-sharing family and a face of another typeface than the family's regular one all named |
+| [Font fallback](backend-capability-details.md#font-fallback) | ⚠️ each stretch in the family that draws it, lines grown to the tallest face; a repeating header's or footer's text not cut | ❌ the style's own family; a character it lacks written as `?`; a paragraph's geometry the layout's | ⚠️ a Word run per stretch; every line of a paragraph holding a grown line set at its height, and Word draws Gothic A1's kana in MS Mincho |
 | [Writing direction inside a **table cell**](backend-capability-details.md#writing-direction-inside-a-table-cell) | ✅ | ✅ PowerPoint orders the cell text | ⚠️ cell is right-to-left; columns not mirrored |
 
 ## Navigation and interactivity

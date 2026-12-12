@@ -520,7 +520,7 @@ class DocxGrownLinesTest {
         });
         try (XWPFDocument document = new XWPFDocument()) {
             return new DocxGrownLines(DocxFontTable.write(document, graph, List.of(), List.of(), null,
-                    new DocxExportReport.Builder()), normal, numbering);
+                    DocxFallbackRuns.Cut.NONE, new DocxExportReport.Builder()), normal, numbering);
         }
     }
 

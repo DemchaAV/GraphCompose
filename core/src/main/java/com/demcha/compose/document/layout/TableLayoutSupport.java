@@ -148,7 +148,7 @@ final class TableLayoutSupport {
                         // The same measurement the row was sized with, carried so that a
                         // renderer placing the text — and a semantic export that has no font
                         // runtime at all — uses the number the page was laid out with.
-                        measurement.lineHeight(style.textStyle())));
+                        cellLineHeight(logical.sanitizedLines(), style, measurement)));
             }
             rows.add(List.copyOf(resolved));
         }
@@ -737,9 +737,41 @@ final class TableLayoutSupport {
                                             TextMeasurementSystem measurement) {
         Padding padding = style.padding() == null ? Padding.zero() : style.padding();
         int lineCount = Math.max(1, sanitizedLines.size());
-        return (lineCount * measurement.lineHeight(style.textStyle()))
+        return (lineCount * cellLineHeight(sanitizedLines, style, measurement))
                + ((lineCount - 1) * tableCellLineSpacing(style))
                + padding.vertical();
+    }
+
+    /**
+     * The height of each line of a text cell.
+     *
+     * <p>A cell stacks its lines at one height. A line drawn partly in a taller fallback
+     * face grows to that face, as a paragraph line does ({@link FallbackLineMetrics}), so
+     * the cell's lines take the largest ascent, the largest descent and the largest
+     * leading among its style's own face and the fallback faces any of its lines is drawn
+     * in: every line of the cell then holds the tallest of them, standing on one baseline
+     * offset that a renderer can derive from the same faces. Lines are looked at shaped,
+     * as their width is measured and as they are drawn. A renderer that drops control
+     * characters or trims the line before drawing it sees a subset of these characters, so
+     * the faces it draws in are never taller than the ones the cell was sized for.</p>
+     *
+     * @return the style's line height when no line falls back to a taller face; otherwise
+     *         the sum of the largest ascent, descent and leading among the faces
+     */
+    private static double cellLineHeight(List<String> sanitizedLines,
+                                         TableCellLayoutStyle style,
+                                         TextMeasurementSystem measurement) {
+        if (!(measurement instanceof FallbackLineMetrics)) {
+            return measurement.lineHeight(style.textStyle());
+        }
+        TextMeasurementSystem.LineMetrics own = measurement.lineMetrics(style.textStyle());
+        TextMeasurementSystem.LineMetrics grown = own;
+        for (String line : sanitizedLines) {
+            grown = FallbackLineMetrics.grow(grown, measurement, style.textStyle(), ArabicShaper.shape(line));
+        }
+        // grow hands back its base itself when nothing is taller: the style's height is then
+        // computed exactly as it was before fallbacks were looked at.
+        return grown == own ? measurement.lineHeight(style.textStyle()) : grown.lineHeight();
     }
 
     private static double tableCellLineSpacing(TableCellLayoutStyle style) {

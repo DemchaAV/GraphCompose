@@ -100,8 +100,10 @@ final class DocxFontTable {
      * @param graph     the document's own tree, read for the faces it names
      * @param zones     the content of every section's page zones, which the header and footer parts
      *                  are written from, read for the faces it names
-     * @param bands     the style each header and footer band of text sets its text in
+     * @param bands     the style each header and footer band of text sets its text in, and its text
      * @param custom    families the session registered, which win over the bundled ones
+     * @param cut       how the runs are cut into the families that draw them, the one the body
+     *                  is written with ({@link DocxFallbackRuns})
      * @param report    where a face that may not travel is recorded
      * @return the line an editor sets each shipped face in
      * @throws IOException if a part cannot be written
@@ -109,11 +111,12 @@ final class DocxFontTable {
     static DocxShippedLines write(XWPFDocument document,
                                   DocumentGraph graph,
                                   List<DocumentNode> zones,
-                                  List<DocumentTextStyle> bands,
+                                  List<Band> bands,
                                   Collection<FontFamilyDefinition> custom,
+                                  DocxFallbackRuns.Cut cut,
                                   DocxExportReport.Builder report) throws IOException {
         Map<FontName, FontFamilyDefinition> families = familiesByName(custom);
-        List<Embedded> embedded = resolve(graph, zones, bands, families, report);
+        List<Embedded> embedded = resolve(graph, zones, bands, families, cut, report);
         DocxShippedLines lines = new DocxShippedLines(families, embedded);
         if (embedded.isEmpty()) {
             return lines;
@@ -202,6 +205,15 @@ final class DocxFontTable {
     }
 
     /**
+     * A header or footer band of text: the one style it sets its text in, and its slots' text.
+     *
+     * @param style the band's style
+     * @param slots the text of each slot it sets, its tokens unresolved
+     */
+    record Band(DocumentTextStyle style, List<String> slots) {
+    }
+
+    /**
      * Reads every face the document could be set in, and keeps the ones it may ship.
      *
      * <p>A face name resolves to its family first: a style naming {@code Helvetica-Bold}
@@ -224,20 +236,33 @@ final class DocxFontTable {
      * <p>A family whose every face is given up — one that may not travel, one that cannot be read
      * — writes no {@code w:font} and so keeps no name: the name is taken where a face is
      * actually shipped under it, not where one was asked for.</p>
+     *
+     * <p>A fallback family is read only where the cut the runs are written with gives it a
+     * stretch of text, in the slot of the style that text is set in ({@link #addCut}): a family's
+     * chain names faces the document may never draw a letter in, and each one shipped is a file
+     * in the package. Text the page may read as markdown is cut both as authored and as read, as
+     * its pieces' own faces are read above, so a session that reads none can ship a fallback face
+     * in a slot it does not use. Read right after the style whose text it draws, so it takes its place in
+     * the order the document names faces in — and holds a Word name it shares with a family set
+     * in text after it, as any family read first does.</p>
      */
     private static List<Embedded> resolve(DocumentGraph graph,
                                           List<DocumentNode> zones,
-                                          List<DocumentTextStyle> bands,
+                                          List<Band> bands,
                                           Map<FontName, FontFamilyDefinition> families,
+                                          DocxFallbackRuns.Cut cut,
                                           DocxExportReport.Builder report) {
         Map<FontName, Set<Slot>> used = new LinkedHashMap<>();
         for (DocumentNode root : graph.roots()) {
-            collectFonts(root, used);
+            collectFonts(root, cut, used);
         }
         for (DocumentNode zone : zones) {
-            collectFonts(zone, used);
+            collectFonts(zone, cut, used);
         }
-        bands.forEach(style -> add(style, used));
+        for (Band band : bands) {
+            add(band.style(), used);
+            band.slots().forEach(slot -> addCut(band.style(), slot, cut, used));
+        }
         if (used.isEmpty()) {
             return List.of();
         }
@@ -388,60 +413,117 @@ final class DocxFontTable {
      * ask for is shipped whether or not the page sets them — a session that reads no markdown
      * ships one it does not use.
      */
-    private static void collectFonts(DocumentNode node, Map<FontName, Set<Slot>> into) {
+    private static void collectFonts(DocumentNode node, DocxFallbackRuns.Cut cut, Map<FontName, Set<Slot>> into) {
         if (node instanceof ParagraphNode paragraph) {
             add(paragraph.textStyle(), into);
-            if (paragraph.textStyle() != null && DocxMarkdown.mayRead(paragraph)) {
-                DocxMarkdown.read(paragraph.text(), paragraph.textStyle()).forEach(piece -> add(piece.style(), into));
+            // Its text as authored and, as the faces above, the pieces the page may read its markdown
+            // into: which of the two is written is the layout's to say, and the table comes first.
+            if (paragraph.inlineRuns().isEmpty()) {
+                addCut(paragraph.textStyle(), paragraph.text(), cut, into);
             }
-            addRuns(paragraph.inlineRuns(), into);
+            if (paragraph.textStyle() != null && DocxMarkdown.mayRead(paragraph)) {
+                DocxMarkdown.read(paragraph.text(), paragraph.textStyle()).forEach(piece -> {
+                    add(piece.style(), into);
+                    addCut(piece.style(), piece.text(), cut, into);
+                });
+            }
+            addRuns(paragraph.inlineRuns(), paragraph.textStyle(), cut, into);
         } else if (node instanceof PageReferenceNode reference) {
             add(reference.textStyle(), into);
+            addCut(reference.textStyle(), reference.placeholderText(), cut, into);
         } else if (node instanceof PageFieldNode field) {
             add(field.textStyle(), into);
         } else if (node instanceof ListNode list) {
             add(list.textStyle(), into);
             if (list.textStyle() != null) {
+                addCut(list.textStyle(), list.marker().prefix(), cut, into);
                 // Read as the page reads them: a typed marker taken off, a tree's indent and
                 // marker read with the item, in the face the page sets them in.
                 for (DocxMarkdown.ItemReading item : DocxMarkdown.items(list)) {
+                    addCut(list.textStyle(), item.text(), cut, into);
                     if (DocxMarkdown.holdsAMark(item.text())) {
-                        DocxMarkdown.read(item.text(), list.textStyle()).forEach(piece -> add(piece.style(), into));
+                        DocxMarkdown.read(item.text(), list.textStyle()).forEach(piece -> {
+                            add(piece.style(), into);
+                            addCut(piece.style(), piece.text(), cut, into);
+                        });
                     }
                 }
             }
-            addRuns(list.marker().runs(), into);
-            addItems(list.nestedItems(), into);
+            addRuns(list.marker().runs(), list.textStyle(), cut, into);
+            addItems(list.nestedItems(), list.textStyle(), cut, into);
         } else if (node instanceof TableNode table) {
             add(styleOf(table.defaultCellStyle()), into);
             table.rowStyles().values().forEach(style -> add(styleOf(style), into));
             table.columnStyles().values().forEach(style -> add(styleOf(style), into));
             table.rows().forEach(row -> row.forEach(cell -> add(styleOf(cell), into)));
+            for (List<com.demcha.compose.document.layout.TableGrid.Placement> row
+                    : cut == DocxFallbackRuns.Cut.NONE ? List.<List<com.demcha.compose.document.layout.TableGrid.Placement>>of()
+                    : com.demcha.compose.document.layout.TableGrid.resolve(table)) {
+                for (com.demcha.compose.document.layout.TableGrid.Placement placement : row) {
+                    // In the face the cell is written in, its cascade's: a style the cascade
+                    // overrides draws none of its text.
+                    DocumentTextStyle style = DocxSemanticBackend.resolveCellTextStyle(table, placement);
+                    for (String line : placement.cell().lines()) {
+                        addCut(style, line, cut, into);
+                    }
+                }
+            }
         }
         for (DocumentNode child : DocxWrittenTree.under(node)) {
-            collectFonts(child, into);
+            collectFonts(child, cut, into);
         }
     }
 
-    /** The faces a sequence of runs is set in: a run's text and a chip's, in their own styles. */
-    private static void addRuns(List<InlineRun> runs, Map<FontName, Set<Slot>> into) {
+    /**
+     * The faces a sequence of runs is set in: a run's text and a chip's, in their own styles, and
+     * the fallback families their text is cut into, in the style it is written in — the run's own,
+     * or {@code style} where it has none.
+     */
+    private static void addRuns(List<InlineRun> runs, DocumentTextStyle style, DocxFallbackRuns.Cut cut,
+                                Map<FontName, Set<Slot>> into) {
         for (InlineRun run : runs) {
             if (run instanceof InlineTextRun text) {
                 add(text.textStyle(), into);
+                addCut(text.textStyle() != null ? text.textStyle() : style, text.text(), cut, into);
             } else if (run instanceof InlineHighlightRun highlight) {
                 add(highlight.textStyle(), into);
+                addCut(highlight.textStyle() != null ? highlight.textStyle() : style, highlight.text(), cut, into);
             }
         }
     }
 
-    /** The faces a tree of list items made of runs is set in, their own markers' included. */
-    private static void addItems(List<ListItem> items, Map<FontName, Set<Slot>> into) {
+    /** The faces a tree of list items is set in, their own markers' included. */
+    private static void addItems(List<ListItem> items, DocumentTextStyle style, DocxFallbackRuns.Cut cut,
+                                 Map<FontName, Set<Slot>> into) {
         for (ListItem item : items) {
-            addRuns(item.runs(), into);
-            if (item.marker() != null) {
-                addRuns(item.marker().runs(), into);
+            if (item.isRich()) {
+                addRuns(item.runs(), style, cut, into);
+            } else {
+                addCut(style, item.label(), cut, into);
             }
-            addItems(item.children(), into);
+            if (item.marker() != null) {
+                addCut(style, item.marker().prefix(), cut, into);
+                addRuns(item.marker().runs(), style, cut, into);
+            }
+            addItems(item.children(), style, cut, into);
+        }
+    }
+
+    /**
+     * The fallback families a text is cut into ({@link DocxFallbackRuns}), each in the slot of the
+     * style it is set in; none where the style's own family draws all of it.
+     */
+    private static void addCut(DocumentTextStyle style, String text, DocxFallbackRuns.Cut cut,
+                               Map<FontName, Set<Slot>> into) {
+        if (style == null || text == null || text.isEmpty()) {
+            return;
+        }
+        FontName own = FontLibrary.resolveFamily(style.fontName());
+        for (com.demcha.compose.font.FontFallbackResolver.Segment segment : cut.runs(style, text)) {
+            if (!segment.family().equals(own)) {
+                into.computeIfAbsent(segment.family(), key -> java.util.EnumSet.noneOf(Slot.class))
+                        .add(Slot.of(style));
+            }
         }
     }
 

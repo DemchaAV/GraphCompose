@@ -139,9 +139,24 @@ final class DocxLayoutMetrics {
             // diagnostic note needs to say where in the document it came from.
             return new DocxLayoutMetrics(paths, repeated, Map.of(), Map.of(), List.of(), 0, null);
         }
+        // A list whose items hold blocks is laid out as pieces, its items in runs of rows between the
+        // blocks: the items' lines are the list's own, as a list without blocks lays them out at its
+        // own path, and are read as its (itemLines), in the order the layout placed them.
+        java.util.Set<String> listsOfPieces = new java.util.HashSet<>();
+        for (Map.Entry<DocumentNode, String> entry : paths.entrySet()) {
+            if (entry.getKey() instanceof ListNode list && !DocxWrittenTree.itemBlocks(list).isEmpty()) {
+                listsOfPieces.add(entry.getValue());
+            }
+        }
         Map<String, List<PlacedFragment>> fragments = new HashMap<>();
         for (PlacedFragment fragment : layout.fragments()) {
             fragments.computeIfAbsent(fragment.path(), key -> new ArrayList<>()).add(fragment);
+            java.util.regex.Matcher rows = listsOfPieces.isEmpty() || fragment.path() == null
+                    ? null : LIST_ROWS.matcher(fragment.path());
+            if (rows != null && rows.find() && listsOfPieces.contains(fragment.path().substring(0, rows.start()))) {
+                fragments.computeIfAbsent(fragment.path().substring(0, rows.start()), key -> new ArrayList<>())
+                        .add(fragment);
+            }
         }
         Map<String, PlacedNode> placed = new HashMap<>();
         for (PlacedNode node : layout.nodes()) {
@@ -208,6 +223,13 @@ final class DocxLayoutMetrics {
         for (DocumentNode child : node.children()) {
             countPlaces(child, seen, repeated);
         }
+        if (node instanceof ListNode list) {
+            for (List<DocumentNode> blocks : DocxWrittenTree.itemBlocks(list)) {
+                for (DocumentNode block : blocks) {
+                    countPlaces(block, seen, repeated);
+                }
+            }
+        }
     }
 
     /**
@@ -253,11 +275,31 @@ final class DocxLayoutMetrics {
     }
 
     /**
+     * The path of the piece a list holding blocks lays the blocks of its {@code item}-th item holding
+     * any out in ({@link DocxWrittenTree#itemBlocks}): the layout prepares such a list as a column
+     * of pieces, a run of its items — {@code ListItemRows} — before each item's blocks —
+     * {@code ListItemBlocks} — so that item's blocks are its piece {@code 2 * item + 1}.
+     */
+    private static String blocksPiece(String listPath, int item) {
+        return listPath + "/" + LIST_BLOCKS + "[" + (2 * item + 1) + "]";
+    }
+
+    /** The kind the layout names the piece holding a list item's blocks by. */
+    private static final String LIST_BLOCKS = "ListItemBlocks";
+
+    /** The kind the layout names a run of a list's items by, in a list holding blocks. */
+    private static final java.util.regex.Pattern LIST_ROWS = java.util.regex.Pattern.compile("/ListItemRows\\[\\d+]$");
+
+    /**
      * Names what the tables of a tree hold in their cells, which the layout lays out under its
      * table and gives no path of its own: under the table's path by its cell, {@code row[r]/cell[c]}
      * — the row's index among the table's rows and the cell's among the cells authored for that
      * row, not its column in the grid — then by its own segment. No layout path lies under a
      * table's, so a node there still finds no placement of its own.
+     *
+     * <p>A list item's blocks, which are not among the list's children either, are named here too:
+     * under the piece the layout lays them out in ({@link #blocksPiece}), which is a path the layout
+     * knows, so a block finds its placement.</p>
      *
      * <p>A node the flow names ({@link #indexPaths}) keeps that path, which the layout knows, and
      * what it holds is named under it; one standing in several cells takes the last.</p>
@@ -273,6 +315,16 @@ final class DocxLayoutMetrics {
         for (int index = 0; index < children.size(); index++) {
             DocumentNode child = children.get(index);
             indexCells(child, placeOf(child, path + "/" + segment(child, index), flow, cells), flow, cells);
+        }
+        if (node instanceof ListNode list) {
+            List<List<DocumentNode>> blocks = DocxWrittenTree.itemBlocks(list);
+            for (int item = 0; item < blocks.size(); item++) {
+                for (int index = 0; index < blocks.get(item).size(); index++) {
+                    DocumentNode block = blocks.get(item).get(index);
+                    indexCells(block, placeOf(block, blocksPiece(path, item) + "/" + segment(block, index), flow, cells),
+                            flow, cells);
+                }
+            }
         }
         if (node instanceof TableNode table) {
             for (int row = 0; row < table.rows().size(); row++) {

@@ -3,6 +3,190 @@
 All notable changes to GraphCompose are documented here. Versions
 follow semantic versioning; release dates are ISO 8601.
 
+## v2.6.0 — 2026-12-10
+
+- **Numbered lists, task lists, and list items that hold paragraphs, tables, images or lists**,
+  drawn in PDF and written to Word as real lists that Word numbers on as you edit.
+- **A font family can name fallback families for the characters it cannot draw**: a Latin line
+  with an Arabic or Korean word comes out in each script's own font, in PDF and in Word.
+- **An image can carry alt text**, which the Word export writes as the picture's description.
+- **A table row taller than its page no longer fails the whole document**: it gets a page of its
+  own, and the PDF cuts what runs past the page edge.
+- **A list inside a section breaks at the page end like any other list**, and a padded list or
+  paragraph that 2.5.5 refused lays out.
+
+New public API, all of it additive: rich list items and image alt text are Stable, the font
+fallback chain is Experimental (`@Beta`). Nothing to change in your code when you upgrade from
+2.5.5, unless it takes the model apart with record patterns: `ListItem`, `ListMarker`,
+`ImageNode` and `InlineImageRun` each gained a component, and keep their earlier constructors.
+A document that uses none of the new features lays out and renders as it did in 2.5.5, with six
+exceptions:
+
+- a list inside a section whose first item does not fit the rest of a page, but whose first line
+  does, now starts on that page and splits there, instead of moving whole to the next one;
+- a list or paragraph that 2.5.5 refused for its bottom padding now lays out;
+- a table with a body row taller than its page now lays out, and the PDF cuts what runs past
+  the page edge;
+- in DOCX, a list whose items carry formatting (a bold label, a link) is now a Word list, unless
+  its markers are formatted or drawn or differ between items: 7 of the 105 documents of the DOCX
+  fidelity corpus change bytes, all CV presets with skill lines, and in LibreOffice every word in
+  them stands where it stood;
+- in DOCX, the same list added to a document twice takes its own Word list definition in each
+  place: the file changes, a bulleted list looks the same;
+- in DOCX, a one-line list item whose marker is a picture taller than its text, such as an icon,
+  keeps the line height the page gives it.
+
+For a padded list or paragraph and a tall body row, which 2.5.5 refused, the PDF and PPTX exports
+no longer throw `AtomicNodeTooLargeException`, and the DOCX export, which wrote them without the
+layout and said so in its report's `measured geometry` note, now writes them from the layout.
+
+The same notes, grouped for an upgrade, are in
+[docs/migration/v2.6.0-upgrade.md](docs/migration/v2.6.0-upgrade.md).
+
+### Public API
+
+- **Numbered and task list items, and list items that hold blocks.** _(Stable.)_
+  - `ListBuilder.numbered()`, `numbered(ListNumberFormat, prefix, suffix)`,
+    `numberedFor(depth, ListNumberFormat, prefix, suffix)` and `start(int)` number a list or one
+    of its depths, in decimals, letters or Roman numerals (`ListNumberFormat`), from any start of
+    0 or more.
+  - `ListBuilder.addTask(boolean, Consumer<RichText>)` adds a task item drawn with a ticked or
+    empty box. A drawn marker needs `hangingIndent(true)`; without it the layout refuses the list
+    with an `IllegalStateException`.
+  - `ListBuilder.item(Consumer<ListItemBuilder>)` builds one item at a time: its text or runs,
+    its marker, `checked(...)`, `subItems(...)`, and `blocks(...)`, which places paragraphs,
+    tables, images and lists of their own under the item, in its text column, in that order and
+    before its sub-items.
+  - In the model, a marker says what it means through `ListMarker.role()`: a `ListMarkerRole.Number`
+    (format, ordinal, prefix, suffix) or a `ListMarkerRole.Checkbox`, built with
+    `ListMarker.number(...)`, `decimal(int)` and `checkbox(...)`. `ListItem.blocks()` holds an
+    item's blocks.
+  - With `hangingIndent(true)`, the numbers and boxes of one depth share one marker column, so
+    the text of `9.` and `10.` starts at the same place. A list without numbers, boxes or blocks
+    lays out as before.
+  - In DOCX a numbered depth becomes a Word list level of the same format and start where Word
+    and LibreOffice count as the page does — among other conditions, decimals up to 65535, letters
+    from 1 to 780, Roman numerals from 1 to 3999. Other numbered lists keep their numbers as
+    text. A task's box is the
+    picture the page draws, not a Word check box. An item's blocks follow its paragraph, in the
+    column Word sets the item's text in. PPTX draws the layout's numbers and boxes; a list holding
+    blocks has not been checked there yet.
+  - See [Lists](docs/recipes/lists.md#numbered-lists) and
+    [ADR 0018](docs/adr/0018-rich-list-items.md).
+- **Font fallback chains.** _(Experimental — `@Beta`.)_
+  - `FontFamilyDefinition.Builder.fallback(...)`, `FontFamilyDefinition.withFallbacks(...)` and
+    `fallbacks()` give a family the families tried, in order, for a character its own face
+    cannot draw; `FontLibrary.registerFallbacks(...)`, `fallbacksOf(...)` and
+    `fallbackResolver(...)` carry the chain to measurement. `FontFallbackResolver` cuts text into
+    runs by family, `FontFace` names the face asked for, and `GlyphCoverage` is the extension SPI
+    a backend implements to say whether a face draws a character.
+  - The layout measures each run in the family that draws it, and a line holding fallback text
+    grows to the tallest face in it: at 12pt, a Helvetica line holding Amiri is 21.1pt tall. A
+    table cell gives all its lines the tallest height any of them needs.
+  - The PDF draws each run in its own family, in paragraphs, inline chips, table cells and the
+    node zones of a page chrome. The DOCX export writes one Word run per family and embeds a
+    fallback family only where some run uses it.
+  - Not yet: the text slots of a PDF running header or footer and a PDF watermark are drawn in
+    one family, and PPTX consults no chain; a character that family lacks is a `?` there. In
+    Word, every line of a paragraph holding a grown line is set at that line's height.
+  - A chain member the document never registers is refused at the first layout or render, with
+    an `IllegalArgumentException` naming the family and the member; families may be registered in
+    any order. A DOCX export of such a document is written without the layout, and its report's
+    `measured geometry` note says why.
+  - A document without a chain, or whose own families draw all of its text, lays out and renders
+    to the same bytes as before.
+  - See [Font fallback](docs/recipes/font-fallback.md) and
+    [ADR 0019](docs/adr/0019-font-fallback.md).
+- **Image alt text.** _(Stable.)_
+  - `ImageBuilder.altText(String)` and `ImageNode.altText()` describe a block image, and
+    `InlineImageRun.altText()` an inline one, set through the overloads of `RichText.image(...)`,
+    `RichText.imageLinkTo(...)`, `ParagraphBuilder.inlineImage(...)` and
+    `ParagraphBuilder.inlineImageLinkTo(...)` that take it as their last argument.
+  - The DOCX export writes it as the picture's description (`descr`) on block, floating,
+    page-zone and inline pictures. A picture without alt text is written as before. The PDF does
+    not carry it yet: that waits for tagged PDF. PPTX does not write it.
+  - See [Alt text](docs/recipes/images.md#alt-text) and
+    [ADR 0020](docs/adr/0020-image-alt-text.md).
+
+### Changed
+
+- **A formatted list item in DOCX is a Word list item.** A list holding an item of runs (a bold
+  label, a link) was written as the text of its markers, a paragraph per item, bulleted lists
+  included; it is now a Word list, so Enter after an item continues it. A marker of runs, a drawn
+  marker and siblings whose markers differ are still written as text. Of the 105 documents of
+  the DOCX fidelity corpus, 7 change, all CV presets whose skill lines are one-item lists with a
+  bold label: in each, 6 paragraphs take Word's list numbering in place of the bullet and tab,
+  with the same indent. Converted by LibreOffice 24.2, every word stands where it stood, on the
+  same pages; the other 98 documents are byte-identical. The same list added to a document twice
+  now takes a Word list definition in each place, so a numbered one counts from its own start in
+  each.
+
+### Fixed
+
+- **A list inside a section splits at the page break, as it does outside one.**
+  - When the first item of a list did not fit the rest of a page, a list directly in the flow
+    started there and split between the item's lines, but inside a section the section moved to
+    the next page and took the list whole with it, leaving the bottom of the page empty.
+  - The section now stays when the first line of the list's first item fits, with the list's
+    bottom margin. A heading kept with the next block still moves with the whole first item, as
+    before.
+  - Of 28,748 generated documents that 2.5.5 lays out, 910 now start such a section a page
+    earlier, its list split there, and 7 with per-page margins that did not settle within five
+    layout passes now do. None is refused and none runs past the bottom margin.
+- **A list or paragraph with bottom padding is no longer refused when only the padding does not
+  fit.**
+  - When its last items or lines fit an empty page but not together with its bottom padding, the
+    layout threw `AtomicNodeTooLargeException`. It now ends that page one item or line earlier and
+    carries the rest, padding and all, to the next page.
+  - This fix alone moves none of the 28,748 generated documents 2.5.5 lays out, and all 78 it
+    refused this way lay out.
+- **A table body row taller than its page is placed instead of refused.**
+  - A table splits only between its rows, so such a row fit nowhere: the PDF failed with
+    `AtomicNodeTooLargeException`, and the DOCX export went on without the layout, losing its
+    keep-with-next and its rows kept whole. The row is now placed whole on a page of its own,
+    running past the bottom margin, and the rest of the table starts on the next page.
+  - In the PDF, what runs past the page edge is cut off; a WARN on the
+    `com.demcha.compose.engine.pagination` logger (`pagination.table.rowTallerThanPage`) names the
+    table, the row and the page. In DOCX the row is written free to break across pages, without
+    `w:cantSplit` or a height from the layout, so Word and LibreOffice show all of it; from that
+    row on their pages differ from the PDF's. PPTX draws the row where the layout places it, past
+    the slide's bottom edge.
+  - A repeated header row taller than the page still fails, as does a table the layout does not
+    split, such as one in a row's column or a page header or footer.
+  - A document without such a row is placed as before. The entries below for 2.5.4 and 2.5.0
+    that say such a row throws, or that the layout refuses it, describe the behaviour before
+    2.6.0.
+  - See [A row taller than a page](docs/recipes/tables.md#a-row-taller-than-a-page).
+- **A one-line DOCX list item whose marker is a picture keeps the page's line height.** A marker
+  taller than its text, such as a task box, made the line grow in Word and LibreOffice: items 14.8pt
+  apart on the page stood 17.0pt apart in Word and 19.0pt in LibreOffice. The item now holds its
+  exact line, as a one-line paragraph with the same picture already did; the DOCX fidelity corpus
+  is byte-identical. In Word, a list placed directly under a block with no space between them
+  still grows its first item, and with `itemSpacing` 0 every item after the first grows.
+
+### Documentation
+
+- The [capability matrix](docs/architecture/backend-capability-matrix.md) has rows for numbered
+  and task lists, list item blocks, image alt text and font fallback, with the per-backend detail
+  in [backend-capability-details.md](docs/architecture/backend-capability-details.md); its Table
+  rows entry records the row taller than a page.
+- ADR 0019 and ADR 0020 record what 2.6.0 made of the font-fallback and alt-text decisions, and
+  [docs/README.md](docs/README.md) lists ADRs 0016 to 0020.
+- New recipe [Font fallback](docs/recipes/font-fallback.md); new sections in
+  [Lists](docs/recipes/lists.md) (numbered, task and block items) and
+  [Images](docs/recipes/images.md#alt-text) (alt text). The font coverage, troubleshooting, PDF
+  chrome and DOCX export pages no longer say a family has no fallback, or that every placed row is
+  kept whole.
+
+### Build and tests
+
+- **New suites for each change**: `ListInSectionSplitTest` and `BottomPaddingSplitTest` for the
+  list splits, `TallTableRowTest` and `DocxTallTableRowTest` for tall rows,
+  `DocxListPictureLineTest`, `DocxListRoleNumberingTest` and `DocxNativeListAcceptanceTest` for
+  Word lists, and fallback, alt-text and list-block tests in core, render-pdf and render-docx.
+- **The Pages deploy deletes an earlier attempt's artifacts before it uploads**, so a re-run of a
+  failed deploy can succeed.
+
 ## v2.5.5 — 2026-12-04
 
 - **A table, paragraph or list that 2.5.4 refused on a short page after a box lays out again**,

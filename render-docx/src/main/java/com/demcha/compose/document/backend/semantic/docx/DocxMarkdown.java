@@ -217,7 +217,7 @@ final class DocxMarkdown {
     }
 
     /** A face the document names, as the page names it. */
-    private static TextDecoration pageFace(DocumentTextDecoration decoration) {
+    static TextDecoration pageFace(DocumentTextDecoration decoration) {
         return decoration == null ? TextDecoration.DEFAULT : TextDecoration.valueOf(decoration.name());
     }
 

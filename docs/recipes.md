@@ -41,11 +41,12 @@ pagination or backend limits behave when they apply.
 | I want to add… | Smallest entry point | Recipe answers next |
 | --- | --- | --- |
 | [A paragraph with links, styles, icons, or emoji](recipes/rich-text.md) | `addRich(rich -> ...)` | runs, links, SVG icons, emoji, inline shapes |
-| [A list](recipes/lists.md) | `addList(list -> ...)` | markers, nesting, spacing, styled items |
+| [A list](recipes/lists.md) | `addList(list -> ...)` | markers, nesting, numbers, task boxes, items holding blocks, spacing |
 | [A table](recipes/tables.md) | `addTable(table -> ...)` | columns, cells, zebra rows, totals, repeated headers |
 | [A chart](recipes/charts.md) | `chart(ChartSpec...)` | labels, value formats, colours, bar/line shape, background, legend |
 | [A timeline](recipes/timelines.md) | `addTimeline(timeline -> ...)` | markers, rail geometry, dated entries, text styles, pagination |
-| [An image](recipes/images.md) | `addImage(image -> ...)` | path/bytes, size, contain/cover, links |
+| [An image](recipes/images.md) | `addImage(image -> ...)` | path/bytes, size, contain/cover, alt text, links |
+| [Text in a script or symbol its font cannot draw](recipes/font-fallback.md) | `FontFamilyDefinition.withFallbacks(...)` | chain order, what the layout measures, what each output draws |
 | [A QR code or barcode](recipes/barcodes.md) | `addBarcode(barcode -> ...)` | format, colour, quiet zone, card alignment |
 
 ### Layout and visual composition
@@ -90,12 +91,13 @@ pagination or backend limits behave when they apply.
 | [Absolute placement](recipes/absolute-placement.md) | `addCanvas` + `position(x, y)` for pixel-precise certificates and badges |
 | [Tables](recipes/tables.md) | Row span, zebra rows, totals row, repeated header on page break |
 | [Text direction](recipes/text-direction.md) | `TextDirection` — right-to-left paragraphs and table cells, `AUTO` resolved from the text, mixed lines, and the bundled Hebrew / Arabic families |
+| [Font fallback](recipes/font-fallback.md) | A family's fallback chain (`withFallbacks` / `fallback`, `@Beta`) for characters its faces cannot draw: chain order, line heights, what PDF, DOCX and PPTX draw |
 | [Rich text](recipes/rich-text.md) | `RichText` mixed-style runs in one paragraph: bold/accent/styled segments, inline links, inline images, inline SVG icons, emoji shortcodes, inline shapes and checkboxes |
 | [Letter spacing](recipes/letter-spacing.md) | `DocumentLetterSpacing` — real typographic tracking for spaced caps, declared natively in PDF / PPTX / DOCX so the text layer still holds the word |
-| [Lists](recipes/lists.md) | `addList`: quick bulleted lists, marker customisation, nested lists with per-depth markers, spacing and styled items |
+| [Lists](recipes/lists.md) | `addList`: quick bulleted lists, marker customisation, nested lists with per-depth markers, numbered lists, task boxes, items that hold paragraphs, tables, images or lists, spacing and styled items |
 | [Timelines](recipes/timelines.md) | `addTimeline`: the leading / axis / content model, markers (dot / circle / numbered / square / custom), leading column, axis sizing, `markerOnRail()`, rail extent, pagination, backends |
 | [Barcodes](recipes/barcodes.md) | QR / Code 128 / Code 39 / EAN / UPC / PDF417 / DataMatrix, tinting, quiet zone, card centring |
-| [Images](recipes/images.md) | Sources (bytes/path), sizing precedence, STRETCH/CONTAIN/COVER fit modes, images in rows and cards |
+| [Images](recipes/images.md) | Sources (bytes/path), sizing precedence, STRETCH/CONTAIN/COVER fit modes, images in rows and cards, alt text per output |
 | [PDF chrome](recipes/pdf-chrome.md) | Metadata, watermarks, running header/footer with `{page}/{pages}/{date}`, protection, links and outline bookmarks |
 | [In-PDF navigation](recipes/in-pdf-navigation.md) | Named `anchor(...)` destinations + internal `linkTo(...)` links: clickable tables of contents, `#heading`-style jumps, bidirectional footnotes, inline-graphic links — native PDF GoTo actions |
 | [Translucency](recipes/translucency.md) | `DocumentColor.rgba` / `withOpacity`: which primitives honour alpha, byte-identity for opaque colours, layered tints |

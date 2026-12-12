@@ -2,16 +2,16 @@
   "schemaVersion": 2,
   "targetLibrary": "GraphCompose",
   "surface": "testing",
-  "targetVersion": "2.5.x",
-  "verifiedAgainst": "2.5.6-SNAPSHOT",
+  "targetVersion": "2.6.x",
+  "verifiedAgainst": "2.6.1-SNAPSHOT",
   "generator": "knowledge/tools/api-surface/extract-api.mjs",
   "generatedFrom": [
-    "io.github.demchaav:graph-compose-core:2.5.6-SNAPSHOT",
-    "io.github.demchaav:graph-compose-templates:2.5.6-SNAPSHOT",
-    "io.github.demchaav:graph-compose-render-pdf:2.5.6-SNAPSHOT",
-    "io.github.demchaav:graph-compose-render-docx:2.5.6-SNAPSHOT",
-    "io.github.demchaav:graph-compose-render-pptx:2.5.6-SNAPSHOT",
-    "io.github.demchaav:graph-compose-testing:2.5.6-SNAPSHOT"
+    "io.github.demchaav:graph-compose-core:2.6.1-SNAPSHOT",
+    "io.github.demchaav:graph-compose-templates:2.6.1-SNAPSHOT",
+    "io.github.demchaav:graph-compose-render-pdf:2.6.1-SNAPSHOT",
+    "io.github.demchaav:graph-compose-render-docx:2.6.1-SNAPSHOT",
+    "io.github.demchaav:graph-compose-render-pptx:2.6.1-SNAPSHOT",
+    "io.github.demchaav:graph-compose-testing:2.6.1-SNAPSHOT"
   ],
   "parameterNamesFrom": [
     "graph-compose-core:sources",

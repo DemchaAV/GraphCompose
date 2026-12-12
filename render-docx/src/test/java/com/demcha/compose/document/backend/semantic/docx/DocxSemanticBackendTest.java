@@ -158,33 +158,37 @@ class DocxSemanticBackendTest {
                     .toList();
             assertThat(paragraphs).hasSize(2);
 
-            // The marker still reads the same down the whole list, and the
-            // item's text is all there, a tab after the marker to the column the
-            // layout set it in; which piece of an item is bold is kept as well.
-            assertThat(paragraphs.get(0).getText()).isEqualTo("-\tPlain item");
+            // Both items are one Word list's, which draws the marker; the item's text is
+            // all there, and which piece of an item is bold is kept as well.
+            assertThat(paragraphs.get(0).getText()).isEqualTo("Plain item");
             XWPFParagraph rich = paragraphs.get(1);
-            assertThat(rich.getText()).isEqualTo("-\tStatus: pending");
+            assertThat(rich.getNumID()).isNotNull().isEqualTo(paragraphs.get(0).getNumID());
+            assertThat(rich.getText()).isEqualTo("Status: pending");
             assertThat(rich.getRuns().stream().map(XWPFRun::text).toList())
-                    .as("the marker leads in the list's own style, a tab, then one run each")
-                    .containsExactly("-", "\t", "Status: ", "pending");
+                    .as("one run each")
+                    .containsExactly("Status: ", "pending");
             assertThat(rich.getRuns().stream().map(XWPFRun::isBold).toList())
                     .as("and only the bold run is bold")
-                    .containsExactly(false, false, true, false);
+                    .containsExactly(true, false);
         }
     }
 
     @Test
-    void aRichListItemOptedIntoMarkerGeometryTabsToItsColumnAndKeepsItsRunsOtherwise() throws Exception {
-        // With the opt-in the layout sets the marker in a column of its own, and the item
-        // follows it with a tab to that column; without it, with the space it has always had.
-        // Which runs the item is made of, and their styles, are the same either way.
-        List<String> plain = runStructure(richListDocx(false));
-        List<String> opted = runStructure(richListDocx(true));
-        assertThat(plain).contains("- Plain item|bold=false", "- |bold=false");
-        assertThat(opted).contains("Plain item|bold=false", "-|bold=false", "\t|bold=false")
-                .doesNotContain("- Plain item|bold=false", "- |bold=false");
-        assertThat(opted.stream().filter(run -> run.startsWith("Status") || run.startsWith("pending")).toList())
-                .isEqualTo(plain.stream().filter(run -> run.startsWith("Status") || run.startsWith("pending")).toList());
+    void aRichListItemOptedIntoMarkerGeometryTakesItsColumnAndKeepsItsRunsOtherwise() throws Exception {
+        // With the opt-in the layout sets the marker in a column of its own, which the Word
+        // list's level takes; without it, the level keeps the stated one. Which runs the item is
+        // made of, and their styles, are the same either way, and no marker is among them.
+        byte[] plainDocx = richListDocx(false);
+        byte[] optedDocx = richListDocx(true);
+        List<String> plain = runStructure(plainDocx);
+        List<String> opted = runStructure(optedDocx);
+        assertThat(plain).isEqualTo(opted)
+                .containsExactly("Plain item|bold=false", "Status: |bold=true", "pending|bold=false");
+        try (XWPFDocument stated = new XWPFDocument(new ByteArrayInputStream(plainDocx));
+             XWPFDocument column = new XWPFDocument(new ByteArrayInputStream(optedDocx))) {
+            assertThat(DocxListLevels.column(stated)).isEqualTo(180);
+            assertThat(DocxListLevels.column(column)).isNotEqualTo(180);
+        }
     }
 
     @Test

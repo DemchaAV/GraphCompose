@@ -6,6 +6,7 @@ import com.demcha.compose.engine.measurement.TextMeasurementSystem;
 import com.demcha.compose.engine.render.pdf.PdfFont;
 import com.demcha.compose.font.FontFamilyDefinition;
 import com.demcha.compose.font.FontLibrary;
+import com.demcha.compose.font.FontName;
 
 import java.util.Collection;
 
@@ -34,13 +35,32 @@ public final class PdfMeasurementResources implements MeasurementResources {
      * resources owns no {@link org.apache.pdfbox.pdmodel.PDDocument}. Measured
      * metrics are byte-identical to the render font library.</p>
      *
+     * <p>When a family has a fallback chain, text is measured through it: each run is
+     * measured in the family that draws it, and a paragraph line grows to the tallest face
+     * it is drawn in. A document whose families have no chain is measured exactly as before,
+     * by the same measurement with nothing in front of it.</p>
+     *
      * @param customFontFamilies document-local font families
      * @return owned measurement resources
      */
     public static PdfMeasurementResources open(Collection<FontFamilyDefinition> customFontFamilies) {
         FontLibrary fontLibrary = PdfFontLibraryFactory.measurementLibrary(customFontFamilies);
         TextMeasurementSystem measurement = new FontLibraryTextMeasurementSystem(fontLibrary, PdfFont.class);
+        if (hasFallbackChain(fontLibrary)) {
+            PdfGlyphCoverage coverage = new PdfGlyphCoverage(fontLibrary);
+            measurement = new PdfFallbackTextMeasurement(
+                    measurement, fontLibrary.fallbackResolver(coverage), new OwnFaceCoverage(coverage));
+        }
         return new PdfMeasurementResources(fontLibrary, measurement);
+    }
+
+    private static boolean hasFallbackChain(FontLibrary fontLibrary) {
+        for (FontName family : fontLibrary.availableFonts()) {
+            if (!fontLibrary.fallbacksOf(family).isEmpty()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

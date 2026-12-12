@@ -15,16 +15,23 @@ import java.util.Objects;
  * page of a split.</p>
  *
  * <pre>
- *   |&lt;- markerX ->|&lt;- measuredMarkerWidth ->|&lt;- markerGap ->|&lt;- contentWidth ->|
- *   |             •                                          Item text that
- *   |                                                        wraps to here
- *   ^ item start                                             ^ contentX
+ *   |&lt;- markerX ->|&lt;- markerColumnWidth ->|&lt;- markerGap ->|&lt;- contentWidth ->|
+ *   |             •                                        Item text that
+ *   |                                                      wraps to here
+ *   ^ item start                                           ^ contentX
  * </pre>
  *
  * <p>{@code contentX} is what every visual line of the item shares — the first
  * line, the lines it wraps onto, and the lines that continue on the next page.
  * That is the whole point of the layout: in the legacy one each of those was
  * approximated separately by a run of spaces.</p>
+ *
+ * <p>The marker column is the marker's own measured width, except for a marker
+ * that carries a {@linkplain com.demcha.compose.document.node.ListMarker#role()
+ * role} — a number or a task box: those share one column per depth of the list,
+ * as wide as the widest of them, so that {@code 9.} and {@code 10.} start their
+ * text at one x. The marker itself is drawn from {@code markerX} at its measured
+ * width either way.</p>
  *
  * @param spec                 the item's authored depth, marker and content
  * @param markerX              where the marker starts; {@code 0} at depth 0, and
@@ -34,12 +41,17 @@ import java.util.Objects;
  * @param measuredMarkerWidth  the marker's measured glyph width — measured, never
  *                             assumed and never derived from character count;
  *                             {@code 0} for a markerless item
- * @param markerGap            the gap actually applied between marker and
- *                             content; the list's {@code markerGap} for an item
- *                             with a marker, and {@code 0} for one without, so a
- *                             markerless row starts flush instead of at an
- *                             unexplained inset
- * @param contentX             {@code markerX + measuredMarkerWidth + markerGap}
+ * @param markerColumnWidth    the width of the column the marker sits in, from
+ *                             {@code markerX} to where {@code markerGap} starts:
+ *                             {@code measuredMarkerWidth} for a marker without a
+ *                             role, and for a numbered or task marker the widest
+ *                             such marker at the item's depth anywhere in the
+ *                             list; never less than {@code measuredMarkerWidth}
+ * @param markerGap            the gap applied after the marker column; the
+ *                             list's {@code markerGap} for an item with a marker,
+ *                             and {@code 0} for one without, so a markerless row
+ *                             starts flush instead of at an unexplained inset
+ * @param contentX             {@code markerX + markerColumnWidth + markerGap}
  * @param contentWidth         the width the item's text wraps within
  * @param markerSpans          the measured pieces a drawn marker is made of —
  *                             a disc, an icon, a glyph in a colour of its own —
@@ -53,6 +65,7 @@ public record MarkerContentItem(
         ListItemSpec spec,
         double markerX,
         double measuredMarkerWidth,
+        double markerColumnWidth,
         double markerGap,
         double contentX,
         double contentWidth,
@@ -63,27 +76,61 @@ public record MarkerContentItem(
      * Validates that the resolved geometry is finite and self-consistent.
      *
      * @throws IllegalArgumentException when any value is not finite, when a
-     *                                  width or offset is negative, or when
-     *                                  {@code contentX} does not equal
-     *                                  {@code markerX + measuredMarkerWidth + markerGap}
+     *                                  width or offset is negative, when the
+     *                                  marker column is narrower than the
+     *                                  marker, or when {@code contentX} does not
+     *                                  equal {@code markerX + markerColumnWidth + markerGap}
+     * @since 2.6.0
      */
     public MarkerContentItem {
         Objects.requireNonNull(spec, "spec");
         markerSpans = markerSpans == null ? List.of() : List.copyOf(markerSpans);
         requireFinite(markerX, "markerX");
         requireFinite(measuredMarkerWidth, "measuredMarkerWidth");
+        requireFinite(markerColumnWidth, "markerColumnWidth");
         requireFinite(markerGap, "markerGap");
         requireFinite(contentX, "contentX");
         requireFinite(contentWidth, "contentWidth");
+        // A column narrower than its marker would start the text inside the
+        // marker it follows.
+        if (markerColumnWidth < measuredMarkerWidth - 1e-9) {
+            throw new IllegalArgumentException(
+                    "markerColumnWidth must hold the marker: "
+                    + markerColumnWidth + " < measuredMarkerWidth " + measuredMarkerWidth);
+        }
         // Checked rather than trusted: contentX is the number every line of the
         // item is placed at, so a resolver that computed it a different way from
         // its own parts would misalign the item in a way no width assertion sees.
-        double expected = markerX + measuredMarkerWidth + markerGap;
+        double expected = markerX + markerColumnWidth + markerGap;
         if (Math.abs(contentX - expected) > 1e-9) {
             throw new IllegalArgumentException(
-                    "contentX must be markerX + measuredMarkerWidth + markerGap: "
+                    "contentX must be markerX + measuredMarkerWidth + markerGap for a marker in a"
+                    + " column of its own, and markerX + markerColumnWidth + markerGap in a shared one: "
                     + contentX + " != " + expected);
         }
+    }
+
+    /**
+     * Creates an item whose marker column is its own measured width.
+     *
+     * @param spec                the item's authored depth, marker and content
+     * @param markerX             where the marker starts
+     * @param measuredMarkerWidth the marker's measured width, which is also its column
+     * @param markerGap           the gap applied after the marker
+     * @param contentX            {@code markerX + measuredMarkerWidth + markerGap}
+     * @param contentWidth        the width the item's text wraps within
+     * @param markerSpans         the measured pieces of a drawn marker; empty for a
+     *                            text marker
+     */
+    public MarkerContentItem(ListItemSpec spec,
+                             double markerX,
+                             double measuredMarkerWidth,
+                             double markerGap,
+                             double contentX,
+                             double contentWidth,
+                             List<ParagraphSpan> markerSpans) {
+        this(spec, markerX, measuredMarkerWidth, measuredMarkerWidth, markerGap, contentX, contentWidth,
+                markerSpans);
     }
 
     /**

@@ -719,10 +719,15 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
     // The text style the document is mostly written in, promoted to Word's Normal style.
     // Null until an export computes it, and when the graph carries no text at all.
     private DocumentTextStyle documentDefaultStyle;
-    // One Word list definition per ListNode that can be one, keyed by identity because
-    // two lists reading the same are still two lists.
-    private final java.util.Map<com.demcha.compose.document.node.ListNode, BigInteger>
-            listNumbering = new java.util.IdentityHashMap<>();
+    // How many Word list definitions the export has written: one per list written, and one more
+    // for a list's task items, each place a list stands its own list in Word — the same ListNode
+    // written twice included — so no list continues another's numbers.
+    private int listDefinitions;
+    // The Word list the task items of the list being written belong to, or null where it has none.
+    private BigInteger listTaskNumbering;
+    // The paragraph of the list item written last, whose blocks follow it in its text's column
+    // (writeItemBlocks).
+    private XWPFParagraph itemParagraph;
     // The marker column, in twips, of the list definitions whose top level takes the page's.
     private final java.util.Map<BigInteger, Long> measuredColumns = new java.util.HashMap<>();
     // Of those, the ones whose column is the page's prefix of spaces, the marker a space ahead.
@@ -1120,6 +1125,13 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
     private final java.util.function.Consumer<DocxExportReport> reportSink;
     // The instant every clock in the package is pinned to, or null for live timestamps.
     private final Instant deterministicTimestamp;
+    // How the fonts the layout measured with cut a run's text into the families that draw it
+    // (DocxFallbackRuns), or null where nothing is cut.
+    private final java.util.function.Function<FontLibrary, DocxFallbackRuns.Cut> cutting;
+    // This export's writer of cut runs, built when first asked for.
+    private DocxFallbackRuns fallbackRuns;
+    // This export's cut, built when first asked for: none unless a family it registered has a chain.
+    private DocxFallbackRuns.Cut fallbackCut;
 
     /** The instant deterministic output pins to by default — the PDF and PPTX backends' own. */
     private static final Instant DEFAULT_DETERMINISTIC_INSTANT = Instant.parse("2000-01-01T00:00:00Z");
@@ -1166,13 +1178,27 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
      */
     @com.demcha.compose.document.api.Beta
     public DocxSemanticBackend(java.util.function.Consumer<DocxExportReport> reportSink) {
+        this(DocxSemanticBackend::cutAsThePageDoes, reportSink);
+    }
+
+    /**
+     * Creates a backend whose runs are cut into the families that draw them as {@code cutting}
+     * says for the fonts the layout measured with ({@link DocxFallbackRuns}).
+     *
+     * @param cutting    the cut for the layout's fonts, or null to cut nothing
+     * @param reportSink where the report goes, or null
+     */
+    DocxSemanticBackend(java.util.function.Function<FontLibrary, DocxFallbackRuns.Cut> cutting,
+                        java.util.function.Consumer<DocxExportReport> reportSink) {
         this.reportSink = reportSink;
         this.deterministicTimestamp = null;
+        this.cutting = cutting;
     }
 
     private DocxSemanticBackend(Builder builder) {
         this.reportSink = builder.reportSink;
         this.deterministicTimestamp = builder.deterministicTimestamp;
+        this.cutting = DocxSemanticBackend::cutAsThePageDoes;
     }
 
     /**
@@ -1379,6 +1405,7 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         listOnOnePage = false;
         itemPage = -1;
         itemsLowered = new java.util.ArrayDeque<>();
+        itemParagraph = null;
         listTextLeft = Double.NaN;
         listPath = null;
         listItemsMatched = false;
@@ -1496,7 +1523,8 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         picturesDrawnBeside.clear();
         markdownWritten.clear();
         fittedWritten.clear();
-        listNumbering.clear();
+        listDefinitions = 0;
+        listTaskNumbering = null;
         panelWindows.clear();
         clipsCutting.clear();
         measuredColumns.clear();
@@ -1520,6 +1548,8 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         seatFonts = null;
         styleMetrics = null;
         measurement = null;
+        fallbackRuns = null;
+        fallbackCut = null;
         grownLines = DocxGrownLines.NONE;
         documentDefaultStyle = dominantTextStyle(whole);
         currentCell = null;
@@ -1552,7 +1582,8 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
                 if (index == 0) {
                     writeStylesPart(document);
                     grownLines = new DocxGrownLines(DocxFontTable.write(document, whole, zoneContentsIn(sections),
-                            bandStylesIn(sections), fonts, report), documentDefaultStyle, document::getNumbering);
+                            bandTextsIn(sections), fonts, fallbackCut(), report), documentDefaultStyle,
+                            document::getNumbering);
                     applyMetadata(document, metadataOf(sections));
                     reportUnwrittenOutputOptions(sections);
                 }
@@ -1914,18 +1945,28 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         return contents;
     }
 
-    /** The style of every section's header and footer band that sets any text, read as {@link #zoneContentsIn}. */
-    private static List<DocumentTextStyle> bandStylesIn(List<SemanticSection> sections) {
-        List<DocumentTextStyle> styles = new ArrayList<>();
+    /**
+     * The style and the slots' text of every section's header and footer band that sets any text,
+     * read as {@link #zoneContentsIn}.
+     */
+    private static List<DocxFontTable.Band> bandTextsIn(List<SemanticSection> sections) {
+        List<DocxFontTable.Band> texts = new ArrayList<>();
         for (SemanticSection section : sections) {
             List<DocumentHeaderFooter> bands = section.context().outputOptions().headersAndFooters();
             for (DocumentHeaderFooter band : bands == null ? List.<DocumentHeaderFooter>of() : bands) {
                 if (setsText(band.getLeftText()) || setsText(band.getCenterText()) || setsText(band.getRightText())) {
-                    styles.add(bandStyleOf(band));
+                    List<String> slots = new ArrayList<>(3);
+                    for (String slot : java.util.Arrays.asList(band.getLeftText(), band.getCenterText(),
+                            band.getRightText())) {
+                        if (slot != null) {
+                            slots.add(slot);
+                        }
+                    }
+                    texts.add(new DocxFontTable.Band(bandStyleOf(band), slots));
                 }
             }
         }
-        return styles;
+        return texts;
     }
 
     private static boolean setsText(String text) {
@@ -2980,7 +3021,7 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
                 case TEXT -> {
                     XWPFRun run = para.createRun();
                     applyStyle(run, style);
-                    run.setText(segment.text());
+                    writePlainText(para, run, style, segment.text());
                 }
                 case PAGE -> appendField(para, " PAGE" + format + " ", numerals.format(1), style);
                 case PAGES -> {
@@ -2992,8 +3033,9 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
                     XWPFRun run = para.createRun();
                     applyStyle(run, style);
                     // The date the page prints, pinned the way the page pins it.
-                    run.setText(com.demcha.compose.engine.components.content.header_footer.HeaderFooterConfig
-                            .resolvePlaceholders("{date}", 1, 1));
+                    writePlainText(para, run, style,
+                            com.demcha.compose.engine.components.content.header_footer.HeaderFooterConfig
+                                    .resolvePlaceholders("{date}", 1, 1));
                 }
             }
         }
@@ -4384,7 +4426,7 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         code.setStringValue(instruction);
         code.setSpace(org.apache.xmlbeans.impl.xb.xmlschema.SpaceAttribute.Space.PRESERVE);
         fieldRun(para, style).getCTR().addNewFldChar().setFldCharType(STFldCharType.SEPARATE);
-        fieldRun(para, style).setText(placeholder);
+        writePlainText(para, fieldRun(para, style), style, placeholder);
         fieldRun(para, style).getCTR().addNewFldChar().setFldCharType(STFldCharType.END);
         return code;
     }
@@ -6897,51 +6939,62 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
      * and the gap covers what Word may set the marker wider ({@link #measuredColumn}); every
      * other level's, and every level of a list without that measure, is a stated constant.</p>
      *
-     * @return the list definition to attach, or {@code null} when the list has to stay
-     *         marker-prefixed text
+     * <p>A level whose items carry a number is one Word numbers itself, in the number's format,
+     * from its first ordinal ({@link #levelsOf}); its number is followed by a space where its
+     * column is the stated one, which a wide number would otherwise tab past to Word's next
+     * default stop. Task items stand in a Word list of their own ({@link #taskNumbering}).</p>
+     *
+     * @return the list definitions to attach to the list's items, {@link ListNumbering#NONE} when
+     *         the list has to stay marker-prefixed text
      */
-    private BigInteger numberingFor(XWPFDocument document,
-                                    com.demcha.compose.document.node.ListNode list) {
-        BigInteger existing = listNumbering.get(list);
-        if (existing != null) {
-            return existing;
-        }
-        List<String> levels = markerPerDepth(list);
+    private ListNumbering numberingFor(XWPFDocument document,
+                                       com.demcha.compose.document.node.ListNode list) {
+        ListLevels levels = levelsOf(list);
         if (levels == null) {
-            return null;
+            return ListNumbering.NONE;
         }
-        long column = measuredColumn(list, levels.get(0));
+        BigInteger tasks = levels.taskDepths() > 0 ? taskNumbering(document, list.textStyle()) : null;
+        if (levels.main().isEmpty()) {
+            return new ListNumbering(null, tasks);
+        }
+        long column = measuredColumn(list, levels.topLetters());
         boolean afterASpace = false;
         if (column == 0) {
             column = prefixColumn(list);
             afterASpace = column > 0;
         }
         CTAbstractNum abstractNum = CTAbstractNum.Factory.newInstance();
-        abstractNum.setAbstractNumId(BigInteger.valueOf(listNumbering.size()));
-        for (int depth = 0; depth < levels.size(); depth++) {
+        abstractNum.setAbstractNumId(BigInteger.valueOf(listDefinitions++));
+        for (int depth = 0; depth < levels.main().size(); depth++) {
+            ListLevel spec = levels.main().get(depth);
             CTLvl level = abstractNum.addNewLvl();
             level.setIlvl(BigInteger.valueOf(depth));
-            level.addNewStart().setVal(BigInteger.ONE);
-            // Every marker this export can carry is a literal, so the format is BULLET
-            // even when the literal is a digit: Word must draw the marker the author
-            // wrote, not one it derives from the item''s position.
-            level.addNewNumFmt().setVal(STNumberFormat.BULLET);
-            level.addNewLvlText().setVal(DocxTextControls.kept(levels.get(depth)));
+            level.addNewStart().setVal(BigInteger.valueOf(spec.number() == null ? 1 : spec.number().ordinal()));
+            // A marker without a number is a literal, so its format is BULLET even when the
+            // literal is a digit: Word must draw the marker the author wrote, not one it derives
+            // from the item''s position. A number is Word''s to count.
+            level.addNewNumFmt().setVal(spec.number() == null ? STNumberFormat.BULLET
+                    : numberFormatOf(spec.number().format()));
+            level.addNewLvlText().setVal(DocxTextControls.kept(spec.text()));
             level.addNewLvlJc().setVal(STJc.LEFT);
             CTInd indent = level.addNewPPr().addNewInd();
             boolean measured = depth == 0 && column > 0;
             indent.setLeft(BigInteger.valueOf(measured
                     ? column : (long) LIST_HANGING_TWIPS + (long) LIST_NESTING_STEP_TWIPS * depth));
             indent.setHanging(BigInteger.valueOf(measured ? column : LIST_HANGING_TWIPS));
-            if (measured && afterASpace) {
+            if (measured && afterASpace || !measured && spec.number() != null) {
                 // The page sets the first line's text a space after the marker, not at a column.
+                // A number at the stated column is followed by a space as well: a 9pt column is
+                // narrower than "10." in most faces, and Word tabs past it to its next default stop.
                 followTheMarkerWithASpace(level);
             }
-            if (measured && list.textStyle() != null) {
+            if ((measured || spec.number() != null || levels.itemsOfRuns()) && list.textStyle() != null) {
                 // Word draws the marker in the paragraph mark's style. A numbered item is a list
                 // line in the list's style, so its mark is too (styleTheMark); the level states
                 // the list's face, size and colour as well, the ones the column was measured
                 // against. The page draws the marker in the list's style, decoration included.
+                // So does every numbered level, and every level of a list holding an item of runs,
+                // whose mark takes its last run's style (writeRichListLine).
                 // Over a translucent Normal style an opaque marker writes an opaque fill of its own, as
                 // a run does, so it does not take the style's.
                 applyDefaultRunProperties(level.addNewRPr(), list.textStyle(), normalIsTranslucent());
@@ -6950,31 +7003,90 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         BigInteger abstractId = document.createNumbering()
                 .addAbstractNum(new org.apache.poi.xwpf.usermodel.XWPFAbstractNum(abstractNum));
         BigInteger numId = document.getNumbering().addNum(abstractId);
-        listNumbering.put(list, numId);
         if (column > 0) {
             measuredColumns.put(numId, column);
         }
         if (afterASpace) {
             prefixColumns.add(numId);
         }
-        return numId;
+        return new ListNumbering(numId, tasks);
+    }
+
+    /**
+     * The Word lists a list's items stand in.
+     *
+     * @param main  the one its items other than its tasks stand in, or {@code null} where they are
+     *              written as text or it has none
+     * @param tasks the one its task items stand in ({@link #taskNumbering}), or {@code null} where it
+     *              has none or the list is written as text
+     */
+    private record ListNumbering(BigInteger main, BigInteger tasks) {
+        static final ListNumbering NONE = new ListNumbering(null, null);
+    }
+
+    /**
+     * The Word list a list's task items stand in: nine levels, as a numbered definition names
+     * ({@link #levelsOf}), each drawing no marker of its own and followed by nothing, so the box
+     * each item draws is its first run, ticked or not, as the page draws it
+     * ({@link #writeRichListLine}). A level of the list's other items names one marker for all of
+     * them and cannot be both boxes; a list of its own keeps the tasks in a Word list wherever they
+     * stand among them, and a number does not count them, as the page's does not.
+     */
+    private BigInteger taskNumbering(XWPFDocument document, DocumentTextStyle style) {
+        CTAbstractNum abstractNum = CTAbstractNum.Factory.newInstance();
+        abstractNum.setAbstractNumId(BigInteger.valueOf(listDefinitions++));
+        for (int depth = 0; depth < MAX_LIST_LEVELS; depth++) {
+            CTLvl level = abstractNum.addNewLvl();
+            level.setIlvl(BigInteger.valueOf(depth));
+            level.addNewStart().setVal(BigInteger.ONE);
+            level.addNewNumFmt().setVal(STNumberFormat.NONE);
+            level.addNewLvlText().setVal("");
+            followTheMarkerWithNothing(level);
+            level.addNewLvlJc().setVal(STJc.LEFT);
+            CTInd indent = level.addNewPPr().addNewInd();
+            indent.setLeft(BigInteger.valueOf((long) LIST_HANGING_TWIPS + (long) LIST_NESTING_STEP_TWIPS * depth));
+            indent.setHanging(BigInteger.valueOf(LIST_HANGING_TWIPS));
+            if (style != null) {
+                applyDefaultRunProperties(level.addNewRPr(), style, normalIsTranslucent());
+            }
+        }
+        BigInteger abstractId = document.createNumbering()
+                .addAbstractNum(new org.apache.poi.xwpf.usermodel.XWPFAbstractNum(abstractNum));
+        return document.getNumbering().addNum(abstractId);
+    }
+
+    /** Word's numbering format for a numbered marker's. */
+    private static STNumberFormat.Enum numberFormatOf(com.demcha.compose.document.node.ListNumberFormat format) {
+        return switch (format) {
+            case DECIMAL -> STNumberFormat.DECIMAL;
+            case LOWER_ALPHA -> STNumberFormat.LOWER_LETTER;
+            case UPPER_ALPHA -> STNumberFormat.UPPER_LETTER;
+            case LOWER_ROMAN -> STNumberFormat.LOWER_ROMAN;
+            case UPPER_ROMAN -> STNumberFormat.UPPER_ROMAN;
+        };
     }
 
     /**
      * The marker column a list's top level takes as the page sets it, in twips, or 0 where it
      * keeps the stated one: the marker's width and markerGap, where the layout set the marker
-     * in a column of its own and the gap covers what Word may set the marker wider, and the
-     * list does not nest ({@link #nests}). The stated column is 9pt, whatever the marker and the
-     * gap the page leaves after it.
+     * in a column of its own and the gap covers what Word may set every marker of the level
+     * wider — a numbered level's each number — and the list does not nest ({@link #nests}). The
+     * stated column is 9pt, whatever the marker and the gap the page leaves after it.
+     *
+     * @param letters the letters of each marker the top level draws, its first item's first
      */
-    private long measuredColumn(com.demcha.compose.document.node.ListNode list, String letters) {
-        if (nests(list)) {
+    private long measuredColumn(com.demcha.compose.document.node.ListNode list, List<String> letters) {
+        if (nests(list) || letters.isEmpty()) {
             return 0;
         }
-        java.util.OptionalDouble toText = layout.markerToText(list, letters);
-        if (toText.isEmpty()
-            || !(toText.getAsDouble() > wordsMarkerWidth(list, letters) + MARKER_TEXT_CLEARANCE)) {
+        java.util.OptionalDouble toText = layout.markerToText(list, letters.get(0));
+        if (toText.isEmpty()) {
             return 0;
+        }
+        for (String marker : letters) {
+            if (!(toText.getAsDouble() > wordsMarkerWidth(list, marker) + MARKER_TEXT_CLEARANCE)) {
+                return 0;
+            }
         }
         return Math.round(toText.getAsDouble() * POINT_TO_TWIP);
     }
@@ -6985,10 +7097,19 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
      * column. The schema classes POI ships hold no type for it.
      */
     private static void followTheMarkerWithASpace(CTLvl level) {
+        followTheMarker(level, "space");
+    }
+
+    /** Writes {@code w:suff="nothing"} on a list level, as {@link #followTheMarkerWithASpace} writes a space. */
+    private static void followTheMarkerWithNothing(CTLvl level) {
+        followTheMarker(level, "nothing");
+    }
+
+    private static void followTheMarker(CTLvl level, String suffix) {
         String w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
         try (org.apache.xmlbeans.XmlCursor cursor = level.getLvlText().newCursor()) {
             cursor.beginElement(new javax.xml.namespace.QName(w, "suff", "w"));
-            cursor.insertAttributeWithValue(new javax.xml.namespace.QName(w, "val", "w"), "space");
+            cursor.insertAttributeWithValue(new javax.xml.namespace.QName(w, "val", "w"), suffix);
         }
     }
 
@@ -7013,20 +7134,50 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
     }
 
     /**
-     * The one marker each nesting depth uses, or {@code null} when the list cannot be a
-     * Word list.
+     * One level of a list's Word definition: the text Word draws for it and, for a level Word
+     * numbers, the number its first item takes.
+     *
+     * @param text   the level's {@code w:lvlText}: a marker's glyph, or a number's affixes round
+     *               Word's place for it
+     * @param number the level's number style and first ordinal, {@code null} for a marker Word
+     *               draws as it is
+     */
+    private record ListLevel(String text, com.demcha.compose.document.node.ListMarkerRole.Number number) {
+    }
+
+    /**
+     * The Word list levels a list's items take.
+     *
+     * @param main       the one level each depth's items other than tasks take, from the top
+     * @param taskDepths how many depths of the task list the list's task items reach, 0 for none
+     * @param topLetters  the letters of each marker the top level draws, its first item's first
+     * @param itemsOfRuns whether an item of runs stands among the items other than tasks
+     */
+    private record ListLevels(List<ListLevel> main, int taskDepths, List<String> topLetters, boolean itemsOfRuns) {
+    }
+
+    /**
+     * The levels a list's items take in Word, or {@code null} when the list cannot be a Word list.
      *
      * <p>A Word list definition names one marker per level, so a list whose items at the
      * same depth carry different markers has no definition to be given and keeps writing
      * its markers as text. So does a list with a drawn marker, which has no Word analogue
-     * at all, one with no marker, where numbering would add an indent the author did not
-     * ask for, and one with rich items, whose runs the numbered path does not write. And one
-     * whose marker holds a percent sign before a digit, which Word reads in a level's text as
-     * a level's number: written as a level, "%1 " and "Step %2: " showed nothing in Word, and
-     * "%" and "S" in LibreOffice (measured).</p>
+     * at all, and one with no marker, where numbering would add an indent the author did not
+     * ask for. And one whose marker holds a percent sign before a digit, which Word reads in
+     * a level's text as a level's number: written as a level, "%1 " and "Step %2: " showed
+     * nothing in Word, and "%" and "S" in LibreOffice (measured). An item of runs is written by
+     * its runs either way, after Word's marker or its own.</p>
+     *
+     * <p>Numbered markers make a level Word numbers when every item at their depth carries one
+     * in the same format and affixes, and Word's count gives each the number it draws
+     * ({@link #collectLevels}). A task item draws its box as the page does, and stands in a list
+     * of its own ({@link #taskNumbering}); a depth only tasks fill takes the default marker of
+     * its depth in the list's other definition, which no item draws, so the depths under it are
+     * levels there.</p>
      */
-    private static List<String> markerPerDepth(com.demcha.compose.document.node.ListNode list) {
-        java.util.Map<Integer, String> perDepth = new java.util.TreeMap<>();
+    private static ListLevels levelsOf(com.demcha.compose.document.node.ListNode list) {
+        java.util.TreeMap<Integer, ListLevel> perDepth = new java.util.TreeMap<>();
+        List<String> topLetters = new ArrayList<>();
         // Seeded from the flat items only when one of them survives normalization. A list
         // whose flat items are all blank writes no paragraph for them, so claiming depth
         // zero for their marker would either reject a uniform nested list whose own depth
@@ -7036,55 +7187,154 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
             if (!isPlainVisible(list.marker())) {
                 return null;
             }
-            perDepth.put(0, levelText(list.marker()));
+            perDepth.put(0, new ListLevel(levelText(list.marker()), null));
+            topLetters.add(levelText(list.marker()));
         }
-        for (com.demcha.compose.document.node.ListItem item : list.nestedItems()) {
-            if (!collectMarkers(item, 0, perDepth)) {
-                return null;
-            }
-        }
-        if (perDepth.isEmpty() || perDepth.size() > MAX_LIST_LEVELS) {
+        int[] taskDepths = {0};
+        if (!collectLevels(list.nestedItems(), 0, true, perDepth, taskDepths, topLetters)) {
             return null;
         }
-        // Depths must be contiguous from zero; a definition cannot skip a level.
-        for (int depth = 0; depth < perDepth.size(); depth++) {
-            if (!perDepth.containsKey(depth)) {
-                return null;
-            }
-        }
-        if (perDepth.values().stream().anyMatch(text -> LEVEL_NUMBER.matcher(text).find())) {
+        int depths = perDepth.isEmpty() ? 0 : perDepth.lastKey() + 1;
+        if (depths == 0 && taskDepths[0] == 0 || depths > MAX_LIST_LEVELS || taskDepths[0] > MAX_LIST_LEVELS) {
             return null;
         }
-        return List.copyOf(perDepth.values());
+        // Depths must be contiguous from zero; a definition cannot skip a level. Only a depth
+        // tasks alone fill is missing, as an item's children are a depth further in.
+        // A definition Word numbers, or one holding an item of runs, names all nine levels, so an
+        // item Tab moves a level down keeps a marker there: moved to a level its definition does
+        // not name, Word drew none and set it at the page's edge (measured in Word 16). The levels
+        // past the list's own take the marker the page gives an item at their depth with none of
+        // its own. A list of plain items keeps the levels it has, as it was written before.
+        boolean itemsOfRuns = holdsAnItemOfRuns(list.nestedItems());
+        if (itemsOfRuns || perDepth.values().stream().anyMatch(level -> level.number() != null)) {
+            depths = MAX_LIST_LEVELS;
+        }
+        List<ListLevel> main = new ArrayList<>(depths);
+        for (int depth = 0; depth < depths; depth++) {
+            ListLevel level = perDepth.get(depth);
+            main.add(level != null ? level : new ListLevel(
+                    levelText(com.demcha.compose.document.node.ListMarker.defaultForDepth(depth)), null));
+        }
+        if (main.stream().anyMatch(level -> level.number() == null && LEVEL_NUMBER.matcher(level.text()).find())) {
+            return null;
+        }
+        return new ListLevels(List.copyOf(main), taskDepths[0], List.copyOf(new java.util.LinkedHashSet<>(topLetters)),
+                itemsOfRuns);
+    }
+
+    /** Whether an item of runs, a task aside, stands anywhere in a tree of items. */
+    private static boolean holdsAnItemOfRuns(List<com.demcha.compose.document.node.ListItem> items) {
+        for (com.demcha.compose.document.node.ListItem item : items) {
+            boolean task = item.marker() != null && item.marker().isCheckbox();
+            if (!task && item.isRich() || holdsAnItemOfRuns(item.children())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** What Word reads in a level's text as a level's number: a percent sign before a digit. */
     private static final java.util.regex.Pattern LEVEL_NUMBER = java.util.regex.Pattern.compile("%[1-9]");
 
-    private static boolean collectMarkers(com.demcha.compose.document.node.ListItem item,
-                                          int depth,
-                                          java.util.Map<Integer, String> perDepth) {
-        if (item.isRich()) {
-            return false;
-        }
-        com.demcha.compose.document.node.ListMarker marker =
-                item.marker() != null
-                        ? item.marker()
-                        : com.demcha.compose.document.node.ListMarker.defaultForDepth(depth);
-        if (!isPlainVisible(marker)) {
-            return false;
-        }
-        String existing = perDepth.putIfAbsent(depth, levelText(marker));
-        if (existing != null && !existing.equals(levelText(marker))) {
-            return false;
-        }
-        for (com.demcha.compose.document.node.ListItem child : item.children()) {
-            if (!collectMarkers(child, depth + 1, perDepth)) {
+    /**
+     * Gathers the levels of one group of sibling items and everything under them, false where
+     * they cannot be Word list levels ({@link #levelsOf}).
+     *
+     * <p>A numbered level is one Word counts: from its {@code w:start}, one per item, again from
+     * it after every item of the level above. So every group of siblings at the depth must
+     * number its items one after the other from the same first ordinal — tasks among them take
+     * none, on the page as in Word, where they stand in a list of their own — and the item a
+     * group hangs from must be of the same Word list, or Word would count on from the group
+     * before. Any other run of numbers stays the text it draws, as does an affix holding a
+     * percent sign before a digit, which Word would read as a level's number.</p>
+     *
+     * @param parentInList whether the item the group hangs from is of the list's main definition;
+     *                     true for the top level, which hangs from none
+     */
+    private static boolean collectLevels(List<com.demcha.compose.document.node.ListItem> group, int depth,
+                                         boolean parentInList, java.util.Map<Integer, ListLevel> perDepth,
+                                         int[] taskDepths, List<String> topLetters) {
+        int first = -1;
+        long next = -1;
+        for (com.demcha.compose.document.node.ListItem item : group) {
+            com.demcha.compose.document.node.ListMarker marker =
+                    item.marker() != null
+                            ? item.marker()
+                            : com.demcha.compose.document.node.ListMarker.defaultForDepth(depth);
+            if (marker.role() instanceof com.demcha.compose.document.node.ListMarkerRole.Checkbox) {
+                taskDepths[0] = Math.max(taskDepths[0], depth + 1);
+                if (!collectLevels(item.children(), depth + 1, false, perDepth, taskDepths, topLetters)) {
+                    return false;
+                }
+                continue;
+            }
+            if (!isPlainVisible(marker)) {
+                return false;
+            }
+            ListLevel level;
+            if (marker.role() instanceof com.demcha.compose.document.node.ListMarkerRole.Number number) {
+                if (!parentInList || next >= 0 && number.ordinal() != next
+                    || !editorsWriteAsThePageDoes(number.format(), number.ordinal())) {
+                    return false;
+                }
+                if (first < 0) {
+                    first = number.ordinal();
+                }
+                next = number.ordinal() + 1L;
+                String prefix = number.prefix().stripLeading();
+                String suffix = number.suffix().stripTrailing();
+                if (LEVEL_NUMBER.matcher(prefix).find() || LEVEL_NUMBER.matcher(suffix).find()) {
+                    return false;
+                }
+                level = new ListLevel(prefix + "%" + (depth + 1) + suffix,
+                        new com.demcha.compose.document.node.ListMarkerRole.Number(number.format(), first,
+                                prefix, suffix));
+            } else {
+                level = new ListLevel(levelText(marker), null);
+            }
+            ListLevel existing = perDepth.putIfAbsent(depth, level);
+            if (existing != null && !existing.equals(level)) {
+                return false;
+            }
+            if (depth == 0) {
+                topLetters.add(levelText(marker));
+            }
+            if (!collectLevels(item.children(), depth + 1, true, perDepth, taskDepths, topLetters)) {
                 return false;
             }
         }
         return true;
     }
+
+    /**
+     * Whether Word and LibreOffice both write an ordinal in a format as the page does
+     * ({@code ListNumberFormat.format}). Word's decimal numbers agree to {@link Integer#MAX_VALUE},
+     * LibreOffice's to 65535, past which it counts again from 0 (65536 is {@code 0.}, 99999
+     * {@code 34463.}). Word's letters stop repeating at thirty, 780, and start again from {@code a}
+     * at 781, where the page's go on; it writes Roman numerals past 3999 as {@code MMMM} and on,
+     * where the page writes the decimal number; and it draws nothing for 0 in a letter or Roman
+     * level, where the page writes {@code 0}. LibreOffice 24.2 writes those letters and that 0 as
+     * the page does, and Roman numerals past 3999 as Word does (measured in Word 16 and
+     * LibreOffice 24.2). A level holding an ordinal outside those ranges stays the text the page
+     * draws.
+     */
+    private static boolean editorsWriteAsThePageDoes(com.demcha.compose.document.node.ListNumberFormat format,
+                                                     int ordinal) {
+        return switch (format) {
+            case DECIMAL -> ordinal <= LIBREOFFICE_LAST_ORDINAL;
+            case LOWER_ALPHA, UPPER_ALPHA -> ordinal >= 1 && ordinal <= WORD_LAST_LETTER_ORDINAL;
+            case LOWER_ROMAN, UPPER_ROMAN -> ordinal >= 1 && ordinal <= LAST_ROMAN_ORDINAL;
+        };
+    }
+
+    /** The last ordinal Word letters as the page does: {@code z} thirty times. */
+    private static final int WORD_LAST_LETTER_ORDINAL = 26 * 30;
+
+    /** The last ordinal the page writes in Roman numerals. */
+    private static final int LAST_ROMAN_ORDINAL = 3999;
+
+    /** The last ordinal LibreOffice counts to, its counter's sixteen bits. */
+    private static final int LIBREOFFICE_LAST_ORDINAL = 65535;
 
     private static boolean isPlainVisible(com.demcha.compose.document.node.ListMarker marker) {
         return !marker.isRich() && marker.isVisible() && !marker.value().isBlank();
@@ -7111,8 +7361,12 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
      * set, falling back to {@code ListMarker.defaultForDepth} otherwise.
      */
     private void writeList(XWPFDocument document,
-                           com.demcha.compose.document.node.ListNode list) {
-        BigInteger numId = numberingFor(document, list);
+                           com.demcha.compose.document.node.ListNode list) throws Exception {
+        BigInteger previousTasks = listTaskNumbering;
+        ListNumbering numbering = numberingFor(document, list);
+        BigInteger numId = numbering.main();
+        BigInteger taskNumId = numbering.tasks();
+        listTaskNumbering = taskNumId;
         // The list's own box, and the space it puts between its items. A list is not a Word
         // object either — its items are paragraphs written where it stood — so its edges go
         // where every other block's go, and itemSpacing becomes the gap above each item
@@ -7196,13 +7450,7 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         int atTheirColumn;
         try {
             atTheirColumn = writeListItems(document, list, numId);
-            // What the last items still stand lower, the space above what follows gives back, as
-            // it gives a line hanging below the block above it: the line reaches that much further.
-            long left = grownBy(itemsLowered);
-            if (left > 0) {
-                hangingBelow += left / POINT_TO_TWIP;
-                loweringHung.add(new HungLowering(new java.util.ArrayDeque<>(itemsLowered), left, itemPage));
-            }
+            hangWhatTheItemsAreLowered();
         } finally {
             insetLeft = outerLeft;
             insetRight = outerRight;
@@ -7218,6 +7466,7 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
             listPath = previousPath;
             listItemsMatched = previousMatched;
             listItemsWritten = previousWritten;
+            listTaskNumbering = previousTasks;
         }
         owePendingSpacingAfter(list.margin().bottom() + list.padding().bottom());
         List<String> lost = new ArrayList<>(listLost(list, laidOut, atTheirColumn, written));
@@ -7225,7 +7474,8 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
             lost.add(pulledOut);
         }
         reportWrittenWithout(list, itemCount(list) == 0 ? "writes no paragraph"
-                : numId != null ? "written as a Word list" : "written as a paragraph per item", lost);
+                : numId != null || taskNumId != null ? "written as a Word list" : "written as a paragraph per item",
+                lost);
     }
 
     /**
@@ -7433,17 +7683,18 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         if (split == null) {
             XWPFRun run = para.createRun();
             applyStyle(run, style);
-            setTextBrokenAtLines(run, before + label);
+            writeText(para, run, style, before + label);
         } else {
             if (!before.isEmpty()) {
                 XWPFRun lead = para.createRun();
-                applyStyle(lead, split.leadStyle() != null ? split.leadStyle() : style);
-                setTextBrokenAtLines(lead, before);
+                DocumentTextStyle leadStyle = split.leadStyle() != null ? split.leadStyle() : style;
+                applyStyle(lead, leadStyle);
+                writeText(para, lead, leadStyle, before);
             }
             for (DocxMarkdown.Piece piece : split.after()) {
                 XWPFRun run = para.createRun();
                 applyStyle(run, piece.style());
-                setTextBrokenAtLines(run, piece.text());
+                writeText(para, run, piece.style(), piece.text());
             }
         }
         listItemsWritten.add(new ItemWritten(reading, laidOut == null ? List.of() : laidOut.lines(),
@@ -7581,6 +7832,7 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         // with the list (writeList): the gap between the item's lines comes out of that line, as a
         // paragraph's does there. Left in the item's lines, a wrapped first item with a 4pt gap
         // stood 2.2pt low in Word and LibreOffice.
+        itemParagraph = item;
         boolean underTheEdgeLine = listEdgeLine != null;
         if (underTheEdgeLine) {
             topEdgeLine = listEdgeLine;
@@ -7634,7 +7886,7 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
      */
     private int writeListItems(XWPFDocument document,
                                com.demcha.compose.document.node.ListNode list,
-                               BigInteger numId) {
+                               BigInteger numId) throws Exception {
         int atTheirColumn = 0;
         for (String item : list.items()) {
             // Same normalization as the fixed-layout pipeline: strip an
@@ -7685,7 +7937,7 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
                                 com.demcha.compose.document.node.ListNode list,
                                 com.demcha.compose.document.node.ListItem item,
                                 int depth,
-                                BigInteger numId) {
+                                BigInteger numId) throws Exception {
         // prefix() carries its own trailing space (and is empty for
         // markerless lists). Items without an explicit (or markerFor-baked)
         // marker fall back to the same depth cascade the fixed-layout
@@ -7697,7 +7949,18 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         java.util.OptionalDouble lineHeight = layout.lineHeight(list);
         DocxMarkdown.ItemReading reading = DocxMarkdown.nestedItem(list, item, depth, marker);
         boolean atItsColumn;
-        if (item.isRich() || marker.isRich()) {
+        if (marker.isCheckbox() && listTaskNumbering != null) {
+            // A task draws its box as the page does, in the list of tasks (taskNumbering). Its
+            // list's other markers are Word's, so a box is the only marker the export writes at the
+            // top level, and the column the page sets it in is the box's.
+            atItsColumn = writeRichListLine(document, list.textStyle(), marker, item, depth, lineHeight,
+                    layout.firstLine(list), layout.pathOf(list), depth == 0 ? list : null, reading,
+                    listTaskNumbering, false);
+        } else if (item.isRich() && numId != null) {
+            // Word draws its marker; the item's runs are its text.
+            atItsColumn = writeRichListLine(document, list.textStyle(), marker, item, depth, lineHeight,
+                    layout.firstLine(list), layout.pathOf(list), null, reading, numId, true);
+        } else if (item.isRich() || marker.isRich()) {
             // A nested item stands after its depth's indent, and an item may carry a marker of
             // its own: the list's measure of its first item's marker is only a top-level item's
             // that carries the list's.
@@ -7716,10 +7979,99 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
             atItsColumn = standsAsItsLetters(list, depth, marker);
         }
         int atTheirColumn = counted(atItsColumn);
+        if (item.hasBlocks()) {
+            writeItemBlocks(document, item, depth);
+        }
         for (com.demcha.compose.document.node.ListItem child : item.children()) {
             atTheirColumn += writeNestedItem(document, list, child, depth + 1, numId);
         }
         return atTheirColumn;
+    }
+
+    /**
+     * Writes an item's blocks after its paragraph and before the items under it, as the page lays
+     * them out: each as any block is written — a paragraph, a table, a picture, a list of its own —
+     * in the column the item's text stands in ({@link #itemTextColumn}), the list's itemSpacing
+     * above each.
+     *
+     * <p>A block takes no list numbering: Word reads a paragraph of a list's column with no
+     * {@code w:numPr} as the item's own paragraph, so the item before it keeps its number, Enter at
+     * the end of the item goes on with the list, and the item after it takes the next number. A
+     * list among the blocks is a list of its own, numbered from its own start, as on the page.</p>
+     *
+     * <p>Its items' lines are seated as the list's are ({@link #seatTheItem}); what they still stand
+     * lower, the space above the first block gives back, as the space above what follows a list
+     * does. The next item opens a page only where the layout set it on a later page than the
+     * blocks' last.</p>
+     */
+    private void writeItemBlocks(XWPFDocument document, com.demcha.compose.document.node.ListItem item, int depth)
+            throws Exception {
+        XWPFParagraph lead = itemParagraph;
+        itemParagraph = null;
+        hangWhatTheItemsAreLowered();
+        itemsLowered = new java.util.ArrayDeque<>();
+        if (itemPage >= 0 && currentCell == null) {
+            // The items above stand on their pages: a block opens a page only past the item's.
+            lastEndPage = Math.max(lastEndPage, itemPage);
+        }
+        double outerLeft = insetLeft;
+        insetLeft += itemTextColumn(lead, item, depth);
+        try {
+            for (DocumentNode block : item.blocks()) {
+                spaceBeforeTheNextItem();
+                writeNode(document, block);
+                com.demcha.compose.document.layout.PlacedNode placed = layout.placement(block);
+                if (placed != null) {
+                    itemPage = Math.max(itemPage, placed.endPage());
+                }
+            }
+        } finally {
+            insetLeft = outerLeft;
+        }
+    }
+
+    /**
+     * What the items written last still stand lower, the space above what follows gives back, as it
+     * gives a line hanging below the block above it: the line reaches that much further.
+     */
+    private void hangWhatTheItemsAreLowered() {
+        long lowered = grownBy(itemsLowered);
+        if (lowered > 0) {
+            hangingBelow += lowered / POINT_TO_TWIP;
+            loweringHung.add(new HungLowering(new java.util.ArrayDeque<>(itemsLowered), lowered, itemPage));
+        }
+    }
+
+    /**
+     * How far past the list's own left side an item's blocks stand, in points: where Word sets the
+     * item's text, past its marker — for an item of a Word list, or one whose lines hang from its
+     * text, the left indent its wrapped lines take, its level's where the paragraph states none;
+     * for any other, whose marker is written as letters before its text, where the layout set the
+     * first block, measured from the list's text edge on its first page; with no layout to read,
+     * the item paragraph's own indent, or the list's left side where it has none.
+     *
+     * @param lead the item's paragraph, {@code null} where none was written
+     */
+    private double itemTextColumn(XWPFParagraph lead, com.demcha.compose.document.node.ListItem item, int depth) {
+        CTPPr properties = lead == null ? null : lead.getCTP().getPPr();
+        CTInd indent = properties != null && properties.isSetInd() ? properties.getInd() : null;
+        long left = indent != null && indent.isSetLeft() ? twipsOf(indent.getLeft()) : 0;
+        boolean hangs = indent != null && indent.isSetHanging() && twipsOf(indent.getHanging()) > 0;
+        BigInteger numId = lead == null ? null : lead.getNumID();
+        if (numId != null && (indent == null || !indent.isSetLeft())) {
+            Long measured = depth == 0 ? measuredColumns.get(numId) : null;
+            left = measured != null ? measured : (long) LIST_HANGING_TWIPS + (long) LIST_NESTING_STEP_TWIPS * depth;
+            hangs = true;
+        }
+        if (hangs || numId != null) {
+            return left / POINT_TO_TWIP - cellTextShift - insetLeft;
+        }
+        com.demcha.compose.document.layout.PlacedNode first = layout.placement(item.blocks().get(0));
+        if (first != null && Double.isFinite(listTextLeft)) {
+            return first.placementX() - item.blocks().get(0).margin().left() - listTextLeft;
+        }
+        return lead == null || indent == null || !indent.isSetLeft() ? 0
+                : left / POINT_TO_TWIP - cellTextShift - insetLeft;
     }
 
     /**
@@ -8181,6 +8533,32 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
                                    java.util.Optional<com.demcha.compose.document.layout.payloads.ParagraphLine> line,
                                    String path, com.demcha.compose.document.node.ListNode measured,
                                    DocxMarkdown.ItemReading reading) {
+        return writeRichListLine(document, style, marker, item, depth, lineHeight, line, path, measured, reading,
+                null, false);
+    }
+
+    /**
+     * Writes an item as {@link #writeRichListLine(XWPFDocument, DocumentTextStyle,
+     * com.demcha.compose.document.node.ListMarker, com.demcha.compose.document.node.ListItem, int,
+     * java.util.OptionalDouble, java.util.Optional, String, com.demcha.compose.document.node.ListNode,
+     * DocxMarkdown.ItemReading) the item of runs} it is, in a Word list where {@code numId} names one:
+     * its level is the item's depth, and Word's indent for it stands for the two spaces a level the
+     * item is written after otherwise.
+     *
+     * @param numId              the Word list the item stands in, or {@code null} for none
+     * @param wordDrawsTheMarker whether Word draws the item's marker, which is then not written: its
+     *                           text is the item's runs alone, its mark in the list's style, which
+     *                           Word draws the marker in
+     */
+    private boolean writeRichListLine(XWPFDocument document, DocumentTextStyle style,
+                                   com.demcha.compose.document.node.ListMarker marker,
+                                   com.demcha.compose.document.node.ListItem item,
+                                   int depth,
+                                   java.util.OptionalDouble lineHeight,
+                                   java.util.Optional<com.demcha.compose.document.layout.payloads.ParagraphLine> line,
+                                   String path, com.demcha.compose.document.node.ListNode measured,
+                                   DocxMarkdown.ItemReading reading, BigInteger numId,
+                                   boolean wordDrawsTheMarker) {
         warnDroppedInlineRuns(marker.runs(), path);
         warnDroppedInlineRuns(item.runs(), path);
         line = line.map(listLine -> itemLine(listLine, item.runs()));
@@ -8188,7 +8566,22 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         XWPFParagraph para = newBodyParagraph(document);
         applyLineHeight(para, lineHeight);
         DocxLayoutMetrics.ItemText laidOut = applyItemLineGap(para);
+        if (numId != null) {
+            para.setNumID(numId);
+            para.setNumILvl(BigInteger.valueOf(depth));
+            indentListItemInside(para, depth, numId);
+        }
         reportTheItemsPictures(marker, item, line, laidOut, path);
+        if (wordDrawsTheMarker) {
+            PictureReach pictures = writeInlineTextRuns(para, style, item.runs(), path, line);
+            makeRoomForPicturesInItsLines(para, pictures);
+            // Its level states the list's style for the marker (numberingFor); the mark is free to
+            // take what the item's text ends in, as an item whose marker is its text does.
+            styleTheMark(para, markStyleOf(style, item.runs()));
+            seatTheItem(para, laidOut, true, 0, false);
+            lineStartHyphens.record(para.getCTP(), laidOut == null ? null : laidOut.lines());
+            return depth == 0 && measuredColumns.containsKey(numId);
+        }
         // A nested item with no marker stands where the layout set its text, every line of it,
         // rather than two spaces a level past the list's edge: Panel's project descriptions,
         // set under their names, started 3.2pt short of them and wrapped back 7.8pt short.
@@ -8206,7 +8599,8 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         // wrapped lines back under the number.
         boolean textTab = measured != null && depth == 0 && setInAColumn(measured, marker);
         String letters = markerLetters(marker);
-        leading.setText((atItsText ? "" : "  ".repeat(depth)) + (marker.isRich() ? "" : textTab ? letters : marker.prefix()));
+        writePlainText(para, leading, style, (atItsText || numId != null ? "" : "  ".repeat(depth))
+                + (marker.isRich() ? "" : textTab ? letters : marker.prefix()));
         if (textTab && !marker.isRich()) {
             tabToTheMarkerColumn(para, style, measured, letters);
         }
@@ -8241,7 +8635,7 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
                     hangFrom(para, markerToText.getAsDouble());
                     pictureTab = true;
                 } else {
-                    gap.setText(" ");
+                    writePlainText(para, gap, style, " ");
                 }
             }
         }
@@ -8251,13 +8645,7 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         DocumentTextStyle markStyle = style;
         if (item.isRich()) {
             pictures = pictures.max(writeInlineTextRuns(para, style, item.runs(), path, line));
-            for (InlineRun run : item.runs()) {
-                InlineTextRun text = textOf(run);
-                if (text != null) {
-                    // A chip's letters are styled for a fill the mark does not carry.
-                    markStyle = text.textStyle() == null || backgroundOf(run) != null ? style : text.textStyle();
-                }
-            }
+            markStyle = markStyleOf(style, item.runs());
         } else {
             writeItemText(para, style, "", item.label(), reading, laidOut);
         }
@@ -8278,6 +8666,19 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         seatTheItem(para, laidOut, false, heldAbove, cutToTheInk);
         lineStartHyphens.record(para.getCTP(), laidOut == null ? null : laidOut.lines());
         return atItsText || textTab || pictureTab || depth == 0 && drawsNoMarker(marker);
+    }
+
+    /** The style an item of runs' paragraph mark takes: its last run of text's, the list's where that has none. */
+    private static DocumentTextStyle markStyleOf(DocumentTextStyle style, List<InlineRun> runs) {
+        DocumentTextStyle markStyle = style;
+        for (InlineRun run : runs) {
+            InlineTextRun text = textOf(run);
+            if (text != null) {
+                // A chip's letters are styled for a fill the mark does not carry.
+                markStyle = text.textStyle() == null || backgroundOf(run) != null ? style : text.textStyle();
+            }
+        }
+        return markStyle;
     }
 
     /**
@@ -8470,10 +8871,14 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
             // the paragraph path learned links and this one did not, so the same phrase was
             // a link in a sentence and dead text in a bullet.
             XWPFRun docRun = newRun(para, text.linkTarget());
-            applyStyle(docRun, text.textStyle() == null ? style : text.textStyle());
+            DocumentTextStyle runStyle = text.textStyle() == null ? style : text.textStyle();
+            applyStyle(docRun, runStyle);
             applyInlineBackground(docRun, runs, index, path, false);
-            setTextBrokenAtLines(docRun, text.text());
-            followTheChip(docRun, spaceAfterTheLastLetter(para, docRun, text.text(), roomAfter(runs, index)));
+            // A chip cut into stretches is shaded in each, its properties copied; its closing
+            // spaces are in its last, which followTheChip takes as the chip's.
+            DocxFallbackRuns.Written last = lastOf(writeText(para, docRun, runStyle, text.text()));
+            followTheChip(docRun, spaceAfterTheLastLetter(para, last.run(), last.text(),
+                    takesSpaceAfter(text.text()) ? roomAfter(runs, index) : 0));
         }
         return pictures;
     }
@@ -11301,6 +11706,11 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
                 long weight = list.items().stream().mapToLong(DocxSemanticBackend::textWeight).sum();
                 weigh(list.textStyle(), weight, weights, byKey);
             }
+            for (List<DocumentNode> blocks : DocxWrittenTree.itemBlocks(list)) {
+                for (DocumentNode block : blocks) {
+                    weighTextStyles(block, weights, byKey);
+                }
+            }
         } else if (node instanceof TableNode table) {
             for (List<TableGrid.Placement> row : TableGrid.resolve(table)) {
                 for (TableGrid.Placement placement : row) {
@@ -13565,6 +13975,89 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         return new double[]{reach[0] + seated, reach[1] - seated};
     }
 
+    /**
+     * How the fonts the layout measured with cut a run's text into the families that draw it:
+     * {@link DocxFallbackRuns.Cut#NONE} unless a family the export registered has a fallback chain,
+     * so an export without one never loads the fonts for it.
+     */
+    private DocxFallbackRuns.Cut fallbackCut() {
+        if (fallbackCut == null) {
+            boolean chained = measuredFamilies.stream().anyMatch(family -> !family.fallbacks().isEmpty());
+            fallbackCut = cutting == null || !chained ? DocxFallbackRuns.Cut.NONE : cutting.apply(measuredFonts());
+            if (fallbackCut != DocxFallbackRuns.Cut.NONE) {
+                fallbackCut = notFailingTheExport(fallbackCut);
+            }
+        }
+        return fallbackCut;
+    }
+
+    /**
+     * A cut that leaves a text whole where its fonts cannot be read: a face the layout could not
+     * load fails the layout, and the export goes on without one (beginSection) — the cut must not
+     * fail it in its stead. Said once, as the text is then written in its own family alone.
+     */
+    private DocxFallbackRuns.Cut notFailingTheExport(DocxFallbackRuns.Cut cut) {
+        boolean[] said = {false};
+        return (style, text) -> {
+            try {
+                return cut.runs(style, text);
+            } catch (RuntimeException unreadable) {
+                if (!said[0]) {
+                    said[0] = true;
+                    report.add(DocxExportReport.Severity.APPROXIMATED, "font fallback", null,
+                            "a font of a fallback chain could not be read ("
+                            + unreadable.getMessage() + "); text it would cut is written in its own family");
+                }
+                return List.of();
+            }
+        };
+    }
+
+    /**
+     * The cut the PDF backend draws a text in, over the fonts layout measured it with
+     * ({@link com.demcha.compose.document.backend.fixed.pdf.PdfFallbackRuns}). It is asked about
+     * the text as the file holds it, in logical order and unshaped, since Word shapes Arabic
+     * itself: what is cut is what is written, character for character.
+     */
+    static DocxFallbackRuns.Cut cutAsThePageDoes(FontLibrary fonts) {
+        com.demcha.compose.document.backend.fixed.pdf.PdfFallbackRuns runs =
+                com.demcha.compose.document.backend.fixed.pdf.PdfFallbackRuns.of(fonts);
+        // The cut reads the family and the face; size and colour only make the style whole.
+        return (style, text) -> runs.runs(new TextStyle(style.fontName(), style.size(),
+                DocxMarkdown.pageFace(style.decoration()), java.awt.Color.BLACK), text);
+    }
+
+    /** This export's writer of runs cut into the families that draw them. */
+    private DocxFallbackRuns fallbackRuns() {
+        if (fallbackRuns == null) {
+            fallbackRuns = new DocxFallbackRuns(fallbackCut(), this::wordFamilyOf);
+        }
+        return fallbackRuns;
+    }
+
+    /**
+     * Writes a run's text broken at its lines ({@link #setTextBrokenAtLines}), cut into the
+     * families that draw it ({@link DocxFallbackRuns}).
+     *
+     * @param style the style {@code run} was written in
+     * @return the runs written, {@code run} first
+     */
+    private List<DocxFallbackRuns.Written> writeText(XWPFParagraph para, XWPFRun run, DocumentTextStyle style,
+                                                     String text) {
+        return fallbackRuns().write(para, run, style, text, DocxSemanticBackend::setTextBrokenAtLines);
+    }
+
+    /** Writes a run's text as it is, cut into the families that draw it ({@link DocxFallbackRuns}). */
+    private List<DocxFallbackRuns.Written> writePlainText(XWPFParagraph para, XWPFRun run, DocumentTextStyle style,
+                                                          String text) {
+        return fallbackRuns().write(para, run, style, text, XWPFRun::setText);
+    }
+
+    /** The last of the runs a text was written in. */
+    private static DocxFallbackRuns.Written lastOf(List<DocxFallbackRuns.Written> written) {
+        return written.get(written.size() - 1);
+    }
+
     /** The fonts the layout measured with, loaded when first asked for. */
     private FontLibrary measuredFonts() {
         if (seatFonts == null) {
@@ -15634,13 +16127,17 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
             applyStyle(docRun, runStyle);
             applyRunDirection(docRun, rightToLeft);
             applyInlineBackground(docRun, inlineRuns, index, path, rightToLeft);
-            setTextBrokenAtLines(docRun, text.text());
+            // Cut into stretches, the text's last is where its last letter and a chip's closing
+            // spaces are; the room given back after a shape stays on its first.
+            DocxFallbackRuns.Written last = lastOf(writeText(para, docRun, runStyle, text.text()));
             if (widthOwed > 0) {
                 givenBack.merge(docRun, widthOwed, Double::sum);
             }
             widthOwed = 0;
-            XWPFRun lastLetter = spaceAfterTheLastLetter(para, docRun, text.text(),
-                    rightToLeft ? 0 : roomAfter(inlineRuns, index));
+            // Spaced only where the whole text takes it, as the report reads it (chipLost): a
+            // last stretch of Latin after Arabic would take it where the run does not.
+            XWPFRun lastLetter = spaceAfterTheLastLetter(para, last.run(), last.text(),
+                    rightToLeft || !takesSpaceAfter(text.text()) ? 0 : roomAfter(inlineRuns, index));
             followTheChip(docRun, lastLetter);
             lettersOf.put(docRun, docRun.text());
             lettersOf.put(lastLetter, lastLetter.text());
@@ -15657,7 +16154,7 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
                 docRun = docRun == null ? newRun(para, node.linkTarget()) : runAfter(para, docRun);
                 applyStyle(docRun, piece.style());
                 applyRunDirection(docRun, rightToLeft);
-                setTextBrokenAtLines(docRun, piece.text());
+                docRun = lastOf(writeText(para, docRun, piece.style(), piece.text())).run();
                 markStyle = piece.style();
             }
             markdownWritten.put(node, pieces);
@@ -15665,7 +16162,7 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
             XWPFRun docRun = newRun(para, node.linkTarget());
             applyStyle(docRun, written);
             applyRunDirection(docRun, rightToLeft);
-            setTextBrokenAtLines(docRun, node.text());
+            writeText(para, docRun, written, node.text());
         }
         // A line pair's or a stack's line is cut to its own measure, not the paragraph's. A line
         // with no text is not seated on the page's baseline (shiftToThePagesBaseline), and held
@@ -16490,7 +16987,7 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
      * A new run straight after the last one written, inside the same link where that is in
      * one: a second {@code w:hyperlink} would make one linked phrase two links.
      */
-    private static XWPFRun runAfter(XWPFParagraph para, XWPFRun run) {
+    static XWPFRun runAfter(XWPFParagraph para, XWPFRun run) {
         try (org.apache.xmlbeans.XmlCursor cursor = run.getCTR().newCursor()) {
             if (cursor.toParent() && cursor.getObject() instanceof CTHyperlink link) {
                 return new XWPFRun(link.addNewR(), (IRunBody) para);
@@ -17834,7 +18331,8 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         }
         XWPFRun run = para.createRun();
         applyStyle(run, style);
-        run.setText(text.strip());
+        // Held in the shape as markup, out of the body's runs: cut here, as the page draws it.
+        writePlainText(para, run, style, text.strip());
         return paragraphXml(para);
     }
 
@@ -20313,7 +20811,19 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
                 // A joined "\n" is not a line break in Word; it renders as one line.
                 run.addBreak();
             }
-            run.setText(lines.get(i) == null ? "" : lines.get(i), inRun++);
+            XWPFRun lineRun = run;
+            int at = inRun++;
+            List<DocxFallbackRuns.Written> written = fallbackRuns().write(para, lineRun, textStyle,
+                    lines.get(i) == null ? "" : lines.get(i),
+                    (into, letters) -> into.setText(letters, into == lineRun ? at : 0));
+            boolean leftItsRun = lastOf(written).run() != lineRun
+                                 || written.stream().anyMatch(DocxFallbackRuns.Written::fallback);
+            if (leftItsRun && i + 1 < lines.size() && !paragraphPerLine) {
+                // The next line goes on in a run of the cell's own face, after this line's last
+                // stretch, not in one a fallback family of this line's was named on.
+                run = newCellRun(para, textStyle, rightToLeft);
+                inRun = 0;
+            }
         }
         styleTheMark(para, textStyle);
         if (lines.stream().allMatch(line -> line == null || line.isBlank())) {
@@ -20663,7 +21173,7 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
      * <p>The same order the layout pipeline merges in: the table's default, then the
      * column's, then the row's, then the cell's own.</p>
      */
-    private static DocumentTextStyle resolveCellTextStyle(TableNode node, TableGrid.Placement placement) {
+    static DocumentTextStyle resolveCellTextStyle(TableNode node, TableGrid.Placement placement) {
         DocumentTextStyle authored = resolveCellValue(node, placement, DocumentTableStyle::textStyle);
         return authored != null ? authored : DEFAULT_CELL_FACE;
     }

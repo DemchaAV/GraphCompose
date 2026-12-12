@@ -85,7 +85,7 @@
              japicmp.break.binary from the working version and the CHANGELOG, and holds
              japicmp.version to the engine pom's. Both pins name a published release
              STRICTLY OLDER than the working version. -->
-        <japicmp.version>0.27.0</japicmp.version>
+        <japicmp.version>0.28.0</japicmp.version>
         <japicmp.baseline.floor>2.0.0</japicmp.baseline.floor>
         <japicmp.baseline.previous>2.6.0</japicmp.baseline.previous>
         <!-- True while the working major has a published release of its own. False only

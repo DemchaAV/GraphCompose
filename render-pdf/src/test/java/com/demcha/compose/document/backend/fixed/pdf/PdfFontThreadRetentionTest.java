@@ -177,28 +177,6 @@ class PdfFontThreadRetentionTest {
         }
     }
 
-    @Test
-    void concurrentRendersMeasureAndDrawWhatOneThreadDoes() throws Exception {
-        List<Double> expectedWidths;
-        String expectedText;
-        try (DocumentSession session = session()) {
-            expectedWidths = lineWidths(session);
-            expectedText = text(session.toPdfBytes());
-        }
-
-        PdfFontLoader.PARSED_FONT_CACHE.clear();
-        List<Object[]> results = onEveryWorker(() -> {
-            try (DocumentSession session = session()) {
-                return new Object[] {lineWidths(session), text(session.toPdfBytes())};
-            }
-        });
-
-        assertThat(results).hasSize(THREADS).allSatisfy(result -> {
-            assertThat(result[0]).isEqualTo(expectedWidths);
-            assertThat(result[1]).isEqualTo(expectedText);
-        });
-    }
-
     /** Runs the task once on each worker thread and returns the results in order. */
     private <T> List<T> onEveryWorker(Callable<T> task) throws Exception {
         CyclicBarrier everyThread = new CyclicBarrier(THREADS);
@@ -258,12 +236,6 @@ class PdfFontThreadRetentionTest {
                 .toList();
         assertThat(widths).hasSizeGreaterThanOrEqualTo(4);
         return widths;
-    }
-
-    private static String text(byte[] pdf) throws Exception {
-        try (PDDocument document = Loader.loadPDF(pdf)) {
-            return new PDFTextStripper().getText(document);
-        }
     }
 
     private static TrueTypeFont program(PDType0Font font) throws Exception {

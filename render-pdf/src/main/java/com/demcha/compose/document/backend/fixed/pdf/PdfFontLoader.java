@@ -2,6 +2,7 @@ package com.demcha.compose.document.backend.fixed.pdf;
 
 import com.demcha.compose.font.FontFamilyDefinition.FontBinarySource;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.fontbox.ttf.GlyphTable;
 import org.apache.fontbox.ttf.TTFParser;
 import org.apache.fontbox.ttf.TrueTypeFont;
 import org.apache.fontbox.ttf.model.GsubData;
@@ -75,25 +76,32 @@ final class PdfFontLoader {
      * every thread that ever loaded the face and stayed reachable for as long as
      * the thread lived. Shared, it is paid once per face.</p>
      *
-     * <p>A parsed program is safe to share. The parser reads every table the font
-     * lists while it parses, so afterwards the table getters hand out tables that
-     * are already read and never move the program's shared stream; the reads that
-     * still use that stream ({@code getTableBytes}) hold the program's own lock.
-     * The glyph table copies its bytes into a stream of its own and loads glyphs
-     * under a lock on it, and {@code getOriginalData}, which the subsetter reads
-     * glyphs through, opens a new stream over the bytes on every call. The one
-     * change this loader makes to a program, switching a Latin face's substitutions
-     * off, happens before the program is published here.</p>
-     *
-     * <p>Besides values it works out once and caches, PDFBox changes a parsed
-     * program after parsing in two ways. It enables vertical substitutions for
-     * {@code PDType0Font.loadVertical}, which this backend does not call. And
-     * subsetting a font when its document is saved closes the font's program, here
-     * the shared one; that is harmless only because closing a program parsed from
-     * memory releases nothing (fontbox's {@code RandomAccessReadDataStream.close()}
-     * is empty), as it already had to be when each thread reused its own program
-     * across renders. PDFBox shares parsed programs between threads in the same
-     * way in its own font cache.</p>
+     * <p>A parsed program is safe to share because, on the paths this backend
+     * takes, nothing in it changes once it is published here (fontbox 3.0.8):</p>
+     * <ul>
+     *   <li>The parser reads every table the font lists, so the typed table
+     *       getters hand out tables already read, and their contents &mdash;
+     *       metrics, both directions of the character map, the substitution data
+     *       &mdash; are never written again. The reads that still move the
+     *       program's stream ({@code getTableBytes}, for the subsetter) hold the
+     *       program's own lock, and {@code getOriginalData} opens a new stream on
+     *       every call.</li>
+     *   <li>What fontbox would otherwise work out on first use and keep without a
+     *       lock &mdash; the units per em, and loaded glyphs &mdash; is dealt with
+     *       before publication by {@link #settleLazyState}; the PostScript-name map
+     *       it keeps behind a lock of its own.</li>
+     *   <li>The substitution table's lookup caches are written only through the
+     *       substituting character map PDFBox builds for vertical text
+     *       ({@code PDType0Font.loadVertical}), which this backend never calls;
+     *       substitution data handed to shaping is read-only.</li>
+     *   <li>Saving a document subsets its fonts and closes their program, here the
+     *       shared one; closing a program parsed from memory releases nothing
+     *       (fontbox's {@code RandomAccessReadDataStream.close()} is empty), as it
+     *       already had to be when each thread reused its own program across
+     *       renders.</li>
+     *   <li>The one change this loader makes to a program, switching a Latin
+     *       face's substitutions off, happens before publication.</li>
+     * </ul>
      *
      * <p>What is not safe to share is a {@link PDType0Font}: each document, and each
      * thread's measurement context, makes its own over the shared program.</p>
@@ -226,7 +234,7 @@ final class PdfFontLoader {
      * be opened and closed unread). A face is parsed by one thread at a time: a
      * thread that finds another parsing it waits and takes that thread's result.</p>
      */
-    private static TrueTypeFont resolveTrueTypeFont(FontBinarySource source) throws IOException {
+    static TrueTypeFont resolveTrueTypeFont(FontBinarySource source) throws IOException {
         String sourceDescription = source.description();
         TrueTypeFont cached = PARSED_FONT_CACHE.get(sourceDescription);
         if (cached != null) {
@@ -245,6 +253,7 @@ final class PdfFontLoader {
                 throw new RuntimeException(e);
             }
             keepLatinTextSpelled(parsed, sourceDescription);
+            settleLazyState(parsed, sourceDescription);
             PARSED_FONT_CACHE.put(sourceDescription, parsed);
             return parsed;
         }
@@ -329,6 +338,44 @@ final class PdfFontLoader {
             // A face whose substitution table cannot be read is still a usable face:
             // PDFBox will reach the same conclusion and substitute nothing.
             log.debug("Unable to read the substitution table of {}", sourceDescription, e);
+        }
+    }
+
+    /**
+     * Settles, before a program is shared, what fontbox would otherwise write into it
+     * on first use without a lock, so that no thread writes to a published program.
+     *
+     * <p>The units per em is a value the program caches in a plain field on first
+     * use; working it out here means no thread writes it after publication, though
+     * any thread would write the same value. (The glyph count is already filled
+     * while parsing.)</p>
+     *
+     * <p>The glyph table caches up to a hundred loaded glyphs of a face with fewer
+     * than 5000: it fills the cache under a lock but reads it without one, so a glyph
+     * one thread loads can be seen half-built by another. Glyph outlines are read
+     * from a shared program &mdash; the DOCX backend reads the ink bounds of the
+     * glyphs it sets, and PDFBox's font descriptor reads {@code H} and {@code x} for a
+     * face whose {@code OS/2} table predates cap and x heights &mdash; so the cache is
+     * switched off, as fontbox already leaves it for larger faces: every load then
+     * builds the glyph under the lock and hands it to its caller alone.</p>
+     *
+     * <p>Nothing here changes an answer the program gives: the units per em is the
+     * value fontbox would have worked out, and a glyph loaded again is the same
+     * glyph.</p>
+     *
+     * @param ttf               a freshly parsed face, not yet published
+     * @param sourceDescription the face's identity, for logging
+     */
+    private static void settleLazyState(TrueTypeFont ttf, String sourceDescription) {
+        try {
+            ttf.getUnitsPerEm();
+            GlyphTable glyphs = ttf.getGlyph();
+            if (glyphs != null) {
+                glyphs.setGlyphs(null);
+            }
+        } catch (IOException e) {
+            // PDFBox will meet the same failure, on the thread that loads the face.
+            log.debug("Unable to settle the cached values of {}", sourceDescription, e);
         }
     }
 }

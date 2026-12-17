@@ -43,8 +43,8 @@ class ShowcaseAtsSamplesTest {
         Map<String, Set<String>> expected = new TreeMap<>();
         cards.forEach(id -> expected.put(id, new TreeSet<>(PINNED_DATES)));
         assertThat(entries)
-                .describedAs("a certification render carries an Info entry beyond its pinned dates — "
-                        + "a Creator or a Producer moves the certified hash without changing the document")
+                .describedAs("a certification render carries an Info entry beyond CreationDate and ModDate; "
+                        + "any such entry moves the certified hash without changing the document")
                 .isEqualTo(expected);
     }
 }

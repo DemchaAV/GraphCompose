@@ -278,6 +278,28 @@
     </dependencies>
 
     <build>
+        <resources>
+            <!--
+                Only the version descriptor is filtered: it carries ${project.version}
+                so the engine can name the build that produced a document. Every other
+                main resource is copied verbatim, so no file gains token substitution
+                by landing in src/main/resources.
+            -->
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>true</filtering>
+                <includes>
+                    <include>com/demcha/compose/document/output/graphcompose-version.properties</include>
+                </includes>
+            </resource>
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>false</filtering>
+                <excludes>
+                    <exclude>com/demcha/compose/document/output/graphcompose-version.properties</exclude>
+                </excludes>
+            </resource>
+        </resources>
         <testResources>
             <!--
                 Default test resources only. The bundled Google fonts and

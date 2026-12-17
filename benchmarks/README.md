@@ -155,7 +155,8 @@ lives alongside this manual harness. JMH benchmarks are annotated classes under
 `com.demcha.compose.jmh`; the shade plugin builds a self-contained runner jar so
 forked benchmark JVMs inherit the full classpath. The suite spans steady-state
 render benches (`CanonicalRender`, `TemplateCv`, `Chart`, `ChartVariant`, `Image`,
-`MixedShowcase`, `RichTextSpan`, `PdfFontAndWatermark`), the Office export benches
+`MixedShowcase`, `RichTextSpan`, `PdfFontAndWatermark`), a thread-scaling bench run
+at several `-t` counts (`FontThreadScaling`), the Office export benches
 (`DocxExport`, `PptxRender`, each beside the PDF render of the same document),
 parameterised scaling ramps (`IconRamp`, `LargeTable`, `SparklineRamp`,
 `PaginatedDocument`, `VectorPaint`), the SVG-import micro-benches (`Svg`), and a

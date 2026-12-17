@@ -114,6 +114,10 @@ final class PdfFontLoader {
      * wait for its result, chosen by the hash of the source description. Without
      * them, threads that start rendering together would each parse, and briefly
      * hold, their own copy of a face that is about to be shared.
+     *
+     * <p>A lock is held while the source is read and parsed, so a face that hashes
+     * to the same lock as one being loaded waits for that load as well; only a
+     * face's first load, or its first after eviction, takes a lock at all.</p>
      */
     private static final Object[] PARSE_LOCKS = new Object[64];
 
@@ -248,8 +252,8 @@ final class PdfFontLoader {
 
     /**
      * Returns the cached bytes of a source, opening and reading it only on a miss.
-     * The read happens outside the map's lock; when two threads race on one
-     * source, the first array stored wins and both parse from it.
+     * The read happens outside the map's lock; the only caller holds the parse lock
+     * of the source, so one source is not read by two threads at once.
      *
      * <p>A source that cannot be opened or closed throws {@link IOException}, which
      * the font factory reports against the family; one that opens but cannot be

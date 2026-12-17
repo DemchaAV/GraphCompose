@@ -192,7 +192,8 @@ class PdfFontSharedProgramConcurrencyTest {
     @Test
     void theSafetyOfSharingWasReadFromTheseVersions() {
         // PdfFontLoader.PARSED_FONT_CACHE documents why a shared program never changes, read from these
-        // sources. Upgrading either library means reading them again before moving this pin.
+        // sources. Upgrading either library means reading them again before moving this pin. The pin guards
+        // this build only: an application that overrides the PDFBox version runs on sources nobody read.
         assertThat(TrueTypeFont.class.getPackage().getImplementationVersion()).describedAs("fontbox").isEqualTo("3.0.8");
         assertThat(PDDocument.class.getPackage().getImplementationVersion()).describedAs("pdfbox").isEqualTo("3.0.8");
     }

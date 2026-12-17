@@ -86,10 +86,11 @@ final class PdfFontLoader {
      *       program's stream ({@code getTableBytes}, for the subsetter) hold the
      *       program's own lock, and {@code getOriginalData} opens a new stream on
      *       every call.</li>
-     *   <li>What fontbox would otherwise work out on first use and keep without a
-     *       lock &mdash; the units per em, and loaded glyphs &mdash; is dealt with
-     *       before publication by {@link #settleLazyState}; the PostScript-name map
-     *       it keeps behind a lock of its own.</li>
+     *   <li>What fontbox would otherwise write on first use where another thread
+     *       reads it without a lock &mdash; the units per em, and the cache of
+     *       loaded glyphs &mdash; is dealt with before publication by
+     *       {@link #settleLazyState}; the PostScript-name map it keeps behind a lock
+     *       of its own.</li>
      *   <li>The substitution table's lookup caches are written only through the
      *       substituting character map PDFBox builds for vertical text
      *       ({@code PDType0Font.loadVertical}), which this backend never calls;
@@ -107,7 +108,9 @@ final class PdfFontLoader {
      * thread's measurement context, makes its own over the shared program.</p>
      *
      * <p>Evicting an entry takes nothing from a font already loaded: the font keeps
-     * its program. The next load of an evicted face parses it again.</p>
+     * its program. The next load of an evicted face parses it again, so a program is
+     * shared by every thread only while its face stays among the most recently used;
+     * a thread's measurement fonts keep the program they were loaded over.</p>
      */
     static final Map<String, TrueTypeFont> PARSED_FONT_CACHE = Collections.synchronizedMap(
             new LinkedHashMap<String, TrueTypeFont>(16, 0.75f, true) {
@@ -124,8 +127,9 @@ final class PdfFontLoader {
      * hold, their own copy of a face that is about to be shared.
      *
      * <p>A lock is held while the source is read and parsed, so a face that hashes
-     * to the same lock as one being loaded waits for that load as well; only a
-     * face's first load, or its first after eviction, takes a lock at all.</p>
+     * to the same lock as one being loaded waits for that load as well, however slow
+     * its source is to read; only a face's first load, or its first after eviction,
+     * takes a lock at all.</p>
      */
     private static final Object[] PARSE_LOCKS = new Object[64];
 

@@ -21,6 +21,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
+import java.lang.ref.WeakReference;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -48,7 +49,8 @@ class PdfFontLoaderCacheBoundsTest {
     @AfterAll
     static void dropThrowawaySources() {
         PdfFontLoader.RAW_FONT_CACHE.clear();
-        PdfFontLoader.THREAD_LOCAL_MEASUREMENT_FONT_CACHE.remove();
+        PdfFontLoader.PARSED_FONT_CACHE.clear();
+        PdfFontLoader.MEASUREMENT_CONTEXT.remove();
     }
 
     @Test
@@ -67,17 +69,18 @@ class PdfFontLoaderCacheBoundsTest {
     }
 
     @Test
-    void manyCustomFontSourcesKeepBothCachesWithinTheirBound(@TempDir Path tempDir) throws Exception {
+    void manyCustomFontSourcesKeepEveryCacheWithinItsBound(@TempDir Path tempDir) throws Exception {
         byte[] face = bundledFaceBytes();
         Path hotFile = tempDir.resolve("hot-face.ttf");
         Files.write(hotFile, face);
         String hotSource = hotFile.toAbsolutePath().toString();
         FontName hotName = FontName.of("HotFace");
-        PDDocument measurementDocument = PdfFontLoader.THREAD_LOCAL_MEASUREMENT_DOCUMENT.get();
 
         int sources = PdfFontLoader.MAX_FONT_SOURCES + 40;
         List<String> descriptions = new ArrayList<>(sources);
+        // Held by the test, the first hot font keeps the thread's context reachable for the whole run.
         Object hotFont = null;
+        PdfFontContext context = null;
         for (int i = 0; i < sources; i++) {
             Path file = tempDir.resolve("tenant-font-" + i + ".ttf");
             Files.write(file, face);
@@ -88,9 +91,10 @@ class PdfFontLoaderCacheBoundsTest {
                 addParagraph(session, name, "Tenant " + i);
                 addParagraph(session, hotName, "Shared heading " + i);
                 session.layoutGraph();
-            }
-            if (i == 0) {
-                hotFont = PdfFontLoader.THREAD_LOCAL_MEASUREMENT_FONT_CACHE.get().get(hotSource);
+                if (i == 0) {
+                    context = currentContext();
+                    hotFont = context.fonts.get(hotSource);
+                }
             }
         }
         String first = descriptions.get(0);
@@ -104,7 +108,18 @@ class PdfFontLoaderCacheBoundsTest {
                 .doesNotContainKey(first)
                 .containsKey(last);
 
-        Map<String, ?> measurementFonts = PdfFontLoader.THREAD_LOCAL_MEASUREMENT_FONT_CACHE.get();
+        assertThat(PdfFontLoader.PARSED_FONT_CACHE.size())
+                .describedAs("parsed programs shared by every thread after %d distinct custom sources", sources)
+                .isLessThanOrEqualTo(PdfFontLoader.MAX_TTF_CACHE_ENTRIES);
+        assertThat(PdfFontLoader.PARSED_FONT_CACHE)
+                .describedAs("the least recently used program has been evicted")
+                .doesNotContainKey(first)
+                .containsKey(last);
+
+        assertThat(currentContext())
+                .describedAs("a context one of whose fonts is in use stays the thread's context")
+                .isSameAs(context);
+        Map<String, ?> measurementFonts = context.fonts;
         assertThat(measurementFonts.size())
                 .describedAs("measurement fonts cached by the thread after %d distinct custom sources", sources)
                 .isLessThanOrEqualTo(PdfFontLoader.MAX_FONT_SOURCES);
@@ -118,10 +133,9 @@ class PdfFontLoaderCacheBoundsTest {
                 .describedAs("the face in use on every document was never evicted and loaded again")
                 .isSameAs(hotFont);
 
-        assertThat(PdfFontLoader.THREAD_LOCAL_MEASUREMENT_DOCUMENT.get())
-                .describedAs("eviction keeps the measurement document that owns every font handed out")
-                .isSameAs(measurementDocument);
-        assertThat(measurementDocument.getDocument().isClosed()).isFalse();
+        assertThat(context.getDocument().isClosed())
+                .describedAs("eviction never closes the document that owns every font handed out")
+                .isFalse();
     }
 
     @Test
@@ -133,12 +147,13 @@ class PdfFontLoaderCacheBoundsTest {
         FontName name = FontName.of("HeldFace");
         String first = "Ownership survives the bound";
         String second = "Measured again after eviction: QZJ 0123";
-        PDDocument measurementDocument = PdfFontLoader.THREAD_LOCAL_MEASUREMENT_DOCUMENT.get();
 
         try (DocumentSession holder = sessionWith(fileFamily(name, file))) {
             addParagraph(holder, name, first);
             List<Double> widthsBeforeEviction = lineWidths(holder.layoutGraph());
-            Map<String, ?> measurementFonts = PdfFontLoader.THREAD_LOCAL_MEASUREMENT_FONT_CACHE.get();
+            // The session holds a font of the context, which keeps the context reachable.
+            PdfFontContext context = currentContext();
+            Map<String, ?> measurementFonts = context.fonts;
             assertThat(measurementFonts).containsKey(heldSource);
 
             // Other work on this thread loads more distinct faces than the cache keeps.
@@ -146,8 +161,8 @@ class PdfFontLoaderCacheBoundsTest {
                 PdfFontLoader.loadMeasurementFont(new BytesSource(face, tempDir.resolve("filler-" + i).toString()));
             }
             assertThat(measurementFonts).doesNotContainKey(heldSource);
-            assertThat(PdfFontLoader.THREAD_LOCAL_MEASUREMENT_DOCUMENT.get()).isSameAs(measurementDocument);
-            assertThat(measurementDocument.getDocument().isClosed())
+            assertThat(currentContext()).isSameAs(context);
+            assertThat(context.getDocument().isClosed())
                     .describedAs("eviction never closes the document a held font belongs to")
                     .isFalse();
 
@@ -176,6 +191,15 @@ class PdfFontLoaderCacheBoundsTest {
             }
             return lineWidths(fresh.layoutGraph());
         }
+    }
+
+    /** The test thread's measurement context; the caller holds one of its fonts, which keeps it. */
+    private static PdfFontContext currentContext() {
+        WeakReference<PdfFontContext> reference = PdfFontLoader.MEASUREMENT_CONTEXT.get();
+        assertThat(reference).describedAs("the thread has measured text").isNotNull();
+        PdfFontContext context = reference.get();
+        assertThat(context).describedAs("the context a held font belongs to").isNotNull();
+        return context;
     }
 
     private static List<Double> lineWidths(LayoutGraph graph) {

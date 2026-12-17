@@ -158,9 +158,9 @@ class PdfFontLibraryFactoryLazyFacesTest {
             PdfFontLoader.loadMeasurementFont(source);
             assertThat(source.opens.get()).describedAs("opens once every cache holds the face").isEqualTo(1);
         } finally {
-            // The thread's parsed-font cache keeps the entry; it is private and bounded at 32.
             PdfFontLoader.RAW_FONT_CACHE.remove(source.description());
-            PdfFontLoader.THREAD_LOCAL_MEASUREMENT_FONT_CACHE.get().remove(source.description());
+            PdfFontLoader.PARSED_FONT_CACHE.remove(source.description());
+            PdfFontLoader.MEASUREMENT_CONTEXT.remove();
         }
     }
 

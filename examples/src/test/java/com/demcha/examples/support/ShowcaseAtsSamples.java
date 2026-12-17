@@ -4,6 +4,7 @@ import com.demcha.compose.GraphCompose;
 import com.demcha.compose.document.api.DocumentPageSize;
 import com.demcha.compose.document.api.DocumentSession;
 import com.demcha.compose.document.backend.fixed.pdf.PdfFixedLayoutBackend;
+import com.demcha.compose.document.backend.fixed.pdf.options.PdfMetadataOptions;
 import com.demcha.compose.document.templates.api.DocumentTemplate;
 import com.demcha.compose.document.templates.cv.data.CvDocument;
 import com.demcha.compose.document.templates.cv.presets.BlueBanner;
@@ -29,6 +30,11 @@ import java.util.function.Supplier;
  * byte-identical. This class composes the same document and renders it with the dates pinned and
  * the ID derived from the metadata. ShowcaseAtsEvidenceTest holds each example's own file to this
  * render page by page, so the two cannot drift apart.</p>
+ *
+ * <p>The render also writes no Creator and no Producer: the pinned dates are the only entries in
+ * its Info dictionary. A Producer that names the engine version would change with every release
+ * and move the certified hash while the document stayed the same. The certified PDFs never carried
+ * either entry, so no ATS check read one. ShowcaseAtsSamplesTest holds every render to that.</p>
  */
 final class ShowcaseAtsSamples {
 
@@ -50,6 +56,15 @@ final class ShowcaseAtsSamples {
             "cv-executive-v2", new Sample(Executive::create, Executive.RECOMMENDED_MARGIN),
             "cv-minimal-underlined-v2", new Sample(MinimalUnderlined::create, MinimalUnderlined.RECOMMENDED_MARGIN),
             "cv-modern-professional-v2", new Sample(ModernProfessional::create, ModernProfessional.RECOMMENDED_MARGIN));
+
+    /**
+     * Metadata that writes no entry into the Info dictionary. The options builder fills in its own
+     * creator and producer when they are not set, so both are cleared explicitly.
+     */
+    private static final PdfMetadataOptions NO_INFO_ENTRIES = PdfMetadataOptions.builder()
+            .creator(null)
+            .producer(null)
+            .build();
 
     private ShowcaseAtsSamples() {
     }
@@ -81,7 +96,10 @@ final class ShowcaseAtsSamples {
                 .margin(margin, margin, margin, margin)
                 .create()) {
             sample.template().get().compose(document, ExampleDataFactory.sampleCvDocumentV2());
-            return document.render(PdfFixedLayoutBackend.builder().deterministic(true).build());
+            return document.render(PdfFixedLayoutBackend.builder()
+                    .deterministic(true)
+                    .metadata(NO_INFO_ENTRIES)
+                    .build());
         }
     }
 }

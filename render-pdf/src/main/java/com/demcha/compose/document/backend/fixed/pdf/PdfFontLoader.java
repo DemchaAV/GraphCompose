@@ -79,18 +79,18 @@ final class PdfFontLoader {
      * <p>A parsed program is safe to share because, on the paths this backend
      * takes, nothing in it changes once it is published here (fontbox 3.0.8):</p>
      * <ul>
-     *   <li>The parser reads every table the font lists, so the typed table
-     *       getters hand out tables already read, and their contents &mdash;
-     *       metrics, both directions of the character map, the substitution data
-     *       &mdash; are never written again. The reads that still move the
-     *       program's stream ({@code getTableBytes}, for the subsetter) hold the
-     *       program's own lock, and {@code getOriginalData} opens a new stream on
-     *       every call.</li>
+     *   <li>The parser reads every table it keeps (one listed past the end of the
+     *       file is dropped), so the typed table getters hand out tables
+     *       already read, and their contents &mdash; metrics, both directions of the
+     *       character map, the substitution data &mdash; are never written again. The
+     *       reads that still move the program's stream ({@code getTableBytes}, for the
+     *       subsetter) hold the program's own lock, and {@code getOriginalData} opens
+     *       a new stream on every call.</li>
      *   <li>What fontbox would otherwise write on first use where another thread
      *       reads it without a lock &mdash; the units per em, and the cache of
      *       loaded glyphs &mdash; is dealt with before publication by
-     *       {@link #settleLazyState}; the PostScript-name map it keeps behind a lock
-     *       of its own.</li>
+     *       {@link #settleLazyState}, and a program it cannot settle is not
+     *       published; the PostScript-name map it keeps behind a lock of its own.</li>
      *   <li>The substitution table's lookup caches are written only through the
      *       substituting character map PDFBox builds for vertical text
      *       ({@code PDType0Font.loadVertical}), which this backend never calls;
@@ -100,8 +100,9 @@ final class PdfFontLoader {
      *       (fontbox's {@code RandomAccessReadDataStream.close()} is empty), as it
      *       already had to be when each thread reused its own program across
      *       renders.</li>
-     *   <li>The one change this loader makes to a program, switching a Latin
-     *       face's substitutions off, happens before publication.</li>
+     *   <li>The one change this loader makes to the answers a program gives, switching
+     *       a face's substitutions off ({@link #keepLatinTextSpelled}), happens before
+     *       publication.</li>
      * </ul>
      *
      * <p>What is not safe to share is a {@link PDType0Font}: each document, and each
@@ -237,6 +238,11 @@ final class PdfFontLoader {
      * holds costs no stream (for a bundled face, a jar entry that would otherwise
      * be opened and closed unread). A face is parsed by one thread at a time: a
      * thread that finds another parsing it waits and takes that thread's result.</p>
+     *
+     * <p>A face whose program cannot be parsed, or cannot be settled for sharing,
+     * throws {@link RuntimeException} around the {@link IOException} (an unchecked
+     * failure comes out as it is) and leaves nothing in {@link #PARSED_FONT_CACHE}; the
+     * next load parses it again, from the raw bytes while they stay cached.</p>
      */
     static TrueTypeFont resolveTrueTypeFont(FontBinarySource source) throws IOException {
         String sourceDescription = source.description();
@@ -252,14 +258,35 @@ final class PdfFontLoader {
             byte[] bytes = rawFontBytes(source, sourceDescription);
             TrueTypeFont parsed;
             try {
-                parsed = new TTFParser().parse(new RandomAccessReadBuffer(bytes));
+                parsed = parseForSharing(bytes, sourceDescription);
             } catch (IOException e) {
                 throw new RuntimeException(e);
             }
-            keepLatinTextSpelled(parsed, sourceDescription);
-            settleLazyState(parsed, sourceDescription);
             PARSED_FONT_CACHE.put(sourceDescription, parsed);
             return parsed;
+        }
+    }
+
+    /**
+     * Parses a face and settles the program, so that what is returned may be shared.
+     * A program that fails on the way is closed and never returned.
+     *
+     * @throws IOException if the face cannot be parsed, or its program cannot be
+     *                     settled
+     */
+    private static TrueTypeFont parseForSharing(byte[] bytes, String sourceDescription) throws IOException {
+        TrueTypeFont parsed = new TTFParser().parse(new RandomAccessReadBuffer(bytes));
+        try {
+            settleLazyState(parsed);
+            keepLatinTextSpelled(parsed, sourceDescription);
+            return parsed;
+        } catch (IOException | RuntimeException e) {
+            try {
+                parsed.close();
+            } catch (IOException closing) {
+                e.addSuppressed(closing);
+            }
+            throw e;
         }
     }
 
@@ -328,6 +355,14 @@ final class PdfFontLoader {
      * renders rather than a flourish on top of it — a face whose active script is one
      * of those keeps them.</p>
      *
+     * <p>A face whose substitutions cannot be read has them switched off too, whatever
+     * its script. PDFBox asks for them when it loads the face and would fail the load;
+     * and fontbox would read the table again on every request, from the stream the
+     * program's threads share. Switched off, the table is not asked for again, and the
+     * face draws each character with the glyph its character map names. With fontbox
+     * 3.0.8 no face gets here: a substitution table listed past the end of the file is
+     * dropped as if the face had none, and one that fails to read fails the parse.</p>
+     *
      * @param ttf               a freshly parsed face
      * @param sourceDescription the face's identity, for logging
      */
@@ -339,9 +374,9 @@ final class PdfFontLoader {
                 ttf.setEnableGsub(false);
             }
         } catch (IOException e) {
-            // A face whose substitution table cannot be read is still a usable face:
-            // PDFBox will reach the same conclusion and substitute nothing.
-            log.debug("Unable to read the substitution table of {}", sourceDescription, e);
+            ttf.setEnableGsub(false);
+            log.warn("Unable to read the substitution table of {}; its text is drawn without substitutions",
+                    sourceDescription, e);
         }
     }
 
@@ -361,25 +396,23 @@ final class PdfFontLoader {
      * glyphs it sets, and PDFBox's font descriptor reads {@code H} and {@code x} for a
      * face whose {@code OS/2} table predates cap and x heights &mdash; so the cache is
      * switched off, as fontbox already leaves it for larger faces: every load then
-     * builds the glyph under the lock and hands it to its caller alone.</p>
+     * builds the glyph under the lock and hands it to its caller alone. It goes first,
+     * so no later step can fail with the cache still on.</p>
      *
      * <p>Nothing here changes an answer the program gives: the units per em is the
      * value fontbox would have worked out, and a glyph loaded again is the same
      * glyph.</p>
      *
-     * @param ttf               a freshly parsed face, not yet published
-     * @param sourceDescription the face's identity, for logging
+     * @param ttf a freshly parsed face, not yet published
+     * @throws IOException if the {@code glyf} or {@code head} table cannot be read; the
+     *                     program must then not be shared. With fontbox 3.0.8 the parse
+     *                     has already read both
      */
-    private static void settleLazyState(TrueTypeFont ttf, String sourceDescription) {
-        try {
-            ttf.getUnitsPerEm();
-            GlyphTable glyphs = ttf.getGlyph();
-            if (glyphs != null) {
-                glyphs.setGlyphs(null);
-            }
-        } catch (IOException e) {
-            // PDFBox will meet the same failure, on the thread that loads the face.
-            log.debug("Unable to settle the cached values of {}", sourceDescription, e);
+    private static void settleLazyState(TrueTypeFont ttf) throws IOException {
+        GlyphTable glyphs = ttf.getGlyph();
+        if (glyphs != null) {
+            glyphs.setGlyphs(null);
         }
+        ttf.getUnitsPerEm();
     }
 }

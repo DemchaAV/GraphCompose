@@ -1,14 +1,25 @@
 package com.demcha.examples.support;
 
+import com.demcha.compose.GraphCompose;
+import com.demcha.compose.document.api.DocumentSession;
+import com.demcha.compose.document.output.DocumentMetadata;
+import com.demcha.compose.document.output.DocumentProtection;
+import com.demcha.compose.document.style.DocumentInsets;
 import com.demcha.examples.GeneratedCatalogue;
 import com.demcha.examples.flagships.MavenBannerPptxExample;
+
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.PDDocument;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -21,6 +32,7 @@ import java.util.zip.ZipInputStream;
 import javax.imageio.ImageIO;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Proves the comparison drops what the machine writes and nothing else.
@@ -83,9 +95,159 @@ class AssetContentTest {
         assertThat(reseeded)
                 .describedAs("the fixture must actually carry an /ID for this to prove anything")
                 .isNotEqualTo(rendered);
-        assertThat(AssetContent.withoutPdfId(reseeded))
+        assertThat(AssetContent.pdf(reseeded))
                 .describedAs("a fresh /ID is the clock writing, not the document")
-                .isEqualTo(AssetContent.withoutPdfId(rendered));
+                .isEqualTo(AssetContent.pdf(rendered));
+        byte[] unidentified = new String(rendered, StandardCharsets.ISO_8859_1)
+                .replaceFirst("/ID \\[<", "/IX [<")
+                .getBytes(StandardCharsets.ISO_8859_1);
+        assertThat(AssetContent.pdf(unidentified))
+                .describedAs("a file that lost its /ID is not the same file")
+                .isNotEqualTo(AssetContent.pdf(rendered));
+    }
+
+    /**
+     * Two renders that differ only in the engine's default producer are one document.
+     *
+     * <p>The renders are real: one without metadata, which names the versioned default, and ones
+     * whose metadata states nothing but a producer the default has had — the bare name, a
+     * release, a snapshot. Their bytes differ; what they are compared by does not.</p>
+     */
+    @Test
+    void rendersDifferingOnlyInTheDefaultProducerAreOneDocument() throws Exception {
+        byte[] versioned = render("Producer", null);
+        assertThat(producerOf(versioned))
+                .describedAs("the fixture must name the versioned default for this to prove anything")
+                .isEqualTo(DocumentMetadata.builder().build().getProducer())
+                .startsWith("GraphCompose ");
+
+        for (String producer : List.of("GraphCompose", "GraphCompose 2.6.0", "GraphCompose 2.6.1-SNAPSHOT")) {
+            byte[] other = render("Producer", onlyProducer(producer));
+            assertThat(producerOf(other)).isEqualTo(producer);
+            assertThat(AssetContent.pdf(other))
+                    .describedAs("%s is the engine's default, not the document", producer)
+                    .isEqualTo(AssetContent.pdf(versioned));
+        }
+    }
+
+    /** Any producer but the default's own text is the document's, however much it looks like it. */
+    @Test
+    void aProducerAnAuthorStatesIsPartOfTheDocument() throws Exception {
+        byte[] versioned = AssetContent.pdf(render("Producer", null));
+
+        for (String producer : List.of("GraphCompose Examples", "GraphCompose (PDFBox 3.0)",
+                "GraphCompose 2.6", "Acme Reports 4.2.0")) {
+            assertThat(AssetContent.DEFAULT_PRODUCER.matcher(producer).matches()).isFalse();
+            assertThat(AssetContent.pdf(render("Producer", onlyProducer(producer))))
+                    .describedAs("%s was written by an author", producer)
+                    .isNotEqualTo(versioned);
+        }
+    }
+
+    /** Dropping the default producer drops nothing else: the text and every other entry still count. */
+    @Test
+    void aChangeBesideTheDefaultProducerStillCounts() throws Exception {
+        byte[] versioned = AssetContent.pdf(render("Producer", null));
+
+        assertThat(AssetContent.pdf(render("Producers", null)))
+                .describedAs("a change to the text")
+                .isNotEqualTo(versioned);
+        assertThat(AssetContent.pdf(render("Producer", DocumentMetadata.builder()
+                .creator(null).title("Titled").build())))
+                .describedAs("a title beside the default producer")
+                .isNotEqualTo(versioned);
+    }
+
+    /**
+     * A stream is compared by its bytes, not by its size.
+     *
+     * <p>One byte of the page's content changes and nothing else does: every length, dictionary
+     * and offset stays as it was, so only reading the stream itself can tell the two apart.</p>
+     */
+    @Test
+    void aByteChangedInsideAStreamStillCounts() throws Exception {
+        byte[] rendered = render("Producer", null);
+        byte[] encoded;
+        try (PDDocument document = Loader.loadPDF(rendered);
+             InputStream raw = document.getPage(0).getContentStreams().next().getCOSObject()
+                     .createRawInputStream()) {
+            encoded = raw.readAllBytes();
+        }
+        int at = new String(rendered, StandardCharsets.ISO_8859_1)
+                .indexOf(new String(encoded, StandardCharsets.ISO_8859_1));
+        assertThat(at).describedAs("the page's content, found in the file").isPositive();
+        byte[] changed = rendered.clone();
+        changed[at + encoded.length / 2] ^= 1;
+
+        assertThat(AssetContent.pdf(changed)).isNotEqualTo(AssetContent.pdf(rendered));
+    }
+
+    /**
+     * An encrypted document is compared as the bytes it is.
+     *
+     * <p>Who may open or copy it is written outside everything the reduction reads, so reading
+     * an encrypted file would report one with other permissions as the same document. One that
+     * asks for a password to open cannot be read at all.</p>
+     */
+    @Test
+    void anEncryptedPdfIsComparedWhole() throws Exception {
+        for (DocumentProtection protection : List.of(
+                DocumentProtection.builder().ownerPassword("owner").canCopyContent(false).build(),
+                DocumentProtection.builder().userPassword("user").build())) {
+            byte[] encrypted;
+            try (DocumentSession session = GraphCompose.document()
+                    .pageSize(240, 120)
+                    .margin(DocumentInsets.of(12))
+                    .create()) {
+                session.protect(protection);
+                session.pageFlow(page -> page.addParagraph("Producer"));
+                encrypted = session.toPdfBytes();
+            }
+
+            assertThat(AssetContent.pdf(encrypted)).isEqualTo(encrypted);
+        }
+    }
+
+    /**
+     * A document without an information dictionary is the render that names only the default.
+     *
+     * <p>Before the default producer was written without metadata, such a render had no
+     * dictionary at all, and that is what most previews were committed as. The older form is made
+     * from a fresh render rather than read from the committed folder, which the next release
+     * re-renders with a producer in it.</p>
+     */
+    @Test
+    void aDocumentWithoutAnInformationDictionaryIsTheRenderThatNamesTheDefault() throws Exception {
+        byte[] fresh = Files.readAllBytes(generated("block-align.pdf"));
+        assertThat(producerOf(fresh)).isEqualTo(DocumentMetadata.builder().build().getProducer());
+        ByteArrayOutputStream older = new ByteArrayOutputStream();
+        try (PDDocument document = Loader.loadPDF(fresh)) {
+            document.getDocument().getTrailer().removeItem(COSName.INFO);
+            document.save(older);
+        }
+        assertThat(producerOf(older.toByteArray())).isNull();
+
+        assertThat(AssetContent.pdf(older.toByteArray())).isEqualTo(AssetContent.pdf(fresh));
+    }
+
+    /**
+     * A damaged file is an error, not the document PDFBox can recover from it.
+     *
+     * <p>PDFBox repairs a cross-reference that points nowhere or a cut-off end when it opens a
+     * file leniently. Another reader may refuse the same file, so a comparison must not read the
+     * repaired one as the document that was meant.</p>
+     */
+    @Test
+    void aDamagedFileIsNotReadAsTheDocumentItWas() {
+        String rendered = new String(render("Producer", null), StandardCharsets.ISO_8859_1);
+        String wrongCrossReference = rendered.replaceFirst("startxref\\s+\\d+", "startxref\n7");
+        String cutOff = rendered.substring(0, rendered.lastIndexOf("%%EOF"));
+
+        for (String damaged : List.of(wrongCrossReference, cutOff)) {
+            assertThat(damaged).isNotEqualTo(rendered);
+            assertThatThrownBy(() -> AssetContent.pdf(damaged.getBytes(StandardCharsets.ISO_8859_1)))
+                    .isInstanceOf(IOException.class);
+        }
     }
 
     /**
@@ -313,6 +475,31 @@ class AssetContentTest {
                         .describedAs("allowlisted part %s is not in %s", split[1], document)
                         .contains(split[1]);
             }
+        }
+    }
+
+    /** A small page with {@code text}, rendered with {@code metadata} or without any. */
+    private static byte[] render(String text, DocumentMetadata metadata) {
+        try (DocumentSession session = GraphCompose.document()
+                .pageSize(240, 120)
+                .margin(DocumentInsets.of(12))
+                .create()) {
+            if (metadata != null) {
+                session.metadata(metadata);
+            }
+            session.pageFlow(page -> page.addParagraph(text));
+            return session.toPdfBytes();
+        }
+    }
+
+    /** Metadata that writes nothing but {@code producer}. */
+    private static DocumentMetadata onlyProducer(String producer) {
+        return DocumentMetadata.builder().creator(null).producer(producer).build();
+    }
+
+    private static String producerOf(byte[] pdf) throws IOException {
+        try (PDDocument document = Loader.loadPDF(pdf)) {
+            return document.getDocumentInformation().getProducer();
         }
     }
 

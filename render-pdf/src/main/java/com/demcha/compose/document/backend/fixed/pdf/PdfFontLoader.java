@@ -240,9 +240,9 @@ final class PdfFontLoader {
      * thread that finds another parsing it waits and takes that thread's result.</p>
      *
      * <p>A face whose program cannot be parsed, or cannot be settled for sharing,
-     * throws {@link RuntimeException} around the {@link IOException} and leaves nothing
-     * in {@link #PARSED_FONT_CACHE}; the next load parses it again, from the raw bytes
-     * while they stay cached.</p>
+     * throws {@link RuntimeException} around the {@link IOException} (an unchecked
+     * failure comes out as it is) and leaves nothing in {@link #PARSED_FONT_CACHE}; the
+     * next load parses it again, from the raw bytes while they stay cached.</p>
      */
     static TrueTypeFont resolveTrueTypeFont(FontBinarySource source) throws IOException {
         String sourceDescription = source.description();

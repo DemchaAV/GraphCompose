@@ -44,9 +44,9 @@ import static org.mockito.Mockito.when;
  * whose lazily written state is settled, so that no thread writes to it afterwards.
  *
  * <p>fontbox 3.0.8 reads every table it keeps while it parses, so a program it returns has
- * nothing left to fail on, and no font file reaches these failures. The tests put one table of a
- * parsed program back to unread, at an offset no stream can seek to, and have the loader's
- * parser return that program.</p>
+ * nothing left for settling to fail on, and no font file reaches these failures. The tests
+ * put one table of a parsed program back to unread, at an offset no stream can seek to, and
+ * have the loader's parser return that program.</p>
  */
 class PdfFontProgramPublicationTest {
 

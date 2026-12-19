@@ -57,9 +57,7 @@ class PdfProducerTest {
         // The test classpath carries core's filtered version descriptor, so the default must be
         // the versioned name, never the bare fallback a build without the resource gets.
         assertThat(DEFAULT_PRODUCER)
-                .startsWith("GraphCompose ")
-                .isNotEqualTo("GraphCompose")
-                .doesNotContain("${");
+                .matches("GraphCompose \\d+\\.\\d+\\.\\d+(-.+)?");
     }
 
     @Test

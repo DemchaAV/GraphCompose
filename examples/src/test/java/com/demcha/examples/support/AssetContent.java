@@ -234,9 +234,9 @@ public final class AssetContent {
      * order, the order of a dictionary's entries, which objects are direct or sit in object
      * streams, how a string or a name is escaped, the cross-reference table, anything after the
      * end-of-file marker, and an object nothing reaches from either place. Files that differ only
-     * there hold the same document. The file still has to be sound: it is parsed strictly, so a
-     * cross-reference that points nowhere or a missing end-of-file marker is an error here, not
-     * something PDFBox repairs unsaid.</p>
+     * there hold the same document. The file is parsed strictly, so a {@code startxref} that points
+     * nowhere or a missing end-of-file marker is an error here, not something PDFBox repairs
+     * unsaid.</p>
      *
      * <p>An encrypted PDF is compared as the bytes it is. Its permissions are in neither place, so
      * reading it would drop them unsaid, and one with a user password cannot be read at all.</p>
@@ -248,7 +248,7 @@ public final class AssetContent {
      * @param content a PDF's bytes
      * @return the document's objects in reading order, without the clock-seeded identifier or the
      *         default producer; {@code content} itself when it is encrypted
-     * @throws IOException if the file is not a sound PDF
+     * @throws IOException if a strict parse refuses the file
      */
     static byte[] pdf(byte[] content) throws IOException {
         try (PDDocument document = new PDFParser(new RandomAccessReadBuffer(content)).parse(false)) {

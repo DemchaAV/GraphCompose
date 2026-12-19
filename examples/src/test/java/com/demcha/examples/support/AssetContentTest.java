@@ -233,7 +233,7 @@ class AssetContentTest {
     /**
      * A damaged file is an error, not the document PDFBox can recover from it.
      *
-     * <p>PDFBox repairs a cross-reference that points nowhere or a cut-off end when it opens a
+     * <p>PDFBox repairs a {@code startxref} that points nowhere or a cut-off end when it opens a
      * file leniently. Another reader may refuse the same file, so a comparison must not read the
      * repaired one as the document that was meant.</p>
      */

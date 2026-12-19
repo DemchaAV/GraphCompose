@@ -27,7 +27,7 @@ class DocxDefaultProducerTest {
 
     @Test
     void theDefaultProducerIsVersioned() {
-        assertThat(DEFAULT_PRODUCER).startsWith("GraphCompose ").isNotEqualTo("GraphCompose");
+        assertThat(DEFAULT_PRODUCER).matches("GraphCompose \\d+\\.\\d+\\.\\d+(-.+)?");
     }
 
     @Test

@@ -938,7 +938,9 @@ public final class PdfFixedLayoutBackend implements FixedLayoutRenderer {
          *
          * <p>Without options the document names only the default producer,
          * {@code "GraphCompose <version>"}. With options, each field they set is written
-         * and each {@code null} field is left out, the producer included.</p>
+         * and each {@code null} field is left out, the producer included. A session rendered
+         * through a backend built here takes its metadata from these options alone, so an
+         * opt-out from the default producer is set here too.</p>
          *
          * @param options metadata options, or {@code null} to clear
          * @return this builder
@@ -1007,6 +1009,10 @@ public final class PdfFixedLayoutBackend implements FixedLayoutRenderer {
          * {@link #protect(PdfProtectionOptions)} can reintroduce randomness — AES-256
          * uses random salts — so an encrypted document is not byte-reproducible even
          * with this enabled.</p>
+         *
+         * <p>The bytes are stable within one GraphCompose version. The default producer names
+         * that version, so the file and its {@code /ID} change with an upgrade; to keep the
+         * version out, set a producer, or a {@code null} one, in {@link #metadata}.</p>
          *
          * @param enabled {@code true} to pin output at the default timestamp,
          *                {@code false} to keep PDFBox's live timestamp and {@code /ID}

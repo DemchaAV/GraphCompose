@@ -11,15 +11,15 @@ import java.util.function.Function;
  * evicts the least-recently-used entry, so a long-lived JVM that keeps
  * accumulating unrelated keys cannot grow the cache without bound.
  *
- * <p>Unlike the per-thread font caches in the PDF backend, the image caches are
- * shared across render threads on purpose: a decoded image should be reused by
- * every thread and its (potentially large) bytes held once, not duplicated per
- * thread. Sharing an access-order map needs synchronization — a cache hit
- * mutates the recency order — but the value function runs <em>outside</em> the
- * lock, so a slow file read or image decode never blocks another thread's cache
- * access. Two threads racing on the same absent key may both compute it; because
- * the cache memoizes a deterministic function, the duplicate compute is wasted
- * work only, and every caller ends up sharing the first stored value.
+ * <p>The image caches are shared across render threads on purpose: a decoded
+ * image should be reused by every thread and its (potentially large) bytes held
+ * once, not duplicated per thread. Sharing an access-order map needs
+ * synchronization — a cache hit mutates the recency order — but the value
+ * function runs <em>outside</em> the lock, so a slow file read or image decode
+ * never blocks another thread's cache access. Two threads racing on the same
+ * absent key may both compute it; because the cache memoizes a deterministic
+ * function, the duplicate compute is wasted work only, and every caller ends up
+ * sharing the first stored value.
  */
 final class BoundedLruCache<K, V> {
 

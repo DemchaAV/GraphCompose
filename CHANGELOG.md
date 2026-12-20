@@ -14,20 +14,21 @@ follow semantic versioning; release dates are ISO 8601.
   parsed fonts instead of keeping a copy each.
 
 No API changes, and no code to change when you upgrade from 2.6.0, unless you compare PDFs byte for
-byte or read their Producer. Nothing moves on a page.
+byte or read their Producer, or export DOCX with `creator(null)` or `producer("GraphCompose")` (see
+Changed). Nothing moves on a page.
 
 ### If you compare PDFs byte for byte
 
 The default Producer holds the version, so the bytes of a PDF that has it change once with the
 upgrade from 2.6.0 and again with every later version. `deterministic(true)` output changes too,
 and so does its `/ID`. Within one version, `deterministic(true)` still gives the same bytes on
-every run.
+every run, except for a password-protected PDF, which differs every time, as before.
 
 To keep the version out of the file, state the producer yourself. Where you state it depends on how
 you render:
 
 - **With a PDF backend you build**, which is how `deterministic(true)` is set, state it in that
-  backend's own options; it does not read the session's `metadata(...)`:
+  backend's own options:
 
   ```java
   byte[] pdf = session.render(PdfFixedLayoutBackend.builder()
@@ -39,6 +40,10 @@ you render:
   These are the bytes 2.6.0 wrote without `metadata(...)` on the backend: three documents, in
   Helvetica, Lato and Amiri, came out identical. A backend that already has `PdfMetadataOptions`
   needs no change, since their default producer is still `GraphCompose + Apache PDFBox`.
+
+  As before, such a backend reads none of the session's output options. If you move to one from
+  `buildPdf`, set the title, watermark, headers and footers, protection and viewer preferences on it
+  too, or the PDF comes out without them.
 - **With `buildPdf`, `writePdf` or `toPdfBytes()`**, state it in the session's metadata:
   - Your document had no `metadata(...)`: add
     `session.metadata(DocumentMetadata.builder().creator(null).producer(null).build())`. The
@@ -49,9 +54,10 @@ you render:
     value 2.6.0 wrote. Apart from the `/ID`, the file is then the one 2.6.0 wrote.
   - These methods give every file a new `/ID`, as in 2.6.0, so two renders never match to the byte.
     For files that do, use the backend above.
-- **With `GraphCompose.documents()`**, state it in the metadata of the first section's session, as
-  above. The first section that has metadata decides for the whole file, even when you pass a
-  backend of your own.
+- **With `GraphCompose.documents()`**, state it in the session of the first section that already has
+  metadata, or of the first section if none has. That section's metadata is used for the whole file,
+  even when you pass a backend of your own. If you put the opt-out on an earlier section, a title set
+  on a later one is lost.
 
 The [PDF chrome recipe](docs/recipes/pdf-chrome.md#the-default-producer) has the same in short.
 
@@ -59,8 +65,8 @@ The [PDF chrome recipe](docs/recipes/pdf-chrome.md#the-default-producer) has the
 
 - **A PDF names `GraphCompose <version>` as its Producer by default.**
   - Until now a document without `metadata(...)` named no producer, and one with `metadata(...)`
-    named `GraphCompose` alone. Both now name the version too, so a PDF somebody sends you says
-    which version made it. `PdfMetadataOptions` on a backend you build keep their own default,
+    named `GraphCompose` alone. Both now name `GraphCompose <version>`, so a PDF somebody sends you
+    says which version made it. `PdfMetadataOptions` on a backend you build keep their own default,
     `GraphCompose + Apache PDFBox`.
   - A producer you set is written as you set it, and `producer(null)` writes none, as before.
   - The Creator does not change. It is written only once `metadata(...)` is set, as `GraphCompose`

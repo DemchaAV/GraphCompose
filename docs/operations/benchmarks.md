@@ -245,8 +245,9 @@ fits, cheapest first:
 - **"Do the font caches keep up on many threads?" — the `FontThreadScaling` JMH
   benchmark.** Each call builds one document and renders it to PDF, in six bundled
   faces: the regular and bold of Lato (Latin), Amiri (Arabic) and Gothic A1 (Korean).
-  Run it at several thread counts. Anything a thread has to load or parse for itself
-  shows as lost throughput when the count grows.
+  Run it at several thread counts. Work that each render repeats, or waits for another
+  thread to finish, shows as lost throughput when the count grows; what a thread loads
+  only once falls into the warmup.
 
   ```bash
   ./mvnw -B -ntp -DskipTests install

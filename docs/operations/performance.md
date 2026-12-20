@@ -68,9 +68,9 @@ a hyper-threaded CPU.
 | 16      |     1,600  |  11,164.76/s |
 
 13.8× throughput at 16 threads — the locks that renders share are
-short ones, around lookups in process-wide caches. Only a font file
-that is not cached yet makes threads wait: it is parsed once, for all
-of them.
+held briefly, for cache lookups and for reads from a shared font. The
+longer wait is for a font file that is not cached yet: it is parsed
+once, and the threads that need it wait for it.
 
 ## Stress test
 

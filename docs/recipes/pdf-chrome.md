@@ -56,8 +56,10 @@ try (DocumentSession document = GraphCompose.document(Path.of("report.pdf")).cre
 }
 ```
 
-For a document of several sections (`GraphCompose.documents()`), the first
-section whose session has metadata decides for the whole file.
+In a document of several sections (`GraphCompose.documents()`), the metadata of
+the first section that has any is used for the whole file. State the opt-out
+there, beside the title: on an earlier section it would win, and the title would
+be lost.
 
 Word and PowerPoint files name GraphCompose only once you call `metadata(...)`.
 A Word file names one application and no producer: the creator, or the producer
@@ -84,12 +86,14 @@ try (DocumentSession document = GraphCompose.document().create()) {
 }
 ```
 
-- A backend you build yourself reads its **own** `PdfMetadataOptions`, not the
-  session's `metadata(...)`. Without options it names the default producer. With
-  options it writes what they state, and their own default producer is
+- A backend you build yourself reads **none of the session's output options**.
+  Set the metadata, watermark, headers and footers, protection and viewer
+  preferences on the backend, or the PDF comes out without them.
+- Without `PdfMetadataOptions` such a backend names the default producer. With
+  them it writes what they state, and their own default producer is
   `GraphCompose + Apache PDFBox`, without a version.
 - `GraphCompose.documents()` is the exception: even with a backend you pass in,
-  the producer comes from the sections' metadata.
+  these options come from the sections' sessions.
 - Leaving the producer out removes the version, not every difference: a later
   version may still lay out or write a document differently.
 - A password-protected PDF differs on every run, since its encryption uses

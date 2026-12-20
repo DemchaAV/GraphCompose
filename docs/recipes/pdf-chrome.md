@@ -20,12 +20,85 @@ document.metadata(DocumentMetadata.builder()
         .subject("Quarterly performance summary")
         .keywords("graphcompose, report, q2")
         .creator("GraphCompose Examples")   // defaults to "GraphCompose"
-        .producer("GraphCompose")
         .build());
 ```
 
 The values land in the PDF information dictionary — visible under
 *Document Properties* in any viewer.
+
+### The default producer
+
+By default a PDF names the GraphCompose version that made it as its
+**Producer**, for example `GraphCompose 2.6.1`, whether or not you call
+`metadata(...)`. When somebody sends you a PDF that looks wrong, its properties
+say which version to try it with. What you set on the session decides:
+
+| On the session | Producer | Creator |
+|---|---|---|
+| no `metadata(...)` | `GraphCompose <version>` | none |
+| `metadata(...)` without a producer or creator | `GraphCompose <version>` | `GraphCompose` |
+| `.producer("Acme Reports")` | `Acme Reports` | `GraphCompose`, or the one you set |
+| `.producer(null)` | none | `GraphCompose`, or the one you set |
+| `.creator(null).producer(null)` | none | none |
+
+The **Creator** is written only once you call `metadata(...)`, so turning the
+producer off for a document that had no metadata takes both `null`s:
+
+<!-- doc-example: id=pdf-chrome-no-default-producer mode=method imports=com.demcha.compose.GraphCompose,com.demcha.compose.document.api.DocumentSession,com.demcha.compose.document.output.DocumentMetadata,java.nio.file.Path -->
+```java
+try (DocumentSession document = GraphCompose.document(Path.of("report.pdf")).create()) {
+    document.metadata(DocumentMetadata.builder()
+            .creator(null)     // metadata(...) would add "GraphCompose"
+            .producer(null)    // no default producer
+            .build());
+    document.pageFlow(page -> page.addParagraph("Quarterly report"));
+    document.buildPdf();
+}
+```
+
+In a document of several sections (`GraphCompose.documents()`), the metadata of
+the first section that has any is used for the whole file. State the opt-out
+there, beside the title: on an earlier section it would win, and the title would
+be lost.
+
+Word and PowerPoint files name GraphCompose only once you call `metadata(...)`.
+A Word file names one application and no producer: the creator, or the producer
+when the creator is `null`. A PowerPoint file names the creator alone.
+
+### Comparing PDFs byte for byte
+
+Ask the PDF backend for deterministic output. It pins the dates and derives the
+file's `/ID` from the metadata, so the same document gives the same bytes on
+every run. The default producer holds the version, so those bytes **change with
+every GraphCompose version**. To compare across versions, leave it out:
+
+<!-- doc-example: id=pdf-chrome-deterministic-no-producer mode=method imports=com.demcha.compose.GraphCompose,com.demcha.compose.document.api.DocumentSession,com.demcha.compose.document.backend.fixed.pdf.PdfFixedLayoutBackend,com.demcha.compose.document.backend.fixed.pdf.options.PdfMetadataOptions -->
+```java
+try (DocumentSession document = GraphCompose.document().create()) {
+    document.pageFlow(page -> page.addParagraph("Quarterly report"));
+    byte[] pdf = document.render(PdfFixedLayoutBackend.builder()
+            .deterministic(true)
+            .metadata(PdfMetadataOptions.builder()
+                    .creator(null)     // the options would add "GraphCompose"
+                    .producer(null)
+                    .build())
+            .build());
+}
+```
+
+- A backend you build yourself reads **none of the session's output options**.
+  Set the metadata, watermark, `header(...)` and `footer(...)` texts, protection
+  and viewer preferences on the backend, or the PDF comes out without them.
+  Page zones are part of the layout and stay.
+- Without `PdfMetadataOptions` such a backend names the default producer. With
+  them it writes what they state, and their own default producer is
+  `GraphCompose + Apache PDFBox`, without a version.
+- `GraphCompose.documents()` is the exception: even with a backend you pass in,
+  these options come from the sections' sessions.
+- Leaving the producer out removes the version, not every difference: a later
+  version may still lay out or write a document differently.
+- A PDF protected with `keyLength(256)` differs on every run, since that
+  encryption uses random values. With the default of 128 it does not.
 
 ## Watermark
 

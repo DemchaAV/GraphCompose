@@ -242,6 +242,26 @@ fits, cheapest first:
   ./scripts/ab-bench.sh -a develop -b my/engine-change -r 5
   ```
 
+- **"Do the font caches keep up on many threads?" — the `FontThreadScaling` JMH
+  benchmark.** Each call builds one document and renders it to PDF, in six bundled
+  faces: the regular and bold of Lato (Latin), Amiri (Arabic) and Gothic A1 (Korean).
+  Run it at several thread counts. Work that each render repeats, or waits for another
+  thread to finish, shows as lost throughput when the count grows; what a thread loads
+  only once falls into the warmup.
+
+  ```bash
+  ./mvnw -B -ntp -DskipTests install
+  ./mvnw -B -ntp -f benchmarks/pom.xml clean package -DskipTests
+  java -jar benchmarks/target/benchmarks.jar FontThreadScaling -t 1
+  java -jar benchmarks/target/benchmarks.jar FontThreadScaling -t 8
+  ```
+
+  The first line installs the modules you are measuring: the benchmarks take them from
+  `~/.m2`. The score is documents per second over all threads together. It says nothing
+  about the heap a thread keeps after it has rendered; add `-prof gc` to see what each
+  render allocates. To compare two versions, build the jar on each and run them in turn,
+  with more forks (`-f 2` or higher).
+
 If a change is *meant* to improve performance and the gate confirms it, refresh
 the baseline so the gate ratchets down — see
 [Refreshing the committed baseline](#refreshing-the-committed-baseline-perf-gate).

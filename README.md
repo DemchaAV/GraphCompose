@@ -24,7 +24,7 @@
 
 > **Release status** &mdash;
 > 🟢 **Latest stable**: [v2.6.0](https://github.com/DemchaAV/GraphCompose/releases/tag/v2.6.0) &mdash; **PDF, PowerPoint and Word as three full outputs** of one document. New in 2.6.0: **numbered lists, task lists and list items that hold blocks**, written to Word as real lists, **font fallback chains** for the characters a family cannot draw, in PDF and Word, alt text on images in Word, and a table row taller than its page no longer fails the document. See [CHANGELOG.md](./CHANGELOG.md).
-> &nbsp;·&nbsp; 🟡 **In development**: v2.6.1 on `develop` &mdash; see [CHANGELOG.md](./CHANGELOG.md).
+> &nbsp;·&nbsp; 🟡 **In development**: v2.6.1 on `develop` &mdash; **PDF, PowerPoint and Word as three full outputs** of one document. New in 2.6.1: **a server that renders on many threads needs far less memory for fonts**, and **a PDF names the GraphCompose version that made it**, which changes the bytes of the file with the upgrade. See [CHANGELOG.md](./CHANGELOG.md).
 
 <p align="center">
   <img src="./assets/readme/repository_showcase_render.png" alt="Documents rendered with GraphCompose" width="780"/>

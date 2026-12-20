@@ -54,6 +54,11 @@ normally leave them disabled.
 GraphCompose may share immutable font/style metrics globally because those keys
 do not contain user document text.
 
+Render threads also share one parsed copy of each font file, for the fonts used
+most recently. The fonts a thread measures text with are its own. They can be
+garbage-collected once no document uses them, so an idle thread in a pool does
+not hold them.
+
 User text width measurements are request/session-local. They are bounded and
 cleared when the session closes. Generated PDF bytes are not cached in
 `DocumentSession`.
@@ -61,6 +66,31 @@ cleared when the session closes. Generated PDF bytes are not cached in
 Application logging should follow the same rule: log ids, counts, timings, and
 error types, but do not log CV text, emails, phone numbers, addresses, links, or
 full generated output paths.
+
+## PDFBox Version
+
+Since 2.6.1, render threads share parsed fonts. That was checked against the
+code of PDFBox and FontBox 3.0.8, the version GraphCompose is built and tested
+with.
+
+If your application forces another PDFBox version, for example through its own
+`dependencyManagement` or a platform BOM, you run a combination that this
+project has not tested. Render your own documents on several threads at once
+before you rely on it.
+
+## Heap Size
+
+By default the JVM starts with a small heap and grows it as needed. Rendering
+keeps little between documents, so in a small container the heap can stay small
+and be collected often, which can cost some throughput when several threads
+render at once.
+
+If throughput matters more to you than a low idle footprint, fix the heap: set
+`-Xms` to the maximum heap size, not to the container's memory limit. The
+maximum is the value of `-Xmx`, or the share that `-XX:MaxRAMPercentage` gives:
+`-Xms768m` for 75 % of 1 GiB. `-XX:InitialRAMPercentage` is not the same. It
+sets only the size the heap starts with, and the G1 collector can shrink it
+again.
 
 ## Load Control
 

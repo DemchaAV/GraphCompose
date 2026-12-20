@@ -295,6 +295,27 @@ Further toggles: `canExtractForAccessibility`, `canAssemble`,
 `canPrintHighQuality`. The PDF backend maps these to PDFBox
 encryption settings.
 
+**Warning: `session.render(backend)` ignores `session.protect(...)`.** A PDF
+backend you build yourself does not read it, gives no error or warning, and the
+PDF opens for anyone. Set the password on that backend:
+
+<!-- doc-example: id=pdf-chrome-protect-own-backend mode=method imports=com.demcha.compose.GraphCompose,com.demcha.compose.document.api.DocumentSession,com.demcha.compose.document.backend.fixed.pdf.PdfFixedLayoutBackend,com.demcha.compose.document.backend.fixed.pdf.options.PdfProtectionOptions -->
+```java
+try (DocumentSession document = GraphCompose.document().create()) {
+    document.pageFlow(page -> page.addParagraph("Quarterly report"));
+    byte[] pdf = document.render(PdfFixedLayoutBackend.builder()
+            .protect(PdfProtectionOptions.builder()
+                    .userPassword("preview")
+                    .ownerPassword("change-me")
+                    .build())
+            .build());
+}
+```
+
+With `GraphCompose.documents()` it is the other way round, even with a backend
+you pass in: set the password on a section's session, because one set on the
+backend is ignored.
+
 ## Clickable links
 
 `DocumentLinkOptions` is a one-field record holding a validated

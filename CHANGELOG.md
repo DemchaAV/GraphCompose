@@ -12,6 +12,9 @@ follow semantic versioning; release dates are ISO 8601.
   included. The next section says how to turn the default off.
 - **A server that renders on many threads needs far less memory for fonts**: its threads share the
   parsed fonts instead of keeping a copy each.
+- **Known limit, as in 2.6.0: a PDF rendered with a backend you build can come out without the
+  password you set**, and nothing tells you. Read [Known limits](#known-limits-of-261) if you
+  protect PDFs.
 
 No API changes, and no code to change when you upgrade from 2.6.0, unless you compare PDFs byte for
 byte or read their Producer, or export DOCX with `creator(null)` or `producer("GraphCompose")` (see
@@ -66,6 +69,22 @@ you render:
   - Do not put the opt-out on a section before the one that has metadata: a title set there is lost.
 
 The [PDF chrome recipe](docs/recipes/pdf-chrome.md#the-default-producer) has the same in short.
+
+### Known limits of 2.6.1
+
+**A PDF can lose its password without an error or a warning, and then it opens for anyone.** This
+happens only when you render with a `PdfFixedLayoutBackend` you build yourself and set the password
+in the place that call does not read. 2.6.0 does the same.
+
+| How you render | Set the password here | Ignored |
+|---|---|---|
+| `buildPdf`, `writePdf` or `toPdfBytes()` of a session | `session.protect(...)` | |
+| `session.render(backend)` | `protect(...)` on the backend's builder | `session.protect(...)` |
+| `GraphCompose.documents()`, with a backend of your own or without | `protect(...)` on a section's session | `protect(...)` on the backend |
+
+The permissions set with the password are lost with it. If you protect PDFs with a backend of your
+own, check that one of them asks for the password. A fix is planned for 2.6.2. The
+[PDF chrome recipe](docs/recipes/pdf-chrome.md#protection-passwords-and-permissions) shows the call.
 
 ### Changed
 

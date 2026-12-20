@@ -17,6 +17,7 @@ import com.demcha.compose.document.node.DocumentLinkTarget;
 import com.demcha.compose.document.node.ExternalLinkTarget;
 import com.demcha.compose.document.node.InternalLinkTarget;
 import com.demcha.compose.document.output.DocumentDebugOptions;
+import com.demcha.compose.document.output.DocumentMetadata;
 import com.demcha.compose.font.FontLibrary;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -69,6 +70,13 @@ public final class PdfFixedLayoutBackend implements FixedLayoutRenderer {
      * is what keeps the output byte-identical across runs.
      */
     private static final Instant DEFAULT_DETERMINISTIC_INSTANT = Instant.parse("2000-01-01T00:00:00Z");
+
+    /**
+     * The producer a document names when no metadata options are set: the canonical
+     * metadata's default, {@code "GraphCompose <version>"} for the build that renders it.
+     * Options that are set decide the producer themselves, a {@code null} one included.
+     */
+    private static final String DEFAULT_PRODUCER = DocumentMetadata.builder().build().getProducer();
 
     /**
      * When non-null, deterministic output is on: the document CreationDate / ModDate
@@ -432,6 +440,7 @@ public final class PdfFixedLayoutBackend implements FixedLayoutRenderer {
             boolean savesTwice = reorderedText || letterSpacedFonts.hasResources();
             PdfProtectionOptions protectNow =
                     savesTwice && protectionOptions != null ? null : protectionOptions;
+            applyDefaultProducer(document, metadataOptions);
             PdfDocumentPostProcessor.apply(
                     document,
                     context.canvas(),
@@ -617,10 +626,25 @@ public final class PdfFixedLayoutBackend implements FixedLayoutRenderer {
             }
         }
         PdfProtectionOptions deferred = savesTwice ? protection : null;
+        applyDefaultProducer(document, metadata);
         PdfDocumentPostProcessor.applyDocumentMetadataAndProtection(
                 document, metadata, deferred == null ? protection : null);
         PdfDocumentPostProcessor.applyViewerPreferences(document, viewerPreferences);
         return deferred;
+    }
+
+    /**
+     * Names the default producer in a document that has no metadata options.
+     *
+     * <p>Runs before the deterministic {@code /ID} is derived, which hashes the information
+     * dictionary, and before the save, so it costs one dictionary entry and no extra pass.
+     * Metadata options that are set are left to write what they state: a {@code null}
+     * producer there means none, and no default replaces it.</p>
+     */
+    private static void applyDefaultProducer(PDDocument document, PdfMetadataOptions metadata) {
+        if (metadata == null) {
+            document.getDocumentInformation().setProducer(DEFAULT_PRODUCER);
+        }
     }
 
     private static List<FontFamilyDefinition> unionCustomFonts(List<SectionUnit> sections) {
@@ -912,6 +936,12 @@ public final class PdfFixedLayoutBackend implements FixedLayoutRenderer {
         /**
          * Configures PDF metadata.
          *
+         * <p>Without options the document names only the default producer,
+         * {@code "GraphCompose <version>"}. With options, each field they set is written
+         * and each {@code null} field is left out, the producer included. A session rendered
+         * through a backend built here takes its metadata from these options alone, so an
+         * opt-out from the default producer is set here too.</p>
+         *
          * @param options metadata options, or {@code null} to clear
          * @return this builder
          */
@@ -979,6 +1009,10 @@ public final class PdfFixedLayoutBackend implements FixedLayoutRenderer {
          * {@link #protect(PdfProtectionOptions)} can reintroduce randomness — AES-256
          * uses random salts — so an encrypted document is not byte-reproducible even
          * with this enabled.</p>
+         *
+         * <p>The bytes are stable within one GraphCompose version. The default producer names
+         * that version, so the file and its {@code /ID} change with an upgrade; to keep the
+         * version out, set a producer, or a {@code null} one, in {@link #metadata}.</p>
          *
          * @param enabled {@code true} to pin output at the default timestamp,
          *                {@code false} to keep PDFBox's live timestamp and {@code /ID}

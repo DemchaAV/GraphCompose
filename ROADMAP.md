@@ -8,7 +8,7 @@ The live threads are tracked in [issues](https://github.com/DemchaAV/GraphCompos
 
 ## Current stable — 2.6
 
-**2.6.0** is the current release. It leads with **richer lists**: numbered items in
+**2.6.1** is the current release. It leads with **richer lists**: numbered items in
 decimals, letters or Roman numerals from a chosen start, task items drawn with a ticked or
 empty box, and list items that hold paragraphs, tables, images and nested lists under their
 text. A numbered list whose numbers Word can reproduce is exported as a Word list, which

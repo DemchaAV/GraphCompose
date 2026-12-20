@@ -3,7 +3,7 @@
 All notable changes to GraphCompose are documented here. Versions
 follow semantic versioning; release dates are ISO 8601.
 
-## v2.6.1 — Planned
+## v2.6.1 — 2026-12-20
 
 - **A PDF now names the GraphCompose version that made it**: by default its Producer is
   `GraphCompose 2.6.1`.

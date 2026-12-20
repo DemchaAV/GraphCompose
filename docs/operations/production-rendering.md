@@ -78,6 +78,20 @@ If your application forces another PDFBox version, for example through its own
 project has not tested. Render your own documents on several threads at once
 before you rely on it.
 
+## Heap Size
+
+By default the JVM starts with a small heap and grows it as needed. Rendering
+keeps little between documents, so in a small container the heap can stay small
+and be collected often, which can cost some throughput when several threads
+render at once.
+
+If throughput matters more to you than a low idle footprint, fix the heap: set
+`-Xms` to the maximum heap size, not to the container's memory limit. The
+maximum is the value of `-Xmx`, or the share that `-XX:MaxRAMPercentage` gives:
+`-Xms768m` for 75 % of 1 GiB. `-XX:InitialRAMPercentage` is not the same. It
+sets only the size the heap starts with, and the G1 collector can shrink it
+again.
+
 ## Load Control
 
 GraphCompose does not create an application-level worker pool. Production

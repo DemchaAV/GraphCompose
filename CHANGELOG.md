@@ -98,9 +98,15 @@ The [PDF chrome recipe](docs/recipes/pdf-chrome.md#the-default-producer) has the
     thread that had rendered kept 29.3 MiB and now keeps none; after 21 threads the heap holds
     35.9 MiB instead of 627.5 MiB. With a 13 MB Korean family added, 50 threads rendering at once in
     a 2 GB heap all finish, where 49 of them ran out of memory.
-  - Throughput does not move outside the noise of the measurement, on 1 to 16 threads. A thread that
-    renders only now and then may load its measurement fonts again after a garbage collection,
-    0.16 to 0.55 ms for each bundled face.
+  - On a developer machine throughput did not move outside the noise of the measurement, on 1 to 16
+    threads. A thread that renders only now and then may load its measurement fonts again after a
+    garbage collection, 0.16 to 0.55 ms for each bundled face.
+  - In a small container it can move. With less to keep, the JVM holds its heap smaller and collects
+    more often. Measured with short PDFs, one CPU, 1 GiB and `MaxRAMPercentage=75`: on 4 threads
+    2.6.1 was about 7 % slower than 2.6.0, and as fast once `-Xms` fixed the heap at its maximum (see
+    [Heap size](docs/operations/production-rendering.md#heap-size)). Without `-Xms`, 2.6.1 rendered
+    more than four times as many documents on 8 threads, and on 16 it finished where 2.6.0 ran out
+    of memory.
   - The sharing was checked against PDFBox 3.0.8, the version this release is built with; see
     [PDFBox version](docs/operations/production-rendering.md#pdfbox-version) before you force
     another.
@@ -112,8 +118,8 @@ The [PDF chrome recipe](docs/recipes/pdf-chrome.md#the-default-producer) has the
   longer sets the bare `GraphCompose`. The capability details, the lifecycle page, the DOCX recipe
   and the API stability policy say the same where they speak of metadata or of identical bytes.
 - [Production rendering](docs/operations/production-rendering.md#cache-and-privacy-policy) says what
-  render threads share, and which PDFBox version that was checked with; the
-  [performance page](docs/operations/performance.md#linear-scalability) says what locks they
+  render threads share, which PDFBox version that was checked with, and when to fix the size of the
+  heap; the [performance page](docs/operations/performance.md#linear-scalability) says what locks they
   share.
 - The [benchmark workflow](docs/operations/benchmarks.md#measuring-the-impact-of-an-engine-change)
   describes the new `FontThreadScaling` benchmark.

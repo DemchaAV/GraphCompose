@@ -3,6 +3,124 @@
 All notable changes to GraphCompose are documented here. Versions
 follow semantic versioning; release dates are ISO 8601.
 
+## v2.6.1 — Planned
+
+- **A PDF now names the GraphCompose version that made it**: by default its Producer is
+  `GraphCompose 2.6.1`.
+- **Behaviour change: if you compare PDFs byte for byte, those with the default Producer differ**
+  after the upgrade from 2.6.0, and again after every later one, `deterministic(true)` output
+  included. The next section says how to turn the default off.
+- **A server that renders on many threads needs far less memory for fonts**: its threads share the
+  parsed fonts instead of keeping a copy each.
+
+No API changes, and no code to change when you upgrade from 2.6.0, unless you compare PDFs byte for
+byte or read their Producer. Nothing moves on a page.
+
+### If you compare PDFs byte for byte
+
+The default Producer holds the version, so the bytes of a PDF that has it change once with the
+upgrade from 2.6.0 and again with every later version. `deterministic(true)` output changes too,
+and so does its `/ID`. Within one version, `deterministic(true)` still gives the same bytes on
+every run.
+
+To keep the version out of the file, state the producer yourself. Where you state it depends on how
+you render:
+
+- **With a PDF backend you build**, which is how `deterministic(true)` is set, state it in that
+  backend's own options; it does not read the session's `metadata(...)`:
+
+  ```java
+  byte[] pdf = session.render(PdfFixedLayoutBackend.builder()
+          .deterministic(true)
+          .metadata(PdfMetadataOptions.builder().creator(null).producer(null).build())
+          .build());
+  ```
+
+  These are the bytes 2.6.0 wrote without `metadata(...)` on the backend: three documents, in
+  Helvetica, Lato and Amiri, came out identical. A backend that already has `PdfMetadataOptions`
+  needs no change, since their default producer is still `GraphCompose + Apache PDFBox`.
+- **With `buildPdf`, `writePdf` or `toPdfBytes()`**, state it in the session's metadata:
+  - Your document had no `metadata(...)`: add
+    `session.metadata(DocumentMetadata.builder().creator(null).producer(null).build())`. The
+    `creator(null)` is needed because `metadata(...)` also writes the Creator `GraphCompose`. The
+    information dictionary is then empty, where 2.6.0 wrote none at all, so the file still differs
+    from 2.6.0's, even without the `/ID`: record your reference files once more.
+  - Your document had `metadata(...)` without a producer: add `.producer("GraphCompose")`, the
+    value 2.6.0 wrote. Apart from the `/ID`, the file is then the one 2.6.0 wrote.
+  - These methods give every file a new `/ID`, as in 2.6.0, so two renders never match to the byte.
+    For files that do, use the backend above.
+- **With `GraphCompose.documents()`**, state it in the metadata of the first section's session, as
+  above. The first section that has metadata decides for the whole file, even when you pass a
+  backend of your own.
+
+The [PDF chrome recipe](docs/recipes/pdf-chrome.md#the-default-producer) has the same in short.
+
+### Changed
+
+- **A PDF names `GraphCompose <version>` as its Producer by default.**
+  - Until now a document without `metadata(...)` named no producer, and one with `metadata(...)`
+    named `GraphCompose` alone. Both now name the version too, so a PDF somebody sends you says
+    which version made it. `PdfMetadataOptions` on a backend you build keep their own default,
+    `GraphCompose + Apache PDFBox`.
+  - A producer you set is written as you set it, and `producer(null)` writes none, as before.
+  - The Creator does not change. It is written only once `metadata(...)` is set, as `GraphCompose`
+    unless you set another, and `creator(null)` leaves it out. A document without `metadata(...)`
+    gains the Producer and nothing else.
+  - In DOCX, where a file names one application and no producer, two cases change. Metadata with
+    `creator(null)` and no producer of its own now names `GraphCompose <version>` as the
+    application, where it named `GraphCompose`, so that file's bytes change with each version too;
+    set either value to keep the version out. And `producer("GraphCompose")` beside another
+    creator is now named in the export report's `producer` note, since that name is no longer the
+    default. PPTX does not change.
+
+### Fixed
+
+- **PDF rendering no longer keeps its own copy of every font for each thread that ever rendered.**
+  - A thread kept a parsed copy of the fonts it had used, up to 32 of them, and the fonts it
+    measures text with, for as long as it lived. The heap of a server grew with the size of its
+    thread pool.
+  - All threads now share one parsed copy of each of the 32 fonts used most recently, and a thread's
+    measurement fonts can be garbage-collected once no document uses them. This holds for the layout
+    of a DOCX or PPTX export too, which measures text with the same fonts.
+  - Measured with six bundled faces, the regular and bold of Lato, Amiri and Gothic A1: each further
+    thread that had rendered kept 29.3 MiB and now keeps none; after 21 threads the heap holds
+    35.9 MiB instead of 627.5 MiB. With a 13 MB Korean family added, 50 threads rendering at once in
+    a 2 GB heap all finish, where 49 of them ran out of memory.
+  - Throughput does not move outside the noise of the measurement, on 1 to 16 threads. A thread that
+    renders only now and then may load its measurement fonts again after a garbage collection,
+    0.16 to 0.55 ms for each bundled face.
+  - The sharing was checked against PDFBox 3.0.8, the version this release is built with; see
+    [PDFBox version](docs/operations/production-rendering.md#pdfbox-version) before you force
+    another.
+
+### Documentation
+
+- The [PDF chrome recipe](docs/recipes/pdf-chrome.md#the-default-producer) covers the default
+  Producer, how to turn it off and what it means for byte comparisons; its metadata example no
+  longer sets the bare `GraphCompose`. The capability details, the lifecycle page, the DOCX recipe
+  and the API stability policy say the same where they speak of metadata or of identical bytes.
+- [Production rendering](docs/operations/production-rendering.md#cache-and-privacy-policy) says what
+  render threads share, and which PDFBox version that was checked with; the
+  [performance page](docs/operations/performance.md#linear-scalability) says what locks they
+  share.
+- The [benchmark workflow](docs/operations/benchmarks.md#measuring-the-impact-of-an-engine-change)
+  describes the new `FontThreadScaling` benchmark.
+
+### Build and tests
+
+- **core carries its own version**, in a small properties file that Maven fills in at build time.
+  Classes compiled without Maven, as an IDE does, have no version and name `GraphCompose` alone.
+- **The check on the committed preview PDFs ignores the default Producer**, so the previews need no
+  new render after every release. It now compares a PDF object by object; a producer an example
+  states itself still counts, unless it is the bare `GraphCompose`. The renders behind the ATS
+  badges leave the Producer out and keep their recorded hashes.
+- **New suites:** `PdfProducerTest` and `DocxDefaultProducerTest` for the default Producer,
+  `GraphComposeVersionTest` for the version behind it, and `PdfFontThreadRetentionTest`,
+  `PdfFontSharedProgramConcurrencyTest` and `PdfFontProgramPublicationTest` for the shared fonts.
+  One of them fails when PDFBox is upgraded, until the sharing has been checked again.
+- **New JMH benchmark:** `FontThreadScaling`, a document in three scripts rendered on any number of
+  threads.
+
 ## v2.6.0 — 2026-12-10
 
 - **Numbered lists, task lists, and list items that hold paragraphs, tables, images or lists**,

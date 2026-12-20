@@ -85,7 +85,8 @@ creation date is real metadata.
 
 Page geometry (size, margins and orientation — a page wider than it is tall is stated as
 landscape) and session metadata (title, author, subject, keywords) carry into the Word
-document as well, with the metadata's creator as the package's `Application`. A Word file names
+document as well, with the metadata's creator as the package's `Application`, or its producer
+where the creator is `null` (by default `GraphCompose` and its version). A Word file names
 one application and has no producer; a producer the metadata states of its own, other than the
 application written, is named in the report.
 

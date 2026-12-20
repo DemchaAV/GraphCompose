@@ -67,8 +67,10 @@ a hyper-threaded CPU.
 | 8       |       800  |   7,394.56/s |
 | 16      |     1,600  |  11,164.76/s |
 
-13.8× throughput at 16 threads — the engine has no global
-synchronisation in the hot path.
+13.8× throughput at 16 threads — the locks that renders share are
+short ones, around lookups in process-wide caches. Only a font file
+that is not cached yet makes threads wait: it is parsed once, for all
+of them.
 
 ## Stress test
 

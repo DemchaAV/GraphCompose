@@ -499,11 +499,11 @@ honour an option ignores it (documented contract).
 
 Metadata (title, author, …)
 
-**PDF.** ✅ `PdfDocumentPostProcessor`
+**PDF.** ✅ `PdfDocumentPostProcessor`; a PDF without metadata still names a producer, `GraphCompose <version>`, written by `PdfFixedLayoutBackend`, and `producer(null)` leaves it out (see [The default producer](../recipes/pdf-chrome.md#the-default-producer))
 
 **PPTX.** ⚠️ `applyMetadata` in `PptxFixedLayoutBackend` (OPC core properties + extended `Application`; OPC has no producer field, so that value is not representable)
 
-**DOCX.** ⚠️ `applyMetadata` (OPC core properties — title, author as creator, subject, keywords — and the creating application as the extended `Application`; OPC has no producer field here either, so that value is not representable, and the report names one the caller set other than the application, `DROPPED`, `producer`)
+**DOCX.** ⚠️ `applyMetadata` (OPC core properties — title, author as creator, subject, keywords — and the creating application as the extended `Application`: the creator, or the producer where the creator is `null`; OPC has no producer field here either, so that value is not representable, and the report names one the caller set other than the application and the default `GraphCompose <version>`, `DROPPED`, `producer`)
 
 ### Page backgrounds
 
@@ -651,7 +651,7 @@ Per-page margins (`DocumentSession.pageMargins`)
 
 Deterministic output (render twice → identical bytes)
 
-**PDF.** ✅ `PdfDeterminismWriter`
+**PDF.** ✅ `PdfDeterminismWriter` (pinned creation and modification dates, and an `/ID` derived from the metadata; the same bytes within one GraphCompose version, since the default producer names the version — see [Comparing PDFs byte for byte](../recipes/pdf-chrome.md#comparing-pdfs-byte-for-byte))
 
 **PPTX.** ✅ `PptxDeterminismWriter` (pinned OPC created/modified + zip entry-time normalization)
 

@@ -138,6 +138,9 @@ The [PDF chrome recipe](docs/recipes/pdf-chrome.md#the-default-producer) has the
   One of them fails when PDFBox is upgraded, until the sharing has been checked again.
 - **New JMH benchmark:** `FontThreadScaling`, a document in three scripts rendered on any number of
   threads.
+- **`./mvnw install` copies artifacts into the local Maven repository.** Maven 3.10.1 and later can
+  hard-link them instead, and then a script that rewrites a `pom.xml` in place also changes the POM
+  already installed.
 
 ## v2.6.0 — 2026-12-10
 

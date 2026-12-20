@@ -2,14 +2,20 @@ package com.demcha.examples.support;
 
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HexFormat;
+import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -20,13 +26,27 @@ import java.util.zip.ZipInputStream;
 
 import javax.imageio.ImageIO;
 
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSNull;
+import org.apache.pdfbox.cos.COSObject;
+import org.apache.pdfbox.cos.COSStream;
+import org.apache.pdfbox.cos.COSString;
+import org.apache.pdfbox.io.RandomAccessReadBuffer;
+import org.apache.pdfbox.pdfparser.PDFParser;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
+
 /**
  * What a rendered document can be compared by, once the machine is left out of it.
  *
  * <p>Two renders of an unchanged document are not the same file. A PDF carries a clock-seeded
- * {@code /ID}; an OOXML package carries a zip timestamp on every entry and a creation stamp in
- * its properties; POI ends each XML declaration with the platform's line separator. None of
- * that is the document, and a comparison that reads it reports a change on every run.</p>
+ * {@code /ID}, and by default names the engine version that wrote it as its producer; an OOXML
+ * package carries a zip timestamp on every entry and a creation stamp in its properties; POI ends
+ * each XML declaration with the platform's line separator. None of that is the document, and a
+ * comparison that reads it reports a change on every run, or on every release.</p>
  *
  * <p>Everything this drops was measured on this repository's own catalogue rather than assumed,
  * by rendering it on Windows and on the Linux runner at the same version: of 104 documents, 99
@@ -89,8 +109,22 @@ public final class AssetContent {
     /** Extensions this can reduce; anything else is compared as the bytes it is. */
     private static final Set<String> PACKAGES = Set.of(".pptx", ".docx");
 
-    private static final Pattern PDF_ID =
-            Pattern.compile("/ID \\[<[0-9A-Fa-f]+> <[0-9A-Fa-f]+>\\]");
+    /**
+     * The producer the engine names by default: {@code "GraphCompose"} alone, or followed by the
+     * version that rendered the document, as the engine writes it.
+     *
+     * <p>It is the one entry of a PDF's information dictionary this drops, and only with this
+     * value. A committed preview is rendered at a release and compared against a render at the
+     * next snapshot, so a versioned producer would differ on every preview after every release
+     * without anything in the document having moved; before the default was versioned it was
+     * written only beside metadata, so most previews carry none at all. Any other producer —
+     * {@code "GraphCompose Examples"}, {@code "GraphCompose (PDFBox 3.0)"} — is something an
+     * author wrote, and still counts. An example that states the bare {@code "GraphCompose"} for
+     * itself cannot be told from the default, and is dropped with it.</p>
+     */
+    static final Pattern DEFAULT_PRODUCER =
+            Pattern.compile("GraphCompose(?: \\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?)?");
+
     /**
      * The one element in a package's properties that records when it was written.
      *
@@ -120,7 +154,7 @@ public final class AssetContent {
             return digest(packageParts(name, bytes));
         }
         if (name.endsWith(".pdf")) {
-            return digest(Map.of(name, withoutPdfId(bytes)));
+            return digest(Map.of(name, pdf(bytes)));
         }
         return digest(Map.of(name, bytes));
     }
@@ -183,10 +217,151 @@ public final class AssetContent {
         return pixels.getBytes(StandardCharsets.UTF_8);
     }
 
-    /** A PDF with the one thing in it that the clock writes taken out. */
-    static byte[] withoutPdfId(byte[] content) {
-        String text = new String(content, StandardCharsets.ISO_8859_1);
-        return PDF_ID.matcher(text).replaceAll("/ID []").getBytes(StandardCharsets.ISO_8859_1);
+    /**
+     * A PDF reduced to what the document decides: its objects as PDFBox reads them, without the
+     * {@code /ID} the clock seeded or the engine's {@link #DEFAULT_PRODUCER default producer}.
+     *
+     * <p>The producer cannot be cut out of the bytes the way the {@code /ID} could. PDFBox puts
+     * the information dictionary in a compressed object stream, where no pattern reaches it, and
+     * a dictionary that is there or not moves the number of every object written after it. So
+     * the document is read instead, from the two places a reader starts — the catalogue and the
+     * information dictionary — and written out object by object in the order they are reached,
+     * each numbered by that order rather than by the file. Everything they reach is read: every
+     * page, font and image, each stream by its encoded bytes, each dictionary entry by name and
+     * value. So is the PDF version, and whether there is an {@code /ID}, though not which.</p>
+     *
+     * <p>What this does not see is how the file writes those objects down: their numbers and
+     * order, the order of a dictionary's entries, which objects are direct or sit in object
+     * streams, how a string or a name is escaped, the cross-reference table, anything after the
+     * end-of-file marker, and an object nothing reaches from either place. Files that differ only
+     * there hold the same document. The file is parsed strictly, so a {@code startxref} that points
+     * nowhere or a missing end-of-file marker is an error here, not something PDFBox repairs
+     * unsaid.</p>
+     *
+     * <p>An encrypted PDF is compared as the bytes it is. Its permissions are in neither place, so
+     * reading it would drop them unsaid, and one with a user password cannot be read at all.</p>
+     *
+     * <p>The producer is dropped only when it is the default, and an information dictionary
+     * that leaves empty is dropped with it: a render without metadata had none before the default
+     * was written. Every other entry is read as it stands.</p>
+     *
+     * @param content a PDF's bytes
+     * @return the document's objects in reading order, without the clock-seeded identifier or the
+     *         default producer; {@code content} itself when it is encrypted
+     * @throws IOException if a strict parse refuses the file
+     */
+    static byte[] pdf(byte[] content) throws IOException {
+        try (PDDocument document = new PDFParser(new RandomAccessReadBuffer(content)).parse(false)) {
+            if (document.isEncrypted()) {
+                return content;
+            }
+            COSDictionary trailer = document.getDocument().getTrailer();
+            PdfObjects objects = new PdfObjects();
+            objects.text("%PDF-" + document.getDocument().getVersion() + " /Root ");
+            objects.write(trailer.getItem(COSName.ROOT));
+            COSDictionary info = withoutDefaultProducer(trailer.getCOSDictionary(COSName.INFO));
+            if (info != null) {
+                objects.text(" /Info ");
+                objects.write(info);
+            }
+            if (trailer.containsKey(COSName.ID)) {
+                objects.text(" /ID");
+            }
+            return objects.bytes();
+        } catch (InvalidPasswordException locked) {
+            return content;
+        }
+    }
+
+    /** The information dictionary less the default producer, or {@code null} if that empties it. */
+    private static COSDictionary withoutDefaultProducer(COSDictionary info) {
+        if (info == null) {
+            return null;
+        }
+        String producer = info.getString(COSName.PRODUCER);
+        if (producer == null || !DEFAULT_PRODUCER.matcher(producer).matches()) {
+            return info;
+        }
+        info.removeItem(COSName.PRODUCER);
+        return info.size() == 0 ? null : info;
+    }
+
+    /**
+     * Writes PDF objects out by what they hold, numbering each container by when it is reached.
+     *
+     * <p>A dictionary or array reached a second time — a page's {@code /Parent}, a font two pages
+     * share — is written as the number it was given the first time, which is also what keeps a
+     * cycle from recursing.</p>
+     */
+    private static final class PdfObjects {
+        private final ByteArrayOutputStream out = new ByteArrayOutputStream();
+        private final Map<COSBase, Integer> reached = new IdentityHashMap<>();
+
+        void write(COSBase base) throws IOException {
+            COSBase value = base instanceof COSObject reference ? reference.getObject() : base;
+            if (value == null || value instanceof COSNull) {
+                text("null ");
+                return;
+            }
+            if (value instanceof COSDictionary || value instanceof COSArray) {
+                Integer number = reached.get(value);
+                if (number != null) {
+                    text("@" + number + " ");
+                    return;
+                }
+                reached.put(value, reached.size());
+            }
+            if (value instanceof COSStream stream) {
+                dictionary(stream);
+                try (InputStream encoded = stream.createRawInputStream()) {
+                    bytes("stream", encoded.readAllBytes());
+                }
+            } else if (value instanceof COSDictionary dictionary) {
+                dictionary(dictionary);
+            } else if (value instanceof COSArray array) {
+                text("[ ");
+                for (int i = 0; i < array.size(); i++) {
+                    write(array.get(i));
+                }
+                text("] ");
+            } else if (value instanceof COSString string) {
+                bytes("string", string.getBytes());
+            } else if (value instanceof COSName name) {
+                name(name);
+            } else {
+                text(value + " ");
+            }
+        }
+
+        private void dictionary(COSDictionary dictionary) throws IOException {
+            List<COSName> keys = new ArrayList<>(dictionary.keySet());
+            keys.sort(Comparator.comparing(COSName::getName));
+            text("<< ");
+            for (COSName key : keys) {
+                name(key);
+                write(dictionary.getItem(key));
+            }
+            text(">> ");
+        }
+
+        private void name(COSName name) {
+            bytes("/", name.getName().getBytes(StandardCharsets.UTF_8));
+        }
+
+        /** Raw bytes, length-prefixed so they cannot run into what follows. */
+        private void bytes(String kind, byte[] content) {
+            text(kind + " " + content.length + ":");
+            out.writeBytes(content);
+            text(" ");
+        }
+
+        void text(String text) {
+            out.writeBytes(text.getBytes(StandardCharsets.UTF_8));
+        }
+
+        byte[] bytes() {
+            return out.toByteArray();
+        }
     }
 
     /**

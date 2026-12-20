@@ -87,8 +87,9 @@ try (DocumentSession document = GraphCompose.document().create()) {
 ```
 
 - A backend you build yourself reads **none of the session's output options**.
-  Set the metadata, watermark, headers and footers, protection and viewer
-  preferences on the backend, or the PDF comes out without them.
+  Set the metadata, watermark, `header(...)` and `footer(...)` texts, protection
+  and viewer preferences on the backend, or the PDF comes out without them.
+  Page zones are part of the layout and stay.
 - Without `PdfMetadataOptions` such a backend names the default producer. With
   them it writes what they state, and their own default producer is
   `GraphCompose + Apache PDFBox`, without a version.
@@ -96,8 +97,8 @@ try (DocumentSession document = GraphCompose.document().create()) {
   these options come from the sections' sessions.
 - Leaving the producer out removes the version, not every difference: a later
   version may still lay out or write a document differently.
-- A password-protected PDF differs on every run, since its encryption uses
-  random values.
+- A PDF protected with `keyLength(256)` differs on every run, since that
+  encryption uses random values. With the default of 128 it does not.
 
 ## Watermark
 

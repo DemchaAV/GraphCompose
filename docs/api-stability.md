@@ -462,9 +462,10 @@ Javadoc per element.
 - **Bit-stable artefact bytes.** PDFs include creation timestamps,
   resource ordering hashes, and other metadata that can vary even when
   output is visually identical. Compare semantically, not by file hash.
-  Deterministic PDF output, unless it is encrypted, is stable within one
-  version: the default producer names the version, so unless you set the
-  producer or leave it out, the bytes change with each release
+  Deterministic PDF output, unless it is encrypted with a 256-bit key, is
+  stable within one version: the default producer names the version, so
+  unless you set the producer or leave it out, the bytes change with each
+  release
   ([Comparing PDFs byte for byte](recipes/pdf-chrome.md#comparing-pdfs-byte-for-byte)).
 - **Internal package shape across releases.** See § 1, tier Internal.
 - **Sealed hierarchy permits' exhaustiveness across minor releases for

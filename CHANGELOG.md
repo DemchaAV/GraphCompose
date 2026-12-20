@@ -22,7 +22,8 @@ Changed). Nothing moves on a page.
 The default Producer holds the version, so the bytes of a PDF that has it change once with the
 upgrade from 2.6.0 and again with every later version. `deterministic(true)` output changes too,
 and so does its `/ID`. Within one version, `deterministic(true)` still gives the same bytes on
-every run, except for a password-protected PDF, which differs every time, as before.
+every run, except for a PDF protected with `keyLength(256)`, whose encryption uses random values,
+as before.
 
 To keep the version out of the file, state the producer yourself. Where you state it depends on how
 you render:
@@ -39,11 +40,14 @@ you render:
 
   These are the bytes 2.6.0 wrote without `metadata(...)` on the backend: three documents, in
   Helvetica, Lato and Amiri, came out identical. A backend that already has `PdfMetadataOptions`
-  needs no change, since their default producer is still `GraphCompose + Apache PDFBox`.
+  needs no change, since their default producer is still `GraphCompose + Apache PDFBox`. The
+  exception is options made with `PdfOutputOptionsTranslator.toPdf(DocumentMetadata)`, which copy the
+  producer of that metadata: state it there.
 
   As before, such a backend reads none of the session's output options. If you move to one from
-  `buildPdf`, set the title, watermark, headers and footers, protection and viewer preferences on it
-  too, or the PDF comes out without them.
+  `buildPdf`, set the title, watermark, `header(...)` and `footer(...)` texts, protection and viewer
+  preferences on it too, or the PDF comes out without them. Page zones (`chrome().zone(...)`) are
+  part of the layout and stay.
 - **With `buildPdf`, `writePdf` or `toPdfBytes()`**, state it in the session's metadata:
   - Your document had no `metadata(...)`: add
     `session.metadata(DocumentMetadata.builder().creator(null).producer(null).build())`. The
@@ -56,8 +60,10 @@ you render:
     For files that do, use the backend above.
 - **With `GraphCompose.documents()`**, state it in the session of the first section that already has
   metadata, or of the first section if none has. That section's metadata is used for the whole file,
-  even when you pass a backend of your own. If you put the opt-out on an earlier section, a title set
-  on a later one is lost.
+  even when you pass a backend of your own.
+  - It named no producer: add `.producer("GraphCompose")`, the value 2.6.0 wrote.
+  - No section had metadata: give the first one `.creator(null).producer(null)`.
+  - Do not put the opt-out on a section before the one that has metadata: a title set there is lost.
 
 The [PDF chrome recipe](docs/recipes/pdf-chrome.md#the-default-producer) has the same in short.
 

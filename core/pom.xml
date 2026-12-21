@@ -47,7 +47,7 @@
 
         <!-- Runtime / library dependencies -->
         <flexmark.version>0.64.8</flexmark.version>
-        <logback.version>1.6.8</logback.version>
+        <logback.version>1.6.10</logback.version>
         <lombok.version>1.18.48</lombok.version>
         <slf4j.version>2.0.20</slf4j.version>
 
@@ -73,7 +73,7 @@
         <maven.jar.plugin.version>3.5.1</maven.jar.plugin.version>
         <maven.javadoc.plugin.version>3.12.0</maven.javadoc.plugin.version>
         <maven.source.plugin.version>3.4.0</maven.source.plugin.version>
-        <maven.surefire.plugin.version>3.6.1</maven.surefire.plugin.version>
+        <maven.surefire.plugin.version>3.7.0</maven.surefire.plugin.version>
         <jacoco.plugin.version>0.8.16</jacoco.plugin.version>
 
         <!--

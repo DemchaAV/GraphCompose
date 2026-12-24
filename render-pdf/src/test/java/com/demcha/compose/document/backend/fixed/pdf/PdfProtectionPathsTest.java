@@ -59,15 +59,6 @@ class PdfProtectionPathsTest {
 
     /** What is known to go wrong today. Delete an entry together with the defect it names. */
     private static final List<KnownGap> KNOWN_GAPS = List.of(
-            new KnownGap("documents() does not read the protection of the backend it is given: "
-                         + "the file opens for anyone",
-                    cell -> cell.path().kind == Kind.DOCUMENTS_WITH_BACKEND && cell.backend() != null
-                            && cell.first() == null && cell.later() == null,
-                    cell -> new Carries(null)),
-            new KnownGap("documents() weakens a protection in silence: "
-                         + "the first one a section declares is written instead",
-                    cell -> cell.path().kind.combinesSections && cell.weakened(),
-                    cell -> new Carries(cell.written())),
             new KnownGap("pictures of a document with a user password cannot be made: "
                          + "the encrypted file is read back without the password",
                     cell -> cell.path().pictures && cell.written() != null && cell.written().hasUserPassword(),

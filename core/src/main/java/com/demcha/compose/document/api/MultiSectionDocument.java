@@ -38,11 +38,18 @@ import java.util.Objects;
  * <p>Per-section page numbering follows each section's own footer configuration:
  * the {@code {page}} / {@code {pages}} tokens count from that section's first
  * page, so a roman-numbered front matter can precede an arabic-numbered body.
- * Document-global concerns — PDF metadata and protection — are taken from the
- * first section that declares them. Anchor names must be unique across sections;
- * a collision keeps the last section's anchor (and logs a warning). Custom font
- * families are merged across sections by name; if two sections define the same
- * family differently, the first definition wins.</p>
+ * Anchor names must be unique across sections; a collision keeps the last
+ * section's anchor (and logs a warning). Custom font families are merged across
+ * sections by name; if two sections define the same family differently, the first
+ * definition wins.</p>
+ *
+ * <p>A PDF has one set of metadata and one protection. The metadata is that of the
+ * first section that declares any. The protection is also the first one a section
+ * declares, or the one set on the PDF backend you pass in when no section has any.
+ * It is never weaker than what another section or that backend asks for: if it leaves
+ * out or changes a password, grants a permission the other denies, or has a shorter
+ * key, the PDF methods throw an {@link IllegalStateException} and write nothing. A
+ * permission or key length that was not set counts with its default.</p>
  *
  * <p>This document owns its sections: {@link #close()} closes every section.
  * Build it with {@link com.demcha.compose.GraphCompose#documents()}.</p>
@@ -70,6 +77,8 @@ public final class MultiSectionDocument implements AutoCloseable {
      * backend.
      *
      * @return rendered PDF bytes
+     * @throws IllegalStateException      if the first protection a section declares is weaker than
+     *                                    another section's
      * @throws DocumentRenderingException if rendering fails
      */
     public byte[] toPdfBytes() throws DocumentRenderingException {
@@ -84,8 +93,14 @@ public final class MultiSectionDocument implements AutoCloseable {
      * {@code PdfFixedLayoutBackend.builder().deterministic(true).build()} for
      * reproducible output.
      *
+     * <p>A protection set on a PDF backend applies when no section has one. When a section
+     * has one, the first section's applies, and it must not be weaker than another section's
+     * or the backend's.</p>
+     *
      * @param backend the configured section-capable backend to render with
      * @return rendered PDF bytes
+     * @throws IllegalStateException      if the protection that applies is weaker than one set
+     *                                    on another section or on the backend
      * @throws DocumentRenderingException if rendering fails
      * @since 2.0.0
      */
@@ -99,6 +114,8 @@ public final class MultiSectionDocument implements AutoCloseable {
      * with the default backend.
      *
      * @param output destination stream that receives the rendered PDF bytes
+     * @throws IllegalStateException      if the first protection a section declares is weaker than
+     *                                    another section's; nothing is written then
      * @throws DocumentRenderingException if rendering fails
      */
     public void writePdf(OutputStream output) throws DocumentRenderingException {
@@ -108,10 +125,12 @@ public final class MultiSectionDocument implements AutoCloseable {
     /**
      * Streams the combined document to the caller-owned stream (not closed here)
      * with the supplied backend. See {@link #toPdfBytes(FixedLayoutRenderer)} for
-     * when to pass a configured backend.
+     * when to pass a configured backend, and for its protection.
      *
      * @param backend the configured section-capable backend to render with
      * @param output  destination stream that receives the rendered PDF bytes
+     * @throws IllegalStateException      if the protection that applies is weaker than one set
+     *                                    on another section or on the backend; nothing is written then
      * @throws DocumentRenderingException if rendering fails
      * @since 2.0.0
      */
@@ -128,7 +147,9 @@ public final class MultiSectionDocument implements AutoCloseable {
      * Builds the combined document into the default output file configured on the
      * builder.
      *
-     * @throws IllegalStateException      if no default output file was configured
+     * @throws IllegalStateException      if no default output file was configured, or if the first
+     *                                    protection a section declares is weaker than another
+     *                                    section's; the file is not touched then
      * @throws DocumentRenderingException if rendering fails
      */
     public void buildPdf() throws DocumentRenderingException {
@@ -144,6 +165,8 @@ public final class MultiSectionDocument implements AutoCloseable {
      * Builds the combined document into the supplied output file.
      *
      * @param outputFile destination PDF path
+     * @throws IllegalStateException      if the first protection a section declares is weaker than
+     *                                    another section's; the file is not touched then
      * @throws DocumentRenderingException if rendering fails
      */
     public void buildPdf(Path outputFile) throws DocumentRenderingException {

@@ -32,7 +32,8 @@ import static org.assertj.core.api.Assertions.catchThrowable;
  * What a caller learns, and keeps, when {@code session.render(backend)} refuses a backend whose
  * protection is weaker than the session's; and that a session with other options but no protection
  * is neither refused nor changed. Which pairs are refused is the business of
- * {@link PdfProtectionPathsTest}.
+ * {@link PdfProtectionPathsTest}; what {@code documents()} says is in
+ * {@link PdfProtectionInSectionsTest}.
  */
 class PdfProtectionRefusalTest {
 
@@ -66,7 +67,7 @@ class PdfProtectionRefusalTest {
         // be expected to guess.
         assertThat(refusal(samePasswords().canModify(true)))
                 .contains("the PDF backend", "the session", "weaker: canModify is true, not false.")
-                .contains("Set the same values in both places", "in one of them only")
+                .contains("Set the same values everywhere you set a protection", "in one place only")
                 .contains("that was not set counts with its default")
                 .doesNotContain("userPassword", "ownerPassword", "keyLength");
     }

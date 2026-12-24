@@ -95,7 +95,9 @@ try (DocumentSession document = GraphCompose.document().create()) {
   them it writes what they state, and their own default producer is
   `GraphCompose + Apache PDFBox`, without a version.
 - `GraphCompose.documents()` is the exception: even with a backend you pass in,
-  these options come from the sections' sessions.
+  the metadata, watermark, headers, footers and viewer preferences come from the
+  sections' sessions. The protection can come from either, see
+  [In a document of several sections](#in-a-document-of-several-sections).
 - Leaving the producer out removes the version, not every difference: a later
   version may still lay out or write a document differently.
 - A PDF protected with `keyLength(256)` differs on every run, since that
@@ -330,13 +332,26 @@ with passwords only denies modifying, so a backend with `canModify(true)` is
 refused, even with the same passwords. Set the same values in both places, or set
 the protection in one of them only.
 
+### In a document of several sections
+
+A PDF made with `GraphCompose.documents()` has one protection for all its pages:
+the first one a section's session sets, whole. Since 2.6.2, if no section sets
+one, it is the one on the PDF backend you pass in.
+
+Also since 2.6.2, it is compared, by the rules above, with the protection of every
+other section and of the backend. If it is weaker than one of them, `toPdfBytes`,
+`writePdf` and `buildPdf` throw an `IllegalStateException` that names the two
+places, for example section 1 and section 3, and write nothing. Sections are
+counted from 1, those without a protection included.
+
+If the passwords or permissions differ, set the same values everywhere, or set the
+protection in one place only: on one section or on the backend, it covers the
+whole file.
+
 ### Where the password is not applied
 
 Check these before you rely on a password: the file can come out without it.
 
-- `GraphCompose.documents()` ignores a password set on a backend you pass in, and
-  says nothing. Set it on a section's session. If several sections set a
-  protection, the first one is written, even if a later one is stricter.
 - `backend.render(graph, context)` and `backend.write(graph, context)`, called
   without the session, know only the protection set on the backend.
 - Other fixed-layout backends cannot apply it: `session.render(backend)` logs a

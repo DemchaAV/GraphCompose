@@ -49,7 +49,10 @@ record AllocationEvidence(int jvms,
     private static final int SMALL_OBJECT_BYTES = 32;
     /** Before this version Serial and Parallel GC allocate in compiled code without an event. */
     private static final int FIRST_VERSION_WITHOUT_INLINE_EDEN = 20;
-    /** The first allocation comes within some 20 ms of the start of a recording, unless JFR dropped it. */
+    /**
+     * JFR itself allocates when a recording starts, so the first allocation comes within some 20 ms, or
+     * 100 ms on a starved machine. Past that the start counts as dropped: better one refusal too many.
+     */
     private static final Duration LATE_START = Duration.ofMillis(100);
 
     private static final Pattern FEATURE_VERSION = Pattern.compile("\\((\\d+)");
@@ -104,9 +107,10 @@ record AllocationEvidence(int jvms,
                     + " -XX:FlightRecorderOptions=memorysize=256m.", lostBytes));
         }
         if (!missingStart.isZero()) {
-            throw new IllegalStateException(String.format(Locale.ROOT, "The first %,d ms of the recording are missing,"
-                    + " so the counts would be too low: JFR drops the oldest events past maxsize (250 MB by default)"
-                    + " and maxage. Record with maxsize=0, and dump without a limit.", missingStart.toMillis()));
+            throw new IllegalStateException(String.format(Locale.ROOT, "The first object comes %,d ms after the start"
+                    + " of the recording, so the start is probably missing and the counts too low. JFR drops the oldest"
+                    + " events past maxsize (250 MB by default) and maxage: record with maxsize=0, and dump without a"
+                    + " limit. If it had no limit, the machine was too busy: record again.", missingStart.toMillis()));
         }
         if (useTlab.isEmpty() && smallOutside * 100 < outside) {
             throw new IllegalStateException("--tlab-off looks wrong: fewer than one object in a hundred is "
@@ -126,8 +130,9 @@ record AllocationEvidence(int jvms,
         private final Set<String> jvms = new HashSet<>();
         private final Set<Long> enabledEventTypes = new HashSet<>();
         private final TreeSet<Instant> recordingStarts = new TreeSet<>();
-        /** JFR allocates when a recording starts. Other events are no measure: some carry an older time. */
-        private Instant firstAllocation;
+        // Only allocations show when a file begins: some other events carry a time before it.
+        private Instant firstObject;
+        private Instant firstSample;
         private boolean serialOrParallelGc;
         private int javaVersion;
         private long outside;
@@ -140,14 +145,14 @@ record AllocationEvidence(int jvms,
             switch (event.getEventType().getName()) {
                 case OUTSIDE_TLAB -> {
                     outside++;
-                    allocatedAt(event.getStartTime());
+                    firstObject = earlier(firstObject, event.getStartTime());
                     if (event.getLong("allocationSize") <= SMALL_OBJECT_BYTES) {
                         smallOutside++;
                     }
                 }
                 case SAMPLE -> {
                     samples++;
-                    allocatedAt(event.getStartTime());
+                    firstSample = earlier(firstSample, event.getStartTime());
                 }
                 case IN_NEW_TLAB -> inNewTlab++;
                 case "jdk.DataLoss" -> lostBytes += event.getLong("amount");
@@ -168,10 +173,8 @@ record AllocationEvidence(int jvms,
             }
         }
 
-        private void allocatedAt(Instant time) {
-            if (firstAllocation == null || time.isBefore(firstAllocation)) {
-                firstAllocation = time;
-            }
+        private static Instant earlier(Instant known, Instant time) {
+            return known == null || time.isBefore(known) ? time : known;
         }
 
         private void readFlag(String name, boolean value) {
@@ -183,27 +186,30 @@ record AllocationEvidence(int jvms,
         }
 
         AllocationEvidence evidence(boolean statedTlabOff, List<EventType> eventTypes) {
+            // The events the figures come from: the other kind may have been enabled earlier or later.
+            boolean everyObject = firstObject != null && (statedTlabOff || useTlab.contains(false));
+            Instant first = everyObject ? firstObject : firstSample;
             return new AllocationEvidence(jvms.size(), Set.copyOf(useTlab), statedTlabOff,
                     serialOrParallelGc && javaVersion < FIRST_VERSION_WITHOUT_INLINE_EDEN,
-                    outside, smallOutside, inNewTlab, samples, lostBytes, missingStart(), notKnown(eventTypes));
+                    outside, smallOutside, inNewTlab, samples, lostBytes,
+                    missingStart(first), notKnown(first, eventTypes));
         }
 
         /**
          * The file lists every recording that ran in the JVM, not which of them it is. The last one to
          * start before the first allocation is the only one whose start can be here.
          */
-        private Duration missingStart() {
-            return firstAllocation == null ? Duration.ZERO
-                    : sinceStart(recordingStarts.floor(firstAllocation.plus(LATE_START)));
+        private Duration missingStart(Instant first) {
+            return first == null ? Duration.ZERO : delay(recordingStarts.floor(first.plus(LATE_START)), first);
         }
 
-        /** How long before the first allocation a recording started, or zero when that is no delay. */
-        private Duration sinceStart(Instant start) {
-            Duration gap = start == null ? Duration.ZERO : Duration.between(start, firstAllocation);
+        /** The time from the start of a recording to the first allocation, or zero when it is short. */
+        private static Duration delay(Instant start, Instant first) {
+            Duration gap = start == null ? Duration.ZERO : Duration.between(start, first);
             return gap.compareTo(LATE_START) > 0 ? gap : Duration.ZERO;
         }
 
-        private List<String> notKnown(List<EventType> eventTypes) {
+        private List<String> notKnown(Instant first, List<EventType> eventTypes) {
             List<String> open = new ArrayList<>();
             if (eventTypes.stream().noneMatch(type ->
                     "jdk.DataLoss".equals(type.getName()) && enabledEventTypes.contains(type.getId()))) {
@@ -211,9 +217,9 @@ record AllocationEvidence(int jvms,
             }
             if (recordingStarts.isEmpty()) {
                 open.add("whether the start of the recording is here, because the file has no jdk.ActiveRecording events.");
-            } else if (firstAllocation != null && missingStart().isZero()
-                    && !sinceStart(recordingStarts.first()).isZero()) {
-                open.add("which recording this is. Several ran in the JVM; the file begins with a later one,"
+            } else if (first != null && missingStart(first).isZero()
+                    && !delay(recordingStarts.first(), first).isZero()) {
+                open.add("which recording this is. Several ran in the JVM; the allocations begin with a later one,"
                         + " and if it belongs to an earlier one, its start is missing.");
             }
             return List.copyOf(open);

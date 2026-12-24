@@ -157,9 +157,10 @@ site, the nearest frame outside the JDK. When that frame is another library's, t
 the GraphCompose method that called it. It reads the file as a stream: 19 million events
 (355 MB) took 21 seconds and fitted in a 256 MB heap.
 
-Record in one of two ways. `<main class>` renders the documents, after a warm-up if the start is
-not what you are after; the recording covers the whole run. `maxsize=0` matters: without it JFR
-keeps the last 250 MB and silently drops the start.
+Record in one of two ways. `<main class>` renders the documents. The recording covers the whole
+run, class loading and warm-up included, so count warm-up documents in `--documents` too, or give
+the documents you are after a thread of their own and name it with `--thread`. `maxsize=0` matters:
+without it JFR keeps the last 250 MB and silently drops the start.
 
 ```bash
 # Every object: exact bytes and exact counts, slow, large files. Record tens of documents, not thousands.

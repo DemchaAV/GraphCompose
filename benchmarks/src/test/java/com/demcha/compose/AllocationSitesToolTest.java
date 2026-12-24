@@ -136,7 +136,7 @@ class AllocationSitesToolTest {
                 "-XX:+UseG1GC", "-XX:-UseTLAB", "jdk.ObjectAllocationOutsideTLAB#enabled=true", "#maxsize=1k");
 
         assertThatThrownBy(() -> report(cut))
-                .isInstanceOf(IllegalStateException.class).hasMessageContaining("ms of the recording are missing");
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("ms after the start of the recording");
 
         // The same chunks under a limit they fit in: nothing is dropped.
         Path whole = recordProgram("whole", CUT_START,
@@ -187,6 +187,30 @@ class AllocationSitesToolTest {
         String report = report(second);
         assertThat(rows(report, OWN_ROW)).hasSize(2).allSatisfy(row -> assertThat(row).contains(" 60,700 "));
         assertThat(report).contains("Not known: which recording this is.");
+    }
+
+    @Test
+    void shouldNotTakeAnotherRecordingsObjectsForAWholeOne() throws Exception {
+        // Its own settings record samples only; every object is there from when the second recording asks for it.
+        Path first = recordProgram("partly", SECOND_RECORDING, "-XX:+UseG1GC", "-XX:-UseTLAB");
+
+        assertThat(report(first)).contains("Not known: which recording this is.");
+    }
+
+    @Test
+    void shouldWarnWhenStacksAreCutOrOneSampleDecides() throws Exception {
+        Path shallow = recordProgram("shallow", 0, "-XX:+UseG1GC", "-XX:-UseTLAB",
+                "-XX:FlightRecorderOptions=stackdepth=1", "jdk.ObjectAllocationOutsideTLAB#enabled=true");
+        String report = report(shallow, "--thread", "documents");
+        assertThat(rows(report, "long[] <- (stack cut)")).hasSize(2);
+        assertThat(rows(report, "double[] <- " + LibraryAllocator.class.getName() + ".make <- (stack cut)")).hasSize(2);
+        assertThat(report).contains("of the bytes have a stack cut before a GraphCompose frame.");
+
+        // 700 arrays are 711 KB: a handful of samples, so each one is a large share.
+        Path few = recordProgram("few", 0, "-XX:+UseG1GC", "-XX:TLABSize=128k", "-XX:-ResizeTLAB",
+                "jdk.ObjectAllocationSample#enabled=true", "jdk.ObjectAllocationSample#throttle=off");
+        assertThat(report(few, "--thread", "other")).contains("WARNING: one sample carries");
+        assertThat(report(sampled, "--thread", "documents")).doesNotContain("WARNING: one sample carries");
     }
 
     @Test

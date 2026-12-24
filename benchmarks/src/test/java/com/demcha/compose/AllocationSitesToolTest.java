@@ -1,6 +1,7 @@
 package com.demcha.compose;
 
 import com.demcha.library.LibraryAllocator;
+import jdk.jfr.Configuration;
 import jdk.jfr.Event;
 import jdk.jfr.Name;
 import jdk.jfr.Recording;
@@ -31,8 +32,10 @@ class AllocationSitesToolTest {
     private static final String LIBRARY_ROW = "double[] <- " + LibraryAllocator.class.getName() + ".make <- "
             + Program.class.getName() + ".viaLibrary";
     private static final int EVERY_ROW = 1_000_000;
-    /** Instead of a number of lost bytes: end the first chunk of the recording before anything is counted. */
-    private static final long ROTATE = -1;
+    /** Instead of a number of lost bytes: end the first chunks of the recording before anything is counted. */
+    private static final long CUT_START = -1;
+    /** Instead of a number of lost bytes: record the arrays into a file of the program's own as well. */
+    private static final long SECOND_RECORDING = -2;
 
     @TempDir
     static Path recordings;
@@ -108,7 +111,11 @@ class AllocationSitesToolTest {
                 .doesNotContain("exact", "by objects");
         assertThat(rows(report, OWN_ROW)).hasSize(1);
         assertThat(rows(report, LIBRARY_ROW)).hasSize(1);
-        assertThat(report).contains("WARNING: JFR lost 77 bytes of events");
+        assertThat(report).contains("WARNING: JFR lost 77 bytes of events",
+                "What a thread allocates after its last sample is in no figure.");
+        // 200 documents of 400 arrays are 81,280,000 bytes; a sample every 64 KB leaves little out.
+        String total = report.lines().filter(line -> line.startsWith("Total: ")).findFirst().orElseThrow();
+        assertThat(Long.parseLong(total.split(" ")[1].replace(",", ""))).isBetween(77_000_000L, 85_000_000L);
 
         assertThatThrownBy(() -> report(sampled, "--tlab-off"))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("--tlab-off is wrong");
@@ -125,26 +132,28 @@ class AllocationSitesToolTest {
 
     @Test
     void shouldRefuseToCountObjectsWhenTheStartWasDropped() throws Exception {
-        Path cut = recordProgram("cut", ROTATE,
+        Path cut = recordProgram("cut", CUT_START,
                 "-XX:+UseG1GC", "-XX:-UseTLAB", "jdk.ObjectAllocationOutsideTLAB#enabled=true", "#maxsize=1k");
 
         assertThatThrownBy(() -> report(cut))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("ms of the recording are missing");
 
-        // The same two chunks under a limit they fit in: nothing is dropped.
-        Path whole = recordProgram("whole", ROTATE,
+        // The same chunks under a limit they fit in: nothing is dropped.
+        Path whole = recordProgram("whole", CUT_START,
                 "-XX:+UseG1GC", "-XX:-UseTLAB", "jdk.ObjectAllocationOutsideTLAB#enabled=true", "#maxsize=100m");
-        assertThat(rows(report(whole), OWN_ROW)).hasSize(2).allSatisfy(row -> assertThat(row).contains(" 60,700 "));
+        String report = report(whole);
+        assertThat(rows(report, OWN_ROW)).hasSize(2).allSatisfy(row -> assertThat(row).contains(" 60,700 "));
+        assertThat(report).doesNotContain("Not known");
     }
 
     @Test
     void shouldWarnWhenTheStartOfAnEstimateWasDropped() throws Exception {
-        Path cut = recordProgram("cut-sampled", ROTATE,
+        Path cut = recordProgram("cut-sampled", CUT_START,
                 "-XX:+UseG1GC", "-XX:TLABSize=64k", "-XX:-ResizeTLAB",
                 "jdk.ObjectAllocationSample#enabled=true", "jdk.ObjectAllocationSample#throttle=off", "#maxsize=1k");
 
-        assertThat(report(cut)).containsPattern("WARNING: the first [0-9,]+ ms of the recording are missing");
-        assertThat(report(sampled)).doesNotContain("of the recording are missing");
+        assertThat(report(cut)).containsPattern("WARNING: the first sample comes [0-9,]+ ms after the start of the recording");
+        assertThat(report(sampled)).doesNotContain("after the start of the recording");
     }
 
     @Test
@@ -166,8 +175,18 @@ class AllocationSitesToolTest {
                 "jdk.ObjectAllocationOutsideTLAB#enabled=true", "jdk.DataLoss#enabled=false",
                 "jdk.ActiveRecording#enabled=false");
 
-        assertThat(report(bare)).contains("Not known: whether JFR lost or dropped events",
-                "the setting of jdk.DataLoss and jdk.ActiveRecording");
+        assertThat(report(bare)).contains("Not known: whether JFR lost events",
+                "Not known: whether the start of the recording is here");
+    }
+
+    @Test
+    void shouldReadARecordingThatStartedAfterAnotherOne() throws Exception {
+        Path second = secondOf(recordProgram("two", SECOND_RECORDING,
+                "-XX:+UseG1GC", "-XX:-UseTLAB", "jdk.ObjectAllocationOutsideTLAB#enabled=true"));
+
+        String report = report(second);
+        assertThat(rows(report, OWN_ROW)).hasSize(2).allSatisfy(row -> assertThat(row).contains(" 60,700 "));
+        assertThat(report).contains("Not known: which recording this is.");
     }
 
     @Test
@@ -186,7 +205,7 @@ class AllocationSitesToolTest {
 
     @Test
     void shouldRefuseARecordingWithoutAllocationEvents() throws Exception {
-        Path empty = recordHere("jdk.JVMInformation");
+        Path empty = recordHere("jdk.JVMInformation", "jdk.ActiveRecording");
 
         assertThatThrownBy(() -> report(empty))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("no allocation events");
@@ -210,15 +229,15 @@ class AllocationSitesToolTest {
     @Test
     void shouldAcceptAStatedFlagOnlyWhereNothingContradictsIt() {
         assertThat(evidence(Set.of(), true, 1000, 500, 0, 0).kind())
-                .isEqualTo(AllocationSitesTool.Kind.EVERY_OBJECT);
+                .isEqualTo(AllocationEvidence.Kind.EVERY_OBJECT);
         assertThatThrownBy(() -> evidence(Set.of(), true, 1000, 500, 3, 0).kind())
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("--tlab-off is wrong");
         assertThatThrownBy(() -> evidence(Set.of(true, false), false, 1000, 500, 0, 9).kind())
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("several JVMs");
         // No flag, but samples: an estimate is honest without knowing about the TLABs.
-        assertThat(evidence(Set.of(), false, 1000, 500, 0, 9).kind()).isEqualTo(AllocationSitesTool.Kind.SAMPLED);
+        assertThat(evidence(Set.of(), false, 1000, 500, 0, 9).kind()).isEqualTo(AllocationEvidence.Kind.SAMPLED);
         // TLABs off, but only samples were recorded.
-        assertThat(evidence(Set.of(false), false, 0, 0, 0, 9).kind()).isEqualTo(AllocationSitesTool.Kind.SAMPLED);
+        assertThat(evidence(Set.of(false), false, 0, 0, 0, 9).kind()).isEqualTo(AllocationEvidence.Kind.SAMPLED);
     }
 
     @Test
@@ -229,8 +248,8 @@ class AllocationSitesToolTest {
         assertThat(AllocationSitesTool.readableClass("a.B$$Lambda$30+0x000002788106f138.237061348"))
                 .isEqualTo(AllocationSitesTool.readableClass("a.B$$Lambda.0x000001f224074800"))
                 .isEqualTo("a.B$$Lambda");
-        assertThat(AllocationSitesTool.featureVersion("OpenJDK 64-Bit Server VM (17.0.12+7-LTS) for linux")).isEqualTo(17);
-        assertThat(AllocationSitesTool.featureVersion(null)).isZero();
+        assertThat(AllocationEvidence.featureVersion("OpenJDK 64-Bit Server VM (17.0.12+7-LTS) for linux")).isEqualTo(17);
+        assertThat(AllocationEvidence.featureVersion(null)).isZero();
     }
 
     @Test
@@ -245,9 +264,10 @@ class AllocationSitesToolTest {
         assertThatThrownBy(() -> report(recordings.resolve("absent.jfr"))).hasMessageContaining("No such recording");
     }
 
-    private static AllocationSitesTool.Evidence evidence(Set<Boolean> useTlab, boolean stated, long outside,
-                                                         long small, long inNewTlab, long samples) {
-        return new AllocationSitesTool.Evidence(1, useTlab, stated, false, outside, small, inNewTlab, samples, 0, Duration.ZERO);
+    private static AllocationEvidence evidence(Set<Boolean> useTlab, boolean stated, long outside,
+                                               long small, long inNewTlab, long samples) {
+        return new AllocationEvidence(1, useTlab, stated, false, outside, small, inNewTlab, samples, 0,
+                Duration.ZERO, List.of());
     }
 
     /** The report with every row, so that a row is absent only when the recording does not have it. */
@@ -261,8 +281,18 @@ class AllocationSitesToolTest {
         return report.lines().filter(line -> line.endsWith("  " + site)).toList();
     }
 
-    /** Runs {@link Program} in a JVM of its own; options with a {@code #} go to the recording. */
-    private static Path recordProgram(String name, long lostBytes, String... options) throws Exception {
+    /** Where {@link Program} puts the recording it makes itself, see {@link #SECOND_RECORDING}. */
+    private static Path secondOf(Path recording) {
+        return recording.resolveSibling("second-of-" + recording.getFileName());
+    }
+
+    /**
+     * Runs {@link Program} in a JVM of its own.
+     *
+     * @param mode    how many lost bytes the recording reports, or one of the negative constants
+     * @param options JVM options; those with a {@code #} go to the recording
+     */
+    private static Path recordProgram(String name, long mode, String... options) throws Exception {
         Path file = recordings.resolve(name + ".jfr");
         List<String> command = new ArrayList<>(List.of(
                 Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-Xmx256m"));
@@ -281,7 +311,8 @@ class AllocationSitesToolTest {
         command.add("-cp");
         command.add(Path.of(Program.class.getProtectionDomain().getCodeSource().getLocation().toURI()).toString());
         command.add(Program.class.getName());
-        command.add("" + lostBytes);
+        command.add("" + mode);
+        command.add(secondOf(file).toString());
 
         Path log = recordings.resolve(name + ".log");
         Process process = new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(log.toFile()).start();
@@ -318,14 +349,35 @@ class AllocationSitesToolTest {
         static volatile Object sink;
 
         public static void main(String[] args) throws Exception {
-            long lostBytes = Long.parseLong(args[0]);
-            if (lostBytes == ROTATE) {
-                Thread.sleep(500);
-                // Starting another recording begins a new chunk, and JFR then drops what is over the limit.
+            long mode = Long.parseLong(args[0]);
+            if (mode == CUT_START) {
+                // Another recording begins a chunk when it starts and when it stops, and JFR drops what is over
+                // the limit then. The wait keeps the last chunk away from the start of either recording.
                 try (Recording other = new Recording()) {
                     other.start();
+                    Thread.sleep(500);
                 }
             }
+            if (mode == SECOND_RECORDING) {
+                Thread.sleep(500);
+                try (Recording second = new Recording(Configuration.getConfiguration("default"))) {
+                    second.enable("jdk.ObjectAllocationOutsideTLAB").withStackTrace();
+                    second.start();
+                    allocate();
+                    second.stop();
+                    second.dump(Path.of(args[1]));
+                }
+                return;
+            }
+            allocate();
+            if (mode > 0) {
+                DataLoss loss = new DataLoss();
+                loss.amount = mode;
+                loss.commit();
+            }
+        }
+
+        private static void allocate() throws InterruptedException {
             Thread documents = new Thread(() -> {
                 for (int document = 0; document < DOCUMENTS; document++) {
                     for (int i = 0; i < 300; i++) {
@@ -345,11 +397,6 @@ class AllocationSitesToolTest {
             other.start();
             documents.join();
             other.join();
-            if (lostBytes > 0) {
-                DataLoss loss = new DataLoss();
-                loss.amount = lostBytes;
-                loss.commit();
-            }
         }
 
         /** Allocates inside the JDK, so the site is not the innermost frame. */

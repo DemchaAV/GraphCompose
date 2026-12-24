@@ -193,17 +193,21 @@ What the figures are worth:
 
 - **Exact** only with `-XX:-UseTLAB`, where each object is one event. The tool takes that from the
   JVM flags in the recording (`settings=default` and `settings=profile` include them) and prints
-  the kind above the lists. A recording without the flags is refused unless you add `--tlab-off`.
+  the kind above the lists. A recording without the flags is not called exact unless you add
+  `--tlab-off`. Where a file cannot show whether events are missing, a `Not known` line says so.
 - **Estimated** in every other recording. In a test with known sizes, one ordinary recording gave
   arrays of 100 KB 14 % of their real bytes and arrays of 20 KB 34 %, and spread the difference
-  unevenly over smaller objects. Trust the order of large differences, not the percentages, and
-  only for threads that live long: one that ends before its second sample leaves nothing, so a run
-  with a new thread per document can miss most of its bytes. Objects are not counted, because a
-  sample does not say how many it stands for.
-- **Refused**: a recording without allocation events, a file with several JVMs, one with every object
-  where JFR lost events or dropped the start, and one with every object made by Serial or Parallel GC before JDK 20. There, compiled code
-  allocates without an event and over 99 % of the objects were missing in a test, which is why the
-  command above names G1. With `--tlab-off` the tool cannot check the collector.
+  unevenly over smaller objects. Trust the order of large differences, not the percentages. Objects
+  are not counted, because a sample does not say how many it stands for.
+- **Estimates need a long run.** What a thread allocates after its last sample is in no figure, and
+  JFR limits the samples per second. A thread that allocated 1 GB in a run of a few seconds came out
+  at about 25 MB, one that allocated 20 GB within 5 % of it. A new thread per document can miss most
+  of its bytes for the same reason.
+- **Refused**: a recording without allocation events, a file with several JVMs, one with every
+  object where JFR lost events or dropped the start, and one with every object made by Serial or
+  Parallel GC before JDK 20. There, compiled code allocates without an event and over 99 % of the
+  objects were missing in a test, which is why the command above names G1. With `--tlab-off` the
+  tool cannot check the collector.
 
 A document rendered without TLABs allocates the same objects, but it is slow: never take a time
 from such a run.

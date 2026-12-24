@@ -1,5 +1,6 @@
 package com.demcha.compose;
 
+import com.demcha.compose.AllocationEvidence.Kind;
 import jdk.jfr.consumer.RecordedClass;
 import jdk.jfr.consumer.RecordedEvent;
 import jdk.jfr.consumer.RecordedFrame;
@@ -10,22 +11,15 @@ import jdk.jfr.consumer.RecordingFile;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
 import java.util.TreeMap;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 /**
  * Reads a JFR recording and prints which allocation sites cost the most, by bytes
@@ -47,9 +41,9 @@ import java.util.stream.Stream;
  *
  * <p>The recording itself has to prove the first kind, through its
  * {@code jdk.BooleanFlag} event for {@code UseTLAB}. One that says nothing about the flag
- * is refused unless {@code --tlab-off} states it. A recording of every object is also
- * refused when events are missing from it. The file is read as a stream, so its size does
- * not matter for the heap.</p>
+ * is never called exact unless {@code --tlab-off} states it, and one with events missing is
+ * refused; {@link AllocationEvidence} decides. The file is read as a stream, so its size
+ * does not matter for the heap.</p>
  *
  * <pre>
  *   java ... com.demcha.compose.AllocationSitesTool recording.jfr --thread main --documents 200
@@ -67,31 +61,15 @@ public final class AllocationSitesTool {
                 --tlab-off        states that the JVM ran with -XX:-UseTLAB, for a recording
                                   that does not carry the JVM flags""";
 
-    private static final String OUTSIDE_TLAB = "jdk.ObjectAllocationOutsideTLAB";
-    private static final String IN_NEW_TLAB = "jdk.ObjectAllocationInNewTLAB";
-    private static final String SAMPLE = "jdk.ObjectAllocationSample";
-
     private static final String CUT = "(stack cut)";
     private static final String NO_FRAME = "";
 
     private static final String OWN_PACKAGE = "com.demcha.compose.";
     private static final List<String> JDK_PACKAGES = List.of("java.", "javax.", "jdk.", "sun.", "com.sun.");
 
-    /** The largest object still called small when a stated {@code --tlab-off} is checked. */
-    private static final int SMALL_OBJECT_BYTES = 32;
-    /** Before this version Serial and Parallel GC allocate in compiled code without an event. */
-    private static final int FIRST_VERSION_WITHOUT_INLINE_EDEN = 20;
     /** Stacks are cached by identity; a chunk brings its own, so older ones are dropped at this size. */
     private static final int STACK_CACHE_LIMIT = 100_000;
     private static final double HEAVY_SAMPLE_SHARE = 0.10;
-    /**
-     * A JVM allocates within some 15 ms of the start of a recording. When JFR drops the oldest
-     * chunk to stay under a limit, at least 12 MB of events are gone, which takes far longer.
-     */
-    private static final Duration LATE_START = Duration.ofMillis(100);
-    private static final Duration NO_AGE_LIMIT = Duration.ofDays(36_500);
-
-    private static final Pattern FEATURE_VERSION = Pattern.compile("\\((\\d+)");
 
     private final Options options;
     private final Tally objects = new Tally();
@@ -99,21 +77,6 @@ public final class AllocationSitesTool {
     private final Map<Long, PendingSample> firstSamples = new HashMap<>();
     private final Map<RecordedStackTrace, Stack> stacks = new IdentityHashMap<>();
     private final Map<String, Long> eventsByThread = new TreeMap<>();
-
-    private final Set<Boolean> useTlab = new HashSet<>();
-    private final Set<String> jvms = new HashSet<>();
-    private final Set<Long> enabledEventTypes = new HashSet<>();
-    private boolean lossRecorded;
-    private boolean recordingDescribed;
-    private Instant limitedRecordingStart;
-    private Instant firstAllocation;
-    private boolean serialOrParallelGc;
-    private int javaVersion;
-    private long outsideEvents;
-    private long smallOutsideEvents;
-    private long inNewTlabEvents;
-    private long sampleEvents;
-    private long lostBytes;
 
     private AllocationSitesTool(Options options) {
         this.options = options;
@@ -133,82 +96,34 @@ public final class AllocationSitesTool {
      */
     static String report(Options options) throws IOException {
         AllocationSitesTool tool = new AllocationSitesTool(options);
-        tool.read();
-        return tool.render();
+        return tool.render(tool.read());
     }
 
-    private void read() throws IOException {
+    private AllocationEvidence read() throws IOException {
         if (!Files.isRegularFile(options.recording())) {
             throw new IllegalArgumentException("No such recording: " + options.recording());
         }
+        AllocationEvidence.Reader evidence = new AllocationEvidence.Reader();
         try (RecordingFile file = new RecordingFile(options.recording())) {
             while (file.hasMoreEvents()) {
                 RecordedEvent event = file.readEvent();
+                evidence.read(event);
                 switch (event.getEventType().getName()) {
-                    case OUTSIDE_TLAB -> readObject(event);
-                    case SAMPLE -> readSample(event);
-                    case IN_NEW_TLAB -> inNewTlabEvents++;
-                    case "jdk.DataLoss" -> lostBytes += event.getLong("amount");
-                    case "jdk.BooleanFlag" -> readFlag(event.getString("name"), event.getBoolean("value"));
-                    case "jdk.JVMInformation" -> {
-                        jvms.add(event.getLong("pid") + " " + event.getInstant("jvmStartTime"));
-                        javaVersion = featureVersion(event.getString("jvmVersion"));
-                    }
-                    case "jdk.ActiveRecording" -> readRecording(event);
-                    case "jdk.ActiveSetting" -> {
-                        if ("enabled".equals(event.getString("name")) && "true".equals(event.getString("value"))) {
-                            enabledEventTypes.add(event.getLong("id"));
-                        }
-                    }
+                    case AllocationEvidence.OUTSIDE_TLAB -> readObject(event);
+                    case AllocationEvidence.SAMPLE -> readSample(event);
                     default -> {
-                        // not about allocation
+                        // not a row
                     }
                 }
             }
-            lossRecorded = file.readEventTypes().stream()
-                    .anyMatch(type -> "jdk.DataLoss".equals(type.getName()) && enabledEventTypes.contains(type.getId()));
-        }
-    }
-
-    /** With a limit on size or age JFR drops the oldest events without a word; without one it cannot. */
-    private void readRecording(RecordedEvent event) {
-        recordingDescribed = true;
-        if (event.getLong("maxSize") > 0 || event.getDuration("maxAge").compareTo(NO_AGE_LIMIT) < 0) {
-            limitedRecordingStart = earliest(limitedRecordingStart, event.getInstant("recordingStart"));
-        }
-    }
-
-    private static Instant earliest(Instant known, Instant other) {
-        return known == null || other.isBefore(known) ? other : known;
-    }
-
-    /** How long after the start of the recording its first allocation comes, or zero when nothing was dropped. */
-    private Duration missingStart() {
-        if (limitedRecordingStart == null || firstAllocation == null) {
-            return Duration.ZERO;
-        }
-        Duration gap = Duration.between(limitedRecordingStart, firstAllocation);
-        return gap.compareTo(LATE_START) > 0 ? gap : Duration.ZERO;
-    }
-
-    private void readFlag(String name, boolean value) {
-        if ("UseTLAB".equals(name)) {
-            useTlab.add(value);
-        } else if ("UseSerialGC".equals(name) || "UseParallelGC".equals(name)) {
-            serialOrParallelGc |= value;
+            return evidence.evidence(options.tlabOff(), file.readEventTypes());
         }
     }
 
     private void readObject(RecordedEvent event) {
-        long bytes = event.getLong("allocationSize");
-        outsideEvents++;
-        firstAllocation = earliest(firstAllocation, event.getStartTime());
-        if (bytes <= SMALL_OBJECT_BYTES) {
-            smallOutsideEvents++;
-        }
         if (threadMatches(event)) {
             Stack stack = stackOf(event);
-            objects.add(row(event, stack), stack, bytes);
+            objects.add(row(event, stack), stack, event.getLong("allocationSize"));
         }
     }
 
@@ -218,8 +133,6 @@ public final class AllocationSitesTool {
      * every thread is therefore held back; events of a file are not sorted by time.
      */
     private void readSample(RecordedEvent event) {
-        sampleEvents++;
-        firstAllocation = earliest(firstAllocation, event.getStartTime());
         if (!threadMatches(event)) {
             return;
         }
@@ -323,15 +236,7 @@ public final class AllocationSitesTool {
         return element + "[]".repeat(depth);
     }
 
-    static int featureVersion(String jvmVersion) {
-        Matcher matcher = FEATURE_VERSION.matcher(jvmVersion == null ? "" : jvmVersion);
-        return matcher.find() ? Integer.parseInt(matcher.group(1)) : 0;
-    }
-
-    private String render() {
-        Evidence evidence = new Evidence(jvms.size(), Set.copyOf(useTlab), options.tlabOff(),
-                serialOrParallelGc && javaVersion < FIRST_VERSION_WITHOUT_INLINE_EDEN,
-                outsideEvents, smallOutsideEvents, inNewTlabEvents, sampleEvents, lostBytes, missingStart());
+    private String render(AllocationEvidence evidence) {
         Kind kind = evidence.kind();
         Tally tally = kind == Kind.EVERY_OBJECT ? objects : samples;
         if (tally.total.events == 0) {
@@ -342,19 +247,16 @@ public final class AllocationSitesTool {
         line(out, "Recording: %s", options.recording());
         if (kind == Kind.EVERY_OBJECT) {
             line(out, "Kind: every object is an event (%s). Bytes and object counts are exact.",
-                    useTlab.isEmpty() ? "-XX:-UseTLAB as stated by --tlab-off, the recording does not say"
+                    evidence.useTlab().isEmpty()
+                            ? "-XX:-UseTLAB as stated by --tlab-off, the recording does not say"
                             : "the JVM ran with -XX:-UseTLAB");
-            if (!lossRecorded || !recordingDescribed) {
-                line(out, "Not known: whether JFR lost or dropped events; the recording lacks %s. If it did, the figures are too low.",
-                        Stream.of(lossRecorded ? null : "the setting of jdk.DataLoss",
-                                        recordingDescribed ? null : "jdk.ActiveRecording")
-                                .filter(Objects::nonNull).collect(Collectors.joining(" and ")));
-            }
         } else {
             line(out, "Kind: sampled. Bytes are estimates from sample weights, and arrays of 20 KB and more can come out "
                     + "several times too small. Objects are not counted: a sample does not say how many it stands for.");
-            line(out, "Threads that end before their second sample are missing, however much they allocate together.");
+            line(out, "What a thread allocates after its last sample is in no figure. That can be most of it in a run of "
+                    + "a few seconds, and all of it for a thread with one sample or none.");
         }
+        evidence.notKnown().forEach(open -> line(out, "Not known: %s", open));
         line(out, "Threads: %s", options.thread() == null ? "all" : options.thread());
         line(out, "Figures: %s", options.documents() == 1 ? "the whole recording"
                 : "per document, " + options.documents() + " documents");
@@ -367,7 +269,7 @@ public final class AllocationSitesTool {
             line(out, "Left out: the first sample of each of %d threads, %s bytes; it can reach back to before the recording.",
                     firstSamples.size(), perDocument(leftOut));
         }
-        warn(out, kind, tally);
+        warn(out, evidence, kind, tally);
 
         list(out, kind, tally, "bytes", Comparator.comparingLong(sum -> sum.bytes));
         if (kind == Kind.EVERY_OBJECT) {
@@ -388,12 +290,14 @@ public final class AllocationSitesTool {
                         + " Threads with events: " + threads;
     }
 
-    private void warn(StringBuilder out, Kind kind, Tally tally) {
-        if (lostBytes > 0) {
-            line(out, "WARNING: JFR lost %,d bytes of events, so sites are missing from these lists.", lostBytes);
+    private static void warn(StringBuilder out, AllocationEvidence evidence, Kind kind, Tally tally) {
+        if (evidence.lostBytes() > 0) {
+            line(out, "WARNING: JFR lost %,d bytes of events, so sites are missing from these lists.",
+                    evidence.lostBytes());
         }
-        if (!missingStart().isZero()) {
-            line(out, "WARNING: the first %,d ms of the recording are missing. Record with maxsize=0.", missingStart().toMillis());
+        if (!evidence.missingStart().isZero()) {
+            line(out, "WARNING: the first sample comes %,d ms after the start of the recording, so JFR may have dropped"
+                    + " the start. Record with maxsize=0, and dump without a limit.", evidence.missingStart().toMillis());
         }
         if (tally.cut.events > 0) {
             line(out, "WARNING: %.1f %% of the bytes have a stack cut before a GraphCompose frame."
@@ -443,88 +347,6 @@ public final class AllocationSitesTool {
 
     private static void line(StringBuilder out, String format, Object... args) {
         out.append(String.format(Locale.ROOT, format, args).stripTrailing()).append('\n');
-    }
-
-    /** What the figures of a recording are worth. */
-    enum Kind {
-        EVERY_OBJECT,
-        SAMPLED
-    }
-
-    /**
-     * What a recording says about how it was made.
-     *
-     * @param jvms           how many JVMs the file describes, zero when it says nothing about them
-     * @param useTlab        the values of the {@code UseTLAB} flag in the file, empty when it has none
-     * @param statedTlabOff  whether the caller stated {@code --tlab-off}
-     * @param inlineEden     Serial or Parallel GC on a JVM that allocates from compiled code without an event
-     * @param outside        {@code ObjectAllocationOutsideTLAB} events on all threads
-     * @param smallOutside   those of 32 bytes or less
-     * @param inNewTlab      {@code ObjectAllocationInNewTLAB} events on all threads
-     * @param samples        {@code ObjectAllocationSample} events on all threads
-     * @param lostBytes      bytes of events JFR reports as lost
-     * @param missingStart   how much of the start JFR dropped to stay under a size or age limit
-     */
-    record Evidence(int jvms,
-                    Set<Boolean> useTlab,
-                    boolean statedTlabOff,
-                    boolean inlineEden,
-                    long outside,
-                    long smallOutside,
-                    long inNewTlab,
-                    long samples,
-                    long lostBytes,
-                    Duration missingStart) {
-
-        /** Names the kind, or refuses: a recording that cannot prove "every object" is never called exact. */
-        Kind kind() {
-            if (outside == 0 && inNewTlab == 0 && samples == 0) {
-                throw new IllegalStateException("The recording has no allocation events. Enable "
-                        + SAMPLE + ", or run with -XX:-UseTLAB and enable " + OUTSIDE_TLAB + ".");
-            }
-            if (jvms > 1 || useTlab.size() > 1) {
-                throw new IllegalStateException("The file holds the recordings of several JVMs. Read them one at a time.");
-            }
-            if (statedTlabOff && (useTlab.contains(true) || inNewTlab > 0)) {
-                throw new IllegalStateException("--tlab-off is wrong: the recording shows a JVM with TLABs.");
-            }
-            boolean tlabOff = statedTlabOff || useTlab.contains(false);
-            if (tlabOff && outside > 0) {
-                return everyObject();
-            }
-            if (samples > 0) {
-                return Kind.SAMPLED;
-            }
-            if (useTlab.isEmpty() && inNewTlab == 0) {
-                throw new IllegalStateException("The recording does not say whether the JVM had TLABs, so its "
-                        + OUTSIDE_TLAB + " events may be every object or only the large ones."
-                        + " If it ran with -XX:-UseTLAB, state that with --tlab-off.");
-            }
-            throw new IllegalStateException("The recording has no " + SAMPLE + " events, and those about TLABs"
-                    + " do not show what an ordinary JVM allocated.");
-        }
-
-        private Kind everyObject() {
-            if (inlineEden) {
-                throw new IllegalStateException("Before JDK 20, Serial and Parallel GC allocate from compiled code"
-                        + " without an event, so most objects are missing. Record with -XX:+UseG1GC.");
-            }
-            if (lostBytes > 0) {
-                throw new IllegalStateException(String.format(Locale.ROOT, "JFR lost %,d bytes of events, so the counts"
-                        + " would be too low. Record fewer documents, or give JFR more memory with"
-                        + " -XX:FlightRecorderOptions=memorysize=256m.", lostBytes));
-            }
-            if (!missingStart.isZero()) {
-                throw new IllegalStateException(String.format(Locale.ROOT, "The first %,d ms of the recording are missing,"
-                        + " so the counts would be too low: JFR drops the oldest events past maxsize, 250 MB by default."
-                        + " Record with maxsize=0.", missingStart.toMillis()));
-            }
-            if (useTlab.isEmpty() && smallOutside * 100 < outside) {
-                throw new IllegalStateException("--tlab-off looks wrong: fewer than one object in a hundred is "
-                        + SMALL_OBJECT_BYTES + " bytes or smaller, as when only what misses a TLAB is recorded.");
-            }
-            return Kind.EVERY_OBJECT;
-        }
     }
 
     /**

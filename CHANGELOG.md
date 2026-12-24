@@ -5,9 +5,10 @@ follow semantic versioning; release dates are ISO 8601.
 
 ## v2.6.2 — Planned
 
-- **PDFs that used to open freely now ask for the password**: `session.render(backend)`, with a
-  `PdfFixedLayoutBackend` you build yourself, now applies the password and permissions set with
-  `session.protect(...)`. Up to and including 2.6.1 it left them out without a word.
+- **PDFs that used to open freely now ask for the user password you set**: `session.render(backend)`,
+  with a `PdfFixedLayoutBackend` you build yourself, now applies the passwords and permissions set
+  with `session.protect(...)`. Up to and including 2.6.1 it left them out without a word. With an
+  owner password alone the PDF still opens, now with its permissions in force.
 - **Behaviour change: a render can now fail over its protection.** If the session and the backend
   both set one and the backend's is weaker, `session.render(backend)` throws an
   `IllegalStateException` instead of writing the weaker file.

@@ -343,6 +343,7 @@ Check these before you rely on a password: the file can come out without it.
   warning and writes the file without it. That includes a backend of your own that
   wraps the PDF one: pass the PDF backend itself to `session.render(...)`, or set
   the protection on the wrapped one instead of on the session.
+- PPTX and DOCX files are never encrypted, whichever call writes them.
 
 Pictures cannot be made of a document with a user password: `toImages(...)` and
 `toImage(...)` fail.

@@ -2,6 +2,8 @@ package com.demcha.compose.document.backend.fixed.pdf;
 
 import com.demcha.compose.GraphCompose;
 import com.demcha.compose.document.api.DocumentSession;
+import com.demcha.compose.document.backend.fixed.pdf.PdfProtectionReading.Permission;
+import com.demcha.compose.document.backend.fixed.pdf.PdfProtectionReading.Protection;
 import com.demcha.compose.document.backend.fixed.pdf.options.PdfProtectionOptions;
 import com.demcha.compose.document.output.DocumentMetadata;
 import com.demcha.compose.document.output.DocumentProtection;
@@ -11,10 +13,13 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.EnumSet;
 
 import static com.demcha.compose.document.backend.fixed.pdf.PdfProtectionReading.OTHER_OWNER_PASSWORD;
 import static com.demcha.compose.document.backend.fixed.pdf.PdfProtectionReading.OTHER_USER_PASSWORD;
@@ -71,6 +76,18 @@ class PdfProtectionRefusalTest {
         assertThat(refusal(PdfProtectionOptions.builder().canModify(true).canAssemble(true).keyLength(40)))
                 .contains("userPassword is not set; ownerPassword is not set; canModify is true, not false; "
                           + "canAssemble is true, not false; keyLength is 40, not 128.");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"PRINT, canPrint", "COPY_CONTENT, canCopyContent", "MODIFY, canModify", "FILL_FORMS, canFillForms",
+            "EXTRACT_FOR_ACCESSIBILITY, canExtractForAccessibility", "ASSEMBLE, canAssemble",
+            "PRINT_HIGH_QUALITY, canPrintHighQuality"})
+    void eachPermissionGoesByTheNameOfItsSetting(Permission granted, String setting) {
+        Protection nothingGranted = Protection.of(USER_PASSWORD, OWNER_PASSWORD).granting(EnumSet.noneOf(Permission.class));
+        session.protect(nothingGranted.forSession());
+
+        assertThat(refusal(nothingGranted.granting(EnumSet.of(granted)).forBackend().toBuilder()))
+                .contains("weaker: " + setting + " is true, not false. Set");
     }
 
     @Test

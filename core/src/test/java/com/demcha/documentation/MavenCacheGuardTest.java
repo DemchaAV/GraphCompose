@@ -35,7 +35,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>A job that calls Maven and restores no cache this guard can read is reported too, so a
  * workflow that changes its shape turns the guard red instead of leaving it nothing to check. The
  * guard reads the steps as text: it does not see Maven called from a script the step runs, nor a
- * cache action whose path comes from a variable. Which jobs share a family it does not judge.</p>
+ * cache action whose path comes from a variable. It does not judge which jobs share a family, nor
+ * what else a save waits for.</p>
  */
 class MavenCacheGuardTest {
 
@@ -167,7 +168,8 @@ class MavenCacheGuardTest {
             - &drop                                           | - run: "./mvnw" validate\\n      - &drop          | first: does not drop our artifacts between the restore
             -${{ github.run_id }}-${{ github.run_attempt }}   | -${{ hashFiles('**/pom.xml') }}                   | first: restores under a key that is not this run's own
             -${{ github.run_attempt }}                        | -end                                              | first: restores under a key that is not this run's own
-            restore-keys:                                     | other:                                            | first: never finds an earlier cache
+            uses: actions/cache/save@v6                       | run: echo no save                                 | first: restores a cache and saves none
+            restore-keys:                                     | other:                                          | first: never finds an earlier cache
             key: maven-${{ env.MAVEN_CACHE }}-                | key: maven-                                       | first: never finds an earlier cache
             key: ${{ steps.cache.outputs.cache-primary-key }} | key: maven-one                                    | first: saves a cache its own restore cannot find
             id: cache                                         | id: other                                         | first: saves a cache its own restore cannot find
@@ -229,6 +231,7 @@ class MavenCacheGuardTest {
         for (Map.Entry<String, String> job : CiGateCoverageGuardTest.jobBlocks(workflow).entrySet()) {
             List<String> steps = steps(job.getKey(), job.getValue(), anchors, violations);
             int restore = -1;
+            int save = -1;
             int firstMaven = -1;
             int lastMaven = -1;
             for (int i = 0; i < steps.size(); i++) {
@@ -245,6 +248,7 @@ class MavenCacheGuardTest {
                     restore = i;
                     checkRestoreKey(job.getKey(), job.getValue(), step, violations);
                 } else if (action.equals("/save")) {
+                    save = i;
                     if (restore >= 0 && !savesWhereTheRestoreLooks(steps.get(restore), step)) {
                         violations.add(job.getKey() + ": saves a cache its own restore cannot find; save under the "
                                 + "restore's cache-primary-key and with the same paths");
@@ -260,6 +264,10 @@ class MavenCacheGuardTest {
             }
             if (restore >= 0) {
                 cachedJobs++;
+                if (save < restore) {
+                    violations.add(job.getKey() + ": restores a cache and saves none, so what it downloads is "
+                            + "downloaded again on every run");
+                }
                 int until = firstMaven < 0 ? steps.size() : firstMaven;
                 if (steps.subList(Math.min(restore + 1, until), until).stream().noneMatch(
                         step -> DROPS_OUR_ARTIFACTS.matcher(step).find() && !MAY_NOT_RUN.matcher(step).find())) {

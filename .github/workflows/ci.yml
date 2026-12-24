@@ -520,8 +520,8 @@ jobs:
         # only, and a pull request reads the caches of its base branch and of main, never
         # those of another pull request. So the branch's own run fetches the japicmp plugin
         # and what the benchmarks add. It compares nothing, reads no baseline and measures
-        # nothing. The plugin version is the one coverage/pom.xml uses; without one Maven
-        # would ask Central for the latest.
+        # nothing. The plugin's version is fixed: without one Maven would ask Central for
+        # the latest.
         if: matrix.java == '17' && github.event_name != 'pull_request'
         continue-on-error: true
         env:
@@ -987,8 +987,10 @@ jobs:
     runs-on: ubuntu-latest
     env:
       JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
-      # The same modules as perf-smoke, so the same family.
-      MAVEN_CACHE: perf
+      # Not perf-smoke's family, though the modules are the same: this job runs no tests,
+      # so its cache lacks what they need, and a pull request would find it before the
+      # branch's reactor cache, which has everything.
+      MAVEN_CACHE: benchmark
 
     steps:
       - name: Check out repository

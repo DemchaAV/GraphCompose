@@ -84,12 +84,6 @@ final class PdfProtectionReading {
             return new Protection(userPassword, ownerPassword, granted, keyLength);
         }
 
-        Protection alsoGranting(Permission permission) {
-            Set<Permission> granted = EnumSet.copyOf(permissions);
-            granted.add(permission);
-            return granting(granted);
-        }
-
         boolean hasUserPassword() {
             return isSet(userPassword);
         }

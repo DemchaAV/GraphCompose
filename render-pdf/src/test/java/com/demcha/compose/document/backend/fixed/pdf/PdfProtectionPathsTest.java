@@ -49,7 +49,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
  * <p>A protection that does not arrive leaves a file that opens for anyone and says nothing
  * about it, so each file is opened the way its receivers would open it: with no password, a
  * wrong one, the user's and the owner's. What is asked for has to be what the file carries,
- * whichever call wrote it and wherever the protection was set.</p>
+ * whichever call wrote it and in whichever of its places the protection was set.</p>
  *
  * <p>The rows that do not hold yet are listed in {@link #KNOWN_GAPS}, and there only. Such a row
  * is asserted to go wrong the way the list says, so closing a gap turns it red until its entry
@@ -147,7 +147,10 @@ class PdfProtectionPathsTest {
         addDiffering(cells, "user password without the owner password", userOnly, both, true);
         addDiffering(cells, "no password instead of user password", neither, userOnly, true);
         addDiffering(cells, "no password instead of owner password", neither, ownerOnly, true);
-        addDiffering(cells, "a permission the other denies", both.alsoGranting(Permission.COPY_CONTENT), both, true);
+        for (Permission permission : Permission.values()) {
+            addDiffering(cells, permission + ", which the other denies", both.granting(EnumSet.of(permission)),
+                    both.granting(EnumSet.noneOf(Permission.class)), true);
+        }
         addDiffering(cells, "a shorter key", both.withKeyLength(40), both, true);
         return cells;
     }
@@ -158,7 +161,9 @@ class PdfProtectionPathsTest {
         List<Cell> cells = new ArrayList<>();
         addDiffering(cells, "both passwords over none", both, Protection.of(null, null), false);
         addDiffering(cells, "an owner password added", both, Protection.of(USER_PASSWORD, null), false);
-        addDiffering(cells, "a permission denied", both, both.alsoGranting(Permission.COPY_CONTENT), false);
+        addDiffering(cells, "an unset password over an empty one",
+                Protection.of(USER_PASSWORD, null), Protection.of(USER_PASSWORD, ""), false);
+        addDiffering(cells, "every permission denied", both.granting(EnumSet.noneOf(Permission.class)), both, false);
         addDiffering(cells, "a longer key", both, both.withKeyLength(40), false);
         return cells;
     }
@@ -176,6 +181,8 @@ class PdfProtectionPathsTest {
                         written, null, other, Text.PLAIN, weakened));
                 cells.add(new Cell(path, "second section, differing from the backend", label,
                         null, written, other, Text.PLAIN, weakened));
+                cells.add(new Cell(path, "both sections, differing from the backend", label,
+                        written, written, other, Text.PLAIN, weakened));
             } else if (path.kind == Kind.RENDER) {
                 cells.add(new Cell(path, "backend, differing from the session", label,
                         other, null, written, Text.PLAIN, weakened));
@@ -280,7 +287,7 @@ class PdfProtectionPathsTest {
         }
     }
 
-    /** One session and several sections are built, and saved twice, by separate code. */
+    /** One session and several sections are built, and put off their encryption, by separate code. */
     static Stream<ExportPath> bothBuilders() {
         return Stream.of(ExportPath.TO_PDF_BYTES, ExportPath.DOCUMENTS_TO_BYTES);
     }
@@ -298,19 +305,19 @@ class PdfProtectionPathsTest {
         }
     }
 
-    private static void assertRefused(PdfProtectionExport export, Class<? extends Exception> reason) {
+    private void assertRefused(PdfProtectionExport export, Class<? extends Exception> reason) {
         Throwable thrown = catchThrowable(export::write);
         assertThat(thrown).as("the export is refused").isNotNull();
         List<Throwable> causes = Stream.iterate(thrown, Objects::nonNull, Throwable::getCause).toList();
         assertThat(causes).as("the reason").hasAtLeastOneElementOfType(reason);
         if (reason == IllegalStateException.class) {
-            assertThat(causes).as("the message says it is about protection").anySatisfy(cause ->
-                    assertThat(cause.getMessage()).containsIgnoringCase("protect"));
+            assertThat(thrown).as("the refusal itself, not a wrapper").isInstanceOf(reason);
+            assertThat(thrown.getMessage()).as("what was refused").containsIgnoringCase("protect");
         }
         assertThat(causes).as("no password in a message").allSatisfy(cause ->
                 assertThat(String.valueOf(cause.getMessage())).doesNotContain(
                         USER_PASSWORD, OWNER_PASSWORD, OTHER_USER_PASSWORD, OTHER_OWNER_PASSWORD));
-        assertThat(export.leftAFile()).as("a refused export leaves a file").isFalse();
+        assertThat(folder).as("the files a refused export leaves").isEmptyDirectory();
     }
 
     private List<PageContent> unprotectedPages(Cell cell) throws Exception {
@@ -374,8 +381,8 @@ class PdfProtectionPathsTest {
 
         /**
          * The protection that wins: the backend's when a session renders through one, the first a
-         * section declares in {@code documents()}. A backend called directly never meets the
-         * session, so what was set there is not its to carry; that is a documented limit.
+         * section declares in {@code documents()}. A backend called directly is never given
+         * the session, so what was set there is not its to carry.
          */
         Protection written() {
             return switch (path.kind) {

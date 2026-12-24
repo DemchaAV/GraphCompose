@@ -17,7 +17,10 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * One open document that can be exported along one path, with a protection set in each of the
@@ -62,10 +65,6 @@ final class PdfProtectionExport implements AutoCloseable {
         Files.deleteIfExists(defaultFile);
         Files.deleteIfExists(otherFile);
         return path.writer.write(this);
-    }
-
-    boolean leftAFile() {
-        return Files.exists(defaultFile) || Files.exists(otherFile);
     }
 
     @Override
@@ -114,21 +113,18 @@ final class PdfProtectionExport implements AutoCloseable {
 
         RENDER_TO_BYTES("session.render(backend, null)", Kind.RENDER,
                 export -> export.session.render(export.backend, null)),
-        RENDER_TO_DEFAULT_FILE("session.render(backend)", Kind.RENDER, export -> {
-            export.session.render(export.backend);
-            return Files.readAllBytes(export.defaultFile);
-        }),
-        RENDER_TO_FILE("session.render(backend, file)", Kind.RENDER, export -> {
-            export.session.render(export.backend, export.otherFile);
-            return Files.readAllBytes(export.otherFile);
-        }),
+        RENDER_TO_DEFAULT_FILE("session.render(backend)", Kind.RENDER,
+                export -> alsoInFile(export.session.render(export.backend), export.defaultFile)),
+        RENDER_TO_FILE("session.render(backend, file)", Kind.RENDER,
+                export -> alsoInFile(export.session.render(export.backend, export.otherFile), export.otherFile)),
 
+        BACKEND_RENDER("backend.render(graph)", Kind.BACKEND_ALONE,
+                export -> export.backend.render(export.session.layoutGraph(), export.context(null, null))),
         BACKEND_WRITE("backend.write(graph, stream)", Kind.BACKEND_ALONE,
                 export -> streamed(stream -> export.writeThroughBackend(null, stream))),
-        BACKEND_WRITE_TO_FILE("backend.write(graph, stream and file)", Kind.BACKEND_ALONE, export -> {
-            export.writeThroughBackend(export.otherFile, new ByteArrayOutputStream());
-            return Files.readAllBytes(export.otherFile);
-        }),
+        BACKEND_WRITE_TO_FILE("backend.write(graph, stream and file)", Kind.BACKEND_ALONE,
+                export -> alsoInFile(
+                        streamed(stream -> export.writeThroughBackend(export.otherFile, stream)), export.otherFile)),
 
         DOCUMENTS_TO_BYTES("documents().toPdfBytes()", Kind.DOCUMENTS, export -> export.document.toPdfBytes()),
         DOCUMENTS_WRITE("documents().writePdf(stream)", Kind.DOCUMENTS,
@@ -173,6 +169,12 @@ final class PdfProtectionExport implements AutoCloseable {
             ByteArrayOutputStream stream = new ByteArrayOutputStream();
             writer.write(stream);
             return stream.toByteArray();
+        }
+
+        /** For a call that answers and writes a file as well: both have to be the same document. */
+        private static byte[] alsoInFile(byte[] answered, Path file) throws IOException {
+            assertThat(Arrays.equals(answered, Files.readAllBytes(file))).as("the file is what was answered").isTrue();
+            return answered;
         }
 
         private static byte[] pixels(List<BufferedImage> pages) throws IOException {

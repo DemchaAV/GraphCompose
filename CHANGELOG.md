@@ -3,6 +3,70 @@
 All notable changes to GraphCompose are documented here. Versions
 follow semantic versioning; release dates are ISO 8601.
 
+## v2.6.2 — Planned
+
+- **PDFs that used to open freely now ask for the user password you set**: `session.render(backend)`,
+  with a `PdfFixedLayoutBackend` you build yourself, now applies the passwords and permissions set
+  with `session.protect(...)`. Up to and including 2.6.1 it left them out without a word. With an
+  owner password alone the PDF still opens, now with its permissions in force.
+- **Behaviour change: a render can now fail over its protection.** If the session and the backend
+  both set one and the backend's is weaker, `session.render(backend)` throws an
+  `IllegalStateException` instead of writing the weaker file.
+- **Any other backend now says that the password is missing**: `session.render(backend)` logs a
+  warning, on every render, when the backend cannot apply the session's protection.
+
+No public API changes. You have code to change if you open such a PDF again without its password, to
+stamp or merge it for example, or if the backend's protection is weaker than the session's.
+
+### If you protect PDFs with a backend you build
+
+`session.render(backend)` takes the protection from the backend when it has one, and from the
+session otherwise. When both have one, the backend's is written, whole, unless it is weaker than the
+session's. It is weaker when it leaves out or changes a password the session set, grants a permission
+the session denies, or has a shorter key. The render then fails before anything is written, and a
+file already there stays as it was. The message names the settings and never a password.
+
+**A permission or key length you did not set counts with its default.** A session with passwords only
+denies modifying, so a backend with `canModify(true)` is refused, even with the same passwords. Set
+the same values in both places, or set the protection in one of them only.
+
+The [PDF chrome recipe](docs/recipes/pdf-chrome.md#with-a-pdf-backend-you-build-yourself) shows the
+call.
+
+### Known limits of 2.6.2
+
+A protection is still not applied, or not possible, in these cases:
+
+| Call | What happens |
+|---|---|
+| `GraphCompose.documents()` with a protected backend | The backend's protection is ignored without a warning, and the PDF opens for anyone unless a section's session sets one |
+| `GraphCompose.documents()` with several protected sections | The first section's protection is written, even if a later one is stricter |
+| `backend.render(graph, context)` or `backend.write(graph, context)`, called directly | Only the backend's own protection is applied: the call is not given the session |
+| `session.render(backend)` with another fixed-layout backend, or with one of your own that wraps the PDF backend | The session's protection is left out, with a warning |
+| `toImages(...)` or `toImage(...)` of a document with a user password | Fails |
+
+Of the session's other output options, `session.render(backend)` still reads none: set the metadata,
+watermark, headers, footers and viewer preferences on the backend.
+
+### Fixed
+
+- **`session.render(backend)` applies the protection set on the session.** It reaches the PDF backend
+  for every kind of text, Arabic and letter-spaced included, whose files are encrypted only once
+  their fonts are finished. A PPTX rendered from a protected session is written as before, raster
+  slides included, and the log now says that it carries no password.
+
+### Documentation
+
+- The [PDF chrome recipe](docs/recipes/pdf-chrome.md#protection-passwords-and-permissions) says which
+  protection is applied when there are two, when a render is refused, and where a password is still
+  not applied. The [API stability policy](docs/api-stability.md#binary-compatibility-enforcement)
+  names the internal method that hands the session's options to a backend.
+
+### Build and tests
+
+- The table of PDF exports and protections (`PdfProtectionPathsTest`) holds every
+  `session.render(backend)` row to the right outcome; three known gaps remain in it.
+
 ## v2.6.1 — 2026-12-20
 
 - **A PDF now names the GraphCompose version that made it**: by default its Producer is

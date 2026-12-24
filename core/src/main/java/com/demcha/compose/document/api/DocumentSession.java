@@ -581,6 +581,7 @@ public final class DocumentSession implements AutoCloseable {
      * @param protection canonical protection, or {@code null} to clear
      * @return this session
      * @throws IllegalStateException if this session has already been closed
+     * @see #render(FixedLayoutBackend)
      */
     public DocumentSession protect(DocumentProtection protection) {
         ensureOpen();
@@ -996,10 +997,18 @@ public final class DocumentSession implements AutoCloseable {
     /**
      * Renders the current layout graph with the supplied fixed-layout backend.
      *
+     * <p>The PDF backend applies the {@link #protect(DocumentProtection) protection} of this
+     * session when it has none of its own. When both have one, the backend's is applied, as long
+     * as it keeps every password set here, grants nothing denied here and has no shorter key;
+     * otherwise the render fails and writes nothing. Any other backend leaves the protection out
+     * and logs a warning.</p>
+     *
      * @param backend backend implementation that consumes the resolved layout graph
      * @param <R>     backend-specific result type
      * @return backend render result
-     * @throws Exception if rendering fails
+     * @throws IllegalStateException if this session has already been closed, or if the PDF
+     *                               backend's protection is weaker than this session's
+     * @throws Exception             if rendering fails
      */
     public <R> R render(FixedLayoutBackend<R> backend) throws Exception {
         return renderingFacade.render(backend, defaultOutputFile);
@@ -1008,11 +1017,16 @@ public final class DocumentSession implements AutoCloseable {
     /**
      * Renders the current layout graph with an explicit output target override.
      *
+     * <p>The protection of this session is treated as in {@link #render(FixedLayoutBackend)}. A
+     * render refused over it leaves the output target as it was.</p>
+     *
      * @param backend    backend implementation that consumes the resolved layout graph
      * @param outputFile optional output target for backends that persist to disk
      * @param <R>        backend-specific result type
      * @return backend render result
-     * @throws Exception if rendering fails
+     * @throws IllegalStateException if this session has already been closed, or if the PDF
+     *                               backend's protection is weaker than this session's
+     * @throws Exception             if rendering fails
      */
     public <R> R render(FixedLayoutBackend<R> backend, Path outputFile) throws Exception {
         return renderingFacade.render(backend, outputFile);

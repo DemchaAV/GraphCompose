@@ -66,11 +66,16 @@ final class DocumentRenderingFacade {
                 context.rootCount(),
                 outputFile != null);
         try {
-            R result = backend.render(context.layoutGraph(), new FixedLayoutRenderContext(
+            LayoutGraph graph = context.layoutGraph();
+            FixedLayoutRenderContext renderContext = new FixedLayoutRenderContext(
                     context.canvas(),
                     context.customFontFamilies(),
                     outputFile,
-                    null));
+                    null);
+            DocumentOutputOptions options = context.outputOptions();
+            R result = options.hasAny()
+                    ? backend.render(graph, renderContext, options)
+                    : backend.render(graph, renderContext);
             LIFECYCLE_LOG.debug(
                     "document.render.end sessionId={} backend={} revision={} durationMs={}",
                     context.sessionId(),

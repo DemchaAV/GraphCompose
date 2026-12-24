@@ -35,6 +35,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
+      MAVEN_CACHE: guards
 
     steps:
       - name: Check out repository
@@ -45,13 +46,43 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-          cache: maven
 
-      - &list-maven-files
-        name: List the Maven files the job starts with
+      # The Maven cache is four steps, written once here and repeated by name in every
+      # job that calls Maven. Each kind of job has its own family of caches, named by
+      # the job's MAVEN_CACHE. setup-java's `cache: maven` has one key for them all: this
+      # job ended first and filled it with the little it needs, and every other job
+      # downloaded the rest on every run, until Maven Central answered 429.
+      #
+      # A changed pom starts from the family's last cache, and a family without one from
+      # the reactor's. MavenCacheGuardTest holds the order of the steps.
+      - &restore-maven-cache
+        name: Restore the Maven cache
+        id: maven-cache
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: maven-${{ env.MAVEN_CACHE }}-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            maven-${{ env.MAVEN_CACHE }}-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}-
+            maven-${{ env.MAVEN_CACHE }}-
+            maven-reactor-
+
+      - &drop-cached-own-artifacts
+        name: Drop our own artifacts from the restored cache
+        # A cached copy of our own module could stand in for the one this run builds.
+        # A restore that broke off reports no key and may leave half a file behind. And
+        # nothing ever leaves a family of caches, so one that has outgrown 500 MB starts
+        # afresh: a job needs about 185 MB.
+        env:
+          RESTORED_KEY: ${{ steps.maven-cache.outputs.cache-matched-key }}
         run: |
-          find ~/.m2 \( -name '*.jar' -o -name '*.pom' \) -path '*/repository/*' -o -path '*/wrapper/dists/*/bin/mvn' | sort > "$RUNNER_TEMP/maven-files"
-          echo "MEASURE start size=$(du -sm ~/.m2 | cut -f1)MB files=$(wc -l < "$RUNNER_TEMP/maven-files") own=$(grep -c /io/github/demchaav/ "$RUNNER_TEMP/maven-files") own-from-central=$(grep -rhE '\.(jar|pom)>.+=' --include=_remote.repositories ~/.m2/repository/io/github/demchaav | wc -l)"
+          [ -n "$RESTORED_KEY" ] && [ "$(du -sm ~/.m2/repository | cut -f1)" -lt 500 ] || rm -rf ~/.m2/repository ~/.m2/wrapper
+          rm -rf ~/.m2/repository/io/github/demchaav
+          find ~/.m2 -path '*/repository/*.jar' -o -path '*/repository/*.pom' -o -path '*/wrapper/dists/*/bin/mvn' | sort > "$RUNNER_TEMP/maven-files"
+          echo "Restored: ${RESTORED_KEY:-nothing}, $(du -sm ~/.m2 | cut -f1) MB, $(wc -l < "$RUNNER_TEMP/maven-files") files"
 
       - name: Set up Node for the showcase site scripts
         uses: actions/setup-node@v7
@@ -77,10 +108,10 @@ jobs:
         # tree can legitimately pin a version that is not published yet — which fails
         # this job at dependency resolution, before a single guard runs. Building
         # them from source keeps the job independent of Central for them.
-        run: ./mvnw -B -f fonts/pom.xml -DskipTests install
+        run: ./mvnw -B -ntp -f fonts/pom.xml -DskipTests install
 
       - name: Install graph-compose-emoji (resolved at test scope by core)
-        run: ./mvnw -B -f emoji/pom.xml -DskipTests install
+        run: ./mvnw -B -ntp -f emoji/pom.xml -DskipTests install
 
       - name: Run core architecture and documentation guards
         # Every name here must live in graph-compose-core: the run is scoped to
@@ -91,17 +122,38 @@ jobs:
         # render-pdf, DocumentationExamplesTest and DocumentationSnippetCompileTest
         # in qa) run in build-and-test below, which now also covers docs-only PRs.
         run: |
-          ./mvnw -B clean \
-            "-Dtest=EnginePdfBoundaryTest,DocumentationCoverageTest,CanonicalSurfaceGuardTest,PackageMapGuardTest,VersionConsistencyGuardTest,ShowcaseSiteGuardTest,CiGuardListGuardTest,CiGateCoverageGuardTest,BinaryCompatibilityGateGuardTest,CodeQlScopeGuardTest,AgentsGuideGuardTest,BenchmarkDependencyInstallGuardTest" \
+          ./mvnw -B -ntp clean \
+            "-Dtest=EnginePdfBoundaryTest,DocumentationCoverageTest,CanonicalSurfaceGuardTest,PackageMapGuardTest,VersionConsistencyGuardTest,ShowcaseSiteGuardTest,CiGuardListGuardTest,CiGateCoverageGuardTest,BinaryCompatibilityGateGuardTest,CodeQlScopeGuardTest,AgentsGuideGuardTest,BenchmarkDependencyInstallGuardTest,MavenCacheGuardTest" \
             test -pl :graph-compose-core
 
       - &count-maven-downloads
-        name: Count the Maven files the job downloaded
-        if: always()
+        name: Count what Maven downloaded and drop our own artifacts
+        # Also after a failure: a run that Central stopped half-way keeps what it got.
+        # Of our own artifacts only a downloaded one names the repository it came from.
+        id: maven-downloads
+        if: ${{ !cancelled() }}
+        continue-on-error: true
         run: |
-          find ~/.m2 \( -name '*.jar' -o -name '*.pom' \) -path '*/repository/*' -o -path '*/wrapper/dists/*/bin/mvn' | sort | comm -13 "$RUNNER_TEMP/maven-files" - > "$RUNNER_TEMP/maven-new"
-          echo "MEASURE end size=$(du -sm ~/.m2 | cut -f1)MB third-party=$(grep -vc /io/github/demchaav/ "$RUNNER_TEMP/maven-new") own-new=$(grep -c /io/github/demchaav/ "$RUNNER_TEMP/maven-new") own-from-central=$(grep -rhE '\.(jar|pom)>.+=' --include=_remote.repositories ~/.m2/repository/io/github/demchaav | wc -l)"
-          sed 's/^/NEW /' "$RUNNER_TEMP/maven-new"
+          find ~/.m2 -path '*/repository/*.jar' -o -path '*/repository/*.pom' -o -path '*/wrapper/dists/*/bin/mvn' | sort | comm -13 "$RUNNER_TEMP/maven-files" - | grep -v /io/github/demchaav/ > "$RUNNER_TEMP/maven-new" || true
+          own=$(grep -rhE '\.(jar|pom)>.+=' --include=_remote.repositories ~/.m2/repository/io/github/demchaav | wc -l)
+          rm -rf ~/.m2/repository/io/github/demchaav
+          find ~/.m2/repository -name '*.lastUpdated' -delete
+          cat "$RUNNER_TEMP/maven-new"
+          echo "Downloaded: $(wc -l < "$RUNNER_TEMP/maven-new") third-party files, $own of our own; now $(du -sm ~/.m2 | cut -f1) MB"
+          echo "third-party=$(wc -l < "$RUNNER_TEMP/maven-new")" >> "$GITHUB_OUTPUT"
+
+      - &save-maven-cache
+        name: Save the Maven cache
+        # Only a job that had to download something. Of the JDK matrix the 17 leg saves:
+        # it also builds the Javadoc, so it needs the most.
+        if: ${{ !cancelled() && steps.maven-downloads.outputs.third-party > 0 && (matrix.java || '17') == '17' }}
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: ${{ steps.maven-cache.outputs.cache-primary-key }}
 
   changes:
     # Path-based change detection for selective CI on pull requests. Emits the
@@ -257,6 +309,7 @@ jobs:
         java: ${{ fromJSON((github.event_name != 'pull_request' || needs.changes.outputs.jvm == 'true') && '["17","21","25"]' || '["17"]') }}
     env:
       JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
+      MAVEN_CACHE: reactor
 
     steps:
       - name: Check out repository
@@ -267,9 +320,9 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ matrix.java }}
-          cache: maven
 
-      - *list-maven-files
+      - *restore-maven-cache
+      - *drop-cached-own-artifacts
 
       - name: Build and run tests
         # Reactor slice: the engine, the render-docx semantic backend, the
@@ -461,7 +514,16 @@ jobs:
           # the same 7 days as the PDFs rather than the 90-day default.
           retention-days: 7
 
+      - name: Fetch the japicmp plugin into the cache
+        # The comparison runs on pull requests only, and a pull request reads the caches
+        # of its base branch, never those of another pull request. So the branch's own run
+        # fetches the plugin. It compares nothing and reads no baseline.
+        if: matrix.java == '17' && github.event_name != 'pull_request'
+        continue-on-error: true
+        run: ./mvnw -B -ntp -P japicmp dependency:resolve-plugins -DincludeArtifactIds=japicmp-maven-plugin -pl :graph-compose-core
+
       - *count-maven-downloads
+      - *save-maven-cache
 
   examples-generation:
     name: Examples Generation Smoke Test
@@ -473,6 +535,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
+      MAVEN_CACHE: examples
 
     steps:
       - name: Check out repository
@@ -483,9 +546,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-          cache: maven
 
-      - *list-maven-files
+      - *restore-maven-cache
+      - *drop-cached-own-artifacts
 
       - name: Install graph-compose-fonts (consumed by the examples / benchmarks modules)
         # The engine itself does not depend on the fonts artifact, but the
@@ -573,6 +636,7 @@ jobs:
           retention-days: 7
 
       - *count-maven-downloads
+      - *save-maven-cache
 
   docx-fidelity:
     name: DOCX Fidelity (LibreOffice)
@@ -598,6 +662,7 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
+      MAVEN_CACHE: docx
 
     steps:
       - name: Check out repository
@@ -608,9 +673,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-          cache: maven
 
-      - *list-maven-files
+      - *restore-maven-cache
+      - *drop-cached-own-artifacts
 
       - name: Name the week the LibreOffice packages are cached for
         id: week
@@ -668,6 +733,7 @@ jobs:
           retention-days: 7
 
       - *count-maven-downloads
+      - *save-maven-cache
 
   binary-compat:
     name: Binary Compatibility (japicmp vs pom baseline)
@@ -683,6 +749,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
+      MAVEN_CACHE: japicmp
 
     steps:
       - name: Check out repository
@@ -693,18 +760,18 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-          cache: maven
 
-      - *list-maven-files
+      - *restore-maven-cache
+      - *drop-cached-own-artifacts
 
       - name: Install graph-compose-fonts (resolved at test scope by core)
         # Same reason as in the guards job: scoped to core without `-am`, and
         # `-DskipTests` still compiles the tests, so core's test-scope assets are
         # resolved — from Central unless they are built here first.
-        run: ./mvnw -B -f fonts/pom.xml -DskipTests install
+        run: ./mvnw -B -ntp -f fonts/pom.xml -DskipTests install
 
       - name: Install graph-compose-emoji (resolved at test scope by core)
-        run: ./mvnw -B -f emoji/pom.xml -DskipTests install
+        run: ./mvnw -B -ntp -f emoji/pom.xml -DskipTests install
 
       - name: Drop cached GraphCompose artifacts before the gate resolves
         # The gate must diff against the PUBLISHED baselines. Anything of ours
@@ -730,7 +797,7 @@ jobs:
         # binary-incompatible modification to a gated public surface, or on a
         # baseline it cannot resolve. Source-incompatible changes are reported
         # only (phased policy).
-        run: ./mvnw -B -DskipTests -P japicmp verify -pl :graph-compose-core,:graph-compose-templates,:graph-compose-render-pdf,:graph-compose-render-docx,:graph-compose-testing
+        run: ./mvnw -B -ntp -DskipTests -P japicmp verify -pl :graph-compose-core,:graph-compose-templates,:graph-compose-render-pdf,:graph-compose-render-docx,:graph-compose-testing
 
       - name: Prove every japicmp execution ran
         # A japicmp execution that does not run — switched off, unbound from the
@@ -771,6 +838,7 @@ jobs:
           retention-days: 30
 
       - *count-maven-downloads
+      - *save-maven-cache
 
   perf-smoke:
     name: Performance Smoke Check
@@ -781,6 +849,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
+      MAVEN_CACHE: perf
 
     steps:
       - name: Check out repository
@@ -791,9 +860,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-          cache: maven
 
-      - *list-maven-files
+      - *restore-maven-cache
+      - *drop-cached-own-artifacts
 
       - name: Install graph-compose-fonts (the benchmarks render with the bundled families)
         # The core install below also resolves both assets at test scope. They carry
@@ -878,6 +947,7 @@ jobs:
           retention-days: 14
 
       - *count-maven-downloads
+      - *save-maven-cache
 
   ci-gate:
     name: CI Gate
@@ -909,6 +979,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
+      # Shared with perf-smoke, which runs on pull requests only: this job fills it for them.
+      MAVEN_CACHE: perf
 
     steps:
       - name: Check out repository
@@ -919,9 +991,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-          cache: maven
 
-      - *list-maven-files
+      - *restore-maven-cache
+      - *drop-cached-own-artifacts
 
       - name: Restore benchmark history cache
         uses: actions/cache@v6
@@ -1015,3 +1087,4 @@ jobs:
           retention-days: 90
 
       - *count-maven-downloads
+      - *save-maven-cache

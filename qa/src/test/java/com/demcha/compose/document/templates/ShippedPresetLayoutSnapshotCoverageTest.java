@@ -35,7 +35,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * document covers nothing. Neither side is a hand-kept list, so adding a preset without a
  * suite reddens this test on its own.</p>
  */
-class ShippedPresetLayoutSnapshotCoverageTest {
+public class ShippedPresetLayoutSnapshotCoverageTest {
 
     private static final Path PRESET_SOURCES = Path.of("..", "templates", "src", "main", "java",
             "com", "demcha", "compose", "document", "templates");
@@ -87,7 +87,7 @@ class ShippedPresetLayoutSnapshotCoverageTest {
     }
 
     /** family/Preset for every class under a presets package that declares a public ID. */
-    private static Set<String> shippedPresets() throws IOException {
+    public static Set<String> shippedPresets() throws IOException {
         Set<String> shipped = new TreeSet<>();
         try (Stream<Path> files = Files.walk(PRESET_SOURCES)) {
             for (Path file : files.filter(ShippedPresetLayoutSnapshotCoverageTest::isJava).toList()) {

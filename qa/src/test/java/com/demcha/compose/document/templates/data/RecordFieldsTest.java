@@ -1,0 +1,136 @@
+package com.demcha.compose.document.templates.data;
+
+import com.demcha.compose.document.templates.data.FieldSurvey.Task;
+import com.demcha.compose.document.templates.data.RecordFields.Field;
+import com.demcha.compose.document.templates.data.RecordFields.ListField;
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+
+import static com.demcha.compose.document.templates.data.RecordFields.field;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/** The walk over a document's records, and the marks the survey gives their fields. */
+class RecordFieldsTest {
+
+    private enum Tone { PLAIN, LOUD }
+
+    private record Row(String label, BigDecimal amount, Tone tone, List<String> notes) {
+    }
+
+    private record Party(String name, String email, String icon) {
+    }
+
+    private record Paper(String title, Party party, List<Row> rows, int count, boolean draft) {
+    }
+
+    private record Dated(String title, List<Entry> entries) {
+        private record Entry(LocalDate day) {
+        }
+    }
+
+    private static final Paper PAPER = new Paper("Title", new Party("", "", ""),
+            List.of(new Row("a", BigDecimal.ONE, Tone.PLAIN, List.of()),
+                    new Row("b", new BigDecimal("2"), Tone.LOUD, List.of("n", "m")),
+                    new Row("c", BigDecimal.TEN, Tone.PLAIN, List.of("only"))), 3, true);
+
+    @Test
+    void theWalkFindsEveryValueOfNestedRecordsAndOfAListsFirstAndLastElement() {
+        assertThat(RecordFields.of(PAPER).stream().map(field -> field.path() + " " + field.kind()))
+                .containsExactly("title TEXT", "party.name TEXT", "party.email TEXT", "party.icon TEXT",
+                        "rows[0].label TEXT", "rows[0].amount NUMBER", "rows[0].tone CHOICE", "rows[0].notes[0] TEXT",
+                        "rows[-1].label TEXT", "rows[-1].amount NUMBER", "rows[-1].tone CHOICE", "rows[-1].notes[0] TEXT",
+                        "count COUNT", "draft FLAG");
+        assertThat(RecordFields.listsOf(PAPER).stream().map(ListField::rows).distinct())
+                .containsExactly("rows[]", "rows[].notes[]");
+    }
+
+    @Test
+    void theWalkGoesIntoAListThatIsEmpty() {
+        Paper blank = new Paper("", null, List.of(), 0, false);
+
+        assertThat(RecordFields.of(blank).stream().map(Field::name))
+                .containsExactly("title", "party.name", "party.email", "party.icon", "rows[].label", "rows[].amount",
+                        "rows[].tone", "rows[].notes[]", "count", "draft");
+    }
+
+    @Test
+    void aTypeTheWalkDoesNotKnowStopsItWithTheFieldsPath() {
+        assertThatThrownBy(() -> RecordFields.of(new Dated("t", List.of())))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("entries[0].day").hasMessageContaining("java.time.LocalDate");
+    }
+
+    @Test
+    void aCopyDiffersInTheOneFieldAndTheDataStaysAsItWas() {
+        Paper copy = RecordFields.with(PAPER, field(PAPER, "rows[-1].label"), "marked");
+
+        assertThat(copy.rows()).extracting(Row::label).containsExactly("a", "b", "marked");
+        assertThat(RecordFields.with(copy, field(PAPER, "rows[-1].label"), "c")).isEqualTo(PAPER);
+        assertThat(PAPER.rows()).extracting(Row::label).containsExactly("a", "b", "c");
+    }
+
+    @Test
+    void aFieldOfAnEmptyListIsSetInAnElementMadeForIt() {
+        Paper blank = new Paper("", null, List.of(), 0, false);
+
+        Paper copy = RecordFields.with(blank, field(blank, "rows[0].label"), "marked");
+
+        assertThat(copy.rows()).singleElement().extracting(Row::label).isEqualTo("marked");
+    }
+
+    @Test
+    void neighboursAreFilledWhereTheyAreBlankAndAnIconIsLeft() {
+        Paper copy = RecordFields.withNeighbours(PAPER, field(PAPER, "party.name"), "marked");
+
+        assertThat(copy.party().name()).isEqualTo("marked");
+        assertThat(copy.party().email()).isNotBlank();
+        assertThat(copy.party().icon()).isEmpty();
+        assertThat(copy.title()).isEqualTo("Title");
+        assertThat(copy.rows()).isEqualTo(PAPER.rows());
+    }
+
+    @Test
+    void noMarkIsFoundInAnotherNorWhereTwoOfThemMeet() {
+        List<String> marks = new ArrayList<>();
+        for (int i = 0; i < 1000; i++) {
+            marks.add(FieldSurvey.textMark(i));
+        }
+        assertThat(marks).doesNotHaveDuplicates()
+                .allSatisfy(mark -> assertThat(mark).matches(FieldSurvey.TEXT_MARK + "[VKXHNBERTP]{3}"));
+
+        List<String> numbers = new ArrayList<>();
+        for (int i = 0; i < 200; i++) {
+            numbers.add(FieldSurvey.numberMark(i).toPlainString());
+        }
+        assertThat(numbers).doesNotHaveDuplicates().allSatisfy(number -> assertThat(number).matches("[0-9]{4}\\.97"));
+    }
+
+    @Test
+    void tasksGiveTheirResultsInTheirOwnOrder() {
+        List<Task<Integer>> tasks = new ArrayList<>();
+        for (int i = 0; i < 50; i++) {
+            int number = i;
+            tasks.add(new Task<>("number " + number, () -> {
+                Thread.sleep((50 - number) % 7);
+                return number;
+            }));
+        }
+
+        assertThat(FieldSurvey.onThreads(4, tasks)).isSorted().hasSize(50);
+    }
+
+    @Test
+    void aFailedTaskSaysWhatItWasAbout() {
+        List<Task<String>> tasks = List.of(new Task<>("the first", () -> "done"), new Task<>("the second", () -> {
+            throw new IllegalArgumentException("broken");
+        }));
+
+        assertThatThrownBy(() -> FieldSurvey.onThreads(2, tasks))
+                .hasMessageContaining("the second").hasMessageContaining("broken");
+    }
+}

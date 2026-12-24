@@ -88,8 +88,8 @@ try (DocumentSession document = GraphCompose.document().create()) {
 }
 ```
 
-- The metadata is set on the backend here, not on the session, and so are the
-  watermark, headers, footers and viewer preferences: see
+- The metadata is set on the backend here, not on the session. If you want a
+  watermark, headers, footers or viewer preferences, set them there too: see
   [which settings your own backend reads](#which-settings-your-own-backend-reads).
 - Without `PdfMetadataOptions` a backend you build names the default producer. With
   them it writes what they state, and their own default producer is
@@ -378,8 +378,9 @@ Check these before you rely on a password: the file can come out without it.
 
 ## Which settings your own backend reads
 
-The calls that take no backend, such as `buildPdf(...)`, `toPdfBytes()` or
-`writePptx(...)`, use everything you set on the session that their format has.
+The PDF and PPTX calls that take no backend, such as `buildPdf(...)`,
+`toPdfBytes()` or `writePptx(...)`, use everything you set on the session that
+their export can write.
 When you build a PDF backend and pass it in, each setting is read from here:
 
 | Setting | `session.render(backend)` | `GraphCompose.documents()` with a backend |
@@ -402,8 +403,9 @@ from the page, since that is part of the layout, even when it is not drawn.
 In `session.render(backend)`, any other fixed-layout backend, such as a
 `PptxFixedLayoutBackend` or one of your own that wraps the PDF one, is given the
 layout, page zones included, and none of the other settings: set the metadata,
-watermark, headers and footers on that backend. The log names each setting of the
-session that it was not given, once in a process for each backend class. It does
+watermark, headers and footers on that backend. The log names those that are set
+on the session: a protection on every render; metadata, a watermark, headers and
+footers, and viewer preferences once in a process for each backend class. It does
 so even if you set the same on the backend, which the session cannot see.
 
 ## Clickable links

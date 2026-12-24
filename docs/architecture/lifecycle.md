@@ -47,7 +47,8 @@ and `PptxFixedLayoutBackend.builder()` for PPTX-specific ones such as
 deterministic output and the clip raster fallback. The backend-neutral chrome
 (metadata, watermark, headers/footers) is set on the session itself, and the
 session's own exports (`buildPdf`, `writePptx`, `toDocxBytes` and the like) apply
-it, subject to the coverage noted in §5. A backend you build and pass to
+the parts their format supports, listed in the
+[capability matrix](backend-capability-matrix.md). A backend you build and pass to
 `session.render(...)` writes its own chrome instead: see
 [which settings your own backend reads](../recipes/pdf-chrome.md#which-settings-your-own-backend-reads).
 

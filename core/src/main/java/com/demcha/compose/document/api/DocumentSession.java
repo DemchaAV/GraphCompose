@@ -578,6 +578,15 @@ public final class DocumentSession implements AutoCloseable {
      * Configures backend-neutral document protection (passwords and
      * permissions). Pass {@code null} to clear.
      *
+     * <p>A PDF asks for the user password when it is opened. The permissions restrict nobody
+     * unless an owner password is set too, and a different one: otherwise the user password opens
+     * the file with every right. With neither password the file opens for anyone, with every
+     * right, and a warning is logged for each file written so. An empty password counts as an
+     * unset one.</p>
+     *
+     * <p>Images made with {@link #toImages(int)} or {@link #toImage(int, int)} are not
+     * protected.</p>
+     *
      * @param protection canonical protection, or {@code null} to clear
      * @return this session
      * @throws IllegalStateException if this session has already been closed
@@ -1256,10 +1265,13 @@ public final class DocumentSession implements AutoCloseable {
      * Renders every page of the current document to a raster image at the given
      * resolution, with an opaque white background.
      *
-     * <p>Renders the in-memory document directly to images — without the
-     * intermediate PDF byte array of {@link #toPdfBytes()} followed by a
-     * {@code Loader.loadPDF(...)} re-parse — so it avoids that serialize-then-reparse
-     * round-trip. Useful for page previews, thumbnails, and pixel diffing.</p>
+     * <p>Useful for page previews, thumbnails, and pixel diffing: no file is written, and you
+     * need no PDF library to read one back. The document is still saved as a PDF and read back,
+     * in memory, because its embedded fonts are complete only once it is saved.</p>
+     *
+     * <p>The images of a document with a {@link #protect(DocumentProtection) protection} are the
+     * same as without it. An image cannot carry a password or permissions, so whoever receives
+     * one sees the page.</p>
      *
      * @param dpi target resolution in dots per inch (72 = native page size); must be {@code > 0}
      * @return one image per page, in page order
@@ -1273,7 +1285,7 @@ public final class DocumentSession implements AutoCloseable {
 
     /**
      * Renders every page of the current document to a raster image at the given
-     * resolution. See {@link #toImages(int)} for the no-round-trip rationale.
+     * resolution. See {@link #toImages(int)} for how it is done and for protected documents.
      *
      * @param dpi         target resolution in dots per inch; must be {@code > 0}
      * @param transparent {@code true} for a transparent (ARGB) background, {@code false} for opaque white (RGB)
@@ -1293,7 +1305,8 @@ public final class DocumentSession implements AutoCloseable {
      * resolution, with an opaque white background.
      *
      * <p>Each call rebuilds the whole document, so to rasterize several pages prefer
-     * {@link #toImages(int)} — one build, every page.</p>
+     * {@link #toImages(int)} — one build, every page. As there, the image of a protected
+     * document is not protected.</p>
      *
      * @param pageIndex zero-based page index
      * @param dpi       target resolution in dots per inch; must be {@code > 0}
@@ -1309,7 +1322,7 @@ public final class DocumentSession implements AutoCloseable {
 
     /**
      * Renders a single page of the current document to a raster image at the given
-     * resolution.
+     * resolution. See {@link #toImage(int, int)} for several pages and for protected documents.
      *
      * @param pageIndex   zero-based page index
      * @param dpi         target resolution in dots per inch; must be {@code > 0}

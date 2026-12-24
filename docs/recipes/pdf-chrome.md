@@ -298,6 +298,20 @@ Further toggles: `canExtractForAccessibility`, `canAssemble`,
 `canPrintHighQuality`. The PDF backend maps these to PDFBox
 encryption settings.
 
+**Set an owner password whenever the permissions matter.** What each password is
+worth:
+
+| Passwords set | Opening the file | Permissions |
+|---|---|---|
+| user and owner | asks for a password | restrict whoever opened it with the user password |
+| owner only | asks for nothing | restrict everyone without the owner password |
+| user only | asks for the user password | restrict nobody: that password gives every right |
+| neither | asks for nothing | restrict nobody |
+
+Use two different passwords: if both are the same, that password gives every
+right. An empty password counts as none. Since 2.6.2 the PDF backend logs a warning for
+each file it writes with a protection that has neither password.
+
 ### With a PDF backend you build yourself
 
 Since 2.6.2 `session.render(backend)` applies the session's protection too:
@@ -359,9 +373,9 @@ Check these before you rely on a password: the file can come out without it.
   wraps the PDF one: pass the PDF backend itself to `session.render(...)`, or set
   the protection on the wrapped one instead of on the session.
 - PPTX and DOCX files are never encrypted, whichever call writes them.
-
-Pictures cannot be made of a document with a user password: `toImages(...)` and
-`toImage(...)` fail.
+- Pictures carry no protection: `toImages(...)` and `toImage(...)` draw the pages
+  of a protected document as if it had none, and whoever gets a picture sees the
+  page. Up to and including 2.6.1 they failed when a user password was set.
 
 ## Clickable links
 

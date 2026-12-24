@@ -18,7 +18,7 @@ follow semantic versioning; release dates are ISO 8601.
 - **Any other backend now says that the password is missing**: `session.render(backend)` logs a
   warning, on every render, when the backend cannot apply the session's protection.
 - **A PDF whose protection has no password is now warned about in the log**: it opens for anyone,
-  and its permissions restrict nobody. The file itself is written as before.
+  and its permissions cannot be relied on. The file itself is written as before.
 - **`toImages(...)` and `toImage(...)` work on a document with a user password**, where they failed
   before. The pictures are not protected: whoever gets one sees the page.
 
@@ -56,11 +56,12 @@ the protection in one place only: on one section or on the backend, it covers th
 
 ### If you set a protection without an owner password
 
-Permissions bind nobody without one, as in every earlier version. If only the user password is set,
-or the same password is set for both, whoever opens the PDF with it has every right. If neither is set, or both are empty, the PDF opens
-for anyone, with every right. New in 2.6.2 is a warning in the log for that last case, once for each
-PDF written so, whichever call writes it. **Set an owner password whenever the permissions matter,
-and a different user password if the PDF must ask for one.**
+Permissions cannot be relied on without one, as in every earlier version. If only the user password
+is set, or the same password is set for both, whoever opens the PDF with it has every right. If
+neither is set, or both are empty, the PDF opens for anyone; some readers then follow its
+permissions, others give every right. New in 2.6.2 is a warning in the log for that last case, once
+for each PDF written so, whichever call writes it. **Set an owner password whenever the permissions
+matter, and a different user password if the PDF must ask for one.**
 
 ### Known limits of 2.6.2
 

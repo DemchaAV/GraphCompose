@@ -588,14 +588,15 @@ public final class PdfFixedLayoutBackend implements FixedLayoutRenderer {
 
     /**
      * Says that a PDF just saved keeps nobody out although a protection was asked for: without
-     * any password whoever opens it is its owner, and no permission binds an owner. Call it
-     * once for each PDF meant for a caller, with the protection that PDF got.
+     * any password a reader can open it as its owner, whom no permission binds. Call it once
+     * for each PDF meant for a caller, with the protection that PDF got.
      */
     private static void warnIfOpenForAnyone(PdfProtectionOptions applied) {
         if (applied != null && !isSet(applied.getUserPassword()) && !isSet(applied.getOwnerPassword())) {
             RENDER_LOG.warn("render.pdf.protection.passwordless — the PDF opens for anyone, and its permissions "
-                            + "restrict nobody: the protection set for it has no password. Set ownerPassword to put "
-                            + "the permissions in force, and userPassword as well if the file must ask for a password.");
+                            + "cannot be relied on: the protection set for it has no password. Set ownerPassword "
+                            + "to put the permissions in force, and userPassword as well if the file must ask "
+                            + "for a password.");
         }
     }
 
@@ -1129,11 +1130,11 @@ public final class PdfFixedLayoutBackend implements FixedLayoutRenderer {
         /**
          * Configures PDF protection and permissions.
          *
-         * <p>The file asks for the user password when it is opened. The permissions restrict
-         * nobody unless an owner password is set too, and a different one: otherwise the user
-         * password opens the file with every right. With neither password the file opens for
-         * anyone, with every right, and a warning is logged for each file written so. An empty
-         * password counts as an unset one. Images are made without a protection.</p>
+         * <p>The file asks for the user password when it is opened. The permissions can be
+         * relied on only with an owner password, and a different one: otherwise the user password
+         * opens the file with every right. With neither password the file opens for anyone, in
+         * some readers with every right, and a warning is logged for each file written so. An
+         * empty password counts as an unset one. Images are made without a protection.</p>
          *
          * <p>{@code DocumentSession.render(backend)} applies these options instead of the
          * protection set on the session, and the session's when there are none here. If these are

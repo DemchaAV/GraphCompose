@@ -306,11 +306,11 @@ worth:
 | user and owner | asks for a password | restrict whoever opened it with the user password |
 | owner only | asks for nothing | restrict everyone without the owner password |
 | user only | asks for the user password | restrict nobody: that password gives every right |
-| neither | asks for nothing | restrict nobody |
+| neither | asks for nothing | cannot be relied on: some readers follow them, others give every right |
 
 Use two different passwords: if both are the same, that password gives every
-right. An empty password counts as none. Since 2.6.2 the PDF backend logs a warning for
-each file it writes with a protection that has neither password.
+right. An empty password counts as none. Since 2.6.2 the PDF backend logs a
+warning for each file it writes with a protection that has neither password.
 
 ### With a PDF backend you build yourself
 

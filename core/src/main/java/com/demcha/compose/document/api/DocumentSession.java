@@ -578,11 +578,11 @@ public final class DocumentSession implements AutoCloseable {
      * Configures backend-neutral document protection (passwords and
      * permissions). Pass {@code null} to clear.
      *
-     * <p>A PDF asks for the user password when it is opened. The permissions restrict nobody
-     * unless an owner password is set too, and a different one: otherwise the user password opens
-     * the file with every right. With neither password the file opens for anyone, with every
-     * right, and a warning is logged for each file written so. An empty password counts as an
-     * unset one.</p>
+     * <p>A PDF asks for the user password when it is opened. The permissions can be relied on
+     * only with an owner password, and a different one: otherwise the user password opens the
+     * file with every right. With neither password the file opens for anyone, in some readers
+     * with every right, and a warning is logged for each file written so. An empty password
+     * counts as an unset one.</p>
      *
      * <p>Images made with {@link #toImages(int)} or {@link #toImage(int, int)} are not
      * protected.</p>

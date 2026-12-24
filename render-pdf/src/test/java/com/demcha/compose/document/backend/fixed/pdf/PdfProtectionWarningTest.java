@@ -38,7 +38,7 @@ class PdfProtectionWarningTest {
     private static final Protection NO_PASSWORD = Protection.of(null, null);
     private static final Protection EMPTY_PASSWORDS = Protection.of("", "");
 
-    /** Every warning of the library is captured, so one more from anywhere is seen too. */
+    /** Captures the warnings of every library logger that is on, not only of the one below. */
     private final Logger library = (Logger) LoggerFactory.getLogger("com.demcha.compose");
     /** Off in this module's test configuration. */
     private final Logger render = (Logger) LoggerFactory.getLogger("com.demcha.compose.engine.render");
@@ -137,7 +137,7 @@ class PdfProtectionWarningTest {
         assertThat(log.list).as("warnings for two files of [%s]", cell).hasSize(2).allSatisfy(event -> {
             assertThat(event.getLevel()).isEqualTo(Level.WARN);
             assertThat(event.getFormattedMessage())
-                    .contains("the PDF opens for anyone", "its permissions restrict nobody", "has no password")
+                    .contains("the PDF opens for anyone", "its permissions cannot be relied on", "has no password")
                     .contains("Set ownerPassword to put the permissions in force, "
                               + "and userPassword as well if the file must ask for a password");
         });

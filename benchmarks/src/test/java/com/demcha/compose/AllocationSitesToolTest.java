@@ -5,6 +5,7 @@ import jdk.jfr.Configuration;
 import jdk.jfr.Event;
 import jdk.jfr.Name;
 import jdk.jfr.Recording;
+import jdk.jfr.consumer.RecordingFile;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -13,11 +14,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -36,6 +40,8 @@ class AllocationSitesToolTest {
     private static final long CUT_START = -1;
     /** Instead of a number of lost bytes: record the arrays into a file of the program's own as well. */
     private static final long SECOND_RECORDING = -2;
+    /** The limit for a complete recording: on a busy machine its first object can come later than the tool allows. */
+    private static final Duration ANY_DELAY = Duration.ofDays(1);
 
     @TempDir
     static Path recordings;
@@ -94,7 +100,7 @@ class AllocationSitesToolTest {
     @Test
     void shouldShowTheMostExpensiveRowsFirst() throws Exception {
         List<String> report = AllocationSitesTool.report(
-                AllocationSitesTool.Options.parse(everyObject.toString(), "--thread", "documents", "--top", "1"))
+                AllocationSitesTool.Options.parse(everyObject.toString(), "--thread", "documents", "--top", "1"), ANY_DELAY)
                 .lines().toList();
 
         assertThat(report.stream().filter(line -> line.startsWith("   1 "))).hasSize(2)
@@ -135,13 +141,16 @@ class AllocationSitesToolTest {
         Path cut = recordProgram("cut", CUT_START,
                 "-XX:+UseG1GC", "-XX:-UseTLAB", "jdk.ObjectAllocationOutsideTLAB#enabled=true", "#maxsize=1k");
 
-        assertThatThrownBy(() -> report(cut))
+        // With the tool's own limit: the program waits five times as long before its last chunk.
+        assertThatThrownBy(() -> AllocationSitesTool.report(AllocationSitesTool.Options.parse(cut.toString())))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("ms after the start of the recording");
 
         // The same chunks under a limit they fit in: nothing is dropped.
         Path whole = recordProgram("whole", CUT_START,
                 "-XX:+UseG1GC", "-XX:-UseTLAB", "jdk.ObjectAllocationOutsideTLAB#enabled=true", "#maxsize=100m");
-        String report = report(whole);
+        // The first object comes before the other recording starts, or the first chunk is not here.
+        TreeSet<Instant> starts = times(whole, "jdk.ActiveRecording", "recordingStart");
+        String report = report(Duration.between(starts.first(), starts.last()), whole);
         assertThat(rows(report, OWN_ROW)).hasSize(2).allSatisfy(row -> assertThat(row).contains(" 60,700 "));
         assertThat(report).doesNotContain("Not known");
     }
@@ -152,8 +161,34 @@ class AllocationSitesToolTest {
                 "-XX:+UseG1GC", "-XX:TLABSize=64k", "-XX:-ResizeTLAB",
                 "jdk.ObjectAllocationSample#enabled=true", "jdk.ObjectAllocationSample#throttle=off", "#maxsize=1k");
 
-        assertThat(report(cut)).containsPattern("WARNING: the first sample comes [0-9,]+ ms after the start of the recording");
+        assertThat(AllocationSitesTool.report(AllocationSitesTool.Options.parse(cut.toString())))
+                .containsPattern("WARNING: the first sample comes [0-9,]+ ms after the start of the recording");
         assertThat(report(sampled)).doesNotContain("after the start of the recording");
+    }
+
+    @Test
+    void shouldTakeAFirstObjectAfterMoreThanTheLimitForAMissingStart() throws Exception {
+        assertThat(firstObjectAt(100, 0).kind()).isEqualTo(AllocationEvidence.Kind.EVERY_OBJECT);
+        assertThatThrownBy(() -> firstObjectAt(101, 0).kind())
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("The first object comes 101 ms after");
+
+        // Of several recordings, the last one to start no later than the limit after the first object counts.
+        assertThatThrownBy(() -> firstObjectAt(700, 0, 500).kind())
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("The first object comes 200 ms after");
+        assertThat(firstObjectAt(20, 0, 500).notKnown()).noneMatch(open -> open.startsWith("which recording"));
+        for (long first : new long[]{520, 480}) {
+            AllocationEvidence evidence = firstObjectAt(first, 0, 500);
+            assertThat(evidence.kind()).isEqualTo(AllocationEvidence.Kind.EVERY_OBJECT);
+            assertThat(evidence.notKnown()).anyMatch(open -> open.startsWith("which recording"));
+        }
+
+        // The tool's own limit on a complete recording: which side it is on depends on the machine.
+        AllocationSitesTool.Options options = AllocationSitesTool.Options.parse(everyObject.toString());
+        if (fromTheLastStart(everyObject).compareTo(AllocationEvidence.LATE_START) > 0) {
+            assertThatThrownBy(() -> AllocationSitesTool.report(options)).hasMessageContaining("The first object comes");
+        } else {
+            assertThat(AllocationSitesTool.report(options)).contains("Bytes and object counts are exact.");
+        }
     }
 
     @Test
@@ -184,7 +219,7 @@ class AllocationSitesToolTest {
         Path second = secondOf(recordProgram("two", SECOND_RECORDING,
                 "-XX:+UseG1GC", "-XX:-UseTLAB", "jdk.ObjectAllocationOutsideTLAB#enabled=true"));
 
-        String report = report(second);
+        String report = report(fromTheLastStart(second), second);
         assertThat(rows(report, OWN_ROW)).hasSize(2).allSatisfy(row -> assertThat(row).contains(" 60,700 "));
         assertThat(report).contains("Not known: which recording this is.");
     }
@@ -194,7 +229,7 @@ class AllocationSitesToolTest {
         // Its own settings record samples only; every object is there from when the second recording asks for it.
         Path first = recordProgram("partly", SECOND_RECORDING, "-XX:+UseG1GC", "-XX:-UseTLAB");
 
-        assertThat(report(first)).contains("Not known: which recording this is.");
+        assertThat(report(fromTheLastStart(first), first)).contains("Not known: which recording this is.");
     }
 
     @Test
@@ -206,8 +241,9 @@ class AllocationSitesToolTest {
         assertThat(rows(report, "double[] <- " + LibraryAllocator.class.getName() + ".make <- (stack cut)")).hasSize(2);
         assertThat(report).contains("of the bytes have a stack cut before a GraphCompose frame.");
 
-        // 700 arrays are 711 KB: a handful of samples, so each one is a large share.
-        Path few = recordProgram("few", 0, "-XX:+UseG1GC", "-XX:TLABSize=128k", "-XX:-ResizeTLAB",
+        // 700 arrays are 711 KB: a handful of samples, so each one is a large share. A collection would end a
+        // TLAB early and add a sample; the young generation holds everything the program allocates.
+        Path few = recordProgram("few", 0, "-XX:+UseG1GC", "-Xmn160m", "-XX:TLABSize=128k", "-XX:-ResizeTLAB",
                 "jdk.ObjectAllocationSample#enabled=true", "jdk.ObjectAllocationSample#throttle=off");
         assertThat(report(few, "--thread", "other")).contains("WARNING: one sample carries");
         assertThat(report(sampled, "--thread", "documents")).doesNotContain("WARNING: one sample carries");
@@ -294,11 +330,43 @@ class AllocationSitesToolTest {
                 Duration.ZERO, List.of());
     }
 
+    /** A recording of every object under the tool's own limit; the times are milliseconds. */
+    private static AllocationEvidence firstObjectAt(long firstObject, long... recordingStarts) {
+        AllocationEvidence.Reader reader = new AllocationEvidence.Reader(AllocationEvidence.LATE_START);
+        reader.readFlag("UseTLAB", false);
+        for (long start : recordingStarts) {
+            reader.readRecordingStart(Instant.ofEpochMilli(start));
+        }
+        reader.readObject(Instant.ofEpochMilli(firstObject + 1), 1016);
+        reader.readObject(Instant.ofEpochMilli(firstObject), 1016);
+        return reader.evidence(false, List.of());
+    }
+
+    /**
+     * From the last start of a recording to the first object. As the limit for one of two recordings it always
+     * accepts that object, but not measured from the start of the other one, half a second earlier.
+     */
+    private static Duration fromTheLastStart(Path recording) throws Exception {
+        return Duration.between(times(recording, "jdk.ActiveRecording", "recordingStart").last(),
+                times(recording, AllocationEvidence.OUTSIDE_TLAB, "startTime").first());
+    }
+
+    private static TreeSet<Instant> times(Path recording, String event, String field) throws Exception {
+        return RecordingFile.readAllEvents(recording).stream()
+                .filter(recorded -> event.equals(recorded.getEventType().getName()))
+                .map(recorded -> recorded.getInstant(field))
+                .collect(Collectors.toCollection(TreeSet::new));
+    }
+
     /** The report with every row, so that a row is absent only when the recording does not have it. */
     private static String report(Path recording, String... options) throws Exception {
+        return report(ANY_DELAY, recording, options);
+    }
+
+    private static String report(Duration lateStart, Path recording, String... options) throws Exception {
         List<String> args = new ArrayList<>(List.of(recording.toString(), "--top", "" + EVERY_ROW));
         args.addAll(List.of(options));
-        return AllocationSitesTool.report(AllocationSitesTool.Options.parse(args.toArray(String[]::new)));
+        return AllocationSitesTool.report(AllocationSitesTool.Options.parse(args.toArray(String[]::new)), lateStart);
     }
 
     private static List<String> rows(String report, String site) {
@@ -340,7 +408,8 @@ class AllocationSitesToolTest {
 
         Path log = recordings.resolve(name + ".log");
         Process process = new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(log.toFile()).start();
-        if (!process.waitFor(2, TimeUnit.MINUTES)) {
+        // Only against a JVM that hangs. It needs seconds, but over two minutes on one core shared with six busy loops.
+        if (!process.waitFor(10, TimeUnit.MINUTES)) {
             process.destroyForcibly();
             throw new IllegalStateException(name + " did not end: " + Files.readString(log));
         }

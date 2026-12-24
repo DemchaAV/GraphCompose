@@ -11,6 +11,7 @@ import jdk.jfr.consumer.RecordingFile;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -95,15 +96,20 @@ public final class AllocationSitesTool {
      * @throws IllegalStateException when the recording cannot give an honest answer
      */
     static String report(Options options) throws IOException {
-        AllocationSitesTool tool = new AllocationSitesTool(options);
-        return tool.render(tool.read());
+        return report(options, AllocationEvidence.LATE_START);
     }
 
-    private AllocationEvidence read() throws IOException {
+    /** The same with another limit on how late the first allocation of a complete recording may come. */
+    static String report(Options options, Duration lateStart) throws IOException {
+        AllocationSitesTool tool = new AllocationSitesTool(options);
+        return tool.render(tool.read(lateStart));
+    }
+
+    private AllocationEvidence read(Duration lateStart) throws IOException {
         if (!Files.isRegularFile(options.recording())) {
             throw new IllegalArgumentException("No such recording: " + options.recording());
         }
-        AllocationEvidence.Reader evidence = new AllocationEvidence.Reader();
+        AllocationEvidence.Reader evidence = new AllocationEvidence.Reader(lateStart);
         try (RecordingFile file = new RecordingFile(options.recording())) {
             while (file.hasMoreEvents()) {
                 RecordedEvent event = file.readEvent();

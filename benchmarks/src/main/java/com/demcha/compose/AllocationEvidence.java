@@ -50,10 +50,10 @@ record AllocationEvidence(int jvms,
     /** Before this version Serial and Parallel GC allocate in compiled code without an event. */
     private static final int FIRST_VERSION_WITHOUT_INLINE_EDEN = 20;
     /**
-     * JFR itself allocates when a recording starts, so the first allocation comes within some 20 ms, or
-     * 100 ms on a starved machine. Past that the start counts as dropped: better one refusal too many.
+     * JFR itself allocates when a recording starts, so the first allocation comes within some 20 ms, though
+     * a starved machine can take longer. Past this the start counts as dropped: better one refusal too many.
      */
-    private static final Duration LATE_START = Duration.ofMillis(100);
+    static final Duration LATE_START = Duration.ofMillis(100);
 
     private static final Pattern FEATURE_VERSION = Pattern.compile("\\((\\d+)");
 
@@ -126,6 +126,7 @@ record AllocationEvidence(int jvms,
 
     /** Collects the evidence while the events of a file go by, in any order. */
     static final class Reader {
+        private final Duration lateStart;
         private final Set<Boolean> useTlab = new HashSet<>();
         private final Set<String> jvms = new HashSet<>();
         private final Set<Long> enabledEventTypes = new HashSet<>();
@@ -141,15 +142,17 @@ record AllocationEvidence(int jvms,
         private long samples;
         private long lostBytes;
 
+        /**
+         * @param lateStart how long after the start of the recording the first allocation may come,
+         *                  {@link #LATE_START} except in tests, which cannot tell how slow their machine is
+         */
+        Reader(Duration lateStart) {
+            this.lateStart = lateStart;
+        }
+
         void read(RecordedEvent event) {
             switch (event.getEventType().getName()) {
-                case OUTSIDE_TLAB -> {
-                    outside++;
-                    firstObject = earlier(firstObject, event.getStartTime());
-                    if (event.getLong("allocationSize") <= SMALL_OBJECT_BYTES) {
-                        smallOutside++;
-                    }
-                }
+                case OUTSIDE_TLAB -> readObject(event.getStartTime(), event.getLong("allocationSize"));
                 case SAMPLE -> {
                     samples++;
                     firstSample = earlier(firstSample, event.getStartTime());
@@ -157,7 +160,7 @@ record AllocationEvidence(int jvms,
                 case IN_NEW_TLAB -> inNewTlab++;
                 case "jdk.DataLoss" -> lostBytes += event.getLong("amount");
                 case "jdk.BooleanFlag" -> readFlag(event.getString("name"), event.getBoolean("value"));
-                case "jdk.ActiveRecording" -> recordingStarts.add(event.getInstant("recordingStart"));
+                case "jdk.ActiveRecording" -> readRecordingStart(event.getInstant("recordingStart"));
                 case "jdk.JVMInformation" -> {
                     jvms.add(event.getLong("pid") + " " + event.getInstant("jvmStartTime"));
                     javaVersion = featureVersion(event.getString("jvmVersion"));
@@ -177,7 +180,19 @@ record AllocationEvidence(int jvms,
             return known == null || time.isBefore(known) ? time : known;
         }
 
-        private void readFlag(String name, boolean value) {
+        void readObject(Instant time, long size) {
+            outside++;
+            firstObject = earlier(firstObject, time);
+            if (size <= SMALL_OBJECT_BYTES) {
+                smallOutside++;
+            }
+        }
+
+        void readRecordingStart(Instant start) {
+            recordingStarts.add(start);
+        }
+
+        void readFlag(String name, boolean value) {
             if ("UseTLAB".equals(name)) {
                 useTlab.add(value);
             } else if ("UseSerialGC".equals(name) || "UseParallelGC".equals(name)) {
@@ -200,13 +215,13 @@ record AllocationEvidence(int jvms,
          * start before the first allocation is the only one whose start can be here.
          */
         private Duration missingStart(Instant first) {
-            return first == null ? Duration.ZERO : delay(recordingStarts.floor(first.plus(LATE_START)), first);
+            return first == null ? Duration.ZERO : delay(recordingStarts.floor(first.plus(lateStart)), first);
         }
 
         /** The time from the start of a recording to the first allocation, or zero when it is short. */
-        private static Duration delay(Instant start, Instant first) {
+        private Duration delay(Instant start, Instant first) {
             Duration gap = start == null ? Duration.ZERO : Duration.between(start, first);
-            return gap.compareTo(LATE_START) > 0 ? gap : Duration.ZERO;
+            return gap.compareTo(lateStart) > 0 ? gap : Duration.ZERO;
         }
 
         private List<String> notKnown(Instant first, List<EventType> eventTypes) {

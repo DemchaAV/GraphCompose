@@ -163,7 +163,8 @@ class AllocationSitesToolTest {
 
         assertThat(AllocationSitesTool.report(AllocationSitesTool.Options.parse(cut.toString())))
                 .containsPattern("WARNING: the first sample comes [0-9,]+ ms after the start of the recording");
-        assertThat(report(sampled)).doesNotContain("after the start of the recording");
+        assertThat(report(fromTheLastStart(sampled, AllocationEvidence.SAMPLE), sampled))
+                .doesNotContain("after the start of the recording");
     }
 
     @Test
@@ -184,7 +185,7 @@ class AllocationSitesToolTest {
 
         // The tool's own limit on a complete recording: which side it is on depends on the machine.
         AllocationSitesTool.Options options = AllocationSitesTool.Options.parse(everyObject.toString());
-        if (fromTheLastStart(everyObject).compareTo(AllocationEvidence.LATE_START) > 0) {
+        if (fromTheLastStart(everyObject, AllocationEvidence.OUTSIDE_TLAB).compareTo(AllocationEvidence.LATE_START) > 0) {
             assertThatThrownBy(() -> AllocationSitesTool.report(options)).hasMessageContaining("The first object comes");
         } else {
             assertThat(AllocationSitesTool.report(options)).contains("Bytes and object counts are exact.");
@@ -219,7 +220,7 @@ class AllocationSitesToolTest {
         Path second = secondOf(recordProgram("two", SECOND_RECORDING,
                 "-XX:+UseG1GC", "-XX:-UseTLAB", "jdk.ObjectAllocationOutsideTLAB#enabled=true"));
 
-        String report = report(fromTheLastStart(second), second);
+        String report = report(fromTheLastStart(second, AllocationEvidence.OUTSIDE_TLAB), second);
         assertThat(rows(report, OWN_ROW)).hasSize(2).allSatisfy(row -> assertThat(row).contains(" 60,700 "));
         assertThat(report).contains("Not known: which recording this is.");
     }
@@ -229,7 +230,8 @@ class AllocationSitesToolTest {
         // Its own settings record samples only; every object is there from when the second recording asks for it.
         Path first = recordProgram("partly", SECOND_RECORDING, "-XX:+UseG1GC", "-XX:-UseTLAB");
 
-        assertThat(report(fromTheLastStart(first), first)).contains("Not known: which recording this is.");
+        assertThat(report(fromTheLastStart(first, AllocationEvidence.OUTSIDE_TLAB), first))
+                .contains("Not known: which recording this is.");
     }
 
     @Test
@@ -343,12 +345,12 @@ class AllocationSitesToolTest {
     }
 
     /**
-     * From the last start of a recording to the first object. As the limit for one of two recordings it always
-     * accepts that object, but not measured from the start of the other one, half a second earlier.
+     * From the last start of a recording to the first of these allocation events. As the limit it always accepts
+     * that event, but no later one, nor the start of another recording half a second earlier.
      */
-    private static Duration fromTheLastStart(Path recording) throws Exception {
+    private static Duration fromTheLastStart(Path recording, String event) throws Exception {
         return Duration.between(times(recording, "jdk.ActiveRecording", "recordingStart").last(),
-                times(recording, AllocationEvidence.OUTSIDE_TLAB, "startTime").first());
+                times(recording, event, "startTime").first());
     }
 
     private static TreeSet<Instant> times(Path recording, String event, String field) throws Exception {

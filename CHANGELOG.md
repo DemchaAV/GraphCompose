@@ -7,16 +7,20 @@ follow semantic versioning; release dates are ISO 8601.
 
 - **PDFs that used to open freely now ask for the user password you set**: `session.render(backend)`,
   with a `PdfFixedLayoutBackend` you build yourself, now applies the passwords and permissions set
-  with `session.protect(...)`. Up to and including 2.6.1 it left them out without a word. With an
-  owner password alone the PDF still opens, now with its permissions in force.
+  with `session.protect(...)`, and `GraphCompose.documents()` applies those set on the backend you
+  pass in when no section has any. Up to and including 2.6.1 both left them out without a word.
+  With an owner password alone the PDF still opens, now with its permissions in force.
 - **Behaviour change: a render can now fail over its protection.** If the session and the backend
   both set one and the backend's is weaker, `session.render(backend)` throws an
-  `IllegalStateException` instead of writing the weaker file.
+  `IllegalStateException` instead of writing the weaker file. `GraphCompose.documents()` does the
+  same when the first section that has a protection is weaker than another section or the backend,
+  for example because it allows printing and the other does not.
 - **Any other backend now says that the password is missing**: `session.render(backend)` logs a
   warning, on every render, when the backend cannot apply the session's protection.
 
 No public API changes. You have code to change if you open such a PDF again without its password, to
-stamp or merge it for example, or if the backend's protection is weaker than the session's.
+stamp or merge it for example, if the backend's protection is weaker than the session's, or if the
+first protected section of a document is weaker than another section or the backend.
 
 ### If you protect PDFs with a backend you build
 
@@ -33,14 +37,25 @@ the same values in both places, or set the protection in one of them only.
 The [PDF chrome recipe](docs/recipes/pdf-chrome.md#with-a-pdf-backend-you-build-yourself) shows the
 call.
 
+### If you protect a document of several sections
+
+A PDF made with `GraphCompose.documents()` has one protection for all its pages: the first one a
+section sets, as before. Two things are new. When no section sets one, the one on the backend you
+pass in is applied. And the one that is applied is compared, by the rules above, with every other
+section's and with the backend's: if it is weaker than one of them, `toPdfBytes`, `writePdf` and
+`buildPdf` fail before anything is written, and the message names the two places, for example
+section 1 and section 3.
+
+**Sections that differ in their passwords, permissions or key length, from each other or from the
+backend, gave a PDF before and can fail now.** If yours fail, set the same values everywhere, or set
+the protection in one place only: on one section or on the backend, it covers the whole file.
+
 ### Known limits of 2.6.2
 
 A protection is still not applied, or not possible, in these cases:
 
 | Call | What happens |
 |---|---|
-| `GraphCompose.documents()` with a protected backend | The backend's protection is ignored without a warning, and the PDF opens for anyone unless a section's session sets one |
-| `GraphCompose.documents()` with several protected sections | The first section's protection is written, even if a later one is stricter |
 | `backend.render(graph, context)` or `backend.write(graph, context)`, called directly | Only the backend's own protection is applied: the call is not given the session |
 | `session.render(backend)` with another fixed-layout backend, or with one of your own that wraps the PDF backend | The session's protection is left out, with a warning |
 | `toImages(...)` or `toImage(...)` of a document with a user password | Fails |
@@ -54,18 +69,21 @@ watermark, headers, footers and viewer preferences on the backend.
   for every kind of text, Arabic and letter-spaced included, whose files are encrypted only once
   their fonts are finished. A PPTX rendered from a protected session is written as before, raster
   slides included, and the log now says that it carries no password.
+- **`GraphCompose.documents()` no longer drops or weakens a protection without a word.** It applies
+  the one set on the backend when no section has any, and refuses to write the first section's when
+  that is weaker than another section's or the backend's.
 
 ### Documentation
 
 - The [PDF chrome recipe](docs/recipes/pdf-chrome.md#protection-passwords-and-permissions) says which
-  protection is applied when there are two, when a render is refused, and where a password is still
-  not applied. The [API stability policy](docs/api-stability.md#binary-compatibility-enforcement)
+  protection is applied when there are several, when a render is refused, and where a password is
+  still not applied. The [API stability policy](docs/api-stability.md#binary-compatibility-enforcement)
   names the internal method that hands the session's options to a backend.
 
 ### Build and tests
 
 - The table of PDF exports and protections (`PdfProtectionPathsTest`) holds every
-  `session.render(backend)` row to the right outcome; three known gaps remain in it.
+  `session.render(backend)` and `documents()` row to the right outcome; one known gap remains in it.
 
 ## v2.6.1 — 2026-12-20
 

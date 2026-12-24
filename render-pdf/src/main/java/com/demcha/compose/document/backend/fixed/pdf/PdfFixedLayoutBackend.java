@@ -544,7 +544,7 @@ public final class PdfFixedLayoutBackend implements FixedLayoutRenderer {
             throw new IllegalStateException(
                     "The protection set on " + winner.place() + " would replace the one set on "
                     + other.place() + ", and it is weaker: " + String.join("; ", weaker)
-                    + ". Set the same values in both places, or set the protection in one of them only. "
+                    + ". Set the same values everywhere you set a protection, or set it in one place only. "
                     + "A permission or key length that was not set counts with its default.");
         }
     }
@@ -618,9 +618,14 @@ public final class PdfFixedLayoutBackend implements FixedLayoutRenderer {
      * {@link com.demcha.compose.GraphCompose#documents()}) is the public entry
      * point that builds the {@link SectionUnit}s for you.</p>
      *
+     * <p>The file gets one protection: the first one a section declares, or this backend's when
+     * no section has any.</p>
+     *
      * @param sections ordered, non-empty list of sections
      * @return rendered combined-document bytes
-     * @throws Exception if PDF creation, rendering, or saving fails
+     * @throws IllegalStateException if that protection is weaker than the one of another section
+     *                               or of this backend
+     * @throws Exception             if PDF creation, rendering, or saving fails
      * @since 1.9.0
      */
     @Beta
@@ -634,11 +639,14 @@ public final class PdfFixedLayoutBackend implements FixedLayoutRenderer {
 
     /**
      * Concatenates several {@link SectionUnit sections} into one PDF written to the
-     * caller-owned stream (never closed by the backend).
+     * caller-owned stream (never closed by the backend). The protection is chosen as in
+     * {@link #renderSections(List)}.
      *
      * @param sections ordered, non-empty list of sections
      * @param output   caller-owned output stream
-     * @throws Exception if PDF creation, rendering, or saving fails
+     * @throws IllegalStateException if the protection that applies is weaker than another one;
+     *                               nothing is written then
+     * @throws Exception             if PDF creation, rendering, or saving fails
      * @since 1.9.0
      */
     @Beta
@@ -657,6 +665,7 @@ public final class PdfFixedLayoutBackend implements FixedLayoutRenderer {
         if (sections.isEmpty()) {
             throw new IllegalArgumentException("A multi-section document needs at least one section.");
         }
+        PdfProtectionOptions protection = protectionFor(sections);
         PDDocument document = new PDDocument();
         try {
             FontLibrary fonts = PdfFontLibraryFactory.library(document, unionCustomFonts(sections));
@@ -704,12 +713,15 @@ public final class PdfFixedLayoutBackend implements FixedLayoutRenderer {
             // combined outline resolve in a single pass over the merged maps.
             PdfBookmarkOutlineWriter.apply(document, List.copyOf(bookmarks));
             PdfInternalLinkWriter.apply(document, Map.copyOf(anchors), List.copyOf(links));
-            PdfProtectionOptions deferred = applyDocumentMetadataAndProtection(
-                    document, sections, reorderedText || letterSpacedFonts.hasResources());
+            // Deferred for the reason given in buildDocument: a protected first save would be
+            // encrypted again by the second.
+            boolean savesTwice = reorderedText || letterSpacedFonts.hasResources();
+            applyDocumentOptions(document, sections, savesTwice ? null : protection);
             if (deterministicTimestamp != null) {
                 PdfDeterminismWriter.apply(document, deterministicTimestamp);
             }
-            return new Rendered(document, reorderedText, letterSpacedFonts, deferred);
+            return new Rendered(document, reorderedText, letterSpacedFonts,
+                    savesTwice ? protection : null);
         } catch (Exception ex) {
             document.close();
             throw ex;
@@ -717,39 +729,47 @@ public final class PdfFixedLayoutBackend implements FixedLayoutRenderer {
     }
 
     /**
-     * Applies document-global metadata and viewer preferences, and either applies or
-     * defers protection: a document whose save finishes dictionaries after the font subsets
-     * exist (reordered text, letter-spaced fonts) is saved twice and must not be encrypted
-     * before that, so its protection is returned to the caller to apply between the saves.
+     * The one protection of a combined document: the first a section declares, or this
+     * backend's when no section has any. Sections go by their number, counted from 1, in a
+     * refusal.
      *
-     * @return the protection to apply before the final save, or {@code null}
+     * @throws IllegalStateException if it is weaker than that of another section or of this backend
      */
-    private static PdfProtectionOptions applyDocumentMetadataAndProtection(
-            PDDocument document, List<SectionUnit> sections, boolean savesTwice)
+    private PdfProtectionOptions protectionFor(List<SectionUnit> sections) {
+        List<PlacedProtection> byPrecedence = new ArrayList<>();
+        for (SectionUnit section : sections) {
+            PdfFixedLayoutBackend chrome = (PdfFixedLayoutBackend) section.chrome();
+            byPrecedence.add(new PlacedProtection(
+                    "section " + (byPrecedence.size() + 1), chrome.protectionOptions));
+        }
+        byPrecedence.add(new PlacedProtection("the PDF backend", protectionOptions));
+        return effectiveProtection(byPrecedence);
+    }
+
+    /**
+     * Applies what a combined document has once: the metadata and the viewer preferences of
+     * the first section that declares each, and the protection it is given.
+     *
+     * @param protectNow the protection to encrypt with, or {@code null} when there is none or it
+     *                   has to wait for the final save
+     */
+    private static void applyDocumentOptions(
+            PDDocument document, List<SectionUnit> sections, PdfProtectionOptions protectNow)
             throws IOException {
-        // Metadata, protection, and viewer preferences are document-global in PDF;
-        // the first section that declares each wins for the combined document.
         PdfMetadataOptions metadata = null;
-        PdfProtectionOptions protection = null;
         PdfViewerPreferencesOptions viewerPreferences = null;
         for (SectionUnit section : sections) {
             PdfFixedLayoutBackend chrome = (PdfFixedLayoutBackend) section.chrome();
             if (metadata == null) {
                 metadata = chrome.metadataOptions;
             }
-            if (protection == null) {
-                protection = chrome.protectionOptions;
-            }
             if (viewerPreferences == null) {
                 viewerPreferences = chrome.viewerPreferencesOptions;
             }
         }
-        PdfProtectionOptions deferred = savesTwice ? protection : null;
         applyDefaultProducer(document, metadata);
-        PdfDocumentPostProcessor.applyDocumentMetadataAndProtection(
-                document, metadata, deferred == null ? protection : null);
+        PdfDocumentPostProcessor.applyDocumentMetadataAndProtection(document, metadata, protectNow);
         PdfDocumentPostProcessor.applyViewerPreferences(document, viewerPreferences);
-        return deferred;
     }
 
     /**
@@ -1088,8 +1108,12 @@ public final class PdfFixedLayoutBackend implements FixedLayoutRenderer {
          * weaker than the session's, the render fails with an {@link IllegalStateException}: a
          * password of the session missing or different, a permission granted that the session
          * denies, or a shorter key. A permission or key length that was not set counts with its
-         * default on both sides. A render that calls this backend without the session, and
-         * {@code GraphCompose.documents()}, do not compare the two.</p>
+         * default on both sides. A render that calls this backend without the session does not
+         * compare the two.</p>
+         *
+         * <p>In {@code GraphCompose.documents()} these options apply when no section has a
+         * protection. When one has, the first section's applies, and the render fails in the same
+         * way if that is weaker than another section's or than these options.</p>
          *
          * @param options protection options, or {@code null} to clear
          * @return this builder

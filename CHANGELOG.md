@@ -17,8 +17,12 @@ follow semantic versioning; release dates are ISO 8601.
   for example because it allows printing and the other does not.
 - **Any other backend now says that the password is missing**: `session.render(backend)` logs a
   warning, on every render, when the backend cannot apply the session's protection.
+- **A PDF whose protection has no password is now warned about in the log**: it opens for anyone,
+  and its permissions cannot be relied on. The file itself is written as before.
+- **`toImages(...)` and `toImage(...)` work on a document with a user password**, where they failed
+  before. The pictures are not protected: whoever gets one sees the page.
 
-No public API changes. You have code to change if you open such a PDF again without its password, to
+No public API changes. You have code to change if you open a PDF that now asks for its password, to
 stamp or merge it for example, if the backend's protection is weaker than the session's, or if the
 first protected section of a document is weaker than another section or the backend.
 
@@ -50,15 +54,23 @@ section 1 and section 3.
 backend, gave a PDF before and can fail now.** If yours fail, set the same values everywhere, or set
 the protection in one place only: on one section or on the backend, it covers the whole file.
 
+### If you set a protection without an owner password
+
+Permissions cannot be relied on without one, as in every earlier version. If only the user password
+is set, or the same password is set for both, whoever opens the PDF with it has every right. If
+neither is set, or both are empty, the PDF opens for anyone; some readers then follow its
+permissions, others give every right. New in 2.6.2 is a warning in the log for that last case, once
+for each PDF written so, whichever call writes it. **Set an owner password whenever the permissions
+matter, and a different user password if the PDF must ask for one.**
+
 ### Known limits of 2.6.2
 
-A protection is still not applied, or not possible, in these cases:
+A protection is still not applied in these cases:
 
 | Call | What happens |
 |---|---|
 | `backend.render(graph, context)` or `backend.write(graph, context)`, called directly | Only the backend's own protection is applied: the call is not given the session |
 | `session.render(backend)` with another fixed-layout backend, or with one of your own that wraps the PDF backend | The session's protection is left out, with a warning |
-| `toImages(...)` or `toImage(...)` of a document with a user password | Fails |
 
 Of the session's other output options, `session.render(backend)` still reads none: set the metadata,
 watermark, headers, footers and viewer preferences on the backend.
@@ -72,18 +84,23 @@ watermark, headers, footers and viewer preferences on the backend.
 - **`GraphCompose.documents()` no longer drops or weakens a protection without a word.** It applies
   the one set on the backend when no section has any, and refuses to write the first section's when
   that is weaker than another section's or the backend's.
+- **`toImages(...)` and `toImage(...)` no longer fail on a document with a user password.** Nor does
+  `renderToImages(...)` of a PDF backend that has one. The pictures are those of the unprotected
+  document; the PDFs written before and after them stay protected.
 
 ### Documentation
 
 - The [PDF chrome recipe](docs/recipes/pdf-chrome.md#protection-passwords-and-permissions) says which
-  protection is applied when there are several, when a render is refused, and where a password is
-  still not applied. The [API stability policy](docs/api-stability.md#binary-compatibility-enforcement)
+  protection is applied when there are several, when a render is refused, where a password is
+  still not applied, and what a user and an owner password are each worth. The Javadoc of
+  `toImages(...)` no longer says that the document is drawn without being saved and read back: it
+  is, in memory. The [API stability policy](docs/api-stability.md#binary-compatibility-enforcement)
   names the internal method that hands the session's options to a backend.
 
 ### Build and tests
 
-- The table of PDF exports and protections (`PdfProtectionPathsTest`) holds every
-  `session.render(backend)` and `documents()` row to the right outcome; one known gap remains in it.
+- The table of PDF exports and protections (`PdfProtectionPathsTest`) holds every row to the right
+  outcome, and has no list of known gaps any more.
 
 ## v2.6.1 — 2026-12-20
 

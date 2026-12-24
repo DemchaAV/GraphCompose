@@ -101,7 +101,8 @@ public final class SessionChromeApi {
 
     /**
      * Configures backend-neutral document protection (passwords and
-     * permissions). Pass {@code null} to clear.
+     * permissions). Pass {@code null} to clear. What each password is worth is described at
+     * {@link DocumentSession#protect(DocumentProtection)}.
      *
      * @param protection canonical protection, or {@code null} to clear
      * @return this facade for chaining

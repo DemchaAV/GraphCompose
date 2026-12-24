@@ -84,10 +84,6 @@ final class PdfProtectionReading {
             return new Protection(userPassword, ownerPassword, granted, keyLength);
         }
 
-        boolean hasUserPassword() {
-            return isSet(userPassword);
-        }
-
         Protection withKeyLength(int bits) {
             return new Protection(userPassword, ownerPassword, permissions, bits);
         }
@@ -128,7 +124,7 @@ final class PdfProtectionReading {
          * its owner and no permission binds them; without any password that is everybody.
          */
         private Access accessWith(String password) {
-            boolean hasUser = hasUserPassword();
+            boolean hasUser = isSet(userPassword);
             boolean hasOwner = isSet(ownerPassword);
             String opensAsOwner = hasOwner ? ownerPassword : hasUser ? userPassword : NO_PASSWORD;
             String opensAsUser = hasUser ? userPassword : NO_PASSWORD;

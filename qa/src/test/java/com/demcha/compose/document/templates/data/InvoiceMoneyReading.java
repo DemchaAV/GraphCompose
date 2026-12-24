@@ -74,7 +74,7 @@ record InvoiceMoneyReading(Map<String, Map<String, Figured>> figures, List<Strin
             + Stream.of(StructuredInvoiceData.class.getRecordComponents()).map(RecordComponent::getName)
             .collect(Collectors.joining("|")) + ")\\.[\\w.\\[\\]]*\\w");
 
-    /** Draws every invoice with every preset, and reads it. */
+    /** Draws with every preset the invoices that ask something of it, and reads them. */
     static InvoiceMoneyReading of(List<PresetDocument> presets, List<InvoiceMoneyCase> invoices, int threads) {
         List<String> unread = new ArrayList<>();
         List<Task<List<Found>>> tasks = new ArrayList<>();
@@ -222,7 +222,7 @@ record InvoiceMoneyReading(Map<String, Map<String, Figured>> figures, List<Strin
         BigDecimal value = before.isEmpty() && money.group("after").isEmpty() ? number : number.negate();
         int places = Math.max(Math.max(2, LineTax.places(code)), given.scale());
         boolean right = joined && List.of("", code, sign).contains(currency.replaceFirst(" $", ""))
-                && value.compareTo(given) == 0 && value.scale() == places;
+                && value.compareTo(given) == 0 && value.scale() == places && !isMinusZero(says, given);
         return right ? new Figured(State.RIGHT, "") : wrong(says, code);
     }
 
@@ -246,8 +246,14 @@ record InvoiceMoneyReading(Map<String, Map<String, Figured>> figures, List<Strin
         }
         Matcher parts = MONEY.matcher(number);
         boolean right = parts.matches() && parts.group("currency").isEmpty() && parts.group("after").isEmpty()
-                && new BigDecimal(number.replace(",", "").replace('\u2212', '-')).compareTo(given) == 0;
+                && new BigDecimal(number.replace(",", "").replace('\u2212', '-')).compareTo(given) == 0
+                && !isMinusZero(number, given);
         return new Figured(right ? State.RIGHT : State.WRONG, right ? "" : number);
+    }
+
+    /** Whether the page has a minus against a zero, which a comparison of the values does not tell. */
+    private static boolean isMinusZero(String says, BigDecimal given) {
+        return given.signum() == 0 && (says.contains("-") || says.contains("\u2212"));
     }
 
     /** What the page says where it has to say these words, or nothing. */

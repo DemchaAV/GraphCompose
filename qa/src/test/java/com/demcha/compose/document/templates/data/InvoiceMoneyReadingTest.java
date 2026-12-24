@@ -60,6 +60,8 @@ class InvoiceMoneyReadingTest {
             "-£-180.00 | -180.00 | GBP | -£-180.00",
             "-£180.00 | 180.00 | GBP | -180.00",
             "GBP -180.00 | 180.00 | GBP | -180.00",
+            "-£0.00 | 0 | GBP | -0.00",
+            "£-0.00 | 0.00 | GBP | -0.00",
             "£1,234,567. / 89 | 1234567.89 | GBP | 1,234,567. / 89",
             "GBP / 1,234,567.89 | 1234567.89 | GBP | GBP / 1,234,567.89",
             "£1,23,456.00 | 123456.00 | GBP | 1,23,456.00",
@@ -83,6 +85,7 @@ class InvoiceMoneyReadingTest {
         assertThat(quantity("£2", "2", "").state()).isEqualTo(State.WRONG);
         assertThat(quantity("2 days", "2", "hrs").state()).isEqualTo(State.WRONG);
         assertThat(quantity("—", "0", "").state()).isEqualTo(State.WRONG);
+        assertThat(quantity("-0", "0", "").state()).isEqualTo(State.WRONG);
     }
 
     @Test

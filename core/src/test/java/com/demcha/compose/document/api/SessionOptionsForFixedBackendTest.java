@@ -80,7 +80,6 @@ class SessionOptionsForFixedBackendTest {
     @Test
     void nothingIsSaidWhenThereIsNoProtectionToLeaveOut() throws Exception {
         assertThat(session(DocumentOutputOptions.EMPTY).render(new PlainBackend(), null)).isEqualTo("plain 1");
-        assertThat(session(TITLED).render(new PlainBackend(), null)).isEqualTo("plain 1");
 
         assertThat(log.list).isEmpty();
     }

@@ -32,7 +32,7 @@ replaced or removed.
 | **Inline chips / SVG / emoji** | inline highlight chips, inline `SvgIcon` runs, `RichText.emoji(":star:", size)` via the new `graph-compose-emoji` module | a code/badge chip, an icon on the text baseline, or colour emoji by shortcode |
 | **Page numbering** | `DocumentPageNumbering` / `DocumentPageNumberStyle` | page-number offset / restart / numeral style in headers and footers |
 | **Lines** | `LineBuilder.fill()`; `LineBuilder.lineCap(DocumentLineCap)` | a line that stretches to its slot (dot leaders), and round / square caps or dotted strokes |
-| **Render to images** | render a `DocumentSession` straight to `BufferedImage` | a raster preview / thumbnail with no PDF round-trip |
+| **Render to images** | render a `DocumentSession` straight to `BufferedImage` | a raster preview / thumbnail, with no PDF file to write or to open yourself |
 
 Runnable code for each lives in the
 [examples gallery](../../examples/README.md); the exact public-API list

@@ -97,6 +97,10 @@ public final class MultiSectionDocument implements AutoCloseable {
      * has one, the first section's applies, and it must not be weaker than another section's
      * or the backend's.</p>
      *
+     * <p>The metadata, watermark, headers, footers and viewer preferences are those of the
+     * sections, even when some are set on a PDF backend. One that is set there and on no section
+     * is left out, and the log names it once in a process.</p>
+     *
      * @param backend the configured section-capable backend to render with
      * @return rendered PDF bytes
      * @throws IllegalStateException      if the protection that applies is weaker than one set
@@ -125,7 +129,7 @@ public final class MultiSectionDocument implements AutoCloseable {
     /**
      * Streams the combined document to the caller-owned stream (not closed here)
      * with the supplied backend. See {@link #toPdfBytes(FixedLayoutRenderer)} for
-     * when to pass a configured backend, and for its protection.
+     * when to pass a configured backend, and for its protection and other settings.
      *
      * @param backend the configured section-capable backend to render with
      * @param output  destination stream that receives the rendered PDF bytes

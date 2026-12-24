@@ -21,6 +21,9 @@ follow semantic versioning; release dates are ISO 8601.
   and its permissions cannot be relied on. The file itself is written as before.
 - **`toImages(...)` and `toImage(...)` work on a document with a user password**, where they failed
   before. The pictures are not protected: whoever gets one sees the page.
+- **The log now names the other settings a render leaves out**: metadata, watermark, headers and
+  footers, and viewer preferences set where the call does not read them. Each is named once, not on
+  every render. What is written does not change.
 
 No public API changes. You have code to change if you open a PDF that now asks for its password, to
 stamp or merge it for example, if the backend's protection is weaker than the session's, or if the
@@ -72,8 +75,20 @@ A protection is still not applied in these cases:
 | `backend.render(graph, context)` or `backend.write(graph, context)`, called directly | Only the backend's own protection is applied: the call is not given the session |
 | `session.render(backend)` with another fixed-layout backend, or with one of your own that wraps the PDF backend | The session's protection is left out, with a warning |
 
-Of the session's other output options, `session.render(backend)` still reads none: set the metadata,
-watermark, headers, footers and viewer preferences on the backend.
+The metadata, watermark, headers, footers and viewer preferences are still read from one place only.
+Set in the other place, they are left out of the file, as before:
+
+| Call | Set them on |
+|---|---|
+| `session.render(backend)` | the backend |
+| `GraphCompose.documents()`, with a backend you pass in or without | the sections |
+
+New in 2.6.2 is a warning in the log. For a PDF backend it names each setting that is missing from
+the place that is read, once in a process; if both places have it, nothing is logged. For any other
+backend given to `session.render(backend)`, `PptxFixedLayoutBackend` included, it names each one set
+on the session, once in a process for each backend class, even if you set the same on the backend:
+the session cannot see that. The recipe has
+[the full list](docs/recipes/pdf-chrome.md#which-settings-your-own-backend-reads).
 
 ### Fixed
 
@@ -92,15 +107,23 @@ watermark, headers, footers and viewer preferences on the backend.
 
 - The [PDF chrome recipe](docs/recipes/pdf-chrome.md#protection-passwords-and-permissions) says which
   protection is applied when there are several, when a render is refused, where a password is
-  still not applied, and what a user and an owner password are each worth. The Javadoc of
-  `toImages(...)` no longer says that the document is drawn without being saved and read back: it
-  is, in memory. The [API stability policy](docs/api-stability.md#binary-compatibility-enforcement)
+  still not applied, and what a user and an owner password are each worth. It also says where each
+  of the other settings is read from when you pass in a backend; the lifecycle page no longer says
+  that a session's metadata, watermark, headers and footers reach every backend.
+- The PPTX module's README, the capability details and the lifecycle page say when the warning about
+  a protected PPTX is logged: once in a process by `writePptx`, `toPptxBytes` and `buildPptx`, on
+  every render by `session.render(backend)`.
+- The Javadoc of `toImages(...)`, the streaming recipe and the 1.9 migration guide no longer say that
+  the document is drawn without being saved and read back: it is, in memory.
+- The [API stability policy](docs/api-stability.md#binary-compatibility-enforcement)
   names the internal method that hands the session's options to a backend.
 
 ### Build and tests
 
 - The table of PDF exports and protections (`PdfProtectionPathsTest`) holds every row to the right
   outcome, and has no list of known gaps any more.
+- **New suites:** `UnreadSessionOptionsTest` and `PdfProtectionAndOtherSettingsTest` hold the warnings
+  about the other settings, and that the files stay as they were.
 
 ## v2.6.1 — 2026-12-20
 

@@ -34,6 +34,12 @@ import java.util.Objects;
  * }
  * }</pre>
  *
+ * <p>These settings are for the files the session writes itself, with {@code buildPdf},
+ * {@code toPdfBytes} and the like. A backend given to
+ * {@link DocumentSession#render(com.demcha.compose.document.backend.fixed.FixedLayoutBackend)}
+ * writes its own metadata, watermark, headers, footers and viewer preferences; that method says
+ * what becomes of the protection. Page zones are part of the layout and reach every backend.</p>
+ *
  * <p>Use {@link #session()} to chain back to the owning session if you
  * prefer a single fluent expression that mixes chrome and authoring
  * calls.</p>

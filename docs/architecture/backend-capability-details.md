@@ -551,7 +551,7 @@ Protection / encryption
 
 **PDF.** ✅ `PdfDocumentPostProcessor`
 
-**PPTX.** ❌ (ignored with a one-time warning — no OOXML encryption support planned)
+**PPTX.** ❌ (ignored with a warning, once in a process from `writePptx`, `toPptxBytes` and `buildPptx`, on every render from `session.render(backend)` — no OOXML encryption support planned)
 
 **DOCX.** ❌ (not written, so the file opens unprotected; reported `DROPPED`, `protection`)
 

@@ -38,6 +38,7 @@ import java.nio.file.Files;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -57,6 +58,9 @@ import java.util.concurrent.TimeUnit;
  */
 public final class PdfFixedLayoutBackend implements FixedLayoutRenderer {
     private static final Logger RENDER_LOG = LoggerFactory.getLogger("com.demcha.compose.engine.render");
+
+    /** The warnings about settings left out that the log has had in this process. */
+    static final Set<String> WARNED_LEFT_OUT = ConcurrentHashMap.newKeySet();
 
     private final Map<Class<?>, PdfFragmentRenderHandler<?>> handlers;
     private final DocumentDebugOptions debug;
@@ -247,9 +251,10 @@ public final class PdfFixedLayoutBackend implements FixedLayoutRenderer {
     /**
      * Renders for a session that has output options set: like
      * {@link #render(LayoutGraph, FixedLayoutRenderContext)}, with the session's protection applied
-     * when this backend has none, and compared with this backend's when it has. Of the other
-     * options none is read; metadata, watermark, headers, footers and viewer preferences are
-     * those of this backend.
+     * when this backend has none, and compared with this backend's when it has. The metadata,
+     * watermark, headers, footers and viewer preferences are those of this backend. The session's
+     * are not read: one that is set there and not here is left out, and a warning says so once in
+     * a process for each setting. Page zones are in the layout already.
      *
      * @param graph          resolved layout graph produced by the semantic compiler
      * @param context        fixed-layout render configuration including page canvas and output target
@@ -265,10 +270,13 @@ public final class PdfFixedLayoutBackend implements FixedLayoutRenderer {
     public byte[] render(LayoutGraph graph,
                          FixedLayoutRenderContext context,
                          DocumentOutputOptions sessionOptions) throws Exception {
-        return renderBytes(graph, context, effectiveProtection(List.of(
+        PdfProtectionOptions protection = effectiveProtection(List.of(
                 new PlacedProtection("the PDF backend", protectionOptions),
                 new PlacedProtection("the session",
-                        PdfOutputOptionsTranslator.toPdf(sessionOptions.protection())))));
+                        PdfOutputOptionsTranslator.toPdf(sessionOptions.protection()))));
+        byte[] pdf = renderBytes(graph, context, protection);
+        warnOfSessionSettingsLeftOut(sessionOptions);
+        return pdf;
     }
 
     private byte[] renderBytes(LayoutGraph graph,
@@ -607,6 +615,69 @@ public final class PdfFixedLayoutBackend implements FixedLayoutRenderer {
     }
 
     /**
+     * Says which settings of the session are missing from a PDF just rendered through this
+     * backend. One that is set here as well is not missing: this backend's is written.
+     */
+    private void warnOfSessionSettingsLeftOut(DocumentOutputOptions session) {
+        List<String> leftOut = settingNames(session.metadata() != null, session.watermark() != null,
+                !session.headersAndFooters().isEmpty(), session.viewerPreferences() != null);
+        leftOut.removeAll(settingNames());
+        for (String setting : leftOut) {
+            warnOnce("render.pdf.session-setting.left-out — the PDF is written without the " + setting
+                     + " set on the session: session.render(backend) takes this setting from the PDF "
+                     + "backend, and it is not set there. Set it on the backend. This is logged once "
+                     + "in a process for each setting.");
+        }
+    }
+
+    /**
+     * Says which settings of this backend are missing from a PDF of several sections just saved.
+     * One that a section has is not missing: the section's is written.
+     */
+    private void warnOfOwnSettingsLeftOut(List<SectionUnit> sections) {
+        List<String> leftOut = settingNames();
+        for (SectionUnit section : sections) {
+            leftOut.removeAll(((PdfFixedLayoutBackend) section.chrome()).settingNames());
+        }
+        for (String setting : leftOut) {
+            warnOnce("render.pdf.backend-setting.left-out — the PDF is written without the " + setting
+                     + " set on the PDF backend: a document of several sections takes this setting from "
+                     + "its sections, and none of them has it. Set it on the sections. This is logged "
+                     + "once in a process for each setting.");
+        }
+    }
+
+    private List<String> settingNames() {
+        return settingNames(metadataOptions != null, watermarkOptions != null,
+                !headerFooterOptions.isEmpty(), viewerPreferencesOptions != null);
+    }
+
+    /** The settings that are set, the protection aside, by the names a warning gives them. */
+    private static List<String> settingNames(boolean metadata, boolean watermark,
+                                             boolean headersAndFooters, boolean viewerPreferences) {
+        List<String> names = new ArrayList<>();
+        if (metadata) {
+            names.add("metadata");
+        }
+        if (watermark) {
+            names.add("watermark");
+        }
+        if (headersAndFooters) {
+            names.add("headers and footers");
+        }
+        if (viewerPreferences) {
+            names.add("viewer preferences");
+        }
+        return names;
+    }
+
+    private static void warnOnce(String message) {
+        if (WARNED_LEFT_OUT.add(message)) {
+            RENDER_LOG.warn(message);
+        }
+    }
+
+    /**
      * Paints every fragment of one graph onto the current render environment's
      * pages, in fragment order, grouping table rows so fills land beneath
      * borders and text. Shared by the single-section and multi-section paths.
@@ -644,7 +715,9 @@ public final class PdfFixedLayoutBackend implements FixedLayoutRenderer {
      * point that builds the {@link SectionUnit}s for you.</p>
      *
      * <p>The file gets one protection: the first one a section declares, or this backend's when
-     * no section has any.</p>
+     * no section has any. The metadata, watermark, headers, footers and viewer preferences are
+     * those of the sections. This backend's are not read: one that is set here and on no section
+     * is left out, and a warning says so once in a process for each setting.</p>
      *
      * @param sections ordered, non-empty list of sections
      * @return rendered combined-document bytes
@@ -664,8 +737,8 @@ public final class PdfFixedLayoutBackend implements FixedLayoutRenderer {
 
     /**
      * Concatenates several {@link SectionUnit sections} into one PDF written to the
-     * caller-owned stream (never closed by the backend). The protection is chosen as in
-     * {@link #renderSections(List)}.
+     * caller-owned stream (never closed by the backend). The protection and the other settings
+     * are chosen as in {@link #renderSections(List)}.
      *
      * @param sections ordered, non-empty list of sections
      * @param output   caller-owned output stream
@@ -688,6 +761,7 @@ public final class PdfFixedLayoutBackend implements FixedLayoutRenderer {
             PdfSubsetAwareSave.save(document, rendered.reorderedText(), rendered.letterSpacedFonts(),
                     rendered.deferredProtection(), output);
             warnIfOpenForAnyone(protection);
+            warnOfOwnSettingsLeftOut(sections);
         }
     }
 
@@ -1009,6 +1083,11 @@ public final class PdfFixedLayoutBackend implements FixedLayoutRenderer {
 
     /**
      * Fluent builder for PDF-specific render options.
+     *
+     * <p>The metadata, watermark, headers, footers and viewer preferences set here are written by
+     * {@code DocumentSession.render(backend)}, instead of those set on the session. In
+     * {@code GraphCompose.documents()} the sections' are written, and those set here are not
+     * read.</p>
      */
     public static final class Builder {
         private final List<PdfHeaderFooterOptions> headerFooterOptions = new ArrayList<>();

@@ -47,6 +47,12 @@ jobs:
           java-version: '17'
           cache: maven
 
+      - &list-maven-files
+        name: List the Maven files the job starts with
+        run: |
+          find ~/.m2 \( -name '*.jar' -o -name '*.pom' \) -path '*/repository/*' -o -path '*/wrapper/dists/*/bin/mvn' | sort > "$RUNNER_TEMP/maven-files"
+          echo "MEASURE start size=$(du -sm ~/.m2 | cut -f1)MB files=$(wc -l < "$RUNNER_TEMP/maven-files") own=$(grep -c /io/github/demchaav/ "$RUNNER_TEMP/maven-files") own-from-central=$(grep -rhE '\.(jar|pom)>.+=' --include=_remote.repositories ~/.m2/repository/io/github/demchaav | wc -l)"
+
       - name: Set up Node for the showcase site scripts
         uses: actions/setup-node@v7
         with:
@@ -71,10 +77,10 @@ jobs:
         # tree can legitimately pin a version that is not published yet — which fails
         # this job at dependency resolution, before a single guard runs. Building
         # them from source keeps the job independent of Central for them.
-        run: ./mvnw -B -ntp -f fonts/pom.xml -DskipTests install
+        run: ./mvnw -B -f fonts/pom.xml -DskipTests install
 
       - name: Install graph-compose-emoji (resolved at test scope by core)
-        run: ./mvnw -B -ntp -f emoji/pom.xml -DskipTests install
+        run: ./mvnw -B -f emoji/pom.xml -DskipTests install
 
       - name: Run core architecture and documentation guards
         # Every name here must live in graph-compose-core: the run is scoped to
@@ -85,9 +91,17 @@ jobs:
         # render-pdf, DocumentationExamplesTest and DocumentationSnippetCompileTest
         # in qa) run in build-and-test below, which now also covers docs-only PRs.
         run: |
-          ./mvnw -B -ntp clean \
+          ./mvnw -B clean \
             "-Dtest=EnginePdfBoundaryTest,DocumentationCoverageTest,CanonicalSurfaceGuardTest,PackageMapGuardTest,VersionConsistencyGuardTest,ShowcaseSiteGuardTest,CiGuardListGuardTest,CiGateCoverageGuardTest,BinaryCompatibilityGateGuardTest,CodeQlScopeGuardTest,AgentsGuideGuardTest,BenchmarkDependencyInstallGuardTest" \
             test -pl :graph-compose-core
+
+      - &count-maven-downloads
+        name: Count the Maven files the job downloaded
+        if: always()
+        run: |
+          find ~/.m2 \( -name '*.jar' -o -name '*.pom' \) -path '*/repository/*' -o -path '*/wrapper/dists/*/bin/mvn' | sort | comm -13 "$RUNNER_TEMP/maven-files" - > "$RUNNER_TEMP/maven-new"
+          echo "MEASURE end size=$(du -sm ~/.m2 | cut -f1)MB third-party=$(grep -vc /io/github/demchaav/ "$RUNNER_TEMP/maven-new") own-new=$(grep -c /io/github/demchaav/ "$RUNNER_TEMP/maven-new") own-from-central=$(grep -rhE '\.(jar|pom)>.+=' --include=_remote.repositories ~/.m2/repository/io/github/demchaav | wc -l)"
+          sed 's/^/NEW /' "$RUNNER_TEMP/maven-new"
 
   changes:
     # Path-based change detection for selective CI on pull requests. Emits the
@@ -254,6 +268,8 @@ jobs:
           distribution: temurin
           java-version: ${{ matrix.java }}
           cache: maven
+
+      - *list-maven-files
 
       - name: Build and run tests
         # Reactor slice: the engine, the render-docx semantic backend, the
@@ -445,6 +461,8 @@ jobs:
           # the same 7 days as the PDFs rather than the 90-day default.
           retention-days: 7
 
+      - *count-maven-downloads
+
   examples-generation:
     name: Examples Generation Smoke Test
     # Gated on `code` alone, deliberately narrower than build-and-test above:
@@ -466,6 +484,8 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
+
+      - *list-maven-files
 
       - name: Install graph-compose-fonts (consumed by the examples / benchmarks modules)
         # The engine itself does not depend on the fonts artifact, but the
@@ -552,6 +572,8 @@ jobs:
           # artifact — are what prove a render later on.
           retention-days: 7
 
+      - *count-maven-downloads
+
   docx-fidelity:
     name: DOCX Fidelity (LibreOffice)
     # Every template preset, and the documents built for shapes no preset has, exported to
@@ -587,6 +609,8 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
+
+      - *list-maven-files
 
       - name: Name the week the LibreOffice packages are cached for
         id: week
@@ -643,6 +667,8 @@ jobs:
           # is in review, so the same week as the example PDFs.
           retention-days: 7
 
+      - *count-maven-downloads
+
   binary-compat:
     name: Binary Compatibility (japicmp vs pom baseline)
     # japicmp diffs the graph-compose-core, graph-compose-templates,
@@ -669,14 +695,16 @@ jobs:
           java-version: '17'
           cache: maven
 
+      - *list-maven-files
+
       - name: Install graph-compose-fonts (resolved at test scope by core)
         # Same reason as in the guards job: scoped to core without `-am`, and
         # `-DskipTests` still compiles the tests, so core's test-scope assets are
         # resolved — from Central unless they are built here first.
-        run: ./mvnw -B -ntp -f fonts/pom.xml -DskipTests install
+        run: ./mvnw -B -f fonts/pom.xml -DskipTests install
 
       - name: Install graph-compose-emoji (resolved at test scope by core)
-        run: ./mvnw -B -ntp -f emoji/pom.xml -DskipTests install
+        run: ./mvnw -B -f emoji/pom.xml -DskipTests install
 
       - name: Drop cached GraphCompose artifacts before the gate resolves
         # The gate must diff against the PUBLISHED baselines. Anything of ours
@@ -702,7 +730,7 @@ jobs:
         # binary-incompatible modification to a gated public surface, or on a
         # baseline it cannot resolve. Source-incompatible changes are reported
         # only (phased policy).
-        run: ./mvnw -B -ntp -DskipTests -P japicmp verify -pl :graph-compose-core,:graph-compose-templates,:graph-compose-render-pdf,:graph-compose-render-docx,:graph-compose-testing
+        run: ./mvnw -B -DskipTests -P japicmp verify -pl :graph-compose-core,:graph-compose-templates,:graph-compose-render-pdf,:graph-compose-render-docx,:graph-compose-testing
 
       - name: Prove every japicmp execution ran
         # A japicmp execution that does not run — switched off, unbound from the
@@ -742,6 +770,8 @@ jobs:
           # release prep rather than during the PR. Keep a month.
           retention-days: 30
 
+      - *count-maven-downloads
+
   perf-smoke:
     name: Performance Smoke Check
     # The smoke benchmark only exercises core + render-pdf + templates (built via
@@ -762,6 +792,8 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
+
+      - *list-maven-files
 
       - name: Install graph-compose-fonts (the benchmarks render with the bundled families)
         # The core install below also resolves both assets at test scope. They carry
@@ -845,6 +877,8 @@ jobs:
           # investigation holding one half of a pair.
           retention-days: 14
 
+      - *count-maven-downloads
+
   ci-gate:
     name: CI Gate
     # Single stable status check aggregating the selective jobs above. Green when
@@ -886,6 +920,8 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
+
+      - *list-maven-files
 
       - name: Restore benchmark history cache
         uses: actions/cache@v6
@@ -977,3 +1013,5 @@ jobs:
           # two points and show no trend at all. It costs tens of KB a week, so keep
           # the full 90 days — roughly thirteen points — rather than trimming it.
           retention-days: 90
+
+      - *count-maven-downloads

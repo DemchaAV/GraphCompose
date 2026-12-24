@@ -44,6 +44,11 @@ jobs:
           java-version: '17'
           cache: maven
 
+      - name: List the Maven files the job starts with
+        run: |
+          find ~/.m2 \( -name '*.jar' -o -name '*.pom' \) -path '*/repository/*' -o -path '*/wrapper/dists/*/bin/mvn' | sort > "$RUNNER_TEMP/maven-files"
+          echo "MEASURE start size=$(du -sm ~/.m2 | cut -f1)MB files=$(wc -l < "$RUNNER_TEMP/maven-files") own=$(grep -c /io/github/demchaav/ "$RUNNER_TEMP/maven-files") own-from-central=$(grep -rhE '\.(jar|pom)>.+=' --include=_remote.repositories ~/.m2/repository/io/github/demchaav | wc -l)"
+
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v4
         with:
@@ -74,3 +79,10 @@ jobs:
         uses: github/codeql-action/analyze@v4
         with:
           category: "/language:${{ matrix.language }}"
+
+      - name: Count the Maven files the job downloaded
+        if: always()
+        run: |
+          find ~/.m2 \( -name '*.jar' -o -name '*.pom' \) -path '*/repository/*' -o -path '*/wrapper/dists/*/bin/mvn' | sort | comm -13 "$RUNNER_TEMP/maven-files" - > "$RUNNER_TEMP/maven-new"
+          echo "MEASURE end size=$(du -sm ~/.m2 | cut -f1)MB third-party=$(grep -vc /io/github/demchaav/ "$RUNNER_TEMP/maven-new") own-new=$(grep -c /io/github/demchaav/ "$RUNNER_TEMP/maven-new") own-from-central=$(grep -rhE '\.(jar|pom)>.+=' --include=_remote.repositories ~/.m2/repository/io/github/demchaav | wc -l)"
+          sed 's/^/NEW /' "$RUNNER_TEMP/maven-new"

@@ -1,0 +1,370 @@
+package com.demcha.compose;
+
+import com.demcha.library.LibraryAllocator;
+import jdk.jfr.Event;
+import jdk.jfr.Name;
+import jdk.jfr.Recording;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.TimeUnit;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/**
+ * Records {@link Program}, whose arrays are counted in advance, in JVMs of its own. The arrays are
+ * {@code long[]} and {@code double[]} because the JVM allocates neither while it links a method.
+ */
+class AllocationSitesToolTest {
+
+    private static final String OWN_ROW = "long[] <- " + Program.class.getName() + ".own";
+    private static final String LIBRARY_ROW = "double[] <- " + LibraryAllocator.class.getName() + ".make <- "
+            + Program.class.getName() + ".viaLibrary";
+    private static final int EVERY_ROW = 1_000_000;
+    /** Instead of a number of lost bytes: end the first chunk of the recording before anything is counted. */
+    private static final long ROTATE = -1;
+
+    @TempDir
+    static Path recordings;
+
+    private static Path everyObject;
+    private static Path sampled;
+
+    @BeforeAll
+    static void record() throws Exception {
+        everyObject = recordProgram("every-object", 0,
+                "-XX:+UseG1GC", "-XX:-UseTLAB", "jdk.ObjectAllocationOutsideTLAB#enabled=true");
+        // Small, fixed TLABs and no throttle: a sample at least every 64 KB, so no site is missed by chance.
+        sampled = recordProgram("sampled", 77,
+                "-XX:+UseG1GC", "-XX:TLABSize=64k", "-XX:-ResizeTLAB",
+                "jdk.ObjectAllocationSample#enabled=true", "jdk.ObjectAllocationSample#throttle=off");
+    }
+
+    @Test
+    void shouldCountEveryObjectExactlyPerDocument() throws Exception {
+        String report = report(everyObject, "--thread", "documents", "--documents", "" + Program.DOCUMENTS);
+
+        assertThat(report).contains("Bytes and object counts are exact.")
+                .contains("per document, 200 documents")
+                .doesNotContain("estimate", "WARNING", "Not known");
+        // An array of 125 longs or doubles: 16 bytes of header and 1000 of data.
+        assertThat(rows(report, OWN_ROW)).hasSize(2)
+                .allSatisfy(row -> assertThat(row).containsSubsequence("304,800.0", "300.0"));
+        assertThat(rows(report, LIBRARY_ROW)).hasSize(2)
+                .allSatisfy(row -> assertThat(row).containsSubsequence("101,600.0", "100.0"));
+    }
+
+    @Test
+    void shouldCountOnlyTheThreadsAskedFor() throws Exception {
+        assertThat(rows(report(everyObject), OWN_ROW)).allSatisfy(row -> assertThat(row).contains(" 60,700 "));
+        assertThat(rows(report(everyObject, "--thread", "other"), OWN_ROW))
+                .hasSize(2).allSatisfy(row -> assertThat(row).contains(" 700 "));
+        assertThat(rows(report(everyObject, "--thread", "docu*"), OWN_ROW))
+                .hasSize(2).allSatisfy(row -> assertThat(row).contains(" 60,000 "));
+
+        assertThatThrownBy(() -> report(everyObject, "--thread", "docu"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("No allocation event on thread docu")
+                .hasMessageContaining("documents (");
+    }
+
+    @Test
+    void shouldListOnlyOwnSitesAndKeepTheSharesOfTheWholeRecording() throws Exception {
+        String all = report(everyObject, "--thread", "documents");
+        String own = report(everyObject, "--thread", "documents", "--own");
+
+        assertThat(rows(own, OWN_ROW)).hasSize(2);
+        assertThat(rows(own, OWN_ROW).get(0).substring(4)).isEqualTo(rows(all, OWN_ROW).get(0).substring(4));
+        assertThat(own).contains("GraphCompose sites").doesNotContain(LIBRARY_ROW);
+    }
+
+    @Test
+    void shouldShowTheMostExpensiveRowsFirst() throws Exception {
+        List<String> report = AllocationSitesTool.report(
+                AllocationSitesTool.Options.parse(everyObject.toString(), "--thread", "documents", "--top", "1"))
+                .lines().toList();
+
+        assertThat(report.stream().filter(line -> line.startsWith("   1 "))).hasSize(2)
+                .allSatisfy(row -> assertThat(row).endsWith(OWN_ROW));
+        assertThat(report).noneMatch(line -> line.startsWith("   2 "));
+    }
+
+    @Test
+    void shouldCallAnOrdinaryRecordingAnEstimateAndCountNoObjects() throws Exception {
+        String report = report(sampled, "--thread", "documents");
+
+        assertThat(report).contains("Kind: sampled.", "Objects are not counted", "by bytes (estimate)",
+                        "Left out: the first sample of each of 1 threads")
+                .doesNotContain("exact", "by objects");
+        assertThat(rows(report, OWN_ROW)).hasSize(1);
+        assertThat(rows(report, LIBRARY_ROW)).hasSize(1);
+        assertThat(report).contains("WARNING: JFR lost 77 bytes of events");
+
+        assertThatThrownBy(() -> report(sampled, "--tlab-off"))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("--tlab-off is wrong");
+    }
+
+    @Test
+    void shouldRefuseToCountObjectsWhenEventsWereLost() throws Exception {
+        Path lossy = recordProgram("lossy", 77,
+                "-XX:+UseG1GC", "-XX:-UseTLAB", "jdk.ObjectAllocationOutsideTLAB#enabled=true");
+
+        assertThatThrownBy(() -> report(lossy))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("JFR lost 77 bytes of events");
+    }
+
+    @Test
+    void shouldRefuseToCountObjectsWhenTheStartWasDropped() throws Exception {
+        Path cut = recordProgram("cut", ROTATE,
+                "-XX:+UseG1GC", "-XX:-UseTLAB", "jdk.ObjectAllocationOutsideTLAB#enabled=true", "#maxsize=1k");
+
+        assertThatThrownBy(() -> report(cut))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("ms of the recording are missing");
+
+        // The same two chunks under a limit they fit in: nothing is dropped.
+        Path whole = recordProgram("whole", ROTATE,
+                "-XX:+UseG1GC", "-XX:-UseTLAB", "jdk.ObjectAllocationOutsideTLAB#enabled=true", "#maxsize=100m");
+        assertThat(rows(report(whole), OWN_ROW)).hasSize(2).allSatisfy(row -> assertThat(row).contains(" 60,700 "));
+    }
+
+    @Test
+    void shouldWarnWhenTheStartOfAnEstimateWasDropped() throws Exception {
+        Path cut = recordProgram("cut-sampled", ROTATE,
+                "-XX:+UseG1GC", "-XX:TLABSize=64k", "-XX:-ResizeTLAB",
+                "jdk.ObjectAllocationSample#enabled=true", "jdk.ObjectAllocationSample#throttle=off", "#maxsize=1k");
+
+        assertThat(report(cut)).containsPattern("WARNING: the first [0-9,]+ ms of the recording are missing");
+        assertThat(report(sampled)).doesNotContain("of the recording are missing");
+    }
+
+    @Test
+    void shouldRefuseTheRecordingsOfSeveralJvms() throws Exception {
+        Path second = recordProgram("second", 0,
+                "-XX:+UseG1GC", "-XX:-UseTLAB", "jdk.ObjectAllocationOutsideTLAB#enabled=true");
+        // A recording is a row of self-contained chunks, so two files put together are a valid one.
+        Path both = recordings.resolve("both.jfr");
+        Files.write(both, Files.readAllBytes(everyObject));
+        Files.write(both, Files.readAllBytes(second), StandardOpenOption.APPEND);
+
+        assertThatThrownBy(() -> report(both))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("several JVMs");
+    }
+
+    @Test
+    void shouldSayWhenTheRecordingCannotShowALoss() throws Exception {
+        Path bare = recordProgram("bare", 0, "-XX:+UseG1GC", "-XX:-UseTLAB",
+                "jdk.ObjectAllocationOutsideTLAB#enabled=true", "jdk.DataLoss#enabled=false",
+                "jdk.ActiveRecording#enabled=false");
+
+        assertThat(report(bare)).contains("Not known: whether JFR lost or dropped events",
+                "the setting of jdk.DataLoss and jdk.ActiveRecording");
+    }
+
+    @Test
+    void shouldRefuseSerialGcWhereCompiledCodeAllocatesWithoutAnEvent() throws Exception {
+        Path serial = recordProgram("serial", 0,
+                "-XX:+UseSerialGC", "-XX:-UseTLAB", "jdk.ObjectAllocationOutsideTLAB#enabled=true");
+
+        if (Runtime.version().feature() < 20) {
+            assertThatThrownBy(() -> report(serial))
+                    .isInstanceOf(IllegalStateException.class).hasMessageContaining("Before JDK 20");
+        } else {
+            assertThat(rows(report(serial), OWN_ROW)).hasSize(2)
+                    .allSatisfy(row -> assertThat(row).contains(" 60,700 "));
+        }
+    }
+
+    @Test
+    void shouldRefuseARecordingWithoutAllocationEvents() throws Exception {
+        Path empty = recordHere("jdk.JVMInformation");
+
+        assertThatThrownBy(() -> report(empty))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("no allocation events");
+    }
+
+    @Test
+    void shouldRefuseLargeObjectsOnlyWhateverTheCallerStates() throws Exception {
+        Path silent = recordHere("jdk.ObjectAllocationOutsideTLAB");
+        assertThatThrownBy(() -> report(silent))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("does not say whether the JVM had TLABs");
+        assertThatThrownBy(() -> report(silent, "--tlab-off"))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("--tlab-off looks wrong");
+
+        Path ordinary = recordHere("jdk.ObjectAllocationOutsideTLAB", "jdk.BooleanFlag");
+        assertThatThrownBy(() -> report(ordinary))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("no jdk.ObjectAllocationSample events");
+        assertThatThrownBy(() -> report(ordinary, "--tlab-off"))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("--tlab-off is wrong");
+    }
+
+    @Test
+    void shouldAcceptAStatedFlagOnlyWhereNothingContradictsIt() {
+        assertThat(evidence(Set.of(), true, 1000, 500, 0, 0).kind())
+                .isEqualTo(AllocationSitesTool.Kind.EVERY_OBJECT);
+        assertThatThrownBy(() -> evidence(Set.of(), true, 1000, 500, 3, 0).kind())
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("--tlab-off is wrong");
+        assertThatThrownBy(() -> evidence(Set.of(true, false), false, 1000, 500, 0, 9).kind())
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("several JVMs");
+        // No flag, but samples: an estimate is honest without knowing about the TLABs.
+        assertThat(evidence(Set.of(), false, 1000, 500, 0, 9).kind()).isEqualTo(AllocationSitesTool.Kind.SAMPLED);
+        // TLABs off, but only samples were recorded.
+        assertThat(evidence(Set.of(false), false, 0, 0, 0, 9).kind()).isEqualTo(AllocationSitesTool.Kind.SAMPLED);
+    }
+
+    @Test
+    void shouldNameClassesTheSameOnEveryJvm() {
+        assertThat(AllocationSitesTool.readableClass("[B")).isEqualTo("byte[]");
+        assertThat(AllocationSitesTool.readableClass("[[Ljava.lang.String;")).isEqualTo("java.lang.String[][]");
+        assertThat(AllocationSitesTool.readableClass("java.lang.String")).isEqualTo("java.lang.String");
+        assertThat(AllocationSitesTool.readableClass("a.B$$Lambda$30+0x000002788106f138.237061348"))
+                .isEqualTo(AllocationSitesTool.readableClass("a.B$$Lambda.0x000001f224074800"))
+                .isEqualTo("a.B$$Lambda");
+        assertThat(AllocationSitesTool.featureVersion("OpenJDK 64-Bit Server VM (17.0.12+7-LTS) for linux")).isEqualTo(17);
+        assertThat(AllocationSitesTool.featureVersion(null)).isZero();
+    }
+
+    @Test
+    void shouldRejectArgumentsItDoesNotKnow() {
+        assertThatThrownBy(() -> AllocationSitesTool.Options.parse()).hasMessageContaining("Usage:");
+        assertThatThrownBy(() -> AllocationSitesTool.Options.parse("a.jfr", "--topp", "3"))
+                .hasMessageContaining("Unexpected argument: --topp");
+        assertThatThrownBy(() -> AllocationSitesTool.Options.parse("a.jfr", "--documents", "0"))
+                .hasMessageContaining("--documents needs a positive number, not 0");
+        assertThatThrownBy(() -> AllocationSitesTool.Options.parse("a.jfr", "--thread"))
+                .hasMessageContaining("--thread needs a value");
+        assertThatThrownBy(() -> report(recordings.resolve("absent.jfr"))).hasMessageContaining("No such recording");
+    }
+
+    private static AllocationSitesTool.Evidence evidence(Set<Boolean> useTlab, boolean stated, long outside,
+                                                         long small, long inNewTlab, long samples) {
+        return new AllocationSitesTool.Evidence(1, useTlab, stated, false, outside, small, inNewTlab, samples, 0, Duration.ZERO);
+    }
+
+    /** The report with every row, so that a row is absent only when the recording does not have it. */
+    private static String report(Path recording, String... options) throws Exception {
+        List<String> args = new ArrayList<>(List.of(recording.toString(), "--top", "" + EVERY_ROW));
+        args.addAll(List.of(options));
+        return AllocationSitesTool.report(AllocationSitesTool.Options.parse(args.toArray(String[]::new)));
+    }
+
+    private static List<String> rows(String report, String site) {
+        return report.lines().filter(line -> line.endsWith("  " + site)).toList();
+    }
+
+    /** Runs {@link Program} in a JVM of its own; options with a {@code #} go to the recording. */
+    private static Path recordProgram(String name, long lostBytes, String... options) throws Exception {
+        Path file = recordings.resolve(name + ".jfr");
+        List<String> command = new ArrayList<>(List.of(
+                Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-Xmx256m"));
+        StringBuilder start = new StringBuilder("-XX:StartFlightRecording:settings=default,filename=" + file);
+        for (String option : options) {
+            if (option.contains("#")) {
+                start.append(',').append(option.startsWith("#") ? option.substring(1) : option);
+            } else {
+                command.add(option);
+            }
+        }
+        if (start.indexOf("maxsize") < 0) {
+            start.append(",maxsize=0");
+        }
+        command.add(start.toString());
+        command.add("-cp");
+        command.add(Path.of(Program.class.getProtectionDomain().getCodeSource().getLocation().toURI()).toString());
+        command.add(Program.class.getName());
+        command.add("" + lostBytes);
+
+        Path log = recordings.resolve(name + ".log");
+        Process process = new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(log.toFile()).start();
+        if (!process.waitFor(2, TimeUnit.MINUTES)) {
+            process.destroyForcibly();
+            throw new IllegalStateException(name + " did not end: " + Files.readString(log));
+        }
+        assertThat(process.exitValue()).as(Files.readString(log)).isZero();
+        return file;
+    }
+
+    /** Records this JVM, which has TLABs, while it allocates arrays too large for one. */
+    private static Path recordHere(String... events) throws Exception {
+        Path file = Files.createTempFile(recordings, "here", ".jfr");
+        try (Recording recording = new Recording()) {
+            for (String event : events) {
+                recording.enable(event);
+            }
+            recording.start();
+            for (int i = 0; i < 500; i++) {
+                Program.sink = new long[1_000_000];
+            }
+            recording.stop();
+            recording.dump(file);
+        }
+        return file;
+    }
+
+    /** What is recorded: a known number of arrays of a known size, on two threads. */
+    static final class Program {
+        static final int DOCUMENTS = 200;
+        private static final int LENGTH = 125;
+        private static final long[] NOTHING = {};
+        static volatile Object sink;
+
+        public static void main(String[] args) throws Exception {
+            long lostBytes = Long.parseLong(args[0]);
+            if (lostBytes == ROTATE) {
+                Thread.sleep(500);
+                // Starting another recording begins a new chunk, and JFR then drops what is over the limit.
+                try (Recording other = new Recording()) {
+                    other.start();
+                }
+            }
+            Thread documents = new Thread(() -> {
+                for (int document = 0; document < DOCUMENTS; document++) {
+                    for (int i = 0; i < 300; i++) {
+                        own();
+                    }
+                    for (int i = 0; i < 100; i++) {
+                        viaLibrary();
+                    }
+                }
+            }, "documents");
+            Thread other = new Thread(() -> {
+                for (int i = 0; i < 700; i++) {
+                    own();
+                }
+            }, "other");
+            documents.start();
+            other.start();
+            documents.join();
+            other.join();
+            if (lostBytes > 0) {
+                DataLoss loss = new DataLoss();
+                loss.amount = lostBytes;
+                loss.commit();
+            }
+        }
+
+        /** Allocates inside the JDK, so the site is not the innermost frame. */
+        private static void own() {
+            sink = Arrays.copyOf(NOTHING, LENGTH);
+        }
+
+        private static void viaLibrary() {
+            sink = LibraryAllocator.make(LENGTH);
+        }
+    }
+
+    /** Has the name and the field of the event JFR writes when it loses data, which cannot be provoked reliably. */
+    @Name("jdk.DataLoss")
+    static final class DataLoss extends Event {
+        long amount;
+    }
+}

@@ -98,6 +98,7 @@ These are intentionally **not** on the per-PR path:
 | `BenchmarkReportWriter` | Writes JSON / CSV / text reports under `benchmarks/target/benchmarks/`. |
 | `BenchmarkDiffTool` | Compares two JSON reports and prints a delta table. Useful for pre/post comparisons. |
 | `BenchmarkMedianTool` | Median + dispersion across N runs of the same scenario. |
+| `AllocationSitesTool` | Reads a JFR recording and lists the allocation sites that cost the most, by bytes and by number of objects. See [Which code allocates](#which-code-allocates). |
 | `GraphComposeStressTest`, `EnduranceTest` | Long-running stress / endurance harnesses. |
 
 ## Running
@@ -147,6 +148,65 @@ keys are camelCase; the CSV columns are the snake_case equivalents):
 A `stages[]` array carries the per-template-scenario compose / layout / render
 median split (`composeMillis` / `layoutMillis` / `renderMillis` / `totalMillis`),
 present when the run has enough measurement iterations.
+
+## Which code allocates
+
+`-prof gc` and the allocation probes say how many bytes a document costs. `AllocationSitesTool`
+says where they come from. It reads a JFR recording and prints one row per allocated class and
+site, the nearest frame outside the JDK. When that frame is another library's, the row also names
+the GraphCompose method that called it. It reads the file as a stream: 19 million events
+(355 MB) took 21 seconds and fitted in a 256 MB heap.
+
+Record in one of two ways. `<main class>` renders the documents, after a warm-up if the start is
+not what you are after; the recording covers the whole run. `maxsize=0` matters: without it JFR
+keeps the last 250 MB and silently drops the start.
+
+```bash
+# Every object: exact bytes and exact counts, slow, large files. Record tens of documents, not thousands.
+java -XX:-UseTLAB -XX:+UseG1GC -XX:FlightRecorderOptions=stackdepth=1024 \
+    "-XX:StartFlightRecording:filename=every.jfr,maxsize=0,settings=default,jdk.ObjectAllocationOutsideTLAB#enabled=true" \
+    -cp <classpath> <main class>
+
+# Ordinary JVM: estimated bytes, no counts, cheap.
+java -XX:FlightRecorderOptions=stackdepth=1024 \
+    "-XX:StartFlightRecording:filename=sampled.jfr,maxsize=0,settings=profile" \
+    -cp <classpath> <main class>
+```
+
+Then read it:
+
+```bash
+./mvnw -B -ntp -f benchmarks/pom.xml -DskipTests compile exec:java \
+    -Dexec.mainClass=com.demcha.compose.AllocationSitesTool \
+    "-Dexec.args=every.jfr --thread main --documents 80"
+```
+
+| Option | Meaning |
+|---|---|
+| `--top <n>` | Rows per list, 20 by default. |
+| `--thread <name>` | Only this thread. A trailing `*` matches any ending: `render-*`. |
+| `--documents <n>` | How many documents the recording covers. Every figure is then per document. |
+| `--own` | Only the sites in GraphCompose's own code. The classes of this module count as such, because they share its package. The shares are still of all allocations. |
+| `--tlab-off` | States that the JVM ran with `-XX:-UseTLAB`, for a recording that does not carry the JVM flags. |
+
+What the figures are worth:
+
+- **Exact** only with `-XX:-UseTLAB`, where each object is one event. The tool takes that from the
+  JVM flags in the recording (`settings=default` and `settings=profile` include them) and prints
+  the kind above the lists. A recording without the flags is refused unless you add `--tlab-off`.
+- **Estimated** in every other recording. In a test with known sizes, one ordinary recording gave
+  arrays of 100 KB 14 % of their real bytes and arrays of 20 KB 34 %, and spread the difference
+  unevenly over smaller objects. Trust the order of large differences, not the percentages, and
+  only for threads that live long: one that ends before its second sample leaves nothing, so a run
+  with a new thread per document can miss most of its bytes. Objects are not counted, because a
+  sample does not say how many it stands for.
+- **Refused**: a recording without allocation events, a file with several JVMs, one with every object
+  where JFR lost events or dropped the start, and one with every object made by Serial or Parallel GC before JDK 20. There, compiled code
+  allocates without an event and over 99 % of the objects were missing in a test, which is why the
+  command above names G1. With `--tlab-off` the tool cannot check the collector.
+
+A document rendered without TLABs allocates the same objects, but it is slow: never take a time
+from such a run.
 
 ## Strict JMH layer
 

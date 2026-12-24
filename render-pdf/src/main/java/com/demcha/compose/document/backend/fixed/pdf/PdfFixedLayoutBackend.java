@@ -369,6 +369,7 @@ public final class PdfFixedLayoutBackend implements FixedLayoutRenderer {
         try (PDDocument document = rendered.document()) {
             PdfSubsetAwareSave.save(document, rendered.reorderedText(), rendered.letterSpacedFonts(),
                     rendered.deferredProtection(), output);
+            warnIfOpenForAnyone(protection);
             return document.getNumberOfPages();
         }
     }
@@ -382,6 +383,10 @@ public final class PdfFixedLayoutBackend implements FixedLayoutRenderer {
      * fallback glyphs instead of the embedded program. Standard-14-only documents
      * pay the extra serialization too — correctness over the marginal copy; the
      * rasterization itself dominates the cost.
+     *
+     * <p>The protection of this backend is not applied: an image cannot carry a password, so
+     * the images show the pages to whoever receives them. The files this backend writes keep
+     * their protection.</p>
      *
      * @param graph       resolved layout graph
      * @param context     fixed-layout render configuration (output stream/file ignored)
@@ -401,7 +406,9 @@ public final class PdfFixedLayoutBackend implements FixedLayoutRenderer {
         Objects.requireNonNull(graph, "graph");
         Objects.requireNonNull(context, "context");
         byte[] documentBytes;
-        Rendered rendered = buildDocument(graph, context, protectionOptions);
+        // Without the protection: the buffer never leaves this method, and one encrypted with a
+        // user password could not be read back below.
+        Rendered rendered = buildDocument(graph, context, null);
         try (PDDocument document = rendered.document();
              ByteArrayOutputStream buffer = new ByteArrayOutputStream()) {
             PdfSubsetAwareSave.save(document, rendered.reorderedText(), rendered.letterSpacedFonts(),
@@ -568,10 +575,28 @@ public final class PdfFixedLayoutBackend implements FixedLayoutRenderer {
         return weaker;
     }
 
-    /** PDFBox treats an empty password as an unset one, so leaving one out loses nothing. */
     private static void addLostPassword(List<String> weaker, String setting, String applied, String other) {
-        if (other != null && !other.isEmpty() && !other.equals(applied)) {
-            weaker.add(setting + " is " + (applied == null || applied.isEmpty() ? "not set" : "a different one"));
+        if (isSet(other) && !other.equals(applied)) {
+            weaker.add(setting + " is " + (isSet(applied) ? "a different one" : "not set"));
+        }
+    }
+
+    /** PDFBox treats an empty password as an unset one, so leaving one out loses nothing. */
+    private static boolean isSet(String password) {
+        return password != null && !password.isEmpty();
+    }
+
+    /**
+     * Says that a PDF just saved keeps nobody out although a protection was asked for: without
+     * any password a reader can open it as its owner, whom no permission binds. Call it once
+     * for each PDF meant for a caller, with the protection that PDF got.
+     */
+    private static void warnIfOpenForAnyone(PdfProtectionOptions applied) {
+        if (applied != null && !isSet(applied.getUserPassword()) && !isSet(applied.getOwnerPassword())) {
+            RENDER_LOG.warn("render.pdf.protection.passwordless — the PDF opens for anyone, and its permissions "
+                            + "cannot be relied on: the protection set for it has no password. Set ownerPassword "
+                            + "to put the permissions in force, and userPassword as well if the file must ask "
+                            + "for a password.");
         }
     }
 
@@ -653,19 +678,21 @@ public final class PdfFixedLayoutBackend implements FixedLayoutRenderer {
     @Override
     public void writeSections(List<SectionUnit> sections, OutputStream output) throws Exception {
         Objects.requireNonNull(output, "output");
-        Rendered rendered = buildSectionsDocument(sections);
-        try (PDDocument document = rendered.document()) {
-            PdfSubsetAwareSave.save(document, rendered.reorderedText(), rendered.letterSpacedFonts(),
-                    rendered.deferredProtection(), output);
-        }
-    }
-
-    private Rendered buildSectionsDocument(List<SectionUnit> sections) throws Exception {
         Objects.requireNonNull(sections, "sections");
         if (sections.isEmpty()) {
             throw new IllegalArgumentException("A multi-section document needs at least one section.");
         }
         PdfProtectionOptions protection = protectionFor(sections);
+        Rendered rendered = buildSectionsDocument(sections, protection);
+        try (PDDocument document = rendered.document()) {
+            PdfSubsetAwareSave.save(document, rendered.reorderedText(), rendered.letterSpacedFonts(),
+                    rendered.deferredProtection(), output);
+            warnIfOpenForAnyone(protection);
+        }
+    }
+
+    private Rendered buildSectionsDocument(List<SectionUnit> sections, PdfProtectionOptions protection)
+            throws Exception {
         PDDocument document = new PDDocument();
         try {
             FontLibrary fonts = PdfFontLibraryFactory.library(document, unionCustomFonts(sections));
@@ -1102,6 +1129,12 @@ public final class PdfFixedLayoutBackend implements FixedLayoutRenderer {
 
         /**
          * Configures PDF protection and permissions.
+         *
+         * <p>The file asks for the user password when it is opened. The permissions can be
+         * relied on only with an owner password, and a different one: otherwise the user password
+         * opens the file with every right. With neither password the file opens for anyone, in
+         * some readers with every right, and a warning is logged for each file written so. An
+         * empty password counts as an unset one. Images are made without a protection.</p>
          *
          * <p>{@code DocumentSession.render(backend)} applies these options instead of the
          * protection set on the session, and the session's when there are none here. If these are

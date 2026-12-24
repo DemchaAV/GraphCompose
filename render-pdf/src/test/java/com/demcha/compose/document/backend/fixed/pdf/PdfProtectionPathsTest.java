@@ -9,8 +9,6 @@ import com.demcha.compose.document.backend.fixed.pdf.PdfProtectionReading.Protec
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
-import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -26,10 +24,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
-import java.util.function.Function;
-import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 import static com.demcha.compose.document.backend.fixed.pdf.LetterSpacedPdf.letterSpacedResources;
@@ -51,18 +46,10 @@ import static org.assertj.core.api.Assertions.catchThrowable;
  * wrong one, the user's and the owner's. What is asked for has to be what the file carries,
  * whichever call wrote it and in whichever of its places the protection was set.</p>
  *
- * <p>The rows that do not hold yet are listed in {@link #KNOWN_GAPS}, and there only. Such a row
- * is asserted to go wrong the way the list says, so closing a gap turns it red until its entry
- * is deleted, and from then on the row is held to the right outcome like every other.</p>
+ * <p>Every row is held to its right outcome. The warning for a protection that keeps nobody out
+ * is tested in {@link PdfProtectionWarningTest}.</p>
  */
 class PdfProtectionPathsTest {
-
-    /** What is known to go wrong today. Delete an entry together with the defect it names. */
-    private static final List<KnownGap> KNOWN_GAPS = List.of(
-            new KnownGap("pictures of a document with a user password cannot be made: "
-                         + "the encrypted file is read back without the password",
-                    cell -> cell.path().pictures && cell.written() != null && cell.written().hasUserPassword(),
-                    cell -> new Fails(InvalidPasswordException.class)));
 
     /** Unprotected renders to compare with, kept by what was exported: they depend on nothing else. */
     private static final Map<List<Object>, List<PageContent>> UNPROTECTED_PAGES = new HashMap<>();
@@ -75,7 +62,7 @@ class PdfProtectionPathsTest {
 
     static Stream<Cell> cells() {
         return Stream.of(everyPathPlaceAndProtection(), weakerSettingsWritten(), strongerSettingsWritten(),
-                permissionsOneAtATime(), keyLengths(), emptyPasswords()).flatMap(List::stream);
+                permissionsOneAtATime(), keyLengths(), passwordsThatAddNothing()).flatMap(List::stream);
     }
 
     /**
@@ -197,12 +184,13 @@ class PdfProtectionPathsTest {
         return cells;
     }
 
-    /** An empty password is worth what an unset one is. */
-    private static List<Cell> emptyPasswords() {
+    /** An empty password is worth what an unset one is; so is an owner password that is the user's too. */
+    private static List<Cell> passwordsThatAddNothing() {
         List<Cell> cells = new ArrayList<>();
         addOnSessionAndOnBackend(cells, "both passwords empty", Protection.of("", ""));
         addOnSessionAndOnBackend(cells, "empty owner password", Protection.of(USER_PASSWORD, ""));
         addOnSessionAndOnBackend(cells, "empty user password", Protection.of("", OWNER_PASSWORD));
+        addOnSessionAndOnBackend(cells, "one password for both", Protection.of(USER_PASSWORD, USER_PASSWORD));
         return cells;
     }
 
@@ -216,34 +204,16 @@ class PdfProtectionPathsTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("cells")
     void theFileCarriesTheProtectionThatWasAskedFor(Cell cell) throws Exception {
-        Optional<KnownGap> gap = KNOWN_GAPS.stream().filter(known -> known.covers().test(cell)).findFirst();
-        Outcome outcome = gap.map(known -> known.today().apply(cell)).orElseGet(cell::rightOutcome);
         try (PdfProtectionExport export = cell.open(folder)) {
             // Twice from the same open document: a first export must leave nothing behind.
             for (String turn : List.of("first export", "second export")) {
                 try {
-                    assertOutcome(export, cell, outcome);
+                    assertRightOutcome(export, cell);
                 } catch (Exception | AssertionError failure) {
-                    // An exception too: a gap that was closed by refusing the export has to say so.
-                    throw new AssertionError(turn + " of [" + cell + "]" + gap.map(known ->
-                            ", listed as a known gap (" + known.what() + "). If the gap is closed, delete its entry")
-                            .orElse("") + ": " + failure, failure);
+                    throw new AssertionError(turn + " of [" + cell + "]: " + failure, failure);
                 }
             }
         }
-    }
-
-    @Test
-    void everyKnownGapNamesRowsThatGoWrong() {
-        List<Cell> cells = cells().toList();
-        for (KnownGap gap : KNOWN_GAPS) {
-            List<Cell> covered = cells.stream().filter(gap.covers()).toList();
-            assertThat(covered).as("rows of the gap: %s", gap.what()).isNotEmpty();
-            assertThat(covered).as("a row that is right does not belong in the gap: %s", gap.what())
-                    .noneMatch(cell -> gap.today().apply(cell).equals(cell.rightOutcome()));
-        }
-        assertThat(cells).as("no row belongs to two gaps")
-                .noneMatch(cell -> KNOWN_GAPS.stream().filter(gap -> gap.covers().test(cell)).count() > 1);
     }
 
     /**
@@ -277,26 +247,26 @@ class PdfProtectionPathsTest {
 
     // --- judging one row ------------------------------------------------------------------------
 
-    private void assertOutcome(PdfProtectionExport export, Cell cell, Outcome outcome) throws Exception {
-        if (outcome instanceof Fails fails) {
-            assertRefused(export, fails.reason());
-        } else if (outcome instanceof Carries carries) {
-            assertCarries(export.write(), carries.protection(), unprotectedPages(cell));
-        } else {
+    /**
+     * A weaker protection is refused, pictures show the pages of the unprotected document, and a
+     * file carries the protection that wins, whole.
+     */
+    private void assertRightOutcome(PdfProtectionExport export, Cell cell) throws Exception {
+        if (cell.weakened()) {
+            assertRefused(export);
+        } else if (cell.path().pictures) {
             assertThat(Arrays.equals(export.write(), unprotectedPictures(cell)))
                     .as("the pictures are those of the unprotected document").isTrue();
+        } else {
+            assertCarries(export.write(), cell.written(), unprotectedPages(cell));
         }
     }
 
-    private void assertRefused(PdfProtectionExport export, Class<? extends Exception> reason) {
+    private void assertRefused(PdfProtectionExport export) {
         Throwable thrown = catchThrowable(export::write);
-        assertThat(thrown).as("the export is refused").isNotNull();
+        assertThat(thrown).as("the refusal itself, not a wrapper").isInstanceOf(IllegalStateException.class);
+        assertThat(thrown.getMessage()).as("what was refused").containsIgnoringCase("protect");
         List<Throwable> causes = Stream.iterate(thrown, Objects::nonNull, Throwable::getCause).toList();
-        assertThat(causes).as("the reason").hasAtLeastOneElementOfType(reason);
-        if (reason == IllegalStateException.class) {
-            assertThat(thrown).as("the refusal itself, not a wrapper").isInstanceOf(reason);
-            assertThat(thrown.getMessage()).as("what was refused").containsIgnoringCase("protect");
-        }
         assertThat(causes).as("no password in a message").allSatisfy(cause ->
                 assertThat(String.valueOf(cause.getMessage())).doesNotContain(
                         USER_PASSWORD, OWNER_PASSWORD, OTHER_USER_PASSWORD, OTHER_OWNER_PASSWORD));
@@ -336,23 +306,6 @@ class PdfProtectionPathsTest {
 
     // --- vocabulary -----------------------------------------------------------------------------
 
-    private record KnownGap(String what, Predicate<Cell> covers, Function<Cell, Outcome> today) {
-    }
-
-    /** What an export comes to. */
-    private sealed interface Outcome permits Carries, ShowsThePages, Fails {
-    }
-
-    /** A file with this protection, whole; {@code null}: a file that is not encrypted. */
-    private record Carries(Protection protection) implements Outcome {
-    }
-
-    private record ShowsThePages() implements Outcome {
-    }
-
-    private record Fails(Class<? extends Exception> reason) implements Outcome {
-    }
-
     /**
      * One row: a path, and what is asked for in each place it could be set. {@code first} is the
      * session, or the first of two sections; {@code later} is the second section. A row is
@@ -363,9 +316,10 @@ class PdfProtectionPathsTest {
                 Protection backend, Text text, boolean weakened) {
 
         /**
-         * The protection that wins: the backend's when a session renders through one, the first a
-         * section declares in {@code documents()}. A backend called directly is never given
-         * the session, so what was set there is not its to carry.
+         * The protection that wins, or {@code null} for a file that is not encrypted: the
+         * backend's when a session renders through one, the first a section declares in
+         * {@code documents()}. A backend called directly is never given the session, so what was
+         * set there is not its to carry.
          */
         Protection written() {
             return switch (path.kind) {
@@ -373,13 +327,6 @@ class PdfProtectionPathsTest {
                 case SESSION, RENDER -> backend != null ? backend : first;
                 case DOCUMENTS, DOCUMENTS_WITH_BACKEND -> first != null ? first : later != null ? later : backend;
             };
-        }
-
-        private Outcome rightOutcome() {
-            if (weakened) {
-                return new Fails(IllegalStateException.class);
-            }
-            return path.pictures ? new ShowsThePages() : new Carries(written());
         }
 
         private PdfProtectionExport open(Path folder) {

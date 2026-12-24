@@ -371,9 +371,15 @@ profile during `verify` on the engine module (`graph-compose-core`), on
   any other until a major release removes it (§ 3). `@Internal` packages
   (`com.demcha.compose.engine.*`, `com.demcha.compose.document.layout.*` and its
   render-handoff payload records) are excluded; they carry no compatibility promise
-  (§ 1); `graph-compose-render-pdf` excludes the part of that tree it ships,
-  `com.demcha.compose.engine.render.pdf.*`, and the per-element marker; its diff against
-  the floor also excludes the two methods 2.3.0 removed, recorded in
+  (§ 1). The engine's diffs exclude the per-element `@Internal` marker too. Outside those
+  packages one engine member carries it, since 2.6.2: the three-argument
+  `FixedLayoutBackend.render(LayoutGraph, FixedLayoutRenderContext, DocumentOutputOptions)`,
+  through which `DocumentSession.render(backend)` hands over the session's output options.
+  The interface itself and its two-argument `render` stay Stable, so a backend of your own
+  implements those and leaves the marked method alone. `graph-compose-render-pdf`
+  excludes the part of that tree it ships, `com.demcha.compose.engine.render.pdf.*`, and
+  the per-element marker; its diff against the floor also excludes the two methods 2.3.0
+  removed, recorded in
   [Binary breaks shipped on the 2.x line](#binary-breaks-shipped-on-the-2x-line). Every
   `templates.*` package is Stable (§ 4), so in `graph-compose-templates` only an element
   carrying the per-element `@Internal` marker is excluded — none does today.

@@ -76,7 +76,7 @@ jobs:
         # A cached copy of our own module could stand in for the one this run builds.
         # A restore that broke off reports no key and may leave half a file behind. And
         # each cache carries on all the one before it held, old versions too, so one that
-        # has outgrown 500 MB is dropped whole; the largest job needs about 180 MB.
+        # has outgrown 500 MB is dropped whole; the largest job needs about 215 MB.
         env:
           RESTORED_KEY: ${{ steps.maven-cache.outputs.cache-matched-key }}
         run: |
@@ -520,12 +520,15 @@ jobs:
         # only, and a pull request reads the caches of its base branch and of main, never
         # those of another pull request. So the branch's own run fetches the japicmp plugin
         # and what the benchmarks add. It compares nothing, reads no baseline and measures
-        # nothing.
+        # nothing. The plugin version is the one coverage/pom.xml uses; without one Maven
+        # would ask Central for the latest.
         if: matrix.java == '17' && github.event_name != 'pull_request'
         continue-on-error: true
+        env:
+          RESOLVE_PLUGINS: org.apache.maven.plugins:maven-dependency-plugin:3.11.0:resolve-plugins
         run: |
-          ./mvnw -B -ntp -P japicmp dependency:resolve-plugins -DincludeArtifactIds=japicmp-maven-plugin -pl :graph-compose-core
-          ./mvnw -B -ntp -DskipTests test-compile dependency:resolve-plugins -DincludeArtifactIds=exec-maven-plugin -pl :graph-compose-benchmarks -am
+          ./mvnw -B -ntp -P japicmp "$RESOLVE_PLUGINS" -DincludeArtifactIds=japicmp-maven-plugin -pl :graph-compose-core
+          ./mvnw -B -ntp -DskipTests test-compile "$RESOLVE_PLUGINS" -DincludeArtifactIds=exec-maven-plugin -pl :graph-compose-benchmarks -am
 
       - *count-maven-downloads
       - *save-maven-cache

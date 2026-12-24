@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -28,12 +29,13 @@ import static org.assertj.core.api.Assertions.assertThat;
  * keeps one key for all of them: the job that ends first fills it with the little it needs, and
  * every other job downloads the rest from Maven Central on every run, until Central answers 429.
  * A key without the run and its attempt has the same end: the first cache saved under it is final,
- * and what it lacks is downloaded for ever.</p>
+ * and what it lacks is downloaded for ever. And a key of the run's own is found again only through
+ * {@code restore-keys}, by a job that asks for the same paths.</p>
  *
  * <p>A job that calls Maven and restores no cache this guard can read is reported too, so a
  * workflow that changes its shape turns the guard red instead of leaving it nothing to check. The
  * guard reads the steps as text: it does not see Maven called from a script the step runs, nor a
- * cache action whose path comes from a variable.</p>
+ * cache action whose path comes from a variable. Which jobs share a family it does not judge.</p>
  */
 class MavenCacheGuardTest {
 
@@ -41,7 +43,7 @@ class MavenCacheGuardTest {
     private static final Pattern STEP = Pattern.compile("(?m)^      - ");
 
     /** A step that names itself for reuse ({@code - &name}) or repeats a named one ({@code - *name}). */
-    private static final Pattern ANCHOR_OR_ALIAS = Pattern.compile("\\A([&*])([\\w-]+)[ \\t]*$", Pattern.MULTILINE);
+    private static final Pattern ANCHOR_OR_ALIAS = Pattern.compile("\\A([&*])([\\w-]+)[ \\t]*(?:#.*)?$", Pattern.MULTILINE);
 
     private static final Pattern COMMENT_LINE = Pattern.compile("(?m)^\\s*#.*$");
 
@@ -67,7 +69,10 @@ class MavenCacheGuardTest {
     private static final Pattern KEY = Pattern.compile("(?m)^\\s*key: (.*)$");
 
     /** The env entry that names a job's family of caches. */
-    private static final Pattern FAMILY = Pattern.compile("(?m)^\\s*MAVEN_CACHE: [\\w-]+\\s*$");
+    private static final Pattern FAMILY = Pattern.compile("(?m)^\\s*MAVEN_CACHE: [\"']?[\\w-]+[\"']?\\s*(?:#.*)?$");
+
+    /** One path of the Maven repository, in the {@code path} of a cache action. */
+    private static final Pattern CACHED_PATH = Pattern.compile("~/\\.m2\\S*");
 
     /** The smallest workflow that keeps every rule; the tests below break one rule at a time. */
     private static final String SOUND = """
@@ -83,10 +88,13 @@ class MavenCacheGuardTest {
                       java-version: '17'
                   - &restore
                     name: Restore
+                    id: cache
                     uses: actions/cache/restore@v6
                     with:
                       path: ~/.m2/repository
                       key: maven-${{ env.MAVEN_CACHE }}-${{ github.run_id }}-${{ github.run_attempt }}
+                      restore-keys: |
+                        maven-${{ env.MAVEN_CACHE }}-
                   - &drop
                     name: Drop
                     run: |
@@ -105,6 +113,7 @@ class MavenCacheGuardTest {
                     uses: actions/cache/save@v6
                     with:
                       path: ~/.m2/repository
+                      key: ${{ steps.cache.outputs.cache-primary-key }}
               second:
                 runs-on: ubuntu-latest
                 env:
@@ -134,6 +143,8 @@ class MavenCacheGuardTest {
     void aWorkflowThatKeepsTheRulesPasses() {
         assertThat(violations(SOUND)).isEmpty();
         assertThat(violations(SOUND.replace("\n", "\r\n"))).isEmpty();
+        assertThat(violations(SOUND.replace("*drop\n", "*drop # a note\n").replace("CACHE: two", "CACHE: 'two' # a note")))
+                .isEmpty();
     }
 
     /** Each row takes one line out of the first job, or puts another in its place. */
@@ -156,6 +167,11 @@ class MavenCacheGuardTest {
             - &drop                                           | - run: "./mvnw" validate\\n      - &drop          | first: does not drop our artifacts between the restore
             -${{ github.run_id }}-${{ github.run_attempt }}   | -${{ hashFiles('**/pom.xml') }}                   | first: restores under a key that is not this run's own
             -${{ github.run_attempt }}                        | -end                                              | first: restores under a key that is not this run's own
+            restore-keys:                                     | other:                                            | first: never finds an earlier cache
+            key: maven-${{ env.MAVEN_CACHE }}-                | key: maven-                                       | first: never finds an earlier cache
+            key: ${{ steps.cache.outputs.cache-primary-key }} | key: maven-one                                    | first: saves a cache its own restore cannot find
+            id: cache                                         | id: other                                         | first: saves a cache its own restore cannot find
+            path: ~/.m2/repository                            | path: ~/.m2                                       | first: saves a cache its own restore cannot find
             MAVEN_CACHE: one                                  | OTHER: one                                        | first: names no family
             """)
     void aBrokenRuleIsReported(String line, String replacement, String violation) {
@@ -227,16 +243,12 @@ class MavenCacheGuardTest {
                 String action = mavenCacheAction(step);
                 if (action.equals("/restore")) {
                     restore = i;
-                    Matcher key = KEY.matcher(step);
-                    String written = key.find() ? key.group(1) : "";
-                    if (!written.contains("github.run_id") || !written.contains("github.run_attempt")) {
-                        violations.add(job.getKey() + ": restores under a key that is not this run's own, so a "
-                                + "cache that lacks something is never completed");
-                    }
-                    if (written.contains("env.MAVEN_CACHE") && !FAMILY.matcher(job.getValue()).find()) {
-                        violations.add(job.getKey() + ": names no family of caches in MAVEN_CACHE");
-                    }
+                    checkRestoreKey(job.getKey(), job.getValue(), step, violations);
                 } else if (action.equals("/save")) {
+                    if (restore >= 0 && !savesWhereTheRestoreLooks(steps.get(restore), step)) {
+                        violations.add(job.getKey() + ": saves a cache its own restore cannot find; save under the "
+                                + "restore's cache-primary-key and with the same paths");
+                    }
                     if (!savesOnlyAfterADrop(steps, lastMaven, i)) {
                         violations.add(job.getKey() + ": does not drop our artifacts before the save, in a step "
                                 + "after the last Maven call whose output the save waits for");
@@ -301,6 +313,42 @@ class MavenCacheGuardTest {
         return action.group(1) == null ? "/restore and save" : action.group(1);
     }
 
+    /** The restore's key has to be the run's own, and its restore-keys have to find what earlier runs saved. */
+    private static void checkRestoreKey(String job, String block, String restore, List<String> violations) {
+        String key = firstGroup(KEY, restore);
+        if (!key.contains("github.run_id") || !key.contains("github.run_attempt")) {
+            violations.add(job + ": restores under a key that is not this run's own, so a cache that lacks "
+                    + "something is never completed");
+            return;
+        }
+        if (key.contains("env.MAVEN_CACHE") && !FAMILY.matcher(block).find()) {
+            violations.add(job + ": names no family of caches in MAVEN_CACHE");
+        }
+        String sharedByAllRuns = key.split("\\$\\{\\{\\s*github\\.run_id", 2)[0];
+        int restoreKeys = restore.indexOf("restore-keys:");
+        if (restoreKeys < 0 || restore.substring(restoreKeys).lines()
+                .map(line -> line.replace("restore-keys:", "").strip()).noneMatch(sharedByAllRuns::equals)) {
+            violations.add(job + ": never finds an earlier cache; restore-keys need the key as it stands before "
+                    + "the run: " + sharedByAllRuns);
+        }
+    }
+
+    /** GitHub finds a cache by its key and by the exact list of paths it was saved with. */
+    private static boolean savesWhereTheRestoreLooks(String restore, String save) {
+        String key = "${{ steps." + firstGroup(STEP_ID, restore) + ".outputs.cache-primary-key }}";
+        return firstGroup(KEY, save).strip().equals(key) && cachedPaths(save).equals(cachedPaths(restore));
+    }
+
+    private static List<String> cachedPaths(String step) {
+        return CACHED_PATH.matcher(step).results().map(MatchResult::group).toList();
+    }
+
+    /** The first group of the pattern's first match in a step, or nothing. */
+    private static String firstGroup(Pattern pattern, String step) {
+        Matcher matcher = pattern.matcher(step);
+        return matcher.find() ? matcher.group(1) : "";
+    }
+
     /**
      * Whether a step after the last Maven call drops our artifacts and the save's condition needs that
      * step's output to be above zero: a drop that failed or did not run leaves it empty, and nothing is
@@ -308,8 +356,7 @@ class MavenCacheGuardTest {
      * cannot, as long as the output stands outside them.
      */
     private static boolean savesOnlyAfterADrop(List<String> steps, int lastMaven, int save) {
-        Matcher written = CONDITION.matcher(steps.get(save));
-        String condition = written.find() ? written.group(1).replaceAll("\\([^()]*\\)", "") : "";
+        String condition = firstGroup(CONDITION, steps.get(save)).replaceAll("\\([^()]*\\)", "");
         return !condition.contains("||") && steps.subList(lastMaven + 1, save).stream().anyMatch(step -> {
             Matcher id = STEP_ID.matcher(step);
             return DROPS_OUR_ARTIFACTS.matcher(step).find() && id.find()

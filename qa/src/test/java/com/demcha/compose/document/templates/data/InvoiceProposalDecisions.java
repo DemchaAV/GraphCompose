@@ -60,7 +60,7 @@ final class InvoiceProposalDecisions {
     static final Set<Class<?>> DATA = Set.of(InvoiceData.class, StructuredInvoiceData.class,
             ProposalData.class, StructuredProposalData.class);
 
-    /** The fields that hold neither text nor a picture, and what is done about each. */
+    /** The counts, flags and choices, which no mark can stand in, and what is done about each. */
     static final Map<String, String> WITHOUT_TEXT = Map.of(
             "serviceLines.lines[].lineNumber", "checked with four numberings, by the numbers on the page",
             "masthead.entries[].emphasized", "a style of the entry, whose own texts are checked",
@@ -310,11 +310,12 @@ final class InvoiceProposalDecisions {
                     invoices("LumaStudio", "Merchant", "Obsidian", "Subscription", "Workspace")),
 
             // the invoice of ready-made texts
-            loss("title", "the header always says INVOICE", invoices("Classic")),
+            loss("title", "the header always says INVOICE, and the preset's Javadoc says so", invoices("Classic")),
             loss("reference", NEVER_READ, invoices("Classic", "Modern")),
-            loss("fromParty.taxId", NEVER_READ, invoices("Classic")),
-            loss("billToParty.taxId", NEVER_READ, invoices("Classic")),
-            loss("lineItems[].details", NEVER_READ, invoices("Classic", "Modern")),
+            loss("fromParty.taxId", NEVER_READ + ", and its Javadoc says so", invoices("Classic")),
+            loss("billToParty.taxId", NEVER_READ + ", and its Javadoc says so", invoices("Classic")),
+            loss("lineItems[].details", "left out on purpose: a long text in the description's column, which takes "
+                    + "the width of its text, would make the table wider than the page", invoices("Classic", "Modern")),
 
             // proposals: brand, title and addressees
             loss("brand.nameLine2", NEVER_READ, proposals("Indigo")),
@@ -486,7 +487,7 @@ final class InvoiceProposalDecisions {
                 .map(Exempt::why).findFirst().orElse(null);
     }
 
-    /** Whether the lists say of this field, in every case, that the preset does not print it. */
+    /** Whether the field is on the list of exemptions, or on the list of losses without a case of its own. */
     static boolean isNotPrinted(String preset, String field) {
         return exemptionOf(preset, field) != null || LOSSES.stream()
                 .anyMatch(loss -> loss.field().equals(field) && loss.presets().contains(preset));

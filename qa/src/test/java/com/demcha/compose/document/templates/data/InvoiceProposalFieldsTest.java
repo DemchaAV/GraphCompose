@@ -34,8 +34,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * on a list that says why not.
  *
  * <p>The presets come from the scan of the shipped sources, the fields from the data's own records, so
- * a new preset fails until it has a sample document, and a new field is checked without anyone adding
- * it here. Each text and number is given a mark of its own and the mark is looked for in the drawn PDF
+ * a new preset fails until it has a sample document, and a new field is checked, or fails for want of a
+ * decision, without anyone adding it here. Each text and number is given a mark of its own and the mark is looked for in the drawn PDF
  * ({@link FieldSurvey}); pictures are looked for among the page's pixels and line numbers among its
  * numbers. A list whose rows print a text is drawn with forty rows, or with twelve, five or as many as
  * the sample has where the preset refuses more, and each refusal is noted
@@ -53,13 +53,16 @@ import static org.assertj.core.api.Assertions.assertThat;
  *       outside the page counts as printed, and so does one that is only a link's address;</li>
  *   <li>whether a number is printed whole or a long text to its end: a number's mark has two decimal
  *       places, so a finer price that is rounded passes, and a text's has five letters;</li>
+ *   <li>a field left out only for some of its values, a zero or a negative number among them: each is
+ *       tried with five letters or a positive number;</li>
  *   <li>whether a flag or a choice changes the page: the lists name those fields, and nothing draws
  *       them both ways. In some presets {@code emphasized} and {@code role} change nothing, and that
  *       is not among the losses, which are texts, numbers and pictures;</li>
  *   <li>whether an icon a preset knows by name is drawn, where it refuses every other name;</li>
  *   <li>the elements between the first and the last of a list, but for one text in each of many
  *       rows;</li>
- *   <li>the most rows a list may have: of the sizes tried, only those refused are noted.</li>
+ *   <li>the most rows a list may have, and rows dropped without an error at a size that is not tried:
+ *       above forty, or between the size refused and the size drawn.</li>
  * </ul>
  */
 class InvoiceProposalFieldsTest {
@@ -158,7 +161,7 @@ class InvoiceProposalFieldsTest {
             for (String preset : refusal.presets()) {
                 assertThat(reading.refused().get(preset + " " + refusal.field()))
                         .describedAs("what %s says when it refuses %s", preset, refusal.field())
-                        .contains(refusal.message());
+                        .allSatisfy(message -> assertThat(message).contains(refusal.message()));
             }
         }
     }
@@ -182,7 +185,8 @@ class InvoiceProposalFieldsTest {
             }
             for (Exempt exempt : InvoiceProposalDecisions.EXEMPT) {
                 if (exempt.presets().contains(preset.name()) && !inWords.contains(exempt.field())
-                        && !javadoc.contains(exempt.field())) {
+                        && !Pattern.compile("(?<![\\w.])" + Pattern.quote(exempt.field()) + "(?!\\w|\\[|\\.\\w)")
+                                .matcher(javadoc).find()) {
                     silent.add(preset.name() + " " + exempt.field());
                 }
             }

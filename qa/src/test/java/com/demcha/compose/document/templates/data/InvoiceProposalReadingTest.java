@@ -80,7 +80,41 @@ class InvoiceProposalReadingTest {
         assertThat(twelve.refused().keySet()).containsExactly("Toy rows[] [40 rows]");
         assertThat(two.refused().keySet())
                 .containsExactly("Toy rows[] [12 rows]", "Toy rows[] [40 rows]", "Toy rows[] [5 rows]");
-        assertThat(two.refused().values()).allSatisfy(message -> assertThat(message).contains("too many rows"));
+        assertThat(two.refused().values()).allSatisfy(messages ->
+                assertThat(messages).singleElement().asString().contains("too many rows"));
+    }
+
+    @Test
+    void aListsFirstAndLastElementKeepTheMessageOfEach() {
+        InvoiceProposalReading reading = read(LETTER, letter -> {
+            refuseIf(!letter.rows().get(0).equals("one"), "wrong at the head");
+            refuseIf(!letter.rows().get(letter.rows().size() - 1).equals("two"), "wrong at the foot");
+            return everyText(letter);
+        });
+
+        assertThat(reading.refused().get("Toy rows[] [any mark]")).hasSize(2)
+                .anySatisfy(message -> assertThat(message).contains("wrong at the head"))
+                .anySatisfy(message -> assertThat(message).contains("wrong at the foot"));
+    }
+
+    @Test
+    void aCaptionIsLostWhereNothingIsKnownOfItsValue() {
+        record Party(String email, String emailLabel) {
+        }
+        record Bill(Party billTo) {
+        }
+        Bill bill = new Bill(new Party("mail", "Mail to"));
+        Function<Bill, List<String>> valueOnly = drawn -> List.of(drawn.billTo().email());
+
+        InvoiceProposalReading printed = read("ObsidianInvoice", bill, valueOnly);
+        InvoiceProposalReading refused = read("ObsidianInvoice", bill, drawn -> {
+            refuseIf(!drawn.billTo().email().equals("mail"), "unknown address");
+            return valueOnly.apply(drawn);
+        });
+
+        assertThat(printed.exempt()).containsExactly("ObsidianInvoice billTo.emailLabel");
+        assertThat(refused.lost()).containsExactly("ObsidianInvoice billTo.emailLabel");
+        assertThat(refused.exempt()).isEmpty();
     }
 
     @Test
@@ -134,9 +168,13 @@ class InvoiceProposalReadingTest {
         return texts;
     }
 
-    /** What is read of a preset that sets these texts, each in a paragraph of its own. */
-    @SuppressWarnings("unchecked")
     private static <T> InvoiceProposalReading read(T sample, Function<T, List<String>> texts) {
+        return read("Toy", sample, texts);
+    }
+
+    /** What is read of a preset of this name that sets these texts, each in a paragraph of its own. */
+    @SuppressWarnings("unchecked")
+    private static <T> InvoiceProposalReading read(String name, T sample, Function<T, List<String>> texts) {
         DocumentTemplate<Object> template = new DocumentTemplate<>() {
             @Override
             public String id() {
@@ -156,6 +194,6 @@ class InvoiceProposalReadingTest {
                 page.build();
             }
         };
-        return InvoiceProposalReading.of(List.of(new PresetDocument("Toy", sample, template, data -> data, 20)), 2);
+        return InvoiceProposalReading.of(List.of(new PresetDocument(name, sample, template, data -> data, 20)), 2);
     }
 }

@@ -39,10 +39,10 @@ import java.util.stream.Collectors;
  * @param lost    the fields that are filled and not on the page
  * @param exempt  the fields not on the page that an exemption covers, its condition holding
  * @param refused the fields a preset would not draw a value of and the numbers of rows it would not
- *                draw a list with, each with its message
+ *                draw a list with, each with its messages: a list's first and last element have one entry
  * @param unread  what could not be checked, and why. Nothing may stand here
  */
-record InvoiceProposalReading(Set<String> lost, Set<String> exempt, Map<String, String> refused,
+record InvoiceProposalReading(Set<String> lost, Set<String> exempt, Map<String, Set<String>> refused,
                               Map<String, String> unread) {
 
     /** What is written after a field that takes a shorter mark than the full one. */
@@ -93,10 +93,14 @@ record InvoiceProposalReading(Set<String> lost, Set<String> exempt, Map<String, 
         for (InvoiceProposalReading found : FieldSurvey.onThreads(threads, checks)) {
             all.lost.addAll(found.lost);
             all.exempt.addAll(found.exempt);
-            all.refused.putAll(found.refused);
+            found.refused.forEach((what, messages) -> messages.forEach(message -> all.refuses(what, message)));
             all.unread.putAll(found.unread);
         }
         return all;
+    }
+
+    private void refuses(String what, String message) {
+        refused.computeIfAbsent(what, none -> new TreeSet<>()).add(message);
     }
 
     /** The checks of one preset, after its texts and numbers were surveyed. */
@@ -129,7 +133,7 @@ record InvoiceProposalReading(Set<String> lost, Set<String> exempt, Map<String, 
 
         /** The survey's outcomes, and the line numbers, which carry no mark. */
         private void textsAndNumbers(InvoiceProposalReading found) throws Refused {
-            Set<String> omitted = survey.stream().filter(outcome -> outcome.state() == State.LOST)
+            Set<String> omitted = survey.stream().filter(outcome -> outcome.state() != State.PRINTED)
                     .map(outcome -> outcome.field().name()).collect(Collectors.toCollection(TreeSet::new));
             if (has(NUMBER) && !lineNumbers(found)) {
                 omitted.add(NUMBER);
@@ -138,7 +142,7 @@ record InvoiceProposalReading(Set<String> lost, Set<String> exempt, Map<String, 
                 Field field = outcome.field();
                 if (outcome.refusal() != null) {
                     String marks = outcome.state() == State.REFUSED ? ANY_MARK : WIDE_MARK;
-                    found.refused.put(entry(field.name() + marks), outcome.refusal());
+                    found.refuses(entry(field.name() + marks), outcome.refusal());
                 }
                 if (outcome.neighbours() != null) {
                     found.unread.put(entry(field.name() + " [its neighbours filled]"), outcome.neighbours());
@@ -281,7 +285,7 @@ record InvoiceProposalReading(Set<String> lost, Set<String> exempt, Map<String, 
                     rowsShown(list, sample, marked, rows, found);
                     return;
                 } catch (Refused refused) {
-                    found.refused.put(entry(list.rows() + " [" + rows + " rows]"), refused.getMessage());
+                    found.refuses(entry(list.rows() + " [" + rows + " rows]"), refused.getMessage());
                 }
             }
             rowsShown(list, sample, marked, sample.size(), found);

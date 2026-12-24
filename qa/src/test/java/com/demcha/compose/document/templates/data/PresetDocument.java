@@ -1,5 +1,7 @@
 package com.demcha.compose.document.templates.data;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
 import com.demcha.compose.GraphCompose;
 import com.demcha.compose.document.api.DocumentPageSize;
 import com.demcha.compose.document.api.DocumentSession;
@@ -13,6 +15,7 @@ import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation;
 import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink;
 import org.apache.pdfbox.rendering.PDFRenderer;
 import org.apache.pdfbox.text.PDFTextStripper;
+import org.slf4j.LoggerFactory;
 
 import java.awt.image.BufferedImage;
 import java.io.IOException;
@@ -23,6 +26,7 @@ import java.lang.reflect.RecordComponent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 
 /**
@@ -111,6 +115,21 @@ record PresetDocument(String name, Object data, DocumentTemplate<Object> templat
             return null;
         } catch (Refused refused) {
             return refused.getMessage();
+        }
+    }
+
+    /**
+     * Does the work with the session's error log off. A session logs a document it cannot draw as an
+     * error, with its stack; in a reading of what the presets refuse those are the answers.
+     */
+    static <T> T withRefusalsUnlogged(Supplier<T> work) {
+        Logger lifecycle = (Logger) LoggerFactory.getLogger("com.demcha.compose.document.lifecycle");
+        Level level = lifecycle.getLevel();
+        lifecycle.setLevel(Level.OFF);
+        try {
+            return work.get();
+        } finally {
+            lifecycle.setLevel(level);
         }
     }
 

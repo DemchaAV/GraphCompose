@@ -48,13 +48,14 @@ jobs:
           java-version: '17'
 
       # The Maven cache is four steps, written once here and repeated by name in every
-      # job that calls Maven. Each kind of job has its own family of caches, named by
-      # the job's MAVEN_CACHE. setup-java's `cache: maven` has one key for them all: this
-      # job ended first and filled it with the little it needs, and every other job
-      # downloaded the rest on every run, until Maven Central answered 429.
+      # job that calls Maven. Each kind of job has a family of caches of its own, named by
+      # the job's MAVEN_CACHE. One key for all jobs, as setup-java's `cache: maven` has
+      # it, keeps only what the first job to end needed: every other job downloads the
+      # rest on every run, until Maven Central answers 429.
       #
-      # A changed pom starts from the family's last cache, and a family without one from
-      # the reactor's. MavenCacheGuardTest holds the order of the steps.
+      # A changed pom starts from the family's last cache. A family that has none yet
+      # starts from the reactor's, which holds nearly all that any job needs.
+      # MavenCacheGuardTest holds the order of the steps.
       - &restore-maven-cache
         name: Restore the Maven cache
         id: maven-cache
@@ -74,8 +75,8 @@ jobs:
         name: Drop our own artifacts from the restored cache
         # A cached copy of our own module could stand in for the one this run builds.
         # A restore that broke off reports no key and may leave half a file behind. And
-        # nothing ever leaves a family of caches, so one that has outgrown 500 MB starts
-        # afresh: a job needs about 185 MB.
+        # each cache carries on all the one before it held, old versions too, so one that
+        # has outgrown 500 MB is dropped whole; the largest job needs about 180 MB.
         env:
           RESTORED_KEY: ${{ steps.maven-cache.outputs.cache-matched-key }}
         run: |
@@ -123,7 +124,7 @@ jobs:
         # in qa) run in build-and-test below, which now also covers docs-only PRs.
         run: |
           ./mvnw -B -ntp clean \
-            "-Dtest=EnginePdfBoundaryTest,DocumentationCoverageTest,CanonicalSurfaceGuardTest,PackageMapGuardTest,VersionConsistencyGuardTest,ShowcaseSiteGuardTest,CiGuardListGuardTest,CiGateCoverageGuardTest,BinaryCompatibilityGateGuardTest,CodeQlScopeGuardTest,AgentsGuideGuardTest,BenchmarkDependencyInstallGuardTest,MavenCacheGuardTest,NoSuchGuardTest" \
+            "-Dtest=EnginePdfBoundaryTest,DocumentationCoverageTest,CanonicalSurfaceGuardTest,PackageMapGuardTest,VersionConsistencyGuardTest,ShowcaseSiteGuardTest,CiGuardListGuardTest,CiGateCoverageGuardTest,BinaryCompatibilityGateGuardTest,CodeQlScopeGuardTest,AgentsGuideGuardTest,BenchmarkDependencyInstallGuardTest,MavenCacheGuardTest" \
             test -pl :graph-compose-core
 
       - &count-maven-downloads
@@ -139,7 +140,7 @@ jobs:
           rm -rf ~/.m2/repository/io/github/demchaav
           find ~/.m2/repository -name '*.lastUpdated' -delete
           cat "$RUNNER_TEMP/maven-new"
-          echo "Downloaded: $(wc -l < "$RUNNER_TEMP/maven-new") third-party files, $own of our own; now $(du -sm ~/.m2 | cut -f1) MB"
+          echo "Downloaded: $(wc -l < "$RUNNER_TEMP/maven-new") third-party jars and poms, $own of our own; now $(du -sm ~/.m2 | cut -f1) MB"
           echo "third-party=$(wc -l < "$RUNNER_TEMP/maven-new")" >> "$GITHUB_OUTPUT"
 
       - &save-maven-cache
@@ -514,13 +515,17 @@ jobs:
           # the same 7 days as the PDFs rather than the 90-day default.
           retention-days: 7
 
-      - name: Fetch the japicmp plugin into the cache
-        # The comparison runs on pull requests only, and a pull request reads the caches
-        # of its base branch, never those of another pull request. So the branch's own run
-        # fetches the plugin. It compares nothing and reads no baseline.
+      - name: Fetch into the cache what only the pull request jobs need
+        # The japicmp comparison and the performance smoke check run on pull requests
+        # only, and a pull request reads the caches of its base branch and of main, never
+        # those of another pull request. So the branch's own run fetches the japicmp plugin
+        # and what the benchmarks add. It compares nothing, reads no baseline and measures
+        # nothing.
         if: matrix.java == '17' && github.event_name != 'pull_request'
         continue-on-error: true
-        run: ./mvnw -B -ntp -P japicmp dependency:resolve-plugins -DincludeArtifactIds=japicmp-maven-plugin -pl :graph-compose-core
+        run: |
+          ./mvnw -B -ntp -P japicmp dependency:resolve-plugins -DincludeArtifactIds=japicmp-maven-plugin -pl :graph-compose-core
+          ./mvnw -B -ntp -DskipTests test-compile dependency:resolve-plugins -DincludeArtifactIds=exec-maven-plugin -pl :graph-compose-benchmarks -am
 
       - *count-maven-downloads
       - *save-maven-cache
@@ -979,7 +984,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
-      # Shared with perf-smoke, which runs on pull requests only: this job fills it for them.
+      # The same modules as perf-smoke, so the same family.
       MAVEN_CACHE: perf
 
     steps:

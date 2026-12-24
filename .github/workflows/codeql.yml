@@ -109,7 +109,7 @@ jobs:
           rm -rf ~/.m2/repository/io/github/demchaav
           find ~/.m2/repository -name '*.lastUpdated' -delete
           cat "$RUNNER_TEMP/maven-new"
-          echo "Downloaded: $(wc -l < "$RUNNER_TEMP/maven-new") third-party files, $own of our own; now $(du -sm ~/.m2 | cut -f1) MB"
+          echo "Downloaded: $(wc -l < "$RUNNER_TEMP/maven-new") third-party jars and poms, $own of our own; now $(du -sm ~/.m2 | cut -f1) MB"
           echo "third-party=$(wc -l < "$RUNNER_TEMP/maven-new")" >> "$GITHUB_OUTPUT"
 
       - name: Save the Maven cache

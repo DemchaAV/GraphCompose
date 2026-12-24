@@ -86,10 +86,11 @@ try (DocumentSession document = GraphCompose.document().create()) {
 }
 ```
 
-- A backend you build yourself reads **none of the session's output options**.
-  Set the metadata, watermark, `header(...)` and `footer(...)` texts, protection
-  and viewer preferences on the backend, or the PDF comes out without them.
-  Page zones are part of the layout and stay.
+- Of the session's output options, a PDF backend you build yourself reads **only
+  the [protection](#protection-passwords-and-permissions)**. Set the metadata,
+  watermark, `header(...)` and `footer(...)` texts and viewer preferences on the
+  backend, or the PDF comes out without them. Page zones are part of the layout
+  and stay.
 - Without `PdfMetadataOptions` such a backend names the default producer. With
   them it writes what they state, and their own default producer is
   `GraphCompose + Apache PDFBox`, without a version.
@@ -295,26 +296,56 @@ Further toggles: `canExtractForAccessibility`, `canAssemble`,
 `canPrintHighQuality`. The PDF backend maps these to PDFBox
 encryption settings.
 
-**Warning: `session.render(backend)` ignores `session.protect(...)`.** A PDF
-backend you build yourself does not read it, gives no error or warning, and the
-PDF opens for anyone. Set the password on that backend:
+### With a PDF backend you build yourself
 
-<!-- doc-example: id=pdf-chrome-protect-own-backend mode=method imports=com.demcha.compose.GraphCompose,com.demcha.compose.document.api.DocumentSession,com.demcha.compose.document.backend.fixed.pdf.PdfFixedLayoutBackend,com.demcha.compose.document.backend.fixed.pdf.options.PdfProtectionOptions -->
+Since 2.6.2 `session.render(backend)` applies the session's protection too:
+
+<!-- doc-example: id=pdf-chrome-protect-own-backend mode=method imports=com.demcha.compose.GraphCompose,com.demcha.compose.document.api.DocumentSession,com.demcha.compose.document.backend.fixed.pdf.PdfFixedLayoutBackend,com.demcha.compose.document.output.DocumentProtection -->
 ```java
 try (DocumentSession document = GraphCompose.document().create()) {
     document.pageFlow(page -> page.addParagraph("Quarterly report"));
-    byte[] pdf = document.render(PdfFixedLayoutBackend.builder()
-            .protect(PdfProtectionOptions.builder()
-                    .userPassword("preview")
-                    .ownerPassword("change-me")
-                    .build())
+    document.protect(DocumentProtection.builder()
+            .userPassword("preview")
+            .ownerPassword("change-me")
             .build());
+    byte[] pdf = document.render(PdfFixedLayoutBackend.builder()
+            .guideLines(true)
+            .build());    // asks for the password
 }
 ```
 
-With `GraphCompose.documents()` it is the other way round, even with a backend
-you pass in: set the password on a section's session, because one set on the
-backend is ignored.
+You can set it on the backend instead, with `protect(PdfProtectionOptions)`. If
+you set both, the backend's is written, whole, as long as it is not weaker than
+the session's. It is weaker when it
+
+- leaves out a password the session set, or has another one,
+- grants a permission the session denies, or
+- has a shorter key.
+
+Then `session.render(backend)` throws an `IllegalStateException` that names the
+settings and writes nothing; a file already there stays as it was.
+
+**A permission or key length you did not set counts with its default.** A session
+with passwords only denies modifying, so a backend with `canModify(true)` is
+refused, even with the same passwords. Set the same values in both places, or set
+the protection in one of them only.
+
+### Where the password is not applied
+
+Check these before you rely on a password: the file can come out without it.
+
+- `GraphCompose.documents()` ignores a password set on a backend you pass in, and
+  says nothing. Set it on a section's session. If several sections set a
+  protection, the first one is written, even if a later one is stricter.
+- `backend.render(graph, context)` and `backend.write(graph, context)`, called
+  without the session, know only the protection set on the backend.
+- Other fixed-layout backends cannot apply it: `session.render(backend)` logs a
+  warning and writes the file without it. That includes a backend of your own that
+  wraps the PDF one: pass the PDF backend itself to `session.render(...)`, or set
+  the protection on the wrapped one instead of on the session.
+
+Pictures cannot be made of a document with a user password: `toImages(...)` and
+`toImage(...)` fail.
 
 ## Clickable links
 

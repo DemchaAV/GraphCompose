@@ -55,15 +55,17 @@ import java.util.function.Function;
  * </ul>
  *
  * <p>All threads take their documents from one sequence, as the workers of a server
- * do. On several threads the documents overlap, so {@code CYCLIC} is then cyclic
- * only roughly.</p>
+ * do. On several threads the documents overlap, and a face one thread parsed serves
+ * the others, so the worst case of {@code CYCLIC} at 33 faces needs {@code -t 1}: on
+ * 8 threads about one load in seven parses.</p>
  *
  * <p>The rotation lists the regular face of every family first, then the bold,
  * italic and bold-italic ones. Up to 35 faces it is regular faces only, and a
  * document loads exactly the six it draws. Past that a document also loads the
  * regular face of each family it draws in another style, because a family always
- * loads its regular face. The faces differ in size, so compare a score with the
- * same parameters on another version, not with another number of faces.</p>
+ * loads its regular face. The faces differ in size: 32 and 33 differ by one face
+ * and can be compared with each other, any other size only with itself on another
+ * version.</p>
  *
  * <p>Give a large rotation enough heap. The fonts a thread measures text with keep
  * their parsed programs, also those the cache has dropped, so with more than 32

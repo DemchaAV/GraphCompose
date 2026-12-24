@@ -20,6 +20,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.openjdk.jmh.annotations.Param;
 
 import java.io.InputStream;
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -41,13 +42,22 @@ class FontFaceRotationJmhBenchmarkTest {
 
     @Test
     void everyListedSizeGivesThatManyDifferentFaces() throws Exception {
-        assertThat(listedSizes()).contains(32, 33);
         for (int count : listedSizes()) {
             assertThat(FontFaceRotationJmhBenchmark.rotation(count))
                     .hasSize(count)
                     .extracting(face -> face.source().description())
                     .doesNotHaveDuplicates();
         }
+    }
+
+    @Test
+    void theSizesIncludeWhatTheParsedCacheHoldsAndOneMore() throws Exception {
+        // The loader is package-private in the PDF backend; its limit is what the sizes are chosen around.
+        Field limit = Class.forName("com.demcha.compose.document.backend.fixed.pdf.PdfFontLoader")
+                .getDeclaredField("MAX_TTF_CACHE_ENTRIES");
+        limit.setAccessible(true);
+
+        assertThat(listedSizes()).contains(limit.getInt(null), limit.getInt(null) + 1);
     }
 
     @Test

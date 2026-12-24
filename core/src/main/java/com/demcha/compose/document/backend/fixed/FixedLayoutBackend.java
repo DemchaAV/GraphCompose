@@ -36,8 +36,10 @@ public interface FixedLayoutBackend<R> {
      * <p>Not part of the public API: {@code DocumentSession.render(backend)} calls it, and the
      * PDF backend overrides it to apply the session's protection. This default renders as if
      * there were no options, and logs a warning on every call when a protection is among them:
-     * the output could otherwise open for anyone with nothing said about it. A backend that
-     * wraps another one gets this default, whatever the wrapped backend can do.</p>
+     * the output could otherwise open for anyone with nothing said about it. For the metadata,
+     * the watermark, the headers and footers, and the viewer preferences it logs one warning
+     * each, once in a process for each backend class. A backend that wraps another one gets
+     * this default, whatever the wrapped backend can do.</p>
      *
      * @param graph          resolved graph emitted by the semantic compiler
      * @param context        render-pass configuration and output target
@@ -58,6 +60,7 @@ public interface FixedLayoutBackend<R> {
                     + "on that one instead of on the session.",
                     name());
         }
+        UnreadSessionOptions.warn(this, sessionOptions);
         return render(graph, context);
     }
 }

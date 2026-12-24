@@ -45,8 +45,11 @@ Backend-level tuning is configured through the backend builder —
 `PdfFixedLayoutBackend.builder()` for PDF-specific options such as protection,
 and `PptxFixedLayoutBackend.builder()` for PPTX-specific ones such as
 deterministic output and the clip raster fallback. The backend-neutral chrome
-(metadata, watermark, headers/footers) is set on the session itself and reaches
-whichever backend renders, subject to the coverage noted in §5.
+(metadata, watermark, headers/footers) is set on the session itself, and the
+session's own exports (`buildPdf`, `writePptx`, `toDocxBytes` and the like) apply
+it, subject to the coverage noted in §5. A backend you build and pass to
+`session.render(...)` writes its own chrome instead: see
+[which settings your own backend reads](../recipes/pdf-chrome.md#which-settings-your-own-backend-reads).
 
 ## 2. Authoring
 
@@ -98,7 +101,7 @@ The canonical PDF backend:
 
 `writePptx(OutputStream)`, `toPptxBytes()` and `buildPptx(...)` are the PowerPoint counterparts, resolved through the `"pptx"` provider when `graph-compose-render-pptx` is on the classpath. `PptxFixedLayoutBackend` consumes the **same** resolved layout graph — one page becomes one identically-sized slide, and fragments land at the same coordinates — then emits native POI XSLF shapes rather than a rasterised page.
 
-The chrome options are backend-neutral, but coverage differs. Watermarks and repeating headers/footers apply to both backends; metadata applies to both, mapping onto OPC core properties for PPTX where the producer field has no equivalent. A PDF names `GraphCompose <version>` as its producer even when no metadata is set ([the default producer](../recipes/pdf-chrome.md#the-default-producer)). Protection, viewer preferences and the debug guide-line overlays are PDF concepts that the PPTX backend ignores with a one-time warning. See the [backend capability matrix](./backend-capability-matrix.md) for the per-capability breakdown.
+The chrome options are backend-neutral, but coverage differs. Watermarks and repeating headers/footers apply to both backends; metadata applies to both, mapping onto OPC core properties for PPTX where the producer field has no equivalent. A PDF names `GraphCompose <version>` as its producer even when no metadata is set ([the default producer](../recipes/pdf-chrome.md#the-default-producer)). Protection, viewer preferences and the debug guide-line overlays are PDF concepts that a PPTX file does without. The three calls above log a warning for each, once in a process; `session.render(pptxBackend)` logs one for a protection on every render and one for viewer preferences once in a process. See the [backend capability matrix](./backend-capability-matrix.md) for the per-capability breakdown.
 
 ## 6. Close
 

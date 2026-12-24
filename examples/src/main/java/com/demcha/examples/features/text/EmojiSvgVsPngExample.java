@@ -147,8 +147,8 @@ public final class EmojiSvgVsPngExample {
             g.dsl().pageFlow().name("g")
                     .addParagraph(p -> p.inlineSvgIcon(icon, box).margin(DocumentInsets.zero()))
                     .build();
-            // Rasterise the in-memory page directly (transparent ARGB) — no PDF
-            // byte round-trip.
+            // One transparent (ARGB) picture of the page. The page is saved as a PDF and
+            // read back in memory, so there is no file to write or to open here.
             BufferedImage image = g.toImage(0, 96, true);
             ByteArrayOutputStream buffer = new ByteArrayOutputStream();
             ImageIO.write(image, "png", buffer);

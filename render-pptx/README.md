@@ -76,8 +76,14 @@ the slide simply takes that size.
   `PptxFixedLayoutBackend.builder().deterministic(instant)` to pin the core
   properties and normalise the zip entries.
 - **PDF-only options do not apply**: document protection, viewer preferences and
-  the debug guide-line overlays are PDF concepts and are ignored here, each with
-  a one-time warning.
+  the debug guide-line overlays are PDF concepts and are ignored here.
+  `writePptx`, `toPptxBytes` and `buildPptx` log a warning for each, once in a
+  process. `session.render(backend)` with a `PptxFixedLayoutBackend` you build
+  logs one for a protection on every render.
+- **A `PptxFixedLayoutBackend` you build writes its own metadata, watermark,
+  headers and footers**, not those of the session. `session.render(backend)`
+  logs each one set on the session, and the viewer preferences, once in a
+  process.
 - **`renderToImages` is not implemented** and throws with a pointer to the PDF
   backend — POI's slide rasteriser cannot honour embedded fonts. The session-level
   `toImage(...)` / `toImages(...)` are unaffected: they resolve the PDF backend

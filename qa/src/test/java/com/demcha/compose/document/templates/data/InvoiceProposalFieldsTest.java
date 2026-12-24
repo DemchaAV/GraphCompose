@@ -35,20 +35,21 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>The presets come from the scan of the shipped sources, the fields from the data's own records, so
  * a new preset fails until it has a sample document, and a new field is checked, or fails for want of a
- * decision, without anyone adding it here. Each text and number is given a mark of its own and the mark is looked for in the drawn PDF
- * ({@link FieldSurvey}); pictures are looked for among the page's pixels and line numbers among its
- * numbers. A list whose rows print a text is drawn with forty rows, or with twelve, five or as many as
- * the sample has where the preset refuses more, and each refusal is noted
- * ({@link InvoiceProposalReading}). What is not found is compared with
- * {@link InvoiceProposalDecisions} both ways: a loss that is not listed fails, and so does a listed
- * one that is gone.</p>
+ * decision, without anyone adding it here. Each text and number is given a mark of its own and the mark
+ * is looked for in the drawn PDF ({@link FieldSurvey}); pictures are looked for among the page's pixels
+ * and line numbers among its numbers. A list whose rows print a text is drawn with forty rows, or with
+ * twelve, five or as many as the sample has where the preset refuses more, and each refusal is noted
+ * ({@link InvoiceProposalReading}). What is not found is compared with {@link InvoiceProposalDecisions}
+ * both ways: a loss that is not listed fails, and so does a listed one that is gone.</p>
  *
  * <p>What this does not see:</p>
  * <ul>
  *   <li>a field that is printed only when another one is filled. It passes when it is printed in the
  *       sample, in the document with every mark, or with the blank fields round it filled; that the
  *       author who fills it alone loses it is not reported. Nor is a field that another one hides,
- *       other than the brand's name behind its logo;</li>
+ *       other than the brand's name, qualifier and tagline behind its logo;</li>
+ *   <li>what a preset prints for an empty field: a caption or a placeholder that stands there with no
+ *       value is not looked for;</li>
  *   <li>whether a printed text can be read. A mark under a shape, in the colour of its ground or
  *       outside the page counts as printed, and so does one that is only a link's address;</li>
  *   <li>whether a number is printed whole or a long text to its end: a number's mark has two decimal
@@ -95,8 +96,8 @@ class InvoiceProposalFieldsTest {
         shipped.removeIf(preset -> !preset.startsWith("invoice/") && !preset.startsWith("proposal/"));
 
         assertThat(InvoiceProposalDecisions.SAMPLES.keySet())
-                .describedAs("the presets with a sample document, against those that ship. A preset "
-                        + "without one is not checked at all")
+                .describedAs("the presets with a sample document, against those that ship. A preset without one is "
+                        + "not checked at all: name its sample in InvoiceProposalDecisions.SAMPLES")
                 .isEqualTo(shipped);
     }
 
@@ -105,7 +106,8 @@ class InvoiceProposalFieldsTest {
         Set<Class<?>> taken = new HashSet<>();
         presets.forEach(preset -> taken.add(preset.data().getClass()));
 
-        assertThat(taken).describedAs("the data types the presets take, against those the lists are about")
+        assertThat(taken).describedAs("the data types the presets take, against those the lists are about, "
+                        + "InvoiceProposalDecisions.DATA")
                 .isEqualTo(InvoiceProposalDecisions.DATA);
     }
 
@@ -121,7 +123,7 @@ class InvoiceProposalFieldsTest {
         }
 
         assertThat(unmarked).describedAs("the counts, flags and choices of the data, which no mark can stand in: "
-                        + "say how each is checked")
+                        + "say in InvoiceProposalDecisions.WITHOUT_TEXT how each is checked")
                 .isEqualTo(new TreeSet<>(InvoiceProposalDecisions.WITHOUT_TEXT.keySet()));
     }
 
@@ -132,35 +134,46 @@ class InvoiceProposalFieldsTest {
 
     @Test
     void theFieldsNotPrintedAreTheListedLosses() {
-        assertSame(reading.lost(), entries(InvoiceProposalDecisions.LOSSES, Loss::field, Loss::presets),
+        assertSame(reading.lost(), entries("LOSSES", InvoiceProposalDecisions.LOSSES, Loss::field, Loss::presets),
                 "filled and not printed: the author fills the field and the reader never gets it. Print it",
-                "a listed loss that is mended. Take it off the list");
+                "a listed loss that is mended. Take it off InvoiceProposalDecisions.LOSSES");
     }
 
     @Test
     void theFieldsLeftOutByAnExemptionAreTheListedOnes() {
-        assertSame(reading.exempt(), entries(InvoiceProposalDecisions.EXEMPT, Exempt::field, Exempt::presets),
-                "left out under an exemption that is not listed",
-                "a listed exemption the preset does not use. Take it off the list");
+        assertSame(reading.exempt(), entries("EXEMPT", InvoiceProposalDecisions.EXEMPT, Exempt::field, Exempt::presets),
+                "left out under an exemption that is not listed in InvoiceProposalDecisions.EXEMPT",
+                "a listed exemption the preset does not use. Take it off InvoiceProposalDecisions.EXEMPT");
     }
 
     @Test
-    void anExemptionIsListedOnlyForTheFieldsItWasApprovedFor() {
-        assertThat(InvoiceProposalDecisions.EXEMPT)
-                .allSatisfy(exempt -> assertThat(exempt.why().covers(exempt.field()))
-                        .describedAs("%s is approved for %s", exempt.why(), exempt.field()).isTrue());
+    void anExemptionIsListedOnlyForThePresetsAndFieldsItWasApprovedFor() {
+        assertThat(InvoiceProposalDecisions.EXEMPT).allSatisfy(exempt -> assertThat(exempt.presets())
+                .allSatisfy(preset -> assertThat(exempt.why().covers(preset, exempt.field()))
+                        .describedAs("InvoiceProposalDecisions.Exemption.%s is approved for %s of %s",
+                                exempt.why(), exempt.field(), preset).isTrue()));
+
+        // Those approved for named presets, asked of a preset that is not one of them.
+        assertThat(Exemption.NAME_BESIDE_LOGO.covers("MerchantInvoice", "brand.name")).isFalse();
+        assertThat(Exemption.EVIDENT_CAPTION.covers("MerchantInvoice", "serviceLines.columns.index")).isFalse();
+        assertThat(Exemption.EVIDENT_CAPTION.covers("EditorialProposal", "investment.itemHeader")).isFalse();
+        assertThat(Exemption.EVIDENT_CAPTION.covers("EditorialProposal", "investment.amountHeader")).isFalse();
+        assertThat(Exemption.EVIDENT_CAPTION.covers("IndigoProposal", "glance.heading")).isFalse();
+        assertThat(Exemption.NUMBER_BY_PLACE.covers("ConsultingInvoice", "serviceLines.lines[].lineNumber")).isFalse();
     }
 
     @Test
     void whatAPresetRefusesIsTheListedRefusals() {
         assertSame(reading.refused().keySet(),
-                entries(InvoiceProposalDecisions.REFUSALS, Refusal::field, Refusal::presets),
-                "a value or a number of rows the preset does not draw the document with",
-                "a listed refusal the preset no longer makes. Take it off the list");
+                entries("REFUSALS", InvoiceProposalDecisions.REFUSALS, Refusal::field, Refusal::presets),
+                "a value or a number of rows the preset does not draw the document with, and which "
+                        + "InvoiceProposalDecisions.REFUSALS does not name",
+                "a listed refusal the preset no longer makes. Take it off InvoiceProposalDecisions.REFUSALS");
         for (Refusal refusal : InvoiceProposalDecisions.REFUSALS) {
             for (String preset : refusal.presets()) {
                 assertThat(reading.refused().get(preset + " " + refusal.field()))
-                        .describedAs("what %s says when it refuses %s", preset, refusal.field())
+                        .describedAs("what %s says when it refuses %s, against InvoiceProposalDecisions.REFUSALS",
+                                preset, refusal.field())
                         .allSatisfy(message -> assertThat(message).contains(refusal.message()));
             }
         }
@@ -168,9 +181,9 @@ class InvoiceProposalFieldsTest {
 
     @Test
     void aPresetsJavadocNamesItsExemptions() throws IOException {
-        Set<String> exemptions = entries(InvoiceProposalDecisions.EXEMPT, Exempt::field, Exempt::presets);
+        Set<String> exemptions = entries("EXEMPT", InvoiceProposalDecisions.EXEMPT, Exempt::field, Exempt::presets);
         assertThat(InvoiceProposalDecisions.NAMED_IN_WORDS).allSatisfy(named -> assertThat(exemptions)
-                .describedAs("the exemptions said to be stated in words")
+                .describedAs("the exemptions that InvoiceProposalDecisions.NAMED_IN_WORDS says are stated in words")
                 .containsAll(named.fields().stream().map(field -> named.preset() + " " + field).toList()));
 
         Set<String> silent = new TreeSet<>();
@@ -179,7 +192,8 @@ class InvoiceProposalFieldsTest {
             Set<String> inWords = new TreeSet<>();
             for (NamedInWords named : InvoiceProposalDecisions.NAMED_IN_WORDS) {
                 if (named.preset().equals(preset.name())) {
-                    assertThat(javadoc).describedAs("the Javadoc of %s", preset.name()).contains(named.words());
+                    assertThat(javadoc).describedAs("the Javadoc of %s, against InvoiceProposalDecisions.NAMED_IN_WORDS",
+                            preset.name()).contains(named.words());
                     inWords.addAll(named.fields());
                 }
             }
@@ -197,7 +211,7 @@ class InvoiceProposalFieldsTest {
                 fields.forEach(field -> listed.add(preset + " " + field)));
         assertSame(silent, listed,
                 "an exemption the preset's class Javadoc does not state. Write the field's path there",
-                "a listed gap the Javadoc has closed. Take it off the list");
+                "a listed gap the Javadoc has closed. Take it off InvoiceProposalDecisions.NOT_NAMED_IN_JAVADOC");
     }
 
     @Test
@@ -287,12 +301,13 @@ class InvoiceProposalFieldsTest {
     }
 
     /** The entries of a list of decisions, one for each preset and field. The same pair twice is a mistake in the list. */
-    private static <T> Set<String> entries(List<T> decisions, Function<T, String> field,
+    private static <T> Set<String> entries(String list, List<T> decisions, Function<T, String> field,
                                            Function<T, List<String>> presets) {
         List<String> entries = decisions.stream()
                 .flatMap(decision -> presets.apply(decision).stream().map(preset -> preset + " " + field.apply(decision)))
                 .toList();
-        assertThat(entries).describedAs("the list names a preset's field once").doesNotHaveDuplicates();
+        assertThat(entries).describedAs("InvoiceProposalDecisions.%s names a preset's field once", list)
+                .doesNotHaveDuplicates();
         return new TreeSet<>(entries);
     }
 

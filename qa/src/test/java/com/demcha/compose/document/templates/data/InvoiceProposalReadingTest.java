@@ -2,6 +2,7 @@ package com.demcha.compose.document.templates.data;
 
 import com.demcha.compose.document.api.DocumentSession;
 import com.demcha.compose.document.dsl.PageFlowBuilder;
+import com.demcha.compose.document.image.DocumentImageData;
 import com.demcha.compose.document.templates.api.DocumentTemplate;
 import org.junit.jupiter.api.Test;
 
@@ -41,6 +42,59 @@ class InvoiceProposalReadingTest {
         assertThat(reading.refused().keySet())
                 .containsExactly("Toy code [a wide mark]", "Toy note.text [any mark]");
         assertThat(reading.lost()).isEmpty();
+    }
+
+    @Test
+    void aFieldThatRefusesOneOfItsTwoMarksStaysOutOfTheDocumentWithEveryMark() {
+        InvoiceProposalReading takesTheMarkOfItsOwnDocument = read(LETTER, letter -> {
+            refuseIf(!letter.code().equals("ab") && !letter.code().equals("QZVKX"), "code is a little too wide");
+            return everyText(letter);
+        });
+        InvoiceProposalReading takesTheOther = read(LETTER, letter -> {
+            refuseIf(letter.code().equals("QZVKX"), "code is a little too wide");
+            return everyText(letter);
+        });
+
+        assertThat(takesTheMarkOfItsOwnDocument.unread()).isEmpty();
+        assertThat(takesTheMarkOfItsOwnDocument.refused()).isEmpty();
+        assertThat(takesTheMarkOfItsOwnDocument.lost()).isEmpty();
+        assertThat(takesTheOther.refused()).containsOnlyKeys("Toy code [a wide mark]");
+    }
+
+    @Test
+    void aPresetThatRefusesTheDocumentWithEveryMarkIsUnread() {
+        InvoiceProposalReading reading = read(LETTER, letter -> {
+            refuseIf(!letter.title().equals("Title") && !letter.code().equals("ab"), "one of the two only");
+            return everyText(letter);
+        });
+
+        assertThat(reading.unread()).containsOnlyKeys("Toy [every mark]");
+        assertThat(reading.unread().get("Toy [every mark]")).contains("one of the two only");
+        assertThat(reading.lost()).isEmpty();
+    }
+
+    @Test
+    void aBrandsTextIsReadWithALogoAndWithout() {
+        record Brand(String name, String tagline, DocumentImageData logo) {
+        }
+        record Sheet(Brand brand) {
+        }
+        DocumentImageData own = DocumentImageData.fromBytes(new byte[] {1});
+        Sheet sheet = new Sheet(new Brand("Name", "Tagline", own));
+        Function<Sheet, String> tagline = drawn -> drawn.brand().tagline();
+
+        InvoiceProposalReading noLogoOnly = read(sheet, drawn ->
+                List.of(drawn.brand().name(), drawn.brand().logo() == null ? tagline.apply(drawn) : ""));
+        InvoiceProposalReading logoOnly = read(sheet, drawn ->
+                List.of(drawn.brand().name(), drawn.brand().logo() != null ? tagline.apply(drawn) : ""));
+        InvoiceProposalReading never = read(sheet, drawn -> List.of(drawn.brand().name()));
+        InvoiceProposalReading besideOthersOnly = read(sheet, drawn ->
+                List.of(drawn.brand().name(), drawn.brand().logo() != own ? tagline.apply(drawn) : ""));
+
+        assertThat(noLogoOnly.lost()).containsExactly("Toy brand.logo", "Toy brand.tagline [with a logo]");
+        assertThat(logoOnly.lost()).containsExactly("Toy brand.logo", "Toy brand.tagline [with no logo]");
+        assertThat(never.lost()).containsExactly("Toy brand.logo", "Toy brand.tagline");
+        assertThat(besideOthersOnly.unread()).containsOnlyKeys("Toy brand.tagline");
     }
 
     @Test

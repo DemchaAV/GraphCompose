@@ -11,12 +11,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.function.BiFunction;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -29,11 +31,14 @@ import java.util.stream.Stream;
  * its own documents do not show is {@link State#LOST}: a document with every mark at once can hide a
  * field that a real one shows, a text that stands in another one's place among them.</p>
  *
- * <p>A preset can refuse a mark as too wide for its column, and whether it does depends on what the
- * sample has beside it. So every field is first laid out alone with the full mark; nothing is drawn
- * for that. One that is refused stays out of the document with every mark. A refusal is not a loss:
- * the field is drawn with shorter marks until one fits, and the refusal is kept beside what that mark
- * showed. A field no mark was drawn in is {@link State#REFUSED}.</p>
+ * <p>A preset can refuse a mark as too wide for its column, and whether it does depends on the mark's
+ * own letters and on what the sample has beside it. So every field is first laid out alone, with the
+ * mark it is drawn alone with and with the one it has in the document with every mark; nothing is
+ * drawn for that. One that is refused either stays out of that document. Where the document is refused
+ * all the same, {@link Survey#refused} says so.</p>
+ *
+ * <p>A refusal is not a loss: the field is drawn with shorter marks until one fits, and the refusal is
+ * kept beside what that mark showed. A field no mark was drawn in is {@link State#REFUSED}.</p>
  */
 final class FieldSurvey {
 
@@ -56,6 +61,20 @@ final class FieldSurvey {
      *                   null. The sample took the mark and did not show it, so the field is lost all the same
      */
     record Outcome(Field field, State state, String refusal, String neighbours) {
+    }
+
+    /**
+     * What became of every preset's fields.
+     *
+     * @param outcomes the outcome of every text and number field, by preset
+     * @param refused  why a preset would not draw the document with every mark, by preset. Its fields were
+     *                 each drawn alone, so their outcomes stand; the reading reports the preset all the same
+     */
+    record Survey(Map<String, List<Outcome>> outcomes, Map<String, String> refused) {
+    }
+
+    /** What the document with every mark showed, or why the preset would not draw it. */
+    private record Together(Set<Field> shown, String refusal) {
     }
 
     /**
@@ -82,27 +101,38 @@ final class FieldSurvey {
     private FieldSurvey() {
     }
 
-    /** The outcome of every text and number field of every preset, by preset. */
-    static Map<String, List<Outcome>> of(List<PresetDocument> presets, int threads) {
+    /** The outcome of every text and number field of every preset. */
+    static Survey of(List<PresetDocument> presets, int threads) {
         Map<PresetDocument, List<Field>> fields = new LinkedHashMap<>();
+        Map<PresetDocument, Map<Field, Object>> marks = new HashMap<>();
         for (PresetDocument preset : presets) {
-            fields.put(preset, RecordFields.of(preset.data()).stream().filter(FieldSurvey::takesAMark).toList());
+            List<Field> marked = RecordFields.of(preset.data()).stream().filter(FieldSurvey::takesAMark).toList();
+            fields.put(preset, marked);
+            marks.put(preset, marksTogether(marked));
         }
-        Map<PresetDocument, List<Boolean>> fit = forEach(fields, threads, FieldSurvey::takesTheFullMark);
+        Map<PresetDocument, List<Boolean>> fit = forEach(fields, threads,
+                (preset, field) -> takesItsMarks(preset, field, marks.get(preset).get(field)));
 
-        List<Task<Set<Field>>> together = new ArrayList<>();
+        List<Task<Together>> together = new ArrayList<>();
         fields.forEach((preset, marked) -> together.add(new Task<>(preset.name() + " with every mark",
-                () -> foundTogether(preset, IntStream.range(0, marked.size())
+                () -> together(preset, marks.get(preset), IntStream.range(0, marked.size())
                         .filter(fit.get(preset)::get).mapToObj(marked::get).toList()))));
-        Iterator<Set<Field>> shown = onThreads(threads, together).iterator();
+        Iterator<Together> drawn = onThreads(threads, together).iterator();
         Map<PresetDocument, Set<Field>> found = new HashMap<>();
-        fields.keySet().forEach(preset -> found.put(preset, shown.next()));
+        Map<String, String> refused = new TreeMap<>();
+        for (PresetDocument preset : fields.keySet()) {
+            Together one = drawn.next();
+            found.put(preset, one.shown());
+            if (one.refusal() != null) {
+                refused.put(preset.name(), one.refusal());
+            }
+        }
 
         Map<String, List<Outcome>> outcomes = new LinkedHashMap<>();
         forEach(fields, threads, (preset, field) -> found.get(preset).contains(field)
                 ? new Outcome(field, State.PRINTED, null, null) : alone(preset, field))
                 .forEach((preset, each) -> outcomes.put(preset.name(), each));
-        return outcomes;
+        return new Survey(outcomes, refused);
     }
 
     /** Asks the question about every field, and gives the answers by preset in the fields' order. */
@@ -141,26 +171,34 @@ final class FieldSurvey {
         return field.kind() == Kind.TEXT ? ALONE : ALONE_NUMBERS;
     }
 
-    private static boolean takesTheFullMark(PresetDocument preset, Field field) {
-        return preset.refusal(RecordFields.with(preset.data(), field, marksAlone(field).get(0))) == null;
-    }
-
-    /** The fields of these whose marks a document with all of them shows; none where it is refused. */
-    private static Set<Field> foundTogether(PresetDocument preset, List<Field> fields) {
-        Map<Field, String> marks = new LinkedHashMap<>();
-        Object data = preset.data();
+    /** The mark each field has in the document with every mark. */
+    private static Map<Field, Object> marksTogether(List<Field> fields) {
+        Map<Field, Object> marks = new HashMap<>();
         for (Field field : fields) {
             int ordinal = marks.size();
-            String mark = field.kind() == Kind.TEXT ? textMark(ordinal) : numberMark(ordinal).toPlainString();
-            marks.put(field, mark);
-            data = RecordFields.with(data, field, field.kind() == Kind.TEXT ? mark : numberMark(ordinal));
+            marks.put(field, field.kind() == Kind.TEXT ? textMark(ordinal) : numberMark(ordinal));
+        }
+        return marks;
+    }
+
+    /** Whether the preset lays the field out with the full mark it is drawn alone with, and with this one. */
+    private static boolean takesItsMarks(PresetDocument preset, Field field, Object together) {
+        return Stream.of(marksAlone(field).get(0), together)
+                .allMatch(mark -> preset.refusal(RecordFields.with(preset.data(), field, mark)) == null);
+    }
+
+    /** Draws one document with the marks of all these fields, and looks for each. */
+    private static Together together(PresetDocument preset, Map<Field, Object> marks, List<Field> fields) {
+        Object data = preset.data();
+        for (Field field : fields) {
+            data = RecordFields.with(data, field, marks.get(field));
         }
         try {
             String text = preset.text(data);
-            marks.values().removeIf(mark -> !text.contains(mark));
-            return Set.copyOf(marks.keySet());
+            return new Together(fields.stream().filter(field -> text.contains(marks.get(field).toString()))
+                    .collect(Collectors.toSet()), null);
         } catch (PresetDocument.Refused refused) {
-            return Set.of();
+            return new Together(Set.of(), refused.getMessage());
         }
     }
 

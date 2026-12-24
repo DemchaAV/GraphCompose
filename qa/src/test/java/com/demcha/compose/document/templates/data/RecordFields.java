@@ -121,7 +121,8 @@ final class RecordFields {
             return Kind.CHOICE;
         }
         throw new IllegalArgumentException(join(steps) + " is a " + type.getName()
-                + ", which the walk does not know: decide how a field of this type is checked");
+                + ", which the walk does not know: decide how a field of this type is checked, "
+                + "and give it a RecordFields.Kind");
     }
 
     /** What the data holds at the field; null where a list on the way is empty. */

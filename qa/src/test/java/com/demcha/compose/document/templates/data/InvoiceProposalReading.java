@@ -19,13 +19,14 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Predicate;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -50,6 +51,10 @@ record InvoiceProposalReading(Set<String> lost, Set<String> exempt, Map<String, 
     /** What is written after a field that no mark was drawn in: nothing is known of whether it is printed. */
     static final String ANY_MARK = " [any mark]";
 
+    /** What is written after a field that is lost where another text does not say it too. */
+    static final String NOT_IN_THE_NOTICE = " [not in the due notice]";
+    static final String NOT_IN_THE_NOTES = " [not in the notes]";
+
     /** How many rows a list is drawn with: the first of these that the preset takes. */
     private static final List<Integer> LONG_LISTS = List.of(40, 12, 5);
 
@@ -60,6 +65,14 @@ record InvoiceProposalReading(Set<String> lost, Set<String> exempt, Map<String, 
     private static final String MARK = "QZVKX";
     private static final String NOTICE = "Pay by " + MARK + " now";
     private static final String NOTICE_READ = "PAYBY" + MARK + "NOW";
+
+    /** The address and the telephone number of a sentence that a preset may look for them in, to make links there. */
+    private static final String MAIL = "qzvkx@paper.test";
+    private static final String PHONE = "+44 20 7531 9700";
+    private static final String SENTENCE = "Write to " + MAIL + " or call " + PHONE;
+
+    /** The brand's texts, which a preset may set only where there is no logo. */
+    private static final List<String> BRAND_TEXTS = List.of("brand.name", "brand.qualifier", "brand.tagline");
 
     /** The colours of the four quarters of the picture that stands for a logo; no preset uses one. */
     private static final int[] PICTURE_MARK = {0xFF00FE, 0x00FF01, 0x01FEFF, 0xFEFF00};
@@ -78,10 +91,10 @@ record InvoiceProposalReading(Set<String> lost, Set<String> exempt, Map<String, 
 
     /** Reads every preset, drawing on this many threads. */
     static InvoiceProposalReading of(List<PresetDocument> presets, int threads) {
-        Map<String, List<Outcome>> survey = FieldSurvey.of(presets, threads);
+        FieldSurvey.Survey survey = FieldSurvey.of(presets, threads);
         List<Task<InvoiceProposalReading>> checks = new ArrayList<>();
         for (PresetDocument preset : presets) {
-            for (Check check : new Preset(preset, survey.get(preset.name())).checks()) {
+            for (Check check : new Preset(preset, survey.outcomes().get(preset.name())).checks()) {
                 checks.add(new Task<>(preset.name() + " " + check.about(), () -> {
                     InvoiceProposalReading found = empty();
                     check.reader().read(found);
@@ -90,6 +103,8 @@ record InvoiceProposalReading(Set<String> lost, Set<String> exempt, Map<String, 
             }
         }
         InvoiceProposalReading all = empty();
+        survey.refused().forEach((preset, message) -> all.unread.put(preset + " [every mark]",
+                "the preset takes each field's mark alone and refuses the document with all of them: " + message));
         for (InvoiceProposalReading found : FieldSurvey.onThreads(threads, checks)) {
             all.lost.addAll(found.lost);
             all.exempt.addAll(found.exempt);
@@ -117,9 +132,8 @@ record InvoiceProposalReading(Set<String> lost, Set<String> exempt, Map<String, 
             if (has("payment.dueNotice")) {
                 checks.add(new Check("payment.dueNotice", this::dueNotice));
             }
-            if (has("brand.name")) {
-                checks.add(new Check("brand.name", this::brandName));
-            }
+            BRAND_TEXTS.stream().filter(this::hasCasesOfItsOwn)
+                    .forEach(text -> checks.add(new Check(text, found -> brandText(text, found))));
             return checks;
         }
 
@@ -147,16 +161,53 @@ record InvoiceProposalReading(Set<String> lost, Set<String> exempt, Map<String, 
                 if (outcome.neighbours() != null) {
                     found.unread.put(entry(field.name() + " [its neighbours filled]"), outcome.neighbours());
                 }
-                if (outcome.state() == State.LOST) {
+                if (outcome.state() == State.LOST && !hasCasesOfItsOwn(field.name())) {
                     Object mark = field.kind() == Kind.TEXT ? MARK : FieldSurvey.numberMark(0);
                     Object marked = RecordFields.with(document.data(), field, mark);
                     if (!mark.equals(RecordFields.get(marked, field)) && InvoiceProposalDecisions
                             .exemptionOf(document.name(), field.name()) != Exemption.LINE_OF_THE_TITLE) {
                         found.unread.put(entry(field.name()), "its record does not keep the mark it is given");
                     }
-                    leftOut(field.name(), "", marked, name -> !omitted.contains(name), found);
+                    leftOut(field.name(), caseOfTheLoss(field), marked, name -> !omitted.contains(name), found);
                 }
             }
+        }
+
+        /**
+         * The case in which a field is lost that the sample was drawn with and did not show, empty where
+         * it is every case. The survey's mark is in none of the sample's other texts, and a preset may
+         * look for the field in one of them, to set it apart there or to make a link of it.
+         */
+        private String caseOfTheLoss(Field field) throws Refused {
+            return switch (field.name()) {
+                // Where the notice does say it, dueNotice() reads what becomes of it.
+                case "payment.dueNoticeEmphasis" -> NOT_IN_THE_NOTICE;
+                case "supplier.phone" -> isLinkedWhereSaid(field, PHONE, "payment.dueNotice") ? NOT_IN_THE_NOTICE : "";
+                case "notes.contactPhone" -> isLinkedInTheNotes(field, PHONE) ? NOT_IN_THE_NOTES : "";
+                case "notes.contactEmail" -> isLinkedInTheNotes(field, MAIL) ? NOT_IN_THE_NOTES : "";
+                default -> "";
+            };
+        }
+
+        private boolean isLinkedInTheNotes(Field field, String value) throws Refused {
+            return isLinkedWhereSaid(field, value, "notes.paragraphs[]");
+        }
+
+        /**
+         * Whether the field makes a link where the text says the same: its value then stands in the
+         * document more often than with the field blank, in the words and in the link's address. The
+         * notes' e-mail address is filled for a telephone number too, which may be looked for only after it.
+         */
+        private boolean isLinkedWhereSaid(Field field, String value, String text) throws Refused {
+            Object said = RecordFields.with(document.data(), field(text), SENTENCE);
+            said = RecordFields.with(said, field("notes.contactEmail"), MAIL);
+            return times(value, RecordFields.with(said, field, value))
+                    > times(value, RecordFields.with(said, field, ""));
+        }
+
+        private int times(String value, Object data) throws Refused {
+            String read = value.replace(" ", "").toUpperCase(Locale.ROOT);
+            return document.text(data).split(Pattern.quote(read), -1).length - 1;
         }
 
         /**
@@ -275,7 +326,7 @@ record InvoiceProposalReading(Set<String> lost, Set<String> exempt, Map<String, 
             if (marked == null) {
                 if (!isNotPrintedByDecision(list)) {
                     found.unread.put(entry(list.rows()), "no text of a row can carry a mark, "
-                            + "and not every field of a row is on the lists of what is not printed");
+                            + "and not every field of a row is in InvoiceProposalDecisions.LOSSES or EXEMPT");
                 }
                 return;
             }
@@ -341,7 +392,7 @@ record InvoiceProposalReading(Set<String> lost, Set<String> exempt, Map<String, 
 
         /**
          * The due notice with a part of it to set apart, and with none. The third case, a part the
-         * notice does not say, is the one the survey's marks make.
+         * notice does not say, is the one the survey's mark makes.
          */
         private void dueNotice(InvoiceProposalReading found) throws Refused {
             Object noticed = RecordFields.with(document.data(), field("payment.dueNotice"), NOTICE);
@@ -361,24 +412,34 @@ record InvoiceProposalReading(Set<String> lost, Set<String> exempt, Map<String, 
         }
 
         /**
-         * The brand's name without a logo, beside one, and beside one where the supplier's legal name is
-         * not there either. A name lost beside a logo is lost in the last case too, which then says nothing.
+         * One of the brand's texts without a logo and beside one. A text lost in both is lost in every
+         * case. Where an exemption lets it go beside a logo, it is drawn beside one once more, with no
+         * legal name of the supplier.
          */
-        private void brandName(InvoiceProposalReading found) throws Refused {
-            Object named = RecordFields.with(document.data(), field("brand.name"), MARK);
-            Field logo = field("brand.logo");
-            Object pictured = RecordFields.with(named, logo, markedPicture());
-            Map<String, Object> cases = new LinkedHashMap<>();
-            cases.put(" [with no logo]", RecordFields.with(named, logo, null));
-            cases.put(" [with a logo]", pictured);
-            cases.put(" [with a logo and no legal name]",
-                    RecordFields.with(pictured, field("supplier.legalName"), ""));
-            for (Map.Entry<String, Object> each : cases.entrySet()) {
-                if (!document.text(each.getValue()).contains(MARK)
-                        && !leftOut("brand.name", each.getKey(), each.getValue(), found)) {
-                    return;
+        private void brandText(String name, InvoiceProposalReading found) throws Refused {
+            Object marked = RecordFields.with(document.data(), field(name), MARK);
+            Object plain = RecordFields.with(marked, field("brand.logo"), null);
+            Object pictured = RecordFields.with(marked, field("brand.logo"), markedPicture());
+            boolean inPlain = document.text(plain).contains(MARK);
+            boolean besideLogo = document.text(pictured).contains(MARK);
+            if (!inPlain) {
+                leftOut(name, besideLogo ? " [with no logo]" : "", plain, found);
+            } else if (!besideLogo) {
+                if (leftOut(name, " [with a logo]", pictured, found)) {
+                    Object unsigned = RecordFields.with(pictured, field("supplier.legalName"), "");
+                    if (!document.text(unsigned).contains(MARK)) {
+                        leftOut(name, " [with a logo and no legal name]", unsigned, found);
+                    }
                 }
+            } else if (survey.stream().anyMatch(outcome -> outcome.field().name().equals(name)
+                    && outcome.state() == State.LOST)) {
+                found.unread.put(entry(name), "lost in the sample, and printed there both with a logo and without");
             }
+        }
+
+        /** Whether the field is a text of a brand that may have a logo, which {@link #brandText} reads. */
+        private boolean hasCasesOfItsOwn(String name) {
+            return BRAND_TEXTS.contains(name) && has(name) && has("brand.logo");
         }
 
         private boolean leftOut(String name, String situation, Object data, InvoiceProposalReading found) {

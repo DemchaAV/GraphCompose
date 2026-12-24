@@ -16,6 +16,8 @@ import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 import static com.demcha.compose.document.templates.data.InvoiceProposalReading.ANY_MARK;
+import static com.demcha.compose.document.templates.data.InvoiceProposalReading.NOT_IN_THE_NOTES;
+import static com.demcha.compose.document.templates.data.InvoiceProposalReading.NOT_IN_THE_NOTICE;
 import static com.demcha.compose.document.templates.data.InvoiceProposalReading.WIDE_MARK;
 
 /**
@@ -70,27 +72,31 @@ final class InvoiceProposalDecisions {
 
     // ---------------------------------------------------------------- exemptions
 
-    /** Why a design may leave a field out, and the condition it may do so under. */
+    /** Why a design may leave a field out, of which presets and fields that is approved, and under what condition. */
     enum Exemption {
         /** An icon's name picks a mark that repeats what the text beside it says. */
-        DECORATIVE_ICON("(.+\\.)?icon", (field, data, printed) -> true),
+        DECORATIVE_ICON("\\w+ (.+\\.)?icon", (field, data, printed) -> true),
 
         /** The initials stand for the brand's name, which has its own field. */
-        BRAND_INITIALS("brand\\.monogram(Top|Bottom)?", (field, data, printed) -> true),
+        BRAND_INITIALS("\\w+ brand\\.monogram(Top|Bottom)?", (field, data, printed) -> true),
 
         /** The brand's name, where both its logo and the supplier's legal name are there. */
-        NAME_BESIDE_LOGO("brand\\.name", (field, data, printed) -> {
+        NAME_BESIDE_LOGO("ConsultingInvoice brand\\.name", (field, data, printed) -> {
             StructuredInvoiceData invoice = (StructuredInvoiceData) data;
             return invoice.brand().hasLogo() && !invoice.supplier().legalName().isBlank();
         }),
 
         /** A caption that is plain from the value it stands over, where that value is printed. */
-        EVIDENT_CAPTION("(billTo|shipTo)\\.emailLabel|serviceLines\\.columns\\.index"
-                        + "|investment\\.(itemHeader|amountHeader)|glance\\.heading",
+        EVIDENT_CAPTION("\\w+ (billTo|shipTo)\\.emailLabel|LumaStudioInvoice serviceLines\\.columns\\.index"
+                        + "|IndigoProposal investment\\.(itemHeader|amountHeader)|EditorialProposal glance\\.heading",
                 (field, data, printed) -> printed.test(captioned(field))),
 
-        /** The part of the due notice a design sets apart, where the notice says the same words. */
-        EMPHASIS_INSIDE_NOTICE("payment\\.dueNoticeEmphasis", (field, data, printed) -> {
+        /**
+         * The part of the due notice a design sets apart, where the notice says the same words. The notice
+         * has to be printed in full; that is not asked here, because a notice that is not printed is a loss
+         * of its own.
+         */
+        EMPHASIS_INSIDE_NOTICE("\\w+ payment\\.dueNoticeEmphasis", (field, data, printed) -> {
             StructuredInvoiceData invoice = (StructuredInvoiceData) data;
             return invoice.payment().dueNotice().contains(invoice.payment().dueNoticeEmphasis());
         }),
@@ -100,7 +106,7 @@ final class InvoiceProposalDecisions {
          * takes the three from the lines whatever it is given, so they never hold a text of their own and
          * no mark can stand in them.
          */
-        LINE_OF_THE_TITLE("title\\.(lead|second|third)", (field, data, printed) -> {
+        LINE_OF_THE_TITLE("\\w+ title\\.(lead|second|third)", (field, data, printed) -> {
             ProposalTitleLines title = ((StructuredProposalData) data).title();
             List<String> named = Stream.of(title.lead(), title.second(), title.third())
                     .filter(line -> !line.isEmpty()).toList();
@@ -109,27 +115,32 @@ final class InvoiceProposalDecisions {
         }),
 
         /** A line's number, where it says no more than the line's place does: every number its place, or unset. */
-        NUMBER_BY_PLACE("serviceLines\\.lines\\[]\\.lineNumber", (field, data, printed) -> {
-            List<InvoiceServiceLines.Line> lines = ((StructuredInvoiceData) data).serviceLines().lines();
-            for (int i = 0; i < lines.size(); i++) {
-                if (lines.get(i).lineNumber() != 0 && lines.get(i).lineNumber() != i + 1) {
-                    return false;
-                }
-            }
-            return true;
-        });
+        NUMBER_BY_PLACE("(Merchant|Metered|Payments|Platform|Workspace)Invoice serviceLines\\.lines\\[]\\.lineNumber",
+                (field, data, printed) -> {
+                    List<InvoiceServiceLines.Line> lines = ((StructuredInvoiceData) data).serviceLines().lines();
+                    for (int i = 0; i < lines.size(); i++) {
+                        if (lines.get(i).lineNumber() != 0 && lines.get(i).lineNumber() != i + 1) {
+                            return false;
+                        }
+                    }
+                    return true;
+                });
 
-        private final String fields;
+        private final String approved;
         private final Condition condition;
 
-        Exemption(String fields, Condition condition) {
-            this.fields = fields;
+        /**
+         * @param approved  a pattern of what it is approved for: the preset's name, a space and the field
+         * @param condition when the design may leave the field out
+         */
+        Exemption(String approved, Condition condition) {
+            this.approved = approved;
             this.condition = condition;
         }
 
-        /** Whether the exemption was approved for a field of this name. */
-        boolean covers(String field) {
-            return field.matches(fields);
+        /** Whether the exemption was approved for this field of this preset. */
+        boolean covers(String preset, String field) {
+            return (preset + " " + field).matches(approved);
         }
 
         /** Whether the field may be left out of a document of this data, of which these fields are printed. */
@@ -151,7 +162,8 @@ final class InvoiceProposalDecisions {
             case "investment.itemHeader" -> "investment.rows[].label";
             case "investment.amountHeader" -> "investment.rows[].amount";
             case "glance.heading" -> "glance.facts[].value";
-            default -> throw new IllegalArgumentException(caption + " captions no value known here");
+            default -> throw new IllegalArgumentException("no value is known that " + caption
+                    + " captions: name it in InvoiceProposalDecisions.captioned");
         };
     }
 
@@ -209,10 +221,10 @@ final class InvoiceProposalDecisions {
 
     static final List<Loss> LOSSES = List.of(
             // brand
-            loss("brand.qualifier", WITHOUT_LOGO_ONLY, invoices("Consulting")),
+            loss("brand.qualifier [with a logo]", WITHOUT_LOGO_ONLY, invoices("Consulting")),
             loss("brand.qualifier", NEVER_READ, invoices("LumaStudio", "Merchant", "Metered", "Obsidian", "Payments",
                     "Platform", "Subscription", "Workspace")),
-            loss("brand.tagline", WITHOUT_LOGO_ONLY, invoices("Consulting")),
+            loss("brand.tagline [with a logo]", WITHOUT_LOGO_ONLY, invoices("Consulting")),
             loss("brand.tagline", NEVER_READ, invoices("Merchant", "Metered", "Obsidian", "Payments", "Platform",
                     "Subscription", "Workspace")),
             loss("brand.logo", "the sidebar sets the brand's monogram, name and tagline and never reads the logo",
@@ -227,8 +239,8 @@ final class InvoiceProposalDecisions {
             loss("supplier.addressLines[] [after row 3]", "the card has places for three address lines and drops the rest",
                     invoices("Obsidian")),
             loss("supplier.phone", NEVER_READ, invoices("Obsidian", "Payments", "Workspace")),
-            loss("supplier.phone", "looked for in the words of the due notice, to make a link of it there; "
-                    + "where the notice does not say it, it is dropped", invoices("Subscription")),
+            loss("supplier.phone" + NOT_IN_THE_NOTICE, "looked for in the words of the due notice, to make a link "
+                    + "of it there; where the notice does not say it, it is dropped", invoices("Subscription")),
             loss("supplier.email", NEVER_READ, invoices("Payments", "Workspace")),
             loss("supplier.website", NEVER_READ, invoices("Obsidian", "Payments")),
             loss("supplier.registrationLabel", NEVER_READ,
@@ -294,18 +306,17 @@ final class InvoiceProposalDecisions {
 
             // payment and notes
             loss("payment.instruction", NEVER_READ, invoices("Metered")),
-            loss("payment.dueNoticeEmphasis", "looked for in the due notice, to set it apart there; "
-                    + "where the notice does not say it, it is dropped", invoices("Consulting", "Obsidian")),
-            loss("payment.dueNoticeEmphasis", NEVER_READ + ", and here the due notice does not say it",
-                    invoices("LumaStudio", "Subscription")),
+            loss("payment.dueNoticeEmphasis" + NOT_IN_THE_NOTICE, "looked for in the due notice, to set it apart "
+                    + "there; where the notice does not say it, it is dropped", invoices("Consulting", "Obsidian")),
+            loss("payment.dueNoticeEmphasis" + NOT_IN_THE_NOTICE, NEVER_READ, invoices("LumaStudio", "Subscription")),
             loss("payment.accountHolder", NEVER_READ, structuredInvoicesBut("LumaStudio")),
             loss("payment.signOff", NEVER_READ, invoices("Consulting", "Merchant", "Metered", "Platform", "Workspace")),
             loss("notes.paragraphs[] [after row 1]", "the closing words are the first paragraph only",
                     invoices("Workspace")),
-            loss("notes.contactEmail", LINKED_ONLY,
+            loss("notes.contactEmail" + NOT_IN_THE_NOTES, LINKED_ONLY,
                     invoices("Consulting", "Merchant", "Metered", "Platform", "Workspace")),
             loss("notes.contactEmail", NEVER_READ, invoices("LumaStudio", "Obsidian", "Subscription")),
-            loss("notes.contactPhone", LINKED_ONLY, invoices("Consulting", "Metered", "Platform")),
+            loss("notes.contactPhone" + NOT_IN_THE_NOTES, LINKED_ONLY, invoices("Consulting", "Metered", "Platform")),
             loss("notes.contactPhone", NEVER_READ,
                     invoices("LumaStudio", "Merchant", "Obsidian", "Subscription", "Workspace")),
 

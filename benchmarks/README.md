@@ -221,7 +221,9 @@ lives alongside this manual harness. JMH benchmarks are annotated classes under
 forked benchmark JVMs inherit the full classpath. The suite spans steady-state
 render benches (`CanonicalRender`, `TemplateCv`, `Chart`, `ChartVariant`, `Image`,
 `MixedShowcase`, `RichTextSpan`, `PdfFontAndWatermark`), a thread-scaling bench run
-at several `-t` counts (`FontThreadScaling`), the Office export benches
+at several `-t` counts (`FontThreadScaling`), a bench whose documents take turns with 6 to
+130 bundled faces, where the parsed-font cache holds 32 (`FontFaceRotation`, with the
+order of the faces as a second parameter), the Office export benches
 (`DocxExport`, `PptxRender`, each beside the PDF render of the same document),
 parameterised scaling ramps (`IconRamp`, `LargeTable`, `SparklineRamp`,
 `PaginatedDocument`, `VectorPaint`), the SVG-import micro-benches (`Svg`), and a

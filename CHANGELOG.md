@@ -20,7 +20,7 @@ follow semantic versioning; release dates are ISO 8601.
 
 No public API changes. You have code to change if you open such a PDF again without its password, to
 stamp or merge it for example, if the backend's protection is weaker than the session's, or if the
-sections of one document differ in their protection from each other or from the backend.
+first protected section of a document is weaker than another section or the backend.
 
 ### If you protect PDFs with a backend you build
 
@@ -46,9 +46,9 @@ section's and with the backend's: if it is weaker than one of them, `toPdfBytes`
 `buildPdf` fail before anything is written, and the message names the two places, for example
 section 1 and section 3.
 
-**Sections that differ in their passwords or permissions, from each other or from the backend, gave
-a PDF before and can fail now.** Set the same values everywhere, or set the protection in one place
-only: on one section or on the backend, it covers the whole file.
+**Sections that differ in their passwords, permissions or key length, from each other or from the
+backend, gave a PDF before and can fail now.** If yours fail, set the same values everywhere, or set
+the protection in one place only: on one section or on the backend, it covers the whole file.
 
 ### Known limits of 2.6.2
 

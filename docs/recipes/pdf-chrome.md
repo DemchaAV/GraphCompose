@@ -344,9 +344,9 @@ other section and of the backend. If it is weaker than one of them, `toPdfBytes`
 places, for example section 1 and section 3, and write nothing. Sections are
 counted from 1, those without a protection included.
 
-If the passwords or permissions differ, set the same values everywhere, or set the
-protection in one place only: on one section or on the backend, it covers the
-whole file.
+If your document is refused, set the same passwords, permissions and key length
+everywhere, or set the protection in one place only: on one section or on the
+backend, it covers the whole file.
 
 ### Where the password is not applied
 

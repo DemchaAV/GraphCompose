@@ -1,10 +1,13 @@
 package com.demcha.compose.document.templates.data;
 
+import com.demcha.compose.document.templates.data.FieldDecisions.Exempt;
+import com.demcha.compose.document.templates.data.FieldDecisions.Exemption;
+import com.demcha.compose.document.templates.data.FieldDecisions.Lists;
+import com.demcha.compose.document.templates.data.FieldDecisions.Loss;
+import com.demcha.compose.document.templates.data.FieldDecisions.Refusal;
 import com.demcha.compose.document.templates.data.invoice.InvoiceData;
-import com.demcha.compose.document.templates.data.invoice.InvoiceServiceLines;
 import com.demcha.compose.document.templates.data.invoice.StructuredInvoiceData;
 import com.demcha.compose.document.templates.data.proposal.ProposalData;
-import com.demcha.compose.document.templates.data.proposal.ProposalTitleLines;
 import com.demcha.compose.document.templates.data.proposal.StructuredProposalData;
 
 import java.util.ArrayList;
@@ -12,13 +15,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.function.Predicate;
 import java.util.stream.Stream;
 
-import static com.demcha.compose.document.templates.data.InvoiceProposalReading.ANY_MARK;
-import static com.demcha.compose.document.templates.data.InvoiceProposalReading.NOT_IN_THE_NOTES;
-import static com.demcha.compose.document.templates.data.InvoiceProposalReading.NOT_IN_THE_NOTICE;
-import static com.demcha.compose.document.templates.data.InvoiceProposalReading.WIDE_MARK;
+import static com.demcha.compose.document.templates.data.FieldDecisions.exempt;
+import static com.demcha.compose.document.templates.data.FieldDecisions.loss;
+import static com.demcha.compose.document.templates.data.FieldDecisions.refusal;
+import static com.demcha.compose.document.templates.data.PresetReading.ANY_MARK;
+import static com.demcha.compose.document.templates.data.PresetReading.NOT_IN_THE_NOTES;
+import static com.demcha.compose.document.templates.data.PresetReading.NOT_IN_THE_NOTICE;
+import static com.demcha.compose.document.templates.data.PresetReading.WIDE_MARK;
 
 /**
  * What is decided about the fields an invoice or a proposal preset does not print.
@@ -26,14 +31,18 @@ import static com.demcha.compose.document.templates.data.InvoiceProposalReading.
  * <p>The rule is that every field the author fills is printed. A field that is not is on one of these
  * lists, or on both where its exemption holds for one document and not for another:</p>
  * <ul>
- *   <li>{@link #EXEMPT}: the design may leave it out. Only the maintainer of the templates approves an
- *       exemption, and each holds only while its condition does.</li>
+ *   <li>{@link #EXEMPT}: the design may leave it out. Every exemption here rests on a decision of the
+ *       maintainer of the templates, and holds only while its condition does.</li>
  *   <li>{@link #LOSSES}: a defect, with its cause. The list may only get shorter: a field added to it
  *       would be a loss accepted without a decision.</li>
  * </ul>
  * <p>{@link #REFUSALS} are the values and the numbers of rows a preset does not take, and says so by
  * not drawing the document; {@link #NOT_NAMED_IN_JAVADOC} the exemptions a preset's Javadoc does not
- * tell its reader about. Neither approves anything.</p>
+ * tell its reader about.</p>
+ *
+ * <p>A listed loss or refusal is a record of what a preset does today, never an approval of it. It stays a
+ * defect where the preset's Javadoc announces it or its design explains it. The entry goes when the preset is
+ * mended.</p>
  *
  * <p>A field is written by its path, a list's elements folded into {@code []}. What stands in square
  * brackets after a space is the case the entry is about, where it is not every case.</p>
@@ -72,105 +81,7 @@ final class InvoiceProposalDecisions {
 
     // ---------------------------------------------------------------- exemptions
 
-    /** Why a design may leave a field out, of which presets and fields that is approved, and under what condition. */
-    enum Exemption {
-        /** An icon's name picks a mark that repeats what the text beside it says. */
-        DECORATIVE_ICON("\\w+ (.+\\.)?icon", (field, data, printed) -> true),
-
-        /** The initials stand for the brand's name, which has its own field. */
-        BRAND_INITIALS("\\w+ brand\\.monogram(Top|Bottom)?", (field, data, printed) -> true),
-
-        /** The brand's name, where both its logo and the supplier's legal name are there. */
-        NAME_BESIDE_LOGO("ConsultingInvoice brand\\.name", (field, data, printed) -> {
-            StructuredInvoiceData invoice = (StructuredInvoiceData) data;
-            return invoice.brand().hasLogo() && !invoice.supplier().legalName().isBlank();
-        }),
-
-        /** A caption that is plain from the value it stands over, where that value is printed. */
-        EVIDENT_CAPTION("\\w+ (billTo|shipTo)\\.emailLabel|LumaStudioInvoice serviceLines\\.columns\\.index"
-                        + "|IndigoProposal investment\\.(itemHeader|amountHeader)|EditorialProposal glance\\.heading",
-                (field, data, printed) -> printed.test(captioned(field))),
-
-        /**
-         * The part of the due notice a design sets apart, where the notice says the same words. The notice
-         * has to be printed in full; that is not asked here, because a notice that is not printed is a loss
-         * of its own.
-         */
-        EMPHASIS_INSIDE_NOTICE("\\w+ payment\\.dueNoticeEmphasis", (field, data, printed) -> {
-            StructuredInvoiceData invoice = (StructuredInvoiceData) data;
-            return invoice.payment().dueNotice().contains(invoice.payment().dueNoticeEmphasis());
-        }),
-
-        /**
-         * The title's first three lines under names of their own, where the lines are printed. The record
-         * takes the three from the lines whatever it is given, so they never hold a text of their own and
-         * no mark can stand in them.
-         */
-        LINE_OF_THE_TITLE("\\w+ title\\.(lead|second|third)", (field, data, printed) -> {
-            ProposalTitleLines title = ((StructuredProposalData) data).title();
-            List<String> named = Stream.of(title.lead(), title.second(), title.third())
-                    .filter(line -> !line.isEmpty()).toList();
-            return printed.test("title.lines[]")
-                    && named.equals(title.lines().subList(0, Math.min(3, title.lines().size())));
-        }),
-
-        /** A line's number, where it says no more than the line's place does: every number its place, or unset. */
-        NUMBER_BY_PLACE("(Merchant|Metered|Payments|Platform|Workspace)Invoice serviceLines\\.lines\\[]\\.lineNumber",
-                (field, data, printed) -> {
-                    List<InvoiceServiceLines.Line> lines = ((StructuredInvoiceData) data).serviceLines().lines();
-                    for (int i = 0; i < lines.size(); i++) {
-                        if (lines.get(i).lineNumber() != 0 && lines.get(i).lineNumber() != i + 1) {
-                            return false;
-                        }
-                    }
-                    return true;
-                });
-
-        private final String approved;
-        private final Condition condition;
-
-        /**
-         * @param approved  a pattern of what it is approved for: the preset's name, a space and the field
-         * @param condition when the design may leave the field out
-         */
-        Exemption(String approved, Condition condition) {
-            this.approved = approved;
-            this.condition = condition;
-        }
-
-        /** Whether the exemption was approved for this field of this preset. */
-        boolean covers(String preset, String field) {
-            return (preset + " " + field).matches(approved);
-        }
-
-        /** Whether the field may be left out of a document of this data, of which these fields are printed. */
-        boolean holds(String field, Object data, Predicate<String> printed) {
-            return condition.holds(field, data, printed);
-        }
-    }
-
-    private interface Condition {
-        boolean holds(String field, Object data, Predicate<String> printed);
-    }
-
-    /** The value a caption stands over. */
-    private static String captioned(String caption) {
-        return switch (caption) {
-            case "billTo.emailLabel" -> "billTo.email";
-            case "shipTo.emailLabel" -> "shipTo.email";
-            case "serviceLines.columns.index" -> "serviceLines.lines[].lineNumber";
-            case "investment.itemHeader" -> "investment.rows[].label";
-            case "investment.amountHeader" -> "investment.rows[].amount";
-            case "glance.heading" -> "glance.facts[].value";
-            default -> throw new IllegalArgumentException("no value is known that " + caption
-                    + " captions: name it in InvoiceProposalDecisions.captioned");
-        };
-    }
-
-    /** A field whose own value these presets need not print, by an exemption. */
-    record Exempt(Exemption why, String field, List<String> presets) {
-    }
-
+    /** What a design may leave out. Each {@link Exemption} says what it rests on. */
     static final List<Exempt> EXEMPT = List.of(
             exempt(Exemption.DECORATIVE_ICON, "serviceLines.lines[].icon",
                     invoices("Consulting", "LumaStudio", "Obsidian", "Subscription")),
@@ -205,10 +116,7 @@ final class InvoiceProposalDecisions {
 
     // ---------------------------------------------------------------- losses
 
-    /** A field these presets lose, and why. */
-    record Loss(String field, String cause, List<String> presets) {
-    }
-
+    // Each cause says what the preset does. None of them is a reason to leave it so.
     private static final String NEVER_READ = "the preset never reads the field";
     private static final String WITHOUT_LOGO_ONLY = "read only for the lettering that stands in for a logo, "
             + "and the document has a logo";
@@ -216,8 +124,12 @@ final class InvoiceProposalDecisions {
             + "where they do not say it, it is dropped";
     private static final String CAPTION_OF_A_LOSS = "the address it captions is not printed either, "
             + "so leaving out the caption is not covered by its exemption";
-    private static final String NO_NUMBER_COLUMN = "the design has no column for the number, "
-            + "and here the number is not the line's place";
+    private static final String NO_NUMBER_COLUMN = "the preset prints no line's number, and here the author's number is not "
+            + "the line's place, so the reader cannot tell it";
+    private static final String THREE_ADDRESS_LINES = "the preset prints the first three address lines and drops the rest, "
+            + "so the address on the page is not whole";
+    private static final String NO_TAX_ID = NEVER_READ + ", so the page does not say the party's tax number. The preset's "
+            + "Javadoc announces it, which does not make it right";
 
     static final List<Loss> LOSSES = List.of(
             // brand
@@ -236,8 +148,7 @@ final class InvoiceProposalDecisions {
                     invoices("Consulting")),
 
             // supplier
-            loss("supplier.addressLines[] [after row 3]", "the card has places for three address lines and drops the rest",
-                    invoices("Obsidian")),
+            loss("supplier.addressLines[] [after row 3]", THREE_ADDRESS_LINES, invoices("Obsidian")),
             loss("supplier.phone", NEVER_READ, invoices("Obsidian", "Payments", "Workspace")),
             loss("supplier.phone" + NOT_IN_THE_NOTICE, "looked for in the words of the due notice, to make a link "
                     + "of it there; where the notice does not say it, it is dropped", invoices("Subscription")),
@@ -253,13 +164,12 @@ final class InvoiceProposalDecisions {
                     "Payments", "Platform", "Subscription", "Workspace")),
 
             // masthead
-            loss("masthead.entries[] [after row 5]", "the stack has places for five entries and drops the rest",
-                    invoices("Obsidian")),
+            loss("masthead.entries[] [after row 5]", "the preset prints the first five entries and drops the rest, "
+                    + "and nothing on the page says there are more", invoices("Obsidian")),
 
             // billed-to and shipped-to parties
             loss("billTo.subline", NEVER_READ, invoices("Merchant", "Metered", "Obsidian", "Platform")),
-            loss("billTo.addressLines[] [after row 3]", "the card has places for three address lines and drops the rest",
-                    invoices("Obsidian")),
+            loss("billTo.addressLines[] [after row 3]", THREE_ADDRESS_LINES, invoices("Obsidian")),
             loss("billTo.email", NEVER_READ, invoices("LumaStudio", "Merchant", "Metered", "Payments", "Platform",
                     "Subscription", "Workspace")),
             loss("billTo.emailLabel", CAPTION_OF_A_LOSS, invoices("LumaStudio", "Merchant", "Metered", "Payments",
@@ -311,8 +221,8 @@ final class InvoiceProposalDecisions {
             loss("payment.dueNoticeEmphasis" + NOT_IN_THE_NOTICE, NEVER_READ, invoices("LumaStudio", "Subscription")),
             loss("payment.accountHolder", NEVER_READ, structuredInvoicesBut("LumaStudio")),
             loss("payment.signOff", NEVER_READ, invoices("Consulting", "Merchant", "Metered", "Platform", "Workspace")),
-            loss("notes.paragraphs[] [after row 1]", "the closing words are the first paragraph only",
-                    invoices("Workspace")),
+            loss("notes.paragraphs[] [after row 1]", "the preset prints the first paragraph and drops every "
+                    + "later one", invoices("Workspace")),
             loss("notes.contactEmail" + NOT_IN_THE_NOTES, LINKED_ONLY,
                     invoices("Consulting", "Merchant", "Metered", "Platform", "Workspace")),
             loss("notes.contactEmail", NEVER_READ, invoices("LumaStudio", "Obsidian", "Subscription")),
@@ -321,19 +231,22 @@ final class InvoiceProposalDecisions {
                     invoices("LumaStudio", "Merchant", "Obsidian", "Subscription", "Workspace")),
 
             // the invoice of ready-made texts
-            loss("title", "the header always says INVOICE, and the preset's Javadoc says so", invoices("Classic")),
+            loss("title", "the header says INVOICE whatever title the author gave, and that title is nowhere on the page. "
+                    + "The preset's Javadoc announces it, which does not make it right", invoices("Classic")),
             loss("reference", NEVER_READ, invoices("Classic", "Modern")),
-            loss("fromParty.taxId", NEVER_READ + ", and its Javadoc says so", invoices("Classic")),
-            loss("billToParty.taxId", NEVER_READ + ", and its Javadoc says so", invoices("Classic")),
-            loss("lineItems[].details", "left out on purpose: a long text in the description's column, which takes "
-                    + "the width of its text, would make the table wider than the page", invoices("Classic", "Modern")),
+            loss("fromParty.taxId", NO_TAX_ID, invoices("Classic")),
+            loss("billToParty.taxId", NO_TAX_ID, invoices("Classic")),
+            loss("lineItems[].details", "the preset prints a line's description and drops its details, short ones too, "
+                    + "so the reader never sees them. Long ones would make the table wider than the page, because its "
+                    + "description column does not wrap", invoices("Classic", "Modern")),
 
             // proposals: brand, title and addressees
             loss("brand.nameLine2", NEVER_READ, proposals("Indigo")),
             loss("brand.website", NEVER_READ, proposals("Indigo")),
             loss("brand.footerName", NEVER_READ, proposals("Indigo")),
             loss("title.eyebrow", NEVER_READ, proposals("Editorial", "Indigo", "Northline")),
-            loss("title.lines[] [after row 3]", "the preset reads the title's three named lines, never the list",
+            loss("title.lines[] [after row 3]", "the preset reads the title's three named lines and never the "
+                    + "list, so a title of more lines is cut",
                     proposals("Editorial", "Northline")),
             loss("title.standfirst[]", NEVER_READ, proposals("Editorial", "Northline")),
             loss("meta.preparedFor", NEVER_READ, proposals("Indigo")),
@@ -379,13 +292,6 @@ final class InvoiceProposalDecisions {
 
     // ---------------------------------------------------------------- refusals
 
-    /**
-     * A field these presets would not draw a value of, or a list they would not draw this many rows of,
-     * and what their message says about it.
-     */
-    record Refusal(String field, String message, List<String> presets) {
-    }
-
     private static final String UNKNOWN_ICON = "icon token 'QZVKX'";
     private static final String COLUMN_TOO_NARROW = "is smaller than required natural width";
     private static final String BLOCK_TOO_HIGH = "requires outer height";
@@ -393,8 +299,8 @@ final class InvoiceProposalDecisions {
     private static final String ONE_FOR_EACH_COLUMN = "needs exactly one header per column";
 
     static final List<Refusal> REFUSALS = List.of(
-            // An icon is one of the preset's own names, and any other is an error that says so. No mark is
-            // drawn, so whether a name the preset knows is drawn is not read here.
+            // The preset knows icons by names of its own and does not draw the document with any other. No mark
+            // is drawn, so whether a name the preset knows is drawn is not read here.
             refusal("serviceLines.lines[].icon" + ANY_MARK, UNKNOWN_ICON,
                     invoices("Merchant", "Metered", "Payments", "Platform", "Workspace")),
             refusal("meta.entries[].icon" + ANY_MARK, UNKNOWN_ICON, proposals("Indigo")),
@@ -438,7 +344,7 @@ final class InvoiceProposalDecisions {
             refusal("glance.facts[] [12 rows]", ROW_TOO_WIDE, proposals("Indigo")),
             refusal("glance.facts[] [5 rows]", ROW_TOO_WIDE, proposals("Indigo")),
 
-            // The timeline has four columns and takes a header for each, no more and no fewer.
+            // The timeline has four columns, and the document is not drawn with another number of headers.
             refusal("timeline.columnHeaders[] [40 rows]", ONE_FOR_EACH_COLUMN, proposals("Editorial", "Northline")),
             refusal("timeline.columnHeaders[] [12 rows]", ONE_FOR_EACH_COLUMN, proposals("Editorial", "Northline")),
             refusal("timeline.columnHeaders[] [5 rows]", ONE_FOR_EACH_COLUMN, proposals("Editorial", "Northline")));
@@ -492,29 +398,8 @@ final class InvoiceProposalDecisions {
     private InvoiceProposalDecisions() {
     }
 
-    /** The exemption a preset leaves the field out by, or null where it has none. */
-    static Exemption exemptionOf(String preset, String field) {
-        return EXEMPT.stream().filter(entry -> entry.field().equals(field) && entry.presets().contains(preset))
-                .map(Exempt::why).findFirst().orElse(null);
-    }
-
-    /** Whether the field is on the list of exemptions, or on the list of losses without a case of its own. */
-    static boolean isNotPrinted(String preset, String field) {
-        return exemptionOf(preset, field) != null || LOSSES.stream()
-                .anyMatch(loss -> loss.field().equals(field) && loss.presets().contains(preset));
-    }
-
-    private static Exempt exempt(Exemption why, String field, List<String> presets) {
-        return new Exempt(why, field, presets);
-    }
-
-    private static Loss loss(String field, String cause, List<String> presets) {
-        return new Loss(field, cause, presets);
-    }
-
-    private static Refusal refusal(String field, String message, List<String> presets) {
-        return new Refusal(field, message, presets);
-    }
+    /** The lists together, as a reading of the presets asks them. */
+    static final Lists LISTS = new Lists("InvoiceProposalDecisions", SAMPLES, DATA, WITHOUT_TEXT, EXEMPT, LOSSES, REFUSALS);
 
     static List<String> invoices(String... names) {
         return Stream.of(names).map(name -> name + "Invoice").toList();

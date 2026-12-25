@@ -21,6 +21,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -49,6 +50,16 @@ import static org.assertj.core.api.Assertions.assertThat;
  * writes what it measured as the baseline, which is how a change that moves documents records
  * the move; the baseline's diff then shows the reviewer which documents moved, and which way.
  * The documents, their PDFs and the report are left in {@code target/docx-fidelity}.</p>
+ *
+ * <p>An {@code export} run is also held to an earlier one, with no editor between them, when
+ * {@code -Dgraphcompose.docxFidelity.base} names a copy of the earlier run's
+ * {@code target/docx-fidelity/engine}: it writes its documents, then fails on any byte of any part
+ * that differs, naming the document, the part and the place ({@link DocxBaseExport}). Each run
+ * writes the environment it exported in beside its documents, and two made in different ones are
+ * not compared ({@link DocxExportEnvironment}); the date counts, so exports of two days need the
+ * same {@code -Dgraphcompose.renderDate}. No workflow makes this comparison, it is asked for by
+ * hand: what every build checks is that the corpus exports the same twice in one run
+ * ({@link DocxCorpusPackageTest}).</p>
  *
  * <p>The same run feeds the gate corpus documents changed afterwards in each way a reader would
  * see ({@link DocxTamper}) — a paragraph gone, another font, on a document of short lines among
@@ -130,10 +141,12 @@ class DocxFidelityCorpusTest {
     @Test
     void everyDocumentStandsWhereItsBaselineHoldsIt() throws Exception {
         String mode = System.getProperty("graphcompose.docxFidelity", "");
+        Path work = Path.of("target", "docx-fidelity").toAbsolutePath();
+        Optional<DocxBaseExport> base =
+                DocxBaseExport.asked(mode.equals(EXPORT), System.getProperty(DocxBaseExport.PROPERTY), work);
         Assumptions.assumeTrue(!mode.isEmpty(), "NOT_RUN: the DOCX fidelity corpus runs with "
                 + "-Dgraphcompose.docxFidelity=libreoffice, or with Word through scripts/docx-visual/word-fidelity.ps1");
         assertThat(mode).as("-Dgraphcompose.docxFidelity").isIn(LIBREOFFICE, WORD, EXPORT);
-        Path work = Path.of("target", "docx-fidelity").toAbsolutePath();
         Path engine = work.resolve("engine");
         List<DocxCorpusDocument> corpus = corpus();
         String note;
@@ -148,6 +161,9 @@ class DocxFidelityCorpusTest {
             assertThat(LibreOfficeConverter.platform()).as("Word is measured on Windows").isEqualTo("windows");
             WordConversion conversion = WordConversion.read(editor);
             Files.createDirectories(engine);
+            // Written again once every document is this run's: a run that stops on the way leaves
+            // documents of two runs, which no environment describes.
+            Files.deleteIfExists(engine.resolve(DocxExportEnvironment.FILE));
             List<String> stale = new ArrayList<>();
             for (DocxCorpusDocument document : corpus) {
                 byte[] docx = exportTo(document, engine);
@@ -158,6 +174,7 @@ class DocxFidelityCorpusTest {
                     sourceDocx.put(document.stem(), docx);
                 }
             }
+            DocxExportEnvironment.ofThisRun().writeTo(engine);
             assertThat(stale).as("documents Word converted from other DOCX than this tree exports: run "
                                  + "scripts/docx-visual/word-fidelity.ps1, which exports and converts first").isEmpty();
             note = WORD + " " + conversion.version() + " on " + LibreOfficeConverter.platform();
@@ -169,6 +186,7 @@ class DocxFidelityCorpusTest {
             for (DocxCorpusDocument document : corpus) {
                 docx.add(export(document, engine));
             }
+            DocxExportEnvironment.ofThisRun().writeTo(engine);
             for (String source : sources()) {
                 sourceDocx.put(source, Files.readAllBytes(engine.resolve(source + ".docx")));
             }
@@ -179,6 +197,10 @@ class DocxFidelityCorpusTest {
                     writeTampered(sourceDocx, tampered);
                 } catch (java.io.IOException | RuntimeException unmade) {
                     unmade.printStackTrace();
+                }
+                // Last, so that a difference leaves every document written for whoever looks at it.
+                if (base.isPresent()) {
+                    base.get().assertSameAs(engine);
                 }
                 return;
             }

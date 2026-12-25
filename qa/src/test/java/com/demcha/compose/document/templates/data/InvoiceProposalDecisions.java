@@ -81,7 +81,7 @@ final class InvoiceProposalDecisions {
 
     // ---------------------------------------------------------------- exemptions
 
-    /** What a design may leave out. Each {@link Exemption} says whose decision it rests on. */
+    /** What a design may leave out. Each {@link Exemption} says what it rests on. */
     static final List<Exempt> EXEMPT = List.of(
             exempt(Exemption.DECORATIVE_ICON, "serviceLines.lines[].icon",
                     invoices("Consulting", "LumaStudio", "Obsidian", "Subscription")),

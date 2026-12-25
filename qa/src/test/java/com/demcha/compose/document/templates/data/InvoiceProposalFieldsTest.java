@@ -162,7 +162,7 @@ class InvoiceProposalFieldsTest {
 
     @Test
     void anExemptionIsListedOnlyForThePresetsAndFieldsItWasApprovedFor() {
-        exemptionsAreApproved(InvoiceProposalDecisions.LISTS);
+        exemptionsCoverWhatTheyAreListedFor(InvoiceProposalDecisions.LISTS);
 
         // Those approved for named presets, asked of a preset that is not one of them.
         assertThat(Exemption.NAME_BESIDE_LOGO.covers("MerchantInvoice", "brand.name")).isFalse();
@@ -173,10 +173,10 @@ class InvoiceProposalFieldsTest {
         assertThat(Exemption.NUMBER_BY_PLACE.covers("ConsultingInvoice", "serviceLines.lines[].lineNumber")).isFalse();
     }
 
-    static void exemptionsAreApproved(Lists lists) {
+    static void exemptionsCoverWhatTheyAreListedFor(Lists lists) {
         assertThat(lists.exempt()).allSatisfy(exempt -> assertThat(exempt.presets())
                 .allSatisfy(preset -> assertThat(exempt.why().covers(preset, exempt.field()))
-                        .describedAs("FieldDecisions.Exemption.%s is approved for %s of %s",
+                        .describedAs("FieldDecisions.Exemption.%s covers %s of %s",
                                 exempt.why(), exempt.field(), preset).isTrue()));
     }
 

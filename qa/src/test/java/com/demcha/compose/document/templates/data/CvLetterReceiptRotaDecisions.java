@@ -30,10 +30,13 @@ import static com.demcha.compose.document.templates.data.PresetReading.WIDE_MARK
  * does not print.
  *
  * <p>The lists of fields are kept as {@link InvoiceProposalDecisions} keeps those of the invoices and the
- * proposals: {@link #EXEMPT} what the maintainer of the templates let a design leave out, {@link #LOSSES}
- * the defects, each with its cause, {@link #REFUSALS} what a preset does not take and says so. That the
- * Javadoc of the data lets a preset pass a field by approves nothing: the field is among the losses
- * unless it is exempt. {@link #SECTIONS} says which sections each CV prints.</p>
+ * proposals: {@link #EXEMPT} what a design may leave out, {@link #LOSSES} the defects, each with its cause,
+ * {@link #REFUSALS} what a preset does not take and says so. {@link #SECTIONS} says which sections each CV
+ * prints.</p>
+ *
+ * <p>The job title is exempt in six letters by a decision of the maintainer of the templates. The icon of a
+ * CV's entry is exempt by the Javadoc of the entry, and only in the CVs it speaks of. Any other text or
+ * picture that a preset passes by is among the losses, also where the Javadoc of the data lets it.</p>
  *
  * <p>A listed loss or refusal, of a field or of a section, is a record of what a preset does today, never an
  * approval of it. The entry goes when the preset is mended.</p>
@@ -106,20 +109,24 @@ final class CvLetterReceiptRotaDecisions {
 
     // ---------------------------------------------------------------- exemptions
 
-    /** What a design may leave out. Each {@link Exemption} says whose decision it rests on. */
+    /** The CVs that draw the mark an entry names, each in some sections and not in all of them. */
+    private static final String[] WITH_MARKS_AT_ENTRIES = {"CharcoalGold", "MidnightNavy", "OrangeOps", "SerifHeadline",
+            "SlateOrange", "TerracottaRail", "VioletGrid"};
+
+    /** What a design may leave out. Each {@link Exemption} says what it rests on. */
     static final List<Exempt> EXEMPT = List.of(
-            // Seven of them draw it in some sections, and leave it out of the others: see the refusals.
-            exempt(Exemption.DECORATIVE_ICON, "placements[].section.entries[].icon", CVS),
+            exempt(Exemption.NO_MARKS_AT_THE_ENTRIES, "placements[].section.entries[].icon", but(CVS, WITH_MARKS_AT_ENTRIES)),
             exempt(Exemption.NO_LINE_FOR_THE_JOB_TITLE, "identity.jobTitle", List.of("BlueBannerLetter",
                     "BoxedSectionsLetter", "ClassicSerifLetter", "CompactMonoLetter", "ExecutiveLetter",
                     "ModernProfessionalLetter")));
 
     /**
-     * Where the data's own Javadoc says too that a preset may leave an exempt field out, and in what words. The
-     * exemption does not rest on them.
+     * Where the data's own Javadoc speaks of an exempt field, and in what words. The exemption of an entry's icon
+     * rests on these words and on nothing else. That of the job title rests on the maintainer's decision, and the
+     * words only agree with it.
      */
     static final Map<Exemption, List<String>> SAID_IN_THE_DATA = Map.of(
-            Exemption.DECORATIVE_ICON, List.of("CvEntry", "the presets that draw no marks ignore it"),
+            Exemption.NO_MARKS_AT_THE_ENTRIES, List.of("CvEntry", "the presets that draw no marks ignore it"),
             Exemption.NO_LINE_FOR_THE_JOB_TITLE,
             List.of("CvIdentity", "optional professional title rendered by presets that have a subtitle line"));
 
@@ -233,44 +240,49 @@ final class CvLetterReceiptRotaDecisions {
 
             // the fields of a CV's entries that a preset reads in some sections only
             Stream.of(
-                    entriesLose("CharcoalGold", "EDUCATION", "body", "link", "place"),
+                    entriesLose("CharcoalGold", "EXPERIENCE", "icon"),
+                    entriesLose("CharcoalGold", "EDUCATION", "body", "icon", "link", "place"),
                     entriesLose("CharcoalGold", "CERTIFICATIONS", "body", "place"),
                     entriesLose("CharcoalGold", "ACHIEVEMENTS", "body", "place"),
                     entriesLose("CompactMono", "EDUCATION", "body"),
                     entriesLose("EngineeringResume", "EDUCATION", "body", "subtitle"),
-                    entriesLose("MidnightNavy", "EDUCATION", "body", "place"),
-                    entriesLose("MidnightNavy", "CERTIFICATIONS", "body", "place"),
+                    entriesLose("MidnightNavy", "EXPERIENCE", "icon"),
+                    entriesLose("MidnightNavy", "EDUCATION", "body", "icon", "place"),
+                    entriesLose("MidnightNavy", "CERTIFICATIONS", "body", "icon", "place"),
                     entriesLose("MidnightNavy", "ACHIEVEMENTS", "body", "date", "link", "place", "subtitle"),
                     entriesLose("MintEditorial", "EDUCATION", "body"),
                     entriesLose("MonogramSidebar", "EDUCATION", "body"),
                     entriesLose("NavySidebar", "EXPERIENCE", "place"),
                     entriesLose("NavySidebar", "EDUCATION", "body"),
                     entriesLose("NordicClean", "EDUCATION", "body"),
+                    entriesLose("OrangeOps", "WORK EXPERIENCE", "icon"),
                     entriesLose("OrangeOps", "EDUCATION", "date", "place", "subtitle"),
-                    entriesLose("OrangeOps", "CERTIFICATIONS", "body", "date", "place"),
+                    entriesLose("OrangeOps", "CERTIFICATIONS", "body", "date", "icon", "place"),
                     entriesLose("OrangeOps", "ACHIEVEMENTS", "date", "place", "subtitle"),
                     entriesLose("OrangeOps", "KEY KPI SNAPSHOT (RECENT 12 MONTHS)", "date", "link", "place", "subtitle"),
                     entriesLose("OrangeOps", "ADDITIONAL INFORMATION", "date", "link", "place", "subtitle"),
                     entriesLose("ProfessionalSidebar", "EDUCATION", "body"),
                     entriesLose("ProfessionalSidebar", "PROJECTS", "subtitle"),
-                    entriesLose("SerifHeadline", "EDUCATION", "body"),
+                    entriesLose("SerifHeadline", "EXPERIENCE", "icon"),
+                    entriesLose("SerifHeadline", "EDUCATION", "body", "icon"),
                     entriesLose("SerifHeadline", "PROJECTS", "date", "place"),
                     entriesLose("SerifHeadline", "ACHIEVEMENTS", "date", "place", "subtitle"),
                     entriesLose("SidebarPortrait", "EDUCATION", "body"),
-                    entriesLose("SlateOrange", "PROFESSIONAL EXPERIENCE", "place"),
-                    entriesLose("SlateOrange", "EDUCATION", "body"),
+                    entriesLose("SlateOrange", "PROFESSIONAL EXPERIENCE", "icon", "place"),
+                    entriesLose("SlateOrange", "EDUCATION", "body", "icon"),
                     entriesLose("SlateOrange", "SKILLS", "body", "date", "link", "place", "subtitle"),
                     entriesLose("SlateOrange", "SELECTED ACHIEVEMENTS", "date", "link", "place", "subtitle"),
-                    entriesLose("SlateOrange", "CERTIFICATIONS & TRAINING", "body", "date", "link", "place", "subtitle"),
+                    entriesLose("SlateOrange", "CERTIFICATIONS & TRAINING", "body", "date", "icon", "link", "place", "subtitle"),
                     entriesLose("SlateOrange", "ADDITIONAL INFORMATION", "body", "date", "link", "place", "subtitle"),
                     entriesLose("TealPulse", "EDUCATION", "body"),
                     entriesLose("TealPulse", "CERTIFICATIONS", "body", "date", "link", "subtitle"),
                     entriesLose("TealPulse", "ADDITIONAL INFORMATION", "date", "link", "subtitle"),
-                    entriesLose("TerracottaRail", "PROFESSIONAL EXPERIENCE", "place"),
+                    entriesLose("TerracottaRail", "PROFESSIONAL EXPERIENCE", "icon", "place"),
                     entriesLose("TerracottaRail", "SELECTED PROJECTS", "date"),
-                    entriesLose("TerracottaRail", "EDUCATION", "body", "place"),
-                    entriesLose("TerracottaRail", "CERTIFICATIONS", "body", "date", "place", "subtitle"),
+                    entriesLose("TerracottaRail", "EDUCATION", "body", "icon", "place"),
+                    entriesLose("TerracottaRail", "CERTIFICATIONS", "body", "date", "icon", "place", "subtitle"),
                     entriesLose("TerracottaRail", "ADDITIONAL INFORMATION", "date", "link", "place", "subtitle"),
+                    entriesLose("VioletGrid", "EXPERIENCE", "icon"),
                     entriesLose("VioletGrid", "SELECTED PROJECTS", "place"),
                     entriesLose("VioletGrid", "EDUCATION", "body"),
                     entriesLose("VioletGrid", "SKILLS", "date", "link", "place", "subtitle"))
@@ -285,8 +297,7 @@ final class CvLetterReceiptRotaDecisions {
     static final List<Refusal> REFUSALS = and(List.of(
             // The preset knows icons by names of its own and does not draw the document with any other. No mark
             // is drawn, so whether a name the preset knows is drawn is not read here.
-            refusal(ENTRIES + ".icon" + ANY_MARK, UNKNOWN_ICON, List.of("CharcoalGold", "MidnightNavy", "OrangeOps",
-                    "SerifHeadline", "SlateOrange", "TerracottaRail", "VioletGrid")),
+            refusal(ENTRIES + ".icon" + ANY_MARK, UNKNOWN_ICON, List.of(WITH_MARKS_AT_ENTRIES)),
             refusal("groups[].icon" + ANY_MARK, UNKNOWN_ICON, List.of("CobaltRota")),
 
             // The longer name makes the sample higher than its page.

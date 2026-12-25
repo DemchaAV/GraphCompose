@@ -15,17 +15,26 @@ import java.util.stream.Stream;
 final class FieldDecisions {
 
     /**
-     * Why a design may leave a field out, of which presets and fields that is approved, and under what condition.
-     * Every one rests on a decision of the maintainer of the templates. Where the data's own Javadoc says it
-     * too, that is said beside it.
+     * Why a design may leave a field out, which presets and fields that covers, and under what condition. Each
+     * says what it rests on: a decision of the maintainer of the templates, or the data's own Javadoc.
      */
     enum Exemption {
         /**
-         * An icon's name picks a mark that repeats what the text beside it says. The maintainer decided that a
-         * decorative icon may be left out. The Javadoc of an invoice's line, of a proposal's tile and of a CV's
-         * entry says too that a preset without marks ignores it.
+         * An icon's name picks a mark that repeats what the text beside it says. The maintainer decided that an
+         * invoice or a proposal may leave a decorative icon out. The Javadoc of an invoice's line and of a
+         * proposal's tile says too that a preset without marks ignores it.
          */
-        DECORATIVE_ICON("\\w+ (.+\\.)?icon", (field, data, printed) -> true),
+        DECORATIVE_ICON("\\w+(Invoice|Proposal) (.+\\.)?icon", (field, data, printed) -> true),
+
+        /**
+         * The icon of a CV's entry, in the CVs that draw no mark an entry names. This rests on the Javadoc of the
+         * entry alone, the presets that draw no marks ignore it, and on no decision of the maintainer. A CV that
+         * draws them in one section and not in another is not among these, and loses the icon in the other.
+         */
+        NO_MARKS_AT_THE_ENTRIES("(BlueBanner|BoxedSections|CenteredHeadline|ClassicSerif|CompactMono|EditorialBlue"
+                + "|EngineeringResume|Executive|MinimalUnderlined|MintEditorial|ModernProfessional|MonogramSidebar"
+                + "|NavySidebar|NordicClean|Panel|ProfessionalSidebar|SidebarPortrait|TealPulse|TimelineMinimal) "
+                + "placements\\[]\\.section\\.entries\\[]\\.icon", (field, data, printed) -> true),
 
         /** The initials stand for the brand's name, which has its own field. By the maintainer's decision. */
         BRAND_INITIALS("\\w+ brand\\.monogram(Top|Bottom)?", (field, data, printed) -> true),
@@ -92,21 +101,21 @@ final class FieldDecisions {
                 + "identity\\.jobTitle", (field, data, printed) ->
                 printed.test("identity.name.first") && printed.test("identity.name.last"));
 
-        private final String approved;
+        private final String covered;
         private final Condition condition;
 
         /**
-         * @param approved  a pattern of what it is approved for: the preset's name, a space and the field
+         * @param covered   a pattern of what it covers: the preset's name, a space and the field
          * @param condition when the design may leave the field out
          */
-        Exemption(String approved, Condition condition) {
-            this.approved = approved;
+        Exemption(String covered, Condition condition) {
+            this.covered = covered;
             this.condition = condition;
         }
 
-        /** Whether the exemption was approved for this field of this preset. */
+        /** Whether the exemption covers this field of this preset. */
         boolean covers(String preset, String field) {
-            return (preset + " " + field).matches(approved);
+            return (preset + " " + field).matches(covered);
         }
 
         /** Whether the field may be left out of a document of this data, of which these fields are printed. */

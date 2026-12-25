@@ -32,6 +32,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  *   <li>what a level, a slot, a style or a status changes on the page: the lists name those fields;</li>
  *   <li>whether a preset that sets the address of a page among its words goes on doing so, where it makes a
  *       link of it too;</li>
+ *   <li>that a CV draws an entry's icon, where it passes by a name it does not know without an error: it
+ *       counts as one that draws none;</li>
  *   <li>a section, or a field in one, that no sample has. {@link CvSectionsTest} draws the sections a CV may
  *       have beside those of its sample;</li>
  *   <li>a row between the first and the last of a sample's list, where a preset picks rows by what they
@@ -123,13 +125,19 @@ class CvLetterReceiptRotaFieldsTest {
     }
 
     @Test
-    void anExemptionIsListedOnlyForThePresetsAndFieldsItWasApprovedFor() throws IOException {
-        InvoiceProposalFieldsTest.exemptionsAreApproved(LISTS);
+    void anExemptionIsListedOnlyForThePresetsAndFieldsItCovers() throws IOException {
+        InvoiceProposalFieldsTest.exemptionsCoverWhatTheyAreListedFor(LISTS);
 
         Exemption jobTitle = Exemption.NO_LINE_FOR_THE_JOB_TITLE;
         assertThat(presets.keySet().stream().filter(preset -> jobTitle.covers(preset, "identity.jobTitle")))
                 .describedAs("the presets that may leave out the job title: six letters and no CV").hasSize(6)
                 .allSatisfy(preset -> assertThat(preset).endsWith("Letter"));
+
+        String icon = "placements[].section.entries[].icon";
+        assertThat(presets.keySet().stream().filter(preset -> Exemption.NO_MARKS_AT_THE_ENTRIES.covers(preset, icon))
+                .filter(preset -> reading.refused().containsKey(preset + " " + icon + PresetReading.ANY_MARK)))
+                .describedAs("the CVs that refuse an icon's name, so they read it and draw marks, and that "
+                        + "FieldDecisions.Exemption.NO_MARKS_AT_THE_ENTRIES covers as if they drew none").isEmpty();
 
         assertThat(CvLetterReceiptRotaDecisions.SAID_IN_THE_DATA.keySet())
                 .isEqualTo(LISTS.exempt().stream().map(FieldDecisions.Exempt::why).collect(Collectors.toSet()));

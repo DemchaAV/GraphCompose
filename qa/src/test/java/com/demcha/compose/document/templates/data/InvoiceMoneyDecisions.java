@@ -15,6 +15,9 @@ import static com.demcha.compose.document.templates.data.InvoiceProposalDecision
  * be a wrong number, or an invoice that is not drawn, accepted without a decision. {@link #REFUSED_BY_NAME}
  * is not a list of defects. Each entry of it is a decision, taken for one preset and one figure.</p>
  *
+ * <p>An entry of {@link #WRONG} or {@link #REFUSED} is a record of what a preset does today, never an approval
+ * of it, whatever the preset's Javadoc says. It goes when the preset is mended.</p>
+ *
  * <p>An entry names the figure as {@link InvoiceMoneyCase} does, with the value the author gives, and what
  * the page or the preset's message says. {@value PrintedInvoice#NEXT_LINE} stands where a line ends inside
  * it. Amounts are in pounds where no currency is named.</p>
@@ -58,11 +61,12 @@ final class InvoiceMoneyDecisions {
             + "rest is rounded off";
     private static final String MEASURED_QUANTITY = "a quantity with a unit is written with two decimal places, and "
             + "the rest is rounded off";
-    private static final String DASH = "a quantity of nothing is a dash, and the preset's Javadoc says so";
+    private static final String DASH = "a dash is printed where the author gave zero, so the reader does not see the "
+            + "quantity. The preset's Javadoc announces it, which does not make it right";
     private static final String BROKEN = "the number is wider than its place, and is broken after its decimal point "
             + "or inside its digits";
     private static final String CODE_APART = "the code and the number are one text, wider than its place, and it is "
-            + "broken between them. The number is whole";
+            + "broken between them: the number is whole, and its currency is on another line";
     private static final String SHARED_SIGN = "the sign belongs to several currencies, and the preset prints the "
             + "code nowhere. The page says it only where the author writes it in another field too";
 

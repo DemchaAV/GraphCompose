@@ -18,11 +18,13 @@ import static com.demcha.compose.document.templates.data.VisibleText.Fault.OVER_
 /**
  * The texts of the invoices and proposals that a reader does not see right today, and those the presets do not lay out.
  *
- * <p>{@link #NOT_VISIBLE} and {@link #REFUSED} are of defects, but for the refusals of more headers than a table has
- * columns ({@link #FOUR_HEADERS}). They may only get shorter: an entry added to them would be a text that is lost on the
- * page, or a document that is not drawn, accepted without a decision. {@link #FILLED_IN_NEITHER} is of the fields the
- * two say little of. What each field is filled with is said by {@link FilledDocument}, and what a fault is by
- * {@link VisibleText}.</p>
+ * <p>{@link #NOT_VISIBLE} and {@link #REFUSED} are of defects and may only get shorter: an entry added to them would be a
+ * text that is lost on the page, or a document that is not drawn, accepted without a decision. {@link #FILLED_IN_NEITHER}
+ * is of the fields the two say little of. What each field is filled with is said by {@link FilledDocument}, and what a
+ * fault is by {@link VisibleText}.</p>
+ *
+ * <p>An entry is a record of what a preset does today, never an approval of it, whatever its cause says of the design.
+ * It goes when the preset is mended.</p>
  *
  * <p>A field is named by its path in the preset's data. Words the preset adds itself, and a sample's value that was
  * not filled, stand in quotation marks as the page has them, with # for a number, and it is said where they are the
@@ -171,8 +173,9 @@ final class InvoiceProposalVisibilityDecisions {
     /** A block that is not divided between two pages is higher than one. */
     private static final String HIGHER_THAN_A_PAGE = "requires outer height";
     /**
-     * The table of phases has four columns, and the preset takes four headers for them. This is no defect: ten headers
-     * have no place in it, and the message says so. It is listed because the list of headers is made longer like any other.
+     * The table of phases has four columns, and the document is not drawn with another number of headers. The message says
+     * so, and the author still gets no document. The Javadoc of the data says that a preset checks the number,
+     * which approves nothing.
      */
     private static final String FOUR_HEADERS = "needs exactly one header per column";
 

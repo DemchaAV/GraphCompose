@@ -10,7 +10,6 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
@@ -25,8 +24,9 @@ import java.util.stream.Stream;
 /**
  * Which text and number fields of a preset's data reach the page.
  *
- * <p>One document is drawn with a different mark in every field, and the marks its page or its links
- * carry are found. A field whose mark is not there is then drawn alone, in the sample as it is and,
+ * <p>One document is drawn with a different mark in every field, and the marks in the words of its pages
+ * are found; an address may stand in a link or in a QR code instead, see {@link PresetDocument#isTold}. A
+ * field whose mark is not there is then drawn alone, in the sample as it is and,
  * where the sample leaves it blank, once more with the fields round it filled. Only a field that
  * its own documents do not show is {@link State#LOST}: a document with every mark at once can hide a
  * field that a real one shows, a text that stands in another one's place among them.</p>
@@ -37,15 +37,18 @@ import java.util.stream.Stream;
  * drawn for that. One that is refused either stays out of that document. Where the document is refused
  * all the same, {@link Survey#refused} says so.</p>
  *
+ * <p>A field takes a plain word as its mark, or what {@link PresetDocument#marked} says of it: an
+ * address, or the sample's own words with the mark after them.</p>
+ *
  * <p>A refusal is not a loss: the field is drawn with shorter marks until one fits, and the refusal is
  * kept beside what that mark showed. A field no mark was drawn in is {@link State#REFUSED}.</p>
  */
 final class FieldSurvey {
 
     enum State {
-        /** The field's mark is on the page or in a link. */
+        /** The field's mark is in the words of a page, or beside them where the field is an address. */
         PRINTED,
-        /** The document is drawn and the mark is nowhere in it. */
+        /** The document is drawn and the mark is not where the field has to be: a text may still be in a link's address. */
         LOST,
         /** The document is not drawn with any mark in the field. */
         REFUSED
@@ -56,11 +59,12 @@ final class FieldSurvey {
      *
      * @param field      the field
      * @param state      whether its mark was found
+     * @param unseen     whether it was found beside the words only, in a link's address or a QR code
      * @param refusal    why the preset would not draw the full mark, or null where it did
      * @param neighbours why the preset would not draw the field with the blank ones round it filled, or
      *                   null. The sample took the mark and did not show it, so the field is lost all the same
      */
-    record Outcome(Field field, State state, String refusal, String neighbours) {
+    record Outcome(Field field, State state, boolean unseen, String refusal, String neighbours) {
     }
 
     /**
@@ -73,8 +77,8 @@ final class FieldSurvey {
     record Survey(Map<String, List<Outcome>> outcomes, Map<String, String> refused) {
     }
 
-    /** What the document with every mark showed, or why the preset would not draw it. */
-    private record Together(Set<Field> shown, String refusal) {
+    /** The outcomes of the fields the document with every mark showed, or why the preset would not draw it. */
+    private record Together(Map<Field, Outcome> shown, String refusal) {
     }
 
     /**
@@ -118,7 +122,7 @@ final class FieldSurvey {
                 () -> together(preset, marks.get(preset), IntStream.range(0, marked.size())
                         .filter(fit.get(preset)::get).mapToObj(marked::get).toList()))));
         Iterator<Together> drawn = onThreads(threads, together).iterator();
-        Map<PresetDocument, Set<Field>> found = new HashMap<>();
+        Map<PresetDocument, Map<Field, Outcome>> found = new HashMap<>();
         Map<String, String> refused = new TreeMap<>();
         for (PresetDocument preset : fields.keySet()) {
             Together one = drawn.next();
@@ -129,8 +133,8 @@ final class FieldSurvey {
         }
 
         Map<String, List<Outcome>> outcomes = new LinkedHashMap<>();
-        forEach(fields, threads, (preset, field) -> found.get(preset).contains(field)
-                ? new Outcome(field, State.PRINTED, null, null) : alone(preset, field))
+        forEach(fields, threads, (preset, field) -> found.get(preset).containsKey(field)
+                ? found.get(preset).get(field) : alone(preset, field))
                 .forEach((preset, each) -> outcomes.put(preset.name(), each));
         return new Survey(outcomes, refused);
     }
@@ -157,7 +161,7 @@ final class FieldSurvey {
      * could be found that is not there.
      */
     static List<String> marksInTheSample(PresetDocument preset) throws PresetDocument.Refused {
-        String text = preset.text(preset.data());
+        String text = preset.said(preset.data()).everything();
         return Stream.of(TEXT_MARK, NUMBER_MARK).filter(text::contains).toList();
     }
 
@@ -184,22 +188,29 @@ final class FieldSurvey {
     /** Whether the preset lays the field out with the full mark it is drawn alone with, and with this one. */
     private static boolean takesItsMarks(PresetDocument preset, Field field, Object together) {
         return Stream.of(marksAlone(field).get(0), together)
-                .allMatch(mark -> preset.refusal(RecordFields.with(preset.data(), field, mark)) == null);
+                .allMatch(mark -> preset.refusal(preset.marked(preset.data(), field, mark)) == null);
     }
 
     /** Draws one document with the marks of all these fields, and looks for each. */
     private static Together together(PresetDocument preset, Map<Field, Object> marks, List<Field> fields) {
         Object data = preset.data();
         for (Field field : fields) {
-            data = RecordFields.with(data, field, marks.get(field));
+            data = preset.marked(data, field, marks.get(field));
         }
         try {
-            String text = preset.text(data);
-            return new Together(fields.stream().filter(field -> text.contains(marks.get(field).toString()))
-                    .collect(Collectors.toSet()), null);
+            PresetDocument.Said said = preset.said(data);
+            return new Together(fields.stream().map(field -> found(preset, field, marks.get(field), said, null))
+                    .filter(outcome -> outcome.state() == State.PRINTED)
+                    .collect(Collectors.toMap(Outcome::field, outcome -> outcome)), null);
         } catch (PresetDocument.Refused refused) {
-            return new Together(Set.of(), refused.getMessage());
+            return new Together(Map.of(), refused.getMessage());
         }
+    }
+
+    /** What a document says of the field that was drawn with this mark in it. */
+    private static Outcome found(PresetDocument preset, Field field, Object mark, PresetDocument.Said said, String refusal) {
+        return new Outcome(field, preset.isTold(field, mark, said) ? State.PRINTED : State.LOST,
+                preset.isToldBesideTheWords(field, mark, said), refusal, null);
     }
 
     /** A mark of five letters. Every mark differs from the others and no two of them spell a third. */
@@ -224,23 +235,24 @@ final class FieldSurvey {
         boolean blank = RecordFields.blank(RecordFields.get(preset.data(), field));
         String refusal = null;
         for (Object mark : marksAlone(field)) {
-            boolean shown;
+            Outcome outcome;
             try {
-                shown = preset.text(RecordFields.with(preset.data(), field, mark)).contains(mark.toString());
+                outcome = found(preset, field, mark, preset.said(preset.marked(preset.data(), field, mark)), refusal);
             } catch (PresetDocument.Refused refused) {
                 refusal = refusal == null ? refused.getMessage() : refusal;
                 continue;
             }
-            if (!shown && blank) {
+            if (outcome.state() == State.LOST && blank) {
                 try {
-                    shown = preset.text(RecordFields.withNeighbours(preset.data(), field, mark)).contains(mark.toString());
+                    return found(preset, field, mark, preset.said(
+                            RecordFields.withNeighbours(preset.data(), field, preset.written(field, mark))), refusal);
                 } catch (PresetDocument.Refused neighbours) {
-                    return new Outcome(field, State.LOST, refusal, neighbours.getMessage());
+                    return new Outcome(field, State.LOST, false, refusal, neighbours.getMessage());
                 }
             }
-            return new Outcome(field, shown ? State.PRINTED : State.LOST, refusal, null);
+            return outcome;
         }
-        return new Outcome(field, State.REFUSED, refusal, null);
+        return new Outcome(field, State.REFUSED, false, refusal, null);
     }
 
     /** Runs the tasks on this many threads and gives their results in the tasks' order. */

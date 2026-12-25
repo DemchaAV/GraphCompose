@@ -72,40 +72,28 @@ class PdfTableTextWidthTest {
     private static final String GOTHIC_A1 = "/fonts/google/gothica1/GothicA1-Regular.ttf";
     private static final FontName LATO_WITH_FALLBACK = FontName.of("Lato with fallback");
 
-    /** Where a cell puts a line of a given width. */
+    /** Every anchor of a cell, and the share of the free width that stands left of its line. */
     enum Place {
-        LEFT(DocumentTableTextAnchor.CENTER_LEFT) {
-            @Override
-            double startOf(double width) {
-                return INNER_LEFT;
-            }
-        },
-        DEFAULT(DocumentTableTextAnchor.DEFAULT) {
-            @Override
-            double startOf(double width) {
-                return INNER_LEFT;
-            }
-        },
-        CENTRE(DocumentTableTextAnchor.CENTER) {
-            @Override
-            double startOf(double width) {
-                return (INNER_LEFT + INNER_RIGHT - width) / 2;
-            }
-        },
-        RIGHT(DocumentTableTextAnchor.CENTER_RIGHT) {
-            @Override
-            double startOf(double width) {
-                return INNER_RIGHT - width;
-            }
-        };
+        DEFAULT(DocumentTableTextAnchor.DEFAULT, 0),
+        LEFT(DocumentTableTextAnchor.CENTER_LEFT, 0),
+        TOP_LEFT(DocumentTableTextAnchor.TOP_LEFT, 0),
+        BOTTOM_LEFT(DocumentTableTextAnchor.BOTTOM_LEFT, 0),
+        CENTRE(DocumentTableTextAnchor.CENTER, 0.5),
+        RIGHT(DocumentTableTextAnchor.CENTER_RIGHT, 1),
+        TOP_RIGHT(DocumentTableTextAnchor.TOP_RIGHT, 1),
+        BOTTOM_RIGHT(DocumentTableTextAnchor.BOTTOM_RIGHT, 1);
 
         private final DocumentTableTextAnchor anchor;
+        private final double freeWidthBefore;
 
-        Place(DocumentTableTextAnchor anchor) {
+        Place(DocumentTableTextAnchor anchor, double freeWidthBefore) {
             this.anchor = anchor;
+            this.freeWidthBefore = freeWidthBefore;
         }
 
-        abstract double startOf(double width);
+        double startOf(double width) {
+            return INNER_LEFT + freeWidthBefore * (INNER_RIGHT - INNER_LEFT - width);
+        }
     }
 
     @ParameterizedTest
@@ -207,7 +195,7 @@ class PdfTableTextWidthTest {
 
     @Test
     void aLeftLineWithoutAMarkIsDrawnWithoutBeingMeasured() throws Exception {
-        for (Place place : List.of(Place.LEFT, Place.DEFAULT)) {
+        for (Place place : List.of(Place.DEFAULT, Place.LEFT, Place.TOP_LEFT, Place.BOTTOM_LEFT)) {
             assertThat(measuredWhileDrawing(place, DocumentTextDecoration.DEFAULT, "a\u2192b")).as("%s", place).isEmpty();
             assertThat(measuredWhileDrawing(place, DocumentTextDecoration.DEFAULT, EM_SPACE)).as("%s", place).isEmpty();
         }
@@ -222,7 +210,7 @@ class PdfTableTextWidthTest {
 
     @Test
     void aRightOrCentredLineIsMeasuredOnceWithOrWithoutAMark() throws Exception {
-        for (Place place : List.of(Place.RIGHT, Place.CENTRE)) {
+        for (Place place : List.of(Place.CENTRE, Place.RIGHT, Place.TOP_RIGHT, Place.BOTTOM_RIGHT)) {
             for (DocumentTextDecoration decoration : List.of(DocumentTextDecoration.DEFAULT,
                     DocumentTextDecoration.UNDERLINE, DocumentTextDecoration.STRIKETHROUGH)) {
                 assertThat(measuredWhileDrawing(place, decoration, "a\u2192b"))

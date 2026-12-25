@@ -458,7 +458,7 @@ public final class PdfTableRowFragmentRenderHandler
      * Shapes, orders and cuts one line of a cell into what the page draws, before the line
      * is placed. A line its own family draws whole is measured only when
      * {@code placedByWidth}: at the left edge of its cell only a mark needs the number, and
-     * is measured when it is drawn.
+     * the line is measured when that mark is drawn.
      */
     private DrawnLine drawnLine(PdfRenderEnvironment environment,
                                 FontLibrary fonts,

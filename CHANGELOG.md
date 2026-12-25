@@ -98,6 +98,11 @@ the session cannot see that. The recipe has
   centred, is underlined or struck through, or is drawn in part by a fallback font. This change alters
   no byte of a PDF. The default Producer names the new version, as after every release, so a PDF that
   has it still differs from the one 2.6.1 wrote.
+- **Writing a PDF with a table allocates less memory, and the file is usually a little smaller**: a
+  document with 500 rows of five cells allocates about 20 % less in Helvetica and 15 % less in Lato,
+  and its file is about 3 % and 2 % smaller. The colours of a cell's fill, border and own text are
+  now written without the name of their colour space; content composed into a cell is written as
+  before. The pages look the same and give the same text, but the bytes of a PDF with a table change.
 
 ### Fixed
 
@@ -134,6 +139,7 @@ the session cannot see that. The recipe has
 - **New suites:** `UnreadSessionOptionsTest` and `PdfProtectionAndOtherSettingsTest` hold the warnings
   about the other settings, and that the files stay as they were. `PdfTableTextWidthTest` holds where
   the text of a table cell starts and how long its underline or strike-through is.
+  `PdfTableCellColorTest` holds the colour and the alpha of a table cell's fill, border and text.
 
 ## v2.6.1 — 2026-12-20
 

@@ -69,6 +69,9 @@ import static org.assertj.core.api.Assertions.tuple;
  *       that only those show, since they show it in both passes. A value the next export writes over
  *       reaches only the document exported next: it is not seen when that one does not show it, nor,
  *       for a static value, when both neighbours of a document leave the same.</li>
+ *   <li>What an export that threw leaves behind, since no corpus export throws.
+ *       {@code DocxExportIsolationTest} in {@code render-docx} checks some of it, on documents of its
+ *       own.</li>
  *   <li>What an export does on several threads at once.</li>
  *   <li>An order that changes from one JVM to the next, such as {@code Map.copyOf}'s, since both
  *       passes run in one.</li>

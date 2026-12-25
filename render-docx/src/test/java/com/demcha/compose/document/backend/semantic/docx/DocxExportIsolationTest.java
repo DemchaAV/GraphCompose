@@ -7,6 +7,7 @@ import com.demcha.compose.document.backend.semantic.docx.probe.EditableExportFix
 import com.demcha.compose.document.chart.ChartData;
 import com.demcha.compose.document.chart.ChartSpec;
 import com.demcha.compose.document.dsl.ParagraphBuilder;
+import com.demcha.compose.document.dsl.TimelineMarker;
 import com.demcha.compose.document.image.DocumentImageData;
 import com.demcha.compose.document.node.DocumentBookmarkOptions;
 import com.demcha.compose.document.output.DocumentPageZone;
@@ -144,6 +145,27 @@ class DocxExportIsolationTest {
     }
 
     @Test
+    void aRailLeftDrawnIsNamedInEveryExportOfOneBackend() throws Exception {
+        // A drawn rail is named once a section, under a path every rail shares: remembered past the
+        // export that named it, the path would keep the note out of the next document's report. The
+        // busy document cannot show that, since its rail is written along its cells and never named.
+        Exported fresh = new Reporting().export(DocxExportIsolationTest::timelineWithItsRailDrawn);
+        assertThat(fresh.notes()).as("the fixture's rail is drawn, and named").anySatisfy(note -> {
+            assertThat(note.subject()).isEqualTo("timeline rail");
+            assertThat(note.detail()).startsWith("drawn as a filled bar");
+        });
+        assertThat(fresh.notes()).as("the fixture is laid out")
+                .noneMatch(note -> note.subject().equals("measured geometry"));
+
+        Reporting reused = new Reporting();
+        reused.export(DocxExportIsolationTest::timelineWithItsRailDrawn);
+        Exported again = reused.export(DocxExportIsolationTest::timelineWithItsRailDrawn);
+
+        assertThat(again.notes()).as("the notes of the second export").isEqualTo(fresh.notes());
+        assertThat(again.bytes()).as("the bytes of the second export").isEqualTo(fresh.bytes());
+    }
+
+    @Test
     void sessionsExportingAtTheSameMomentDoNotSeeEachOther() throws Exception {
         byte[] alone = exportCorpus(deterministic());
 
@@ -221,6 +243,18 @@ class DocxExportIsolationTest {
                 .inlineHighlight("  ", CHIP_TEXT, DocumentColor.WHITE, 0, DocumentInsets.zero()).build()));
         session.pageFlow(page -> page.addParagraph(p -> p.inlineText("HEADING", CHIP_TEXT)
                 .inlineHighlight("   ", CHIP_TEXT, DocumentColor.WHITE, 0, DocumentInsets.zero())));
+        return session;
+    }
+
+    /** A timeline whose entries each have a body below their row, which keeps its rail a drawing. */
+    private static DocumentSession timelineWithItsRailDrawn() {
+        DocumentSession session = GraphCompose.document().pageSize(400, 600).margin(DocumentInsets.of(30)).create();
+        session.pageFlow(page -> page.addTimeline(timeline -> timeline
+                .connector(DocumentColor.rgb(200, 60, 40), 1.5)
+                .entry(TimelineMarker.dot(8, DocumentColor.BLACK),
+                        entry -> entry.title("Role 1").body("A body below the row."))
+                .entry(TimelineMarker.dot(8, DocumentColor.BLACK),
+                        entry -> entry.title("Role 2").body("A body below the row."))));
         return session;
     }
 

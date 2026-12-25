@@ -124,6 +124,17 @@ the session cannot see that. The recipe has
 - **`toImages(...)` and `toImage(...)` no longer fail on a document with a user password.** Nor does
   `renderToImages(...)` of a PDF backend that has one. The pictures are those of the unprotected
   document; the PDFs written before and after them stay protected.
+- **A soft hyphen no longer shows in the header or footer of a PDF, and a no-break space copies as an
+  ordinary one.** A soft hyphen (U+00AD) shows only where a line breaks, and a header or footer never
+  breaks. `co-op` typed with one was drawn as `co-op`, or as `co?op` in a font without the character,
+  and is now drawn as `coop`, as in body text; type an ordinary `-` where the hyphen should show. A
+  centred or right text is placed by its new width. A no-break space (U+00A0) still never lets the
+  line break.
+
+  Searching and copying gain by it. Some fonts, Lato for one, have one glyph for a soft hyphen and
+  `-`, and one for a no-break space and the space. So one in a header could make `e-mail` or
+  `two words` in a later section in the same font copy with that character, and a search for `e-mail`
+  could miss it. `DocumentHeaderFooter` still gives back what you typed.
 
 ### Documentation
 
@@ -148,7 +159,8 @@ the session cannot see that. The recipe has
   about the other settings, and that the files stay as they were. `PdfDocumentFontsTest` and
   `PdfOneFontPerFileTest` hold that a font file is embedded once, and that the text is placed and
   reads as it does with a font for each style. `PdfTableTextWidthTest` holds where the text of a
-  table cell starts and how long its underline or strike-through is.
+  table cell starts and how long its underline or strike-through is. `PdfHeaderFooterCharactersTest`
+  holds what a header or footer shows for a soft hyphen and a no-break space, and where.
 
 ## v2.6.1 — 2026-12-20
 

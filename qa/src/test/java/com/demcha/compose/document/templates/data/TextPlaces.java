@@ -33,7 +33,9 @@ import java.util.stream.Collectors;
  * see a text cross.</p>
  *
  * <p>A disc or another shape that is no rectangle counts with the box round it. What a table's cell is composed of
- * is not known block by block: a text in there is held to its own box, to the cell and to what is round the table.</p>
+ * is not known block by block: a paragraph in there is held to its own box, to the cell and to what is round the table,
+ * and the text of a table in there to its own cell and not to the outer one. A ground that is drawn in a layer of its own,
+ * beside the text's, is no block of the text.</p>
  *
  * <p>Every text has to have a node in the layout, and every node its parent. Where one is missing the blocks are not
  * known, and the reading fails with its path. So it does for a text in a page zone, which the layout has no nodes of.</p>

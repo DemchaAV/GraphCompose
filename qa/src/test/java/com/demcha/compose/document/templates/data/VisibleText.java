@@ -36,12 +36,16 @@ import java.util.Set;
  *   <li>by the two pictures, a letter hidden under a shape that has another letter on top of it, since the page does
  *       look different there. The two letters cross, and that is found;</li>
  *   <li>letters of one line that run into each other;</li>
- *   <li>a line or a shape over a letter that covers less than a tenth of it;</li>
+ *   <li>a line or a shape over a letter that covers less than a tenth of it, and a letter that is drawn over a picture,
+ *       an icon or a line;</li>
+ *   <li>a letter whose font draws another shape for it, an empty box for one;</li>
  *   <li>a text that is whole, clear of the others and in a place nobody would expect, where the layout put its box
  *       there;</li>
- *   <li>the place of a page's header and footer. The layout does not know them, so only the page's edge, the clip, the
- *       other letters and the two pictures say anything of those. What a page draws after the layout's last line is
- *       taken for them, whatever it is.</li>
+ *   <li>a text that leaves a ground drawn beside it and not round it, a strip in one layer and the text in another: only
+ *       what the text is part of is a block ({@link TextPlaces});</li>
+ *   <li>the place of a page's header and footer, and whether they are drawn at all. The layout does not know them, so
+ *       only the page's edge, the clip, the other letters and the two pictures say anything of those. What a page draws
+ *       after the layout's last line is taken for them, whatever it is.</li>
  * </ul>
  *
  * <p>A letter that its font does not draw as an outline cannot be read, and the reading fails with the font's name. It

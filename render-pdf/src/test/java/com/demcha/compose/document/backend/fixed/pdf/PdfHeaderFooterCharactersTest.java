@@ -21,6 +21,7 @@ import org.apache.fontbox.ttf.TTFParser;
 import org.apache.fontbox.ttf.TTFSubsetter;
 import org.apache.fontbox.ttf.TrueTypeFont;
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.cos.COSDictionary;
 import org.apache.pdfbox.io.RandomAccessReadBuffer;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -238,8 +239,8 @@ class PdfHeaderFooterCharactersTest {
                 .create()) {
             byte[] pdf = document.toPdfBytes();
 
-            assertThat(glyphs(pdf)).describedAs("the premise: one font draws both").extracting(Glyph::font)
-                    .containsOnly("Lato-Regular");
+            assertThat(glyphs(pdf).stream().map(Glyph::font).distinct())
+                    .describedAs("the premise: one font of the file draws both sections").hasSize(1);
             assertThat(read(glyphs(pdf))).contains("coop house", "e-mail in two words").doesNotContain(SHY, NBSP);
         }
     }
@@ -291,8 +292,8 @@ class PdfHeaderFooterCharactersTest {
         }
     }
 
-    /** One drawn glyph: what it stands for in its font, the face, and where it starts. */
-    private record Glyph(String character, String font, double x, double y) {
+    /** One drawn glyph: what it stands for in its font, that font's object in the file, and where it starts. */
+    private record Glyph(String character, COSDictionary font, double x, double y) {
     }
 
     /** Every glyph of the document, in the order it was drawn. */
@@ -302,8 +303,7 @@ class PdfHeaderFooterCharactersTest {
             new PDFTextStripper() {
                 @Override
                 protected void processTextPosition(TextPosition position) {
-                    String font = position.getFont().getName();
-                    glyphs.add(new Glyph(position.getUnicode(), font.substring(font.indexOf('+') + 1),
+                    glyphs.add(new Glyph(position.getUnicode(), position.getFont().getCOSObject(),
                             position.getXDirAdj(), position.getYDirAdj()));
                 }
             }.getText(document);

@@ -26,6 +26,9 @@ follow semantic versioning; release dates are ISO 8601.
   every render. What is written does not change.
 - **A font file is embedded once in a PDF**, also when several styles or families draw with it, so
   documents that use one file for several styles get smaller.
+- **A soft hyphen (U+00AD) no longer shows in the header or footer of a PDF**: `co-op` typed with one
+  now reads `coop`, and a centred or right text moves by the width it lost. Type an ordinary `-` where
+  the hyphen should show.
 
 No public API changes. You have code to change if you open a PDF that now asks for its password, to
 stamp or merge it for example, if the backend's protection is weaker than the session's, or if the

@@ -6,7 +6,9 @@ import com.demcha.compose.document.layout.PlacedFragment;
 import com.demcha.compose.document.layout.payloads.TableRowFragmentPayload;
 import com.demcha.compose.engine.components.content.shape.Side;
 import com.demcha.compose.engine.components.content.table.TableResolvedCell;
+import com.demcha.compose.engine.components.content.text.TextStyle;
 import com.demcha.compose.engine.components.layout.Anchor;
+import com.demcha.compose.engine.components.layout.HAnchor;
 import com.demcha.compose.engine.components.style.Padding;
 import com.demcha.compose.engine.render.pdf.PdfFont;
 import com.demcha.compose.engine.text.TextControlSanitizer;
@@ -340,7 +342,7 @@ public final class PdfTableRowFragmentRenderHandler
                     }
                     decorations.add(new PdfTextDecorations.Segment(
                             line.x(), line.baselineY(),
-                            font.getTextWidth(cell.style().textStyle(), safeText),
+                            markWidth(font, cell.style().textStyle(), line, safeText),
                             cell.style().textStyle().size(),
                             cell.style().textStyle().color(),
                             cell.style().textStyle().decoration()));
@@ -352,6 +354,23 @@ public final class PdfTableRowFragmentRenderHandler
         } finally {
             stream.restoreGraphicsState();
         }
+    }
+
+    /**
+     * The width of the mark under or through a line its own family draws: the width that
+     * placed the line, when it was placed by one.
+     *
+     * <p>{@link PdfFont#getTextWidth} replaces the characters the font lacks before it
+     * measures, so the line's text and {@code safeText}, which the page draws for it, have
+     * one width, except on a line of whitespace only. That it measures as it is, and a line
+     * with a wide space the font lacks comes out as zero, while the page draws a
+     * {@code '?'}: there the mark is measured on what is drawn.</p>
+     */
+    private double markWidth(PdfFont font, TextStyle style, ResolvedTextLine line, String safeText) {
+        boolean placedByItsWidth = !Double.isNaN(line.width());
+        return placedByItsWidth && !line.text().isBlank()
+                ? line.width()
+                : font.getTextWidth(style, safeText);
     }
 
     private List<ResolvedTextLine> resolveTextLines(PdfRenderEnvironment environment,
@@ -371,6 +390,7 @@ public final class PdfTableRowFragmentRenderHandler
 
         List<DrawnLine> drawnLines = new ArrayList<>(safeLines.size());
         boolean rightToLeft = cell.style().rightToLeft();
+        boolean placedByWidth = anchor.h() == HAnchor.RIGHT || anchor.h() == HAnchor.CENTER;
         PdfFont.VerticalMetrics metrics = font.verticalMetrics(cell.style().textStyle());
         // The faces the cell's lines are drawn in. Layout grew the cell's line height to the
         // tallest of them (largest ascent, descent and leading), so the baseline stands
@@ -380,7 +400,7 @@ public final class PdfTableRowFragmentRenderHandler
         double leading = metrics.leading();
         boolean fallsBack = false;
         for (String logical : safeLines) {
-            DrawnLine drawn = drawnLine(environment, fonts, font, cell, logical, rightToLeft);
+            DrawnLine drawn = drawnLine(environment, fonts, font, cell, logical, rightToLeft, placedByWidth);
             if (drawn.pieces() != null) {
                 fallsBack = true;
                 for (FallbackPieces.Piece piece : drawn.pieces()) {
@@ -436,14 +456,17 @@ public final class PdfTableRowFragmentRenderHandler
 
     /**
      * Shapes, orders and cuts one line of a cell into what the page draws, before the line
-     * is placed.
+     * is placed. A line its own family draws whole is measured only when
+     * {@code placedByWidth}: at the left edge of its cell only a mark needs the number, and
+     * is measured when it is drawn.
      */
     private DrawnLine drawnLine(PdfRenderEnvironment environment,
                                 FontLibrary fonts,
                                 PdfFont font,
                                 TableResolvedCell cell,
                                 String logical,
-                                boolean rightToLeft) {
+                                boolean rightToLeft,
+                                boolean placedByWidth) {
         // A PDF is painted: it draws the characters it is handed, in the order it is
         // handed them. So the whole transform happens here — joined forms first,
         // because that is what the layout measured this column against, then display
@@ -461,7 +484,7 @@ public final class PdfTableRowFragmentRenderHandler
         double lineWidth;
         if (pieces == null) {
             drawn = reordered ? BidiVisualOrder.visualize(shaped, rightToLeft) : shaped;
-            lineWidth = font.getTextWidth(cell.style().textStyle(), drawn);
+            lineWidth = placedByWidth ? font.getTextWidth(cell.style().textStyle(), drawn) : Double.NaN;
         } else {
             StringBuilder joined = new StringBuilder();
             for (FallbackPieces.Piece piece : pieces) {
@@ -530,7 +553,9 @@ public final class PdfTableRowFragmentRenderHandler
      * serialization pass over the whole document.</p>
      *
      * <p>{@code pieces} is set only for a line fallback families draw part of: its
-     * pieces in drawing order, each in its own family, and {@code width} their sum.</p>
+     * pieces in drawing order, each in its own family, and {@code width} their sum. Any
+     * other line has a {@code width} only when its cell places it by one, right or centred;
+     * otherwise {@code width} is NaN.</p>
      */
     private record ResolvedTextLine(String text, String written, boolean reordered,
                                     double x, double baselineY,

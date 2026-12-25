@@ -11,26 +11,37 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * The fields of a document's data, found by walking its record components, and copies of the data
  * with one of them changed.
  *
  * <p>A field is a component that holds a value of its own: a text, a number, a picture, a whole
- * number, a flag, a choice. Records and lists are walked into; a list gives its first and its last
- * element, or one element where it is empty. A component of any other type stops the walk with the
- * component's path, so a new kind of data cannot go by unread.</p>
+ * number, a flag, a choice, a level. Records, lists and optional values are walked into. A list gives its
+ * first and its last element, or one element where it is empty. A value of a sealed type is walked by
+ * the shape it has, so a list whose elements are of such a type, or hold one, gives every element. A
+ * component of any other type stops the walk with the component's path, and so does a value of a sealed
+ * type that is not there: a new kind of data cannot go by unread.</p>
  */
 final class RecordFields {
 
     /** What a field holds. */
-    enum Kind { TEXT, NUMBER, PICTURE, COUNT, FLAG, CHOICE }
+    enum Kind { TEXT, NUMBER, PICTURE, COUNT, FLAG, CHOICE, LEVEL }
 
-    private static final String FIRST = "[0]";
-    private static final String LAST = "[-1]";
+    /** The steps to a list's first element and to its last. */
+    static final String FIRST = "[0]";
+    static final String LAST = "[-1]";
+    private static final Pattern ELEMENT = Pattern.compile("\\[(-?\\d+)]");
 
-    /** A field: the components that lead to it, a list's element as {@code [0]} or {@code [-1]}. */
+    /** The components that stay blank among filled neighbours: each takes words of its own kind only. */
+    private static final List<String> WORDS_OF_ITS_OWN = List.of("icon", "link");
+
+    /** A field: the components that lead to it, a list's element by its place, the last of two as {@code [-1]}. */
     record Field(List<String> steps, Kind kind) {
 
         /** Where the field stands, as {@code serviceLines.lines[0].title}. */
@@ -46,6 +57,11 @@ final class RecordFields {
 
     /** A list, by the components that lead to it, and the type of its elements. */
     record ListField(List<String> steps, Type element) {
+
+        /** Where the list stands, as {@code groups[0].staff}. */
+        String path() {
+            return join(steps);
+        }
 
         /** What the list's elements are called, as {@code serviceLines.lines[]}. */
         String rows() {
@@ -87,10 +103,25 @@ final class RecordFields {
         if (raw == List.class) {
             List<?> elements = value == null ? List.of() : (List<?>) value;
             lists.add(new ListField(steps, element(type)));
+            if (comesInShapes(element(type))) {
+                for (int i = 0; i < Math.max(1, elements.size()); i++) {
+                    walk(element(type), elements.isEmpty() ? null : elements.get(i), plus(steps, "[" + i + "]"),
+                            fields, lists);
+                }
+                return;
+            }
             walk(element(type), elements.isEmpty() ? null : elements.get(0), plus(steps, FIRST), fields, lists);
             if (elements.size() > 1) {
                 walk(element(type), elements.get(elements.size() - 1), plus(steps, LAST), fields, lists);
             }
+        } else if (raw == Optional.class) {
+            walk(element(type), content(value), steps, fields, lists);
+        } else if (raw.isSealed()) {
+            if (value == null) {
+                throw new IllegalArgumentException(join(steps) + " is a " + raw.getName()
+                        + " of several shapes and holds none: the walk needs a sample that has one there");
+            }
+            walk(value.getClass(), value, steps, fields, lists);
         } else if (raw.isRecord()) {
             for (RecordComponent component : raw.getRecordComponents()) {
                 walk(component.getGenericType(), value == null ? null : read(component, value),
@@ -99,6 +130,13 @@ final class RecordFields {
         } else {
             fields.add(new Field(steps, kind(raw, steps)));
         }
+    }
+
+    /** Whether values of the type differ in shape: it is sealed, or a record with a component that is. */
+    static boolean comesInShapes(Type type) {
+        Class<?> raw = raw(type);
+        return raw.isSealed() || raw.isRecord() && Arrays.stream(raw.getRecordComponents())
+                .anyMatch(component -> component.getType().isSealed());
     }
 
     private static Kind kind(Class<?> type, List<String> steps) {
@@ -117,6 +155,9 @@ final class RecordFields {
         if (type == boolean.class) {
             return Kind.FLAG;
         }
+        if (type == OptionalDouble.class) {
+            return Kind.LEVEL;
+        }
         if (type.isEnum()) {
             return Kind.CHOICE;
         }
@@ -130,16 +171,32 @@ final class RecordFields {
         return get(data, field.steps());
     }
 
-    private static Object get(Object data, List<String> steps) {
+    /** What the data holds where the steps lead; null where a list on the way is empty. */
+    static Object get(Object data, List<String> steps) {
         Object at = data;
         for (String step : steps) {
             if (at instanceof List<?> elements) {
-                at = elements.isEmpty() ? null : elements.get(step.equals(FIRST) ? 0 : elements.size() - 1);
+                at = elements.isEmpty() ? null : elements.get(place(step, elements.size()));
             } else if (at != null) {
-                at = read(component(at.getClass(), step), at);
+                at = content(read(component(at.getClass(), step), at));
             }
         }
         return at;
+    }
+
+    /** Which element of a list of this size the step leads to. */
+    private static int place(String step, int size) {
+        Matcher element = ELEMENT.matcher(step);
+        if (!element.matches()) {
+            throw new IllegalArgumentException(step + " is no element of a list");
+        }
+        int place = Integer.parseInt(element.group(1));
+        return place < 0 ? size + place : place;
+    }
+
+    /** What an optional value holds, or null; any other value as it is. */
+    private static Object content(Object value) {
+        return value instanceof Optional<?> optional ? optional.orElse(null) : value;
     }
 
     /** Whether a value says nothing: absent, blank, or made of nothing but such values. */
@@ -152,6 +209,9 @@ final class RecordFields {
         }
         if (value instanceof List<?> elements) {
             return elements.stream().allMatch(RecordFields::blank);
+        }
+        if (value instanceof Optional<?> optional) {
+            return blank(content(optional));
         }
         return value.getClass().isRecord() && Arrays.stream(value.getClass().getRecordComponents())
                 .filter(RecordFields::carriesContent)
@@ -167,7 +227,7 @@ final class RecordFields {
      * A copy of the data with the field set and the blank fields round it filled, for a block that
      * is drawn only when more than one of its fields is there. Round it are the field's own record
      * and up to two more steps above, which is the record that holds the list the field is in. An
-     * icon stays blank: it takes a preset's own words only.
+     * icon and a link stay blank: one takes a preset's own words only, the other an address.
      */
     static <T> T withNeighbours(T data, Field field, Object value) {
         return replaced(data, field.steps(), old -> value, true);
@@ -191,6 +251,9 @@ final class RecordFields {
 
     private static Object replaced(Type type, Object value, List<String> steps, Function<Object, Object> change,
                                    boolean fill) {
+        if (raw(type) == Optional.class) {
+            return Optional.ofNullable(replaced(element(type), content(value), steps, change, fill));
+        }
         if (steps.isEmpty()) {
             return change.apply(value);
         }
@@ -200,32 +263,33 @@ final class RecordFields {
             if (elements.isEmpty()) {
                 elements.add(sample(element(type)));
             }
-            int index = steps.get(0).equals(FIRST) ? 0 : elements.size() - 1;
-            elements.set(index, replaced(element(type), elements.get(index), rest, change, fill));
+            int place = place(steps.get(0), elements.size());
+            elements.set(place, replaced(element(type), elements.get(place), rest, change, fill));
             return List.copyOf(elements);
         }
+        Class<?> record = raw(type).isSealed() ? value.getClass() : raw(type);
         List<Object> values = new ArrayList<>();
-        for (RecordComponent component : raw(type).getRecordComponents()) {
+        for (RecordComponent component : record.getRecordComponents()) {
             Object old = value == null ? null : read(component, value);
             if (component.getName().equals(steps.get(0))) {
                 values.add(replaced(component.getGenericType(), old, rest, change, fill));
             } else if (fill && steps.size() <= 3 && blank(old) && carriesContent(component)
-                    && !component.getName().equals("icon")) {
+                    && !WORDS_OF_ITS_OWN.contains(component.getName())) {
                 values.add(sample(component.getGenericType()));
             } else {
                 values.add(old);
             }
         }
-        return create(raw(type), values);
+        return create(record, values);
     }
 
-    /** A flag, a count or a choice is never blank and says nothing about whether its record is. */
+    /** A flag, a count, a choice or a level is never blank and says nothing about whether its record is. */
     private static boolean carriesContent(RecordComponent component) {
         Class<?> type = component.getType();
-        return !type.isPrimitive() && !type.isEnum();
+        return !type.isPrimitive() && !type.isEnum() && type != OptionalDouble.class;
     }
 
-    /** A value of the type with something in every text and number; no picture. */
+    /** A value of the type with something in every text and number; no picture and no level. */
     private static Object sample(Type type) {
         Class<?> raw = raw(type);
         if (raw == String.class) {
@@ -240,8 +304,14 @@ final class RecordFields {
         if (raw == boolean.class) {
             return false;
         }
+        if (raw == OptionalDouble.class) {
+            return OptionalDouble.empty();
+        }
         if (raw == List.class) {
             return List.of(sample(element(type)));
+        }
+        if (raw == Optional.class) {
+            return Optional.ofNullable(sample(element(type)));
         }
         if (raw.isRecord()) {
             List<Object> values = new ArrayList<>();
@@ -285,8 +355,9 @@ final class RecordFields {
         return type instanceof ParameterizedType generic ? (Class<?>) generic.getRawType() : (Class<?>) type;
     }
 
-    private static Type element(Type list) {
-        return ((ParameterizedType) list).getActualTypeArguments()[0];
+    /** What a list or an optional value is of. */
+    private static Type element(Type type) {
+        return ((ParameterizedType) type).getActualTypeArguments()[0];
     }
 
     private static List<String> plus(List<String> steps, String step) {
@@ -300,6 +371,6 @@ final class RecordFields {
     }
 
     private static String folded(List<String> steps) {
-        return join(steps).replace(FIRST, "[]").replace(LAST, "[]");
+        return ELEMENT.matcher(join(steps)).replaceAll("[]");
     }
 }

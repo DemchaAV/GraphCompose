@@ -9,6 +9,8 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.OptionalDouble;
 
 import static com.demcha.compose.document.templates.data.RecordFields.field;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -33,6 +35,24 @@ class RecordFieldsTest {
         }
     }
 
+    private sealed interface Block {
+        record Words(String text) implements Block {
+        }
+
+        record Scores(String name, OptionalDouble level, Optional<String> note) implements Block {
+        }
+    }
+
+    private record Placed(Block block, int place) {
+    }
+
+    private record Sheet(Optional<Party> party, List<Placed> blocks) {
+    }
+
+    private static final Sheet SHEET = new Sheet(Optional.empty(), List.of(new Placed(new Block.Words("a"), 1),
+            new Placed(new Block.Scores("b", OptionalDouble.of(0.5), Optional.of("n")), 2),
+            new Placed(new Block.Words("c"), 3)));
+
     private static final Paper PAPER = new Paper("Title", new Party("", "", ""),
             List.of(new Row("a", BigDecimal.ONE, Tone.PLAIN, List.of()),
                     new Row("b", new BigDecimal("2"), Tone.LOUD, List.of("n", "m")),
@@ -56,6 +76,35 @@ class RecordFieldsTest {
         assertThat(RecordFields.of(blank).stream().map(Field::name))
                 .containsExactly("title", "party.name", "party.email", "party.icon", "rows[].label", "rows[].amount",
                         "rows[].tone", "rows[].notes[]", "count", "draft");
+    }
+
+    @Test
+    void theWalkGoesIntoAnOptionalValueAndIntoEveryElementOfAListOfSeveralShapes() {
+        assertThat(RecordFields.of(SHEET).stream().map(field -> field.path() + " " + field.kind()))
+                .containsExactly("party.name TEXT", "party.email TEXT", "party.icon TEXT",
+                        "blocks[0].block.text TEXT", "blocks[0].place COUNT",
+                        "blocks[1].block.name TEXT", "blocks[1].block.level LEVEL", "blocks[1].block.note TEXT",
+                        "blocks[1].place COUNT", "blocks[2].block.text TEXT", "blocks[2].place COUNT");
+        assertThat(RecordFields.of(SHEET).stream().map(Field::name).distinct())
+                .contains("blocks[].block.text", "blocks[].block.note");
+    }
+
+    @Test
+    void aFieldOfOneShapeAndOneOfAnOptionalValueAreSet() {
+        Sheet copy = RecordFields.with(SHEET, field(SHEET, "blocks[1].block.note"), "marked");
+        Sheet filled = RecordFields.with(SHEET, field(SHEET, "party.name"), "marked");
+
+        assertThat(copy.blocks().get(1).block())
+                .isEqualTo(new Block.Scores("b", OptionalDouble.of(0.5), Optional.of("marked")));
+        assertThat(copy.blocks().get(2)).isEqualTo(SHEET.blocks().get(2));
+        assertThat(filled.party()).map(Party::name).contains("marked");
+        assertThat(RecordFields.get(SHEET, field(SHEET, "party.name"))).isNull();
+    }
+
+    @Test
+    void aValueOfSeveralShapesThatIsNotThereStopsTheWalkWithItsPath() {
+        assertThatThrownBy(() -> RecordFields.of(new Sheet(Optional.empty(), List.of())))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("blocks[0].block");
     }
 
     @Test

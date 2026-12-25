@@ -6,6 +6,8 @@ import com.demcha.compose.document.templates.data.proposal.ProposalTitleLines;
 import com.demcha.compose.document.templates.data.proposal.StructuredProposalData;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
@@ -64,7 +66,15 @@ final class FieldDecisions {
                         }
                     }
                     return true;
-                });
+                }),
+
+        /**
+         * The author's job title in a letter whose design has no line for it under the name, where the
+         * name is printed. Approved for these six letters and for no CV.
+         */
+        NO_LINE_FOR_THE_JOB_TITLE("(BlueBanner|BoxedSections|ClassicSerif|CompactMono|Executive|ModernProfessional)Letter "
+                + "identity\\.jobTitle", (field, data, printed) ->
+                printed.test("identity.name.first") && printed.test("identity.name.last"));
 
         private final String approved;
         private final Condition condition;
@@ -120,6 +130,33 @@ final class FieldDecisions {
      * and what their message says about it.
      */
     record Refusal(String field, String message, List<String> presets) {
+    }
+
+    /**
+     * What is decided about the fields of some families of presets.
+     *
+     * @param named       the class that holds the lists, which a failure names
+     * @param samples     where each preset's sample document comes from
+     * @param data        the data the lists are about
+     * @param withoutText the fields no mark can stand in, and what is done about each
+     * @param exempt      what a design may leave out
+     * @param losses      what is lost, each with its cause
+     * @param refusals    what is not drawn, each with its message
+     */
+    record Lists(String named, Map<String, String> samples, Set<Class<?>> data, Map<String, String> withoutText,
+                 List<Exempt> exempt, List<Loss> losses, List<Refusal> refusals) {
+
+        /** The exemption a preset leaves the field out by, or null where it has none. */
+        Exemption exemptionOf(String preset, String field) {
+            return exempt.stream().filter(entry -> entry.field().equals(field) && entry.presets().contains(preset))
+                    .map(Exempt::why).findFirst().orElse(null);
+        }
+
+        /** Whether the field is on the list of exemptions, or on the list of losses without a case of its own. */
+        boolean isNotPrinted(String preset, String field) {
+            return exemptionOf(preset, field) != null || losses.stream()
+                    .anyMatch(loss -> loss.field().equals(field) && loss.presets().contains(preset));
+        }
     }
 
     private FieldDecisions() {

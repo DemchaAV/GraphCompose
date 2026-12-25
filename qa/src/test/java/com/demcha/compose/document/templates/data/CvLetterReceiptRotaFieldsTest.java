@@ -1,0 +1,143 @@
+package com.demcha.compose.document.templates.data;
+
+import com.demcha.compose.document.templates.data.FieldDecisions.Exemption;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+import static com.demcha.compose.document.templates.data.CvLetterReceiptRotaDecisions.LISTS;
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * Every field of the data of a CV, a cover letter, the receipt and the rota is printed by every preset
+ * that takes it, or is on a list that says why not.
+ *
+ * <p>The check is that of the invoices and proposals, with its limits: {@link InvoiceProposalFieldsTest}
+ * says how the fields are found, marked and looked for. What is not found is compared with
+ * {@link CvLetterReceiptRotaDecisions} both ways. An address is marked by an address and looked for among the
+ * links, the receipt's in its QR code. A family of presets that neither test names has no sample
+ * document here, and fails.</p>
+ *
+ * <p>What this does not see, beside that:</p>
+ * <ul>
+ *   <li>the order of the parts, the job title after the name and before the contacts among them;</li>
+ *   <li>what a level, a slot, a style or a status changes on the page: the lists name those fields;</li>
+ *   <li>a section, or a field in one, that no sample has. {@link CvSectionsTest} draws the sections a CV may
+ *       have beside those of its sample.</li>
+ * </ul>
+ */
+class CvLetterReceiptRotaFieldsTest {
+
+    private static final Path CV_DATA = Path.of("..", "templates", "src", "main", "java",
+            "com", "demcha", "compose", "document", "templates", "cv", "data");
+
+    private static Map<String, PresetDocument> presets;
+    private static PresetReading reading;
+
+    /** The document of every preset the decisions are about, by the preset's name. */
+    static Map<String, PresetDocument> documents() {
+        return LISTS.samples().entrySet().stream().map(sample -> PresetDocument.of(sample.getKey(), sample.getValue()))
+                .map(preset -> preset.with(CvLetterReceiptRotaDecisions.MARKED,
+                        CvLetterReceiptRotaDecisions.FONTS.getOrDefault(preset.name(), List.of())))
+                .collect(Collectors.toMap(PresetDocument::name, preset -> preset));
+    }
+
+    @BeforeAll
+    static void readEveryPreset() {
+        presets = documents();
+        reading = PresetDocument.withRefusalsUnlogged(() -> PresetReading.of(List.copyOf(presets.values()), LISTS,
+                Runtime.getRuntime().availableProcessors()));
+    }
+
+    @Test
+    void everyShippedPresetThatIsNoInvoiceAndNoProposalHasASampleDocument() throws IOException {
+        InvoiceProposalFieldsTest.everyShippedPresetHasASample(LISTS,
+                preset -> !preset.startsWith("invoice/") && !preset.startsWith("proposal/"));
+    }
+
+    @Test
+    void theDataOfEveryPresetIsDecidedOn() {
+        InvoiceProposalFieldsTest.dataIsDecidedOn(presets.values(), LISTS);
+    }
+
+    @Test
+    void everyFieldThatTakesNoMarkIsDecidedOn() {
+        InvoiceProposalFieldsTest.unmarkedFieldsAreDecidedOn(presets.values(), LISTS);
+    }
+
+    @Test
+    void nothingIsLeftUnread() {
+        assertThat(reading.unread()).describedAs("what could not be checked, and why").isEmpty();
+    }
+
+    @Test
+    void theFieldsNotPrintedAreTheListedLosses() {
+        InvoiceProposalFieldsTest.lossesAreListed(reading, LISTS);
+    }
+
+    @Test
+    void theFieldsLeftOutByAnExemptionAreTheListedOnes() {
+        InvoiceProposalFieldsTest.exemptionsAreListed(reading, LISTS);
+    }
+
+    @Test
+    void whatAPresetRefusesIsTheListedRefusals() {
+        InvoiceProposalFieldsTest.refusalsAreListed(reading, LISTS);
+    }
+
+    @Test
+    void anExemptionIsListedOnlyForThePresetsAndFieldsItWasApprovedFor() throws IOException {
+        InvoiceProposalFieldsTest.exemptionsAreApproved(LISTS);
+
+        Exemption jobTitle = Exemption.NO_LINE_FOR_THE_JOB_TITLE;
+        assertThat(presets.keySet().stream().filter(preset -> jobTitle.covers(preset, "identity.jobTitle")))
+                .describedAs("the presets that may leave out the job title: six letters and no CV").hasSize(6)
+                .allSatisfy(preset -> assertThat(preset).endsWith("Letter"));
+
+        assertThat(CvLetterReceiptRotaDecisions.SAID_IN_THE_DATA.keySet())
+                .isEqualTo(LISTS.exempt().stream().map(FieldDecisions.Exempt::why).collect(Collectors.toSet()));
+        for (List<String> said : CvLetterReceiptRotaDecisions.SAID_IN_THE_DATA.values()) {
+            String source = Files.readString(CV_DATA.resolve(said.get(0) + ".java"));
+            assertThat(source.replaceAll("\\s*\\n\\s*\\*\\s?", " ").replaceAll("\\s+", " "))
+                    .describedAs("%s.java, against CvLetterReceiptRotaDecisions.SAID_IN_THE_DATA", said.get(0))
+                    .contains(said.get(1));
+        }
+    }
+
+    @Test
+    void theJobTitleMayBeLeftOutOnlyWhereTheNameIsPrinted() {
+        Exemption jobTitle = Exemption.NO_LINE_FOR_THE_JOB_TITLE;
+        Object letter = presets.get("PanelLetter").data();
+
+        assertThat(jobTitle.holds("identity.jobTitle", letter, field -> true)).isTrue();
+        assertThat(jobTitle.holds("identity.jobTitle", letter, field -> !field.equals("identity.name.first"))).isFalse();
+        assertThat(jobTitle.holds("identity.jobTitle", letter, field -> !field.equals("identity.name.last"))).isFalse();
+    }
+
+    @Test
+    void theReceiptsCodeSaysItsAddress() throws PresetDocument.Refused {
+        PresetDocument receipt = presets.get("ModernReceipt");
+        RecordFields.Field address = RecordFields.field(receipt.data(), "verificationUrl");
+        String other = "https://receipts.example.test/check?number=2048&amount=17.50";
+
+        assertThat(receipt.code(receipt.data())).isNotBlank().isEqualTo(RecordFields.get(receipt.data(), address));
+        assertThat(receipt.code(RecordFields.with(receipt.data(), address, other))).isEqualTo(other);
+    }
+
+    @Test
+    void aResumeWithNoJobTitleIsDrawnWithItsNameAndContacts() throws PresetDocument.Refused {
+        PresetDocument resume = presets.get("EngineeringResume");
+        String text = resume.text(RecordFields.with(resume.data(), RecordFields.field(resume.data(), "identity.jobTitle"), ""));
+
+        assertThat(List.of("name.first", "name.last", "contact.phone", "contact.email", "contact.address"))
+                .allSatisfy(field -> assertThat(text).describedAs("EngineeringResume with no job title: %s", field)
+                        .contains(PresetDocument.asRead(RecordFields.get(resume.data(),
+                                RecordFields.field(resume.data(), "identity." + field)).toString())));
+    }
+}

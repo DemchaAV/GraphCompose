@@ -2,6 +2,7 @@ package com.demcha.compose.document.templates.data;
 
 import com.demcha.compose.document.templates.data.FieldDecisions.Exempt;
 import com.demcha.compose.document.templates.data.FieldDecisions.Exemption;
+import com.demcha.compose.document.templates.data.FieldDecisions.Lists;
 import com.demcha.compose.document.templates.data.FieldDecisions.Loss;
 import com.demcha.compose.document.templates.data.FieldDecisions.Refusal;
 import com.demcha.compose.document.templates.data.invoice.InvoiceData;
@@ -386,17 +387,8 @@ final class InvoiceProposalDecisions {
     private InvoiceProposalDecisions() {
     }
 
-    /** The exemption a preset leaves the field out by, or null where it has none. */
-    static Exemption exemptionOf(String preset, String field) {
-        return EXEMPT.stream().filter(entry -> entry.field().equals(field) && entry.presets().contains(preset))
-                .map(Exempt::why).findFirst().orElse(null);
-    }
-
-    /** Whether the field is on the list of exemptions, or on the list of losses without a case of its own. */
-    static boolean isNotPrinted(String preset, String field) {
-        return exemptionOf(preset, field) != null || LOSSES.stream()
-                .anyMatch(loss -> loss.field().equals(field) && loss.presets().contains(preset));
-    }
+    /** The lists together, as a reading of the presets asks them. */
+    static final Lists LISTS = new Lists("InvoiceProposalDecisions", SAMPLES, DATA, WITHOUT_TEXT, EXEMPT, LOSSES, REFUSALS);
 
     static List<String> invoices(String... names) {
         return Stream.of(names).map(name -> name + "Invoice").toList();

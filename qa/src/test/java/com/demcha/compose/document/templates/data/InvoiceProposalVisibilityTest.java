@@ -146,7 +146,7 @@ class InvoiceProposalVisibilityTest {
 
     /** Whether the field is on a list already, as one that is never printed or takes no word at all. */
     private static boolean isDecidedOn(String preset, String field) {
-        return InvoiceProposalDecisions.isNotPrinted(preset, field) || InvoiceProposalDecisions.REFUSALS.stream()
+        return InvoiceProposalDecisions.LISTS.isNotPrinted(preset, field) || InvoiceProposalDecisions.REFUSALS.stream()
                 .anyMatch(refusal -> refusal.field().equals(field + ANY_MARK) && refusal.presets().contains(preset));
     }
 

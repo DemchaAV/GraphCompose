@@ -7,6 +7,15 @@ import com.demcha.compose.document.api.DocumentPageSize;
 import com.demcha.compose.document.api.DocumentSession;
 import com.demcha.compose.document.style.DocumentInsets;
 import com.demcha.compose.document.templates.api.DocumentTemplate;
+import com.demcha.compose.document.templates.data.RecordFields.Field;
+import com.demcha.compose.font.FontFamilyDefinition;
+import com.google.zxing.BarcodeFormat;
+import com.google.zxing.BinaryBitmap;
+import com.google.zxing.DecodeHintType;
+import com.google.zxing.MultiFormatReader;
+import com.google.zxing.NotFoundException;
+import com.google.zxing.RGBLuminanceSource;
+import com.google.zxing.common.HybridBinarizer;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -24,8 +33,10 @@ import java.lang.reflect.Method;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.RecordComponent;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 
@@ -41,11 +52,66 @@ import java.util.function.UnaryOperator;
  * @param template the preset
  * @param spec     makes what the preset takes out of the data
  * @param margin   the session margin the preset asks its caller for, negative where it sets its own
+ * @param marked   how a mark is written in the fields that do not take a plain word, by the field's name
+ * @param fonts    the families the preset names and leaves to its caller to register
  */
 record PresetDocument(String name, Object data, DocumentTemplate<Object> template, UnaryOperator<Object> spec,
-                      double margin) {
+                      double margin, Map<String, MarkedAs> marked, List<FontFamilyDefinition> fonts) {
 
     private static final String PACKAGE = "com.demcha.compose.document.templates.";
+
+    /** How a mark is written in a field that does not take a plain word. */
+    enum MarkedAs {
+        /** The address of a page: a preset that makes a link of the field draws no other text in it. */
+        ADDRESS {
+            @Override
+            String of(Object sample, String mark) {
+                return "https://" + mark + ".test/";
+            }
+        },
+        /** An address that the page says in a QR code, which is read where a field is marked so. */
+        ADDRESS_IN_A_CODE {
+            @Override
+            String of(Object sample, String mark) {
+                return ADDRESS.of(sample, mark);
+            }
+        },
+        /** After the sample's own words: a preset that chooses what it draws by them still finds them. */
+        AFTER_ITS_WORDS {
+            @Override
+            String of(Object sample, String mark) {
+                return sample + " " + mark;
+            }
+        };
+
+        abstract String of(Object sample, String mark);
+    }
+
+    /** A document whose every field takes a plain word, of a preset that brings its own fonts. */
+    PresetDocument(String name, Object data, DocumentTemplate<Object> template, UnaryOperator<Object> spec, double margin) {
+        this(name, data, template, spec, margin, Map.of(), List.of());
+    }
+
+    /**
+     * The same document, with these fonts registered and these fields, where its data has them, marked
+     * otherwise than by a plain word.
+     */
+    PresetDocument with(Map<String, MarkedAs> marks, List<FontFamilyDefinition> families) {
+        Map<String, MarkedAs> own = new HashMap<>(marks);
+        own.keySet().retainAll(RecordFields.of(data).stream().map(Field::name).toList());
+        return new PresetDocument(name, data, template, spec, margin, own, families);
+    }
+
+    /** A copy of this document's data, or of a copy of it, with the mark in the field, written as the field takes it. */
+    Object marked(Object copy, Field field, Object mark) {
+        return RecordFields.with(copy, field, written(field, mark));
+    }
+
+    /** The mark as the field takes it. */
+    Object written(Field field, Object mark) {
+        MarkedAs as = marked.get(field.name());
+        return as == null ? mark : as.of(RecordFields.get(data, field), mark.toString());
+    }
 
     /** The preset would not draw the document, and why. */
     static final class Refused extends Exception {
@@ -148,6 +214,7 @@ record PresetDocument(String name, Object data, DocumentTemplate<Object> templat
             document.pageSize(DocumentPageSize.A4).margin(DocumentInsets.of(margin));
         }
         try (DocumentSession session = document.create()) {
+            fonts.forEach(session::registerFontFamily);
             template.compose(session, spec.apply(data));
             return use.of(session);
         } catch (RuntimeException refused) {
@@ -159,7 +226,11 @@ record PresetDocument(String name, Object data, DocumentTemplate<Object> templat
 
     /** The pages of the document drawn with this data, at two pixels to the point. */
     List<BufferedImage> pages(Object data) throws Refused {
-        try (PDDocument document = Loader.loadPDF(pdf(data))) {
+        return pagesOf(pdf(data));
+    }
+
+    private static List<BufferedImage> pagesOf(byte[] pdf) {
+        try (PDDocument document = Loader.loadPDF(pdf)) {
             PDFRenderer renderer = new PDFRenderer(document);
             List<BufferedImage> pages = new ArrayList<>();
             for (int page = 0; page < document.getNumberOfPages(); page++) {
@@ -171,14 +242,42 @@ record PresetDocument(String name, Object data, DocumentTemplate<Object> templat
         }
     }
 
-    /** What the document says when it is drawn with this data: see {@link #textOf(byte[])}. */
+    /** What the document says when it is drawn with this data, its QR code too where it has one: see {@link #textOf(byte[])}. */
     String text(Object data) throws Refused {
-        return textOf(pdf(data));
+        byte[] pdf = pdf(data);
+        String text = textOf(pdf);
+        return marked.containsValue(MarkedAs.ADDRESS_IN_A_CODE) ? text + codeOf(pdf).toUpperCase(Locale.ROOT) : text;
+    }
+
+    /** What the document's QR code says when it is drawn with this data; nothing where no page has one that can be read. */
+    String code(Object data) throws Refused {
+        return codeOf(pdf(data));
+    }
+
+    private static String codeOf(byte[] pdf) {
+        for (BufferedImage page : pagesOf(pdf)) {
+            int width = page.getWidth();
+            RGBLuminanceSource light = new RGBLuminanceSource(width, page.getHeight(),
+                    page.getRGB(0, 0, width, page.getHeight(), null, 0, width));
+            try {
+                return new MultiFormatReader().decode(new BinaryBitmap(new HybridBinarizer(light)),
+                        Map.of(DecodeHintType.TRY_HARDER, true,
+                                DecodeHintType.POSSIBLE_FORMATS, List.of(BarcodeFormat.QR_CODE))).getText();
+            } catch (NotFoundException none) {
+                // The next page may have it.
+            }
+        }
+        return "";
     }
 
     /** The words of a PDF and the addresses its links open, in capitals, with no spaces and no thousands separators. */
     static String textOf(byte[] pdf) {
-        return wordsOf(pdf).replaceAll("[\\s,\\u00A0\\u202F]+", "").toUpperCase(Locale.ROOT);
+        return asRead(wordsOf(pdf));
+    }
+
+    /** The words as {@link #textOf(byte[])} gives them, to be looked for in it. */
+    static String asRead(String words) {
+        return words.replaceAll("[\\s,\\u00A0\\u202F]+", "").toUpperCase(Locale.ROOT);
     }
 
     /** The words of a PDF and the addresses its links open, as they stand. */

@@ -37,6 +37,9 @@ import java.util.stream.Stream;
  * drawn for that. One that is refused either stays out of that document. Where the document is refused
  * all the same, {@link Survey#refused} says so.</p>
  *
+ * <p>A field takes a plain word as its mark, or what {@link PresetDocument#marked} says of it: an
+ * address, or the sample's own words with the mark after them.</p>
+ *
  * <p>A refusal is not a loss: the field is drawn with shorter marks until one fits, and the refusal is
  * kept beside what that mark showed. A field no mark was drawn in is {@link State#REFUSED}.</p>
  */
@@ -184,14 +187,14 @@ final class FieldSurvey {
     /** Whether the preset lays the field out with the full mark it is drawn alone with, and with this one. */
     private static boolean takesItsMarks(PresetDocument preset, Field field, Object together) {
         return Stream.of(marksAlone(field).get(0), together)
-                .allMatch(mark -> preset.refusal(RecordFields.with(preset.data(), field, mark)) == null);
+                .allMatch(mark -> preset.refusal(preset.marked(preset.data(), field, mark)) == null);
     }
 
     /** Draws one document with the marks of all these fields, and looks for each. */
     private static Together together(PresetDocument preset, Map<Field, Object> marks, List<Field> fields) {
         Object data = preset.data();
         for (Field field : fields) {
-            data = RecordFields.with(data, field, marks.get(field));
+            data = preset.marked(data, field, marks.get(field));
         }
         try {
             String text = preset.text(data);
@@ -226,14 +229,15 @@ final class FieldSurvey {
         for (Object mark : marksAlone(field)) {
             boolean shown;
             try {
-                shown = preset.text(RecordFields.with(preset.data(), field, mark)).contains(mark.toString());
+                shown = preset.text(preset.marked(preset.data(), field, mark)).contains(mark.toString());
             } catch (PresetDocument.Refused refused) {
                 refusal = refusal == null ? refused.getMessage() : refusal;
                 continue;
             }
             if (!shown && blank) {
                 try {
-                    shown = preset.text(RecordFields.withNeighbours(preset.data(), field, mark)).contains(mark.toString());
+                    shown = preset.text(RecordFields.withNeighbours(preset.data(), field, preset.written(field, mark)))
+                            .contains(mark.toString());
                 } catch (PresetDocument.Refused neighbours) {
                     return new Outcome(field, State.LOST, refusal, neighbours.getMessage());
                 }

@@ -1,7 +1,9 @@
 package com.demcha.compose.document.templates.data;
 
 import com.demcha.compose.document.image.DocumentImageData;
+import com.demcha.compose.document.templates.cv.data.CvSection;
 import com.demcha.compose.document.templates.data.FieldDecisions.Exemption;
+import com.demcha.compose.document.templates.data.FieldDecisions.Lists;
 import com.demcha.compose.document.templates.data.FieldSurvey.Outcome;
 import com.demcha.compose.document.templates.data.FieldSurvey.State;
 import com.demcha.compose.document.templates.data.FieldSurvey.Task;
@@ -18,6 +20,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -28,14 +31,18 @@ import java.util.TreeSet;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 /**
- * What the invoice and proposal presets do with their data, read from the documents they draw:
- * the fields they lose, those they leave out by an exemption, and those they refuse.
+ * What presets do with their data, read from the documents they draw: the fields they lose, those they
+ * leave out by an exemption, and those they refuse.
  *
- * <p>An entry is the preset's name, a space, and the field as {@link InvoiceProposalDecisions}
- * writes it. Whether a field left out is exempt is asked of the exemption's own condition, with the
- * data the document was drawn with: a field whose condition does not hold is lost.</p>
+ * <p>An entry is the preset's name, a space, and the field as the lists of decisions write it. Whether a
+ * field left out is exempt is asked of the exemption's own condition, with the data the document was
+ * drawn with: a field whose condition does not hold is lost.</p>
+ *
+ * <p>A field of a CV's section that is lost in some of the sample's sections has an entry for each of
+ * them; one lost in all of them has one entry.</p>
  *
  * @param lost    the fields that are filled and not on the page
  * @param exempt  the fields not on the page that an exemption covers, its condition holding
@@ -56,7 +63,7 @@ record PresetReading(Set<String> lost, Set<String> exempt, Map<String, Set<Strin
     static final String NOT_IN_THE_NOTES = " [not in the notes]";
 
     /** How many rows a list is drawn with: the first of these that the preset takes. */
-    private static final List<Integer> LONG_LISTS = List.of(40, 12, 5);
+    static final List<Integer> LONG_LISTS = List.of(40, 12, 5);
 
     private static final String LINES = "serviceLines.lines[]";
     private static final String NUMBER = LINES + ".lineNumber";
@@ -90,11 +97,11 @@ record PresetReading(Set<String> lost, Set<String> exempt, Map<String, Set<Strin
     }
 
     /** Reads every preset, drawing on this many threads. */
-    static PresetReading of(List<PresetDocument> presets, int threads) {
+    static PresetReading of(List<PresetDocument> presets, Lists lists, int threads) {
         FieldSurvey.Survey survey = FieldSurvey.of(presets, threads);
         List<Task<PresetReading>> checks = new ArrayList<>();
         for (PresetDocument preset : presets) {
-            for (Check check : new Preset(preset, survey.outcomes().get(preset.name())).checks()) {
+            for (Check check : new Preset(preset, lists, survey.outcomes().get(preset.name())).checks()) {
                 checks.add(new Task<>(preset.name() + " " + check.about(), () -> {
                     PresetReading found = empty();
                     check.reader().read(found);
@@ -119,7 +126,7 @@ record PresetReading(Set<String> lost, Set<String> exempt, Map<String, Set<Strin
     }
 
     /** The checks of one preset, after its texts and numbers were surveyed. */
-    private record Preset(PresetDocument document, List<Outcome> survey) {
+    private record Preset(PresetDocument document, Lists lists, List<Outcome> survey) {
 
         List<Check> checks() {
             List<Check> checks = new ArrayList<>();
@@ -127,8 +134,9 @@ record PresetReading(Set<String> lost, Set<String> exempt, Map<String, Set<Strin
             checks.add(new Check("texts and numbers", this::textsAndNumbers));
             RecordFields.of(document.data()).stream().filter(field -> field.kind() == Kind.PICTURE)
                     .forEach(picture -> checks.add(new Check(picture.path(), found -> picture(picture, found))));
-            RecordFields.listsOf(document.data())
-                    .forEach(list -> checks.add(new Check(list.rows(), found -> longList(list, found))));
+            // A list whose elements differ in shape has no sample row to repeat: each of its elements was surveyed.
+            RecordFields.listsOf(document.data()).stream().filter(list -> !RecordFields.comesInShapes(list.element()))
+                    .forEach(list -> checks.add(new Check(list.path() + "[]", found -> longList(list, found))));
             if (has("payment.dueNotice")) {
                 checks.add(new Check("payment.dueNotice", this::dueNotice));
             }
@@ -161,16 +169,51 @@ record PresetReading(Set<String> lost, Set<String> exempt, Map<String, Set<Strin
                 if (outcome.neighbours() != null) {
                     found.unread.put(entry(field.name() + " [its neighbours filled]"), outcome.neighbours());
                 }
-                if (outcome.state() == State.LOST && !hasCasesOfItsOwn(field.name())) {
+                if (outcome.state() == State.LOST && !hasCasesOfItsOwn(field.name()) && listCutBefore(field) == null) {
                     Object mark = field.kind() == Kind.TEXT ? MARK : FieldSurvey.numberMark(0);
-                    Object marked = RecordFields.with(document.data(), field, mark);
-                    if (!mark.equals(RecordFields.get(marked, field)) && InvoiceProposalDecisions
+                    Object marked = document.marked(document.data(), field, mark);
+                    if (!document.written(field, mark).equals(RecordFields.get(marked, field)) && lists
                             .exemptionOf(document.name(), field.name()) != Exemption.LINE_OF_THE_TITLE) {
                         found.unread.put(entry(field.name()), "its record does not keep the mark it is given");
                     }
                     leftOut(field.name(), caseOfTheLoss(field), marked, name -> !omitted.contains(name), found);
                 }
             }
+        }
+
+        /**
+         * The steps of the list that ends before the field, null where none does: the field is printed in
+         * the list's first row, and nothing of its last row is. It is the row that is lost then, and
+         * {@link #longList} says after which one. A field that is lost in a row with something printed in
+         * it is lost itself.
+         */
+        private List<String> listCutBefore(Field field) {
+            List<Field> printed = survey.stream().filter(outcome -> outcome.state() == State.PRINTED).map(Outcome::field).toList();
+            for (int step = field.steps().size() - 1; step > 0; step--) {
+                if (field.steps().get(step).equals(RecordFields.LAST)) {
+                    List<String> first = new ArrayList<>(field.steps());
+                    first.set(step, RecordFields.FIRST);
+                    List<String> lastRow = field.steps().subList(0, step + 1);
+                    if (printed.stream().anyMatch(shown -> shown.steps().equals(first))
+                            && printed.stream().noneMatch(shown -> isUnder(lastRow, shown))) {
+                        return field.steps().subList(0, step);
+                    }
+                }
+            }
+            return null;
+        }
+
+        /**
+         * The section of a CV that the steps lead into, by its title in the sample, in capitals: a preset
+         * can print a field in one section and not in another. Empty for steps that lead into none.
+         */
+        private String section(List<String> steps) {
+            for (int step = 1; step < steps.size(); step++) {
+                if (RecordFields.get(document.data(), steps.subList(0, step)) instanceof CvSection section) {
+                    return " [in " + section.title().toUpperCase(Locale.ROOT) + "]";
+                }
+            }
+            return "";
         }
 
         /**
@@ -185,8 +228,13 @@ record PresetReading(Set<String> lost, Set<String> exempt, Map<String, Set<Strin
                 case "supplier.phone" -> isLinkedWhereSaid(field, PHONE, "payment.dueNotice") ? NOT_IN_THE_NOTICE : "";
                 case "notes.contactPhone" -> isLinkedInTheNotes(field, PHONE) ? NOT_IN_THE_NOTES : "";
                 case "notes.contactEmail" -> isLinkedInTheNotes(field, MAIL) ? NOT_IN_THE_NOTES : "";
-                default -> "";
+                default -> isLostInEverySection(field.name()) ? "" : section(field.steps());
             };
+        }
+
+        private boolean isLostInEverySection(String field) {
+            return survey.stream().filter(outcome -> outcome.field().name().equals(field))
+                    .allMatch(outcome -> outcome.state() == State.LOST && listCutBefore(outcome.field()) == null);
         }
 
         private boolean isLinkedInTheNotes(Field field, String value) throws Refused {
@@ -319,75 +367,118 @@ record PresetReading(Set<String> lost, Set<String> exempt, Map<String, Set<Strin
          * prints. A preset can refuse a number of rows: they are higher than the page in a block that may
          * not break, or wider than the page where they stand side by side, or the design takes one number
          * of them only. Each number it refuses is noted, and the list is drawn with the next smaller one,
-         * at last with as many rows as the sample has.
+         * at last with as many rows as the sample has. So is a list no row of which is left.
          */
         private void longList(ListField list, PresetReading found) throws Refused {
-            String marked = markedField(list);
+            Field marked = markedField(list);
+            String called = list.rows() + section(list.steps());
             if (marked == null) {
                 if (!isNotPrintedByDecision(list)) {
-                    found.unread.put(entry(list.rows()), "no text of a row can carry a mark, "
-                            + "and not every field of a row is in InvoiceProposalDecisions.LOSSES or EXEMPT");
+                    found.unread.put(entry(called), "no text of a row can carry a mark, and not every field of a row "
+                            + "is in " + lists.named() + ".LOSSES or EXEMPT");
                 }
                 return;
             }
             List<Object> sample = RecordFields.elementsOrSample(document.data(), list);
             for (int rows : LONG_LISTS) {
                 try {
-                    rowsShown(list, sample, marked, rows, found);
-                    return;
+                    if (rowsShown(list, sample, marked, rows, found)) {
+                        return;
+                    }
                 } catch (Refused refused) {
-                    found.refuses(entry(list.rows() + " [" + rows + " rows]"), refused.getMessage());
+                    found.refuses(entry(called + " [" + rows + " rows]"), refused.getMessage());
                 }
             }
             rowsShown(list, sample, marked, sample.size(), found);
         }
 
-        /** Whether every text and number of the list's rows is a listed loss, or left out by an exemption. */
+        /**
+         * Whether every text and number of the list's rows is a listed loss, or left out by an exemption,
+         * or in a row of a list outside this one that is lost as a whole.
+         */
         private boolean isNotPrintedByDecision(ListField list) {
-            List<String> fields = survey.stream().map(outcome -> outcome.field().name())
-                    .filter(name -> isOfARow(list, name)).toList();
-            return !fields.isEmpty() && fields.stream()
-                    .allMatch(name -> InvoiceProposalDecisions.isNotPrinted(document.name(), name));
+            List<Outcome> outcomes = survey.stream().filter(outcome -> isOfARow(list, outcome.field())).toList();
+            return !outcomes.isEmpty() && outcomes.stream().allMatch(outcome -> {
+                Field field = outcome.field();
+                List<String> cut = listCutBefore(field);
+                return outcome.state() != State.PRINTED && (lists.isNotPrinted(document.name(), field.name())
+                        || lists.isNotPrinted(document.name(), field.name() + section(field.steps()))
+                        || cut != null && cut.size() < list.steps().size());
+            });
         }
 
-        private static boolean isOfARow(ListField list, String field) {
-            return field.equals(list.rows()) || field.startsWith(list.rows() + ".");
+        private static boolean isOfARow(ListField list, Field field) {
+            return isUnder(list.steps(), field);
         }
 
-        /** The field of a row that carries its mark, empty where the row is a text; null where none is printed. */
-        private String markedField(ListField list) {
-            Set<String> unfit = survey.stream()
-                    .filter(outcome -> outcome.state() != State.PRINTED || outcome.refusal() != null)
+        private static boolean isUnder(List<String> steps, Field field) {
+            return field.steps().size() >= steps.size() && field.steps().subList(0, steps.size()).equals(steps);
+        }
+
+        /**
+         * The field of the first row that carries a row's mark, null where none is printed. One that is too
+         * narrow for the mark in any row is passed by, and one of the row's own is taken before one of a list
+         * in the row.
+         */
+        private Field markedField(ListField list) {
+            Set<String> narrow = survey.stream()
+                    .filter(outcome -> outcome.refusal() != null && isOfARow(list, outcome.field()))
                     .map(outcome -> outcome.field().name()).collect(Collectors.toSet());
-            return survey.stream().map(Outcome::field)
-                    .filter(field -> field.kind() == Kind.TEXT && !unfit.contains(field.name()))
-                    .map(Field::name)
-                    .filter(name -> isOfARow(list, name))
-                    .map(name -> name.equals(list.rows()) ? "" : name.substring(list.rows().length() + 1))
-                    .filter(name -> !name.contains("[]"))
-                    .findFirst().orElse(null);
+            return survey.stream().filter(outcome -> outcome.state() == State.PRINTED).map(Outcome::field)
+                    .filter(field -> field.kind() == Kind.TEXT && isOfARow(list, field) && !narrow.contains(field.name())
+                            && field.steps().get(list.steps().size()).equals(RecordFields.FIRST))
+                    .min(Comparator.comparing(field -> field.name().substring(list.rows().length()).contains("[]")))
+                    .orElse(null);
         }
 
-        private void rowsShown(ListField list, List<Object> sample, String marked, int count,
-                               PresetReading found) throws Refused {
-            List<Object> rows = new ArrayList<>();
-            for (int row = 0; row < count; row++) {
-                Object element = sample.get(row % sample.size());
-                String mark = FieldSurvey.textMark(row);
-                rows.add(marked.isEmpty() ? mark : RecordFields.with(element, RecordFields.field(element, marked), mark));
+        /** Draws the list with this many rows and notes those that are lost. Gives back whether any is left. */
+        private boolean rowsShown(ListField list, List<Object> sample, Field marked, int count,
+                                  PresetReading found) throws Refused {
+            List<Integer> missing = rowsMissing(list, sample, marked, count);
+            String called = list.rows() + section(list.steps());
+            int left = count - missing.size();
+            boolean cut = left > 0 && !missing.isEmpty() && missing.get(0) == left + 1
+                    && isCutAfter(left, list, sample, marked, found);
+            if (left > 0 && !(cut && left < sample.size())) {
+                // The list is not cut before the sample's last row: that this row is lost has another cause.
+                survey.stream().filter(outcome -> outcome.state() == State.LOST
+                                && list.steps().equals(listCutBefore(outcome.field())))
+                        .forEach(outcome -> found.lost.add(entry(outcome.field().name() + section(list.steps())
+                                + " [in the sample's last row]")));
             }
-            String text = document.text(RecordFields.withList(document.data(), list, rows));
+            if (!missing.isEmpty()) {
+                found.lost.add(entry(called + (cut ? " [after row " + left + "]" : " [" + left + " of " + count + " rows left]")));
+            }
+            return left > 0;
+        }
+
+        /** Whether the list is cut after this row: the next one is lost however few rows there are. */
+        private boolean isCutAfter(int row, ListField list, List<Object> sample, Field marked, PresetReading found) {
+            try {
+                return rowsMissing(list, sample, marked, row + 1).equals(List.of(row + 1));
+            } catch (Refused refused) {
+                found.refuses(entry(list.rows() + section(list.steps()) + " [" + (row + 1) + " rows]"), refused.getMessage());
+                return false;
+            }
+        }
+
+        /** The numbers of the rows whose mark is not on the page, of a list of this many. */
+        private List<Integer> rowsMissing(ListField list, List<Object> sample, Field marked, int count) throws Refused {
+            Object data = RecordFields.withList(document.data(), list,
+                    IntStream.range(0, count).mapToObj(row -> sample.get(row % sample.size())).toList());
+            for (int row = 0; row < count; row++) {
+                List<String> steps = new ArrayList<>(marked.steps());
+                steps.set(list.steps().size(), "[" + row + "]");
+                data = RecordFields.with(data, new Field(steps, Kind.TEXT), document.written(marked, FieldSurvey.textMark(row)));
+            }
+            String text = document.text(data);
             List<Integer> missing = new ArrayList<>();
             for (int row = 0; row < count; row++) {
                 if (!text.contains(FieldSurvey.textMark(row))) {
                     missing.add(row + 1);
                 }
             }
-            if (!missing.isEmpty()) {
-                int first = missing.get(0);
-                found.lost.add(entry(list.rows() + (missing.size() == count - first + 1
-                        ? " [after row " + (first - 1) + "]" : " [rows " + missing + " of " + count + "]")));
-            }
+            return missing;
         }
 
         /**
@@ -454,7 +545,7 @@ record PresetReading(Set<String> lost, Set<String> exempt, Map<String, Set<Strin
          */
         private boolean leftOut(String name, String situation, Object data, Predicate<String> printed,
                                 PresetReading found) {
-            Exemption exemption = InvoiceProposalDecisions.exemptionOf(document.name(), name);
+            Exemption exemption = lists.exemptionOf(document.name(), name);
             boolean exempt = exemption != null && exemption.holds(name, data, printed);
             if (exempt) {
                 found.exempt.add(entry(name));

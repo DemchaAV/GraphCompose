@@ -4,11 +4,17 @@ import com.demcha.compose.document.api.DocumentSession;
 import com.demcha.compose.document.dsl.PageFlowBuilder;
 import com.demcha.compose.document.image.DocumentImageData;
 import com.demcha.compose.document.templates.api.DocumentTemplate;
+import com.demcha.compose.document.templates.cv.data.CvDocument;
+import com.demcha.compose.document.templates.cv.data.CvIdentity;
+import com.demcha.compose.document.templates.cv.data.ParagraphSection;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -182,6 +188,86 @@ class PresetReadingTest {
     }
 
     @Test
+    void aLossInTheSamplesLastRowIsNotHiddenByTheRowAfterWhichTheListIsCut() {
+        record Row(String what, String when) {
+        }
+        record Sheet(String title, List<Row> rows) {
+        }
+        Sheet sheet = new Sheet("Title", List.of(new Row("one", "1 May"), new Row("two", "2 May")));
+        PresetReading oneField = read(sheet, drawn -> {
+            List<String> texts = new ArrayList<>(List.of(drawn.title()));
+            for (int row = 0; row < Math.min(drawn.rows().size(), 7); row++) {
+                texts.add(drawn.rows().get(row).what());
+                texts.add(row == 1 ? "" : drawn.rows().get(row).when());
+            }
+            return texts;
+        });
+        PresetReading theRow = read(LETTER, letter -> {
+            List<String> texts = everyText(letter);
+            return texts.subList(0, letter.rows().size() == 2 ? 5 : Math.min(texts.size(), 4 + 7));
+        });
+
+        assertThat(oneField.lost()).containsExactly("Toy rows[] [after row 7]", "Toy rows[].when");
+        assertThat(theRow.lost()).containsExactly("Toy rows[] [after row 7]", "Toy rows[] [in the sample's last row]");
+    }
+
+    @Test
+    void aLostLastRowIsNotHiddenWhereTheListIsDrawnWithFewerRowsOrCountedOnly() {
+        Letter six = new Letter("Title", "ab", new Note("Text", "Aside"), List.of("1", "2", "3", "4", "5", "6"));
+        PresetReading fiveDrawn = read(six, letter -> {
+            refuseIf(letter.rows().size() > 6, "too many rows");
+            return everyText(letter).subList(0, 4 + Math.min(5, letter.rows().size()));
+        });
+        PresetReading oneOfMany = read(new Letter("Title", "ab", new Note("Text", "Aside"), List.of("1", "2", "3")), letter -> {
+            int rows = letter.rows().size();
+            return everyText(letter).subList(0, 4 + (rows > 5 ? 1 : Math.min(rows, 2)));
+        });
+        PresetReading cutBeforeIt = read(six, letter -> everyText(letter).subList(0, Math.min(4 + 5, 4 + letter.rows().size())));
+
+        assertThat(fiveDrawn.lost()).containsExactly("Toy rows[] [in the sample's last row]");
+        assertThat(oneOfMany.lost()).contains("Toy rows[] [1 of 40 rows left]", "Toy rows[] [in the sample's last row]");
+        assertThat(cutBeforeIt.lost()).containsExactly("Toy rows[] [after row 5]");
+    }
+
+    @Test
+    void rowsLostOnlyWhereThereAreManyAreCounted() {
+        PresetReading none = read(LETTER, letter -> letter.rows().size() > 5 ? everyText(letter).subList(0, 4) : everyText(letter));
+        PresetReading some = read(LETTER, letter -> letter.rows().size() > 12 ? everyText(letter).subList(0, 4 + 7) : everyText(letter));
+
+        assertThat(none.lost()).containsExactly("Toy rows[] [0 of 12 rows left]", "Toy rows[] [0 of 40 rows left]");
+        assertThat(some.lost()).containsExactly("Toy rows[] [7 of 40 rows left]");
+    }
+
+    @Test
+    void aFieldOfACvLostInOneSectionIsNamedWithTheSectionAndOneLostInAllIsNot() {
+        CvDocument cv = CvDocument.builder().identity(CvIdentity.builder().name("Ann", "Lee")
+                        .contact("1", "a@b.test", "Town").build())
+                .section(new ParagraphSection("First", "one")).section(new ParagraphSection("Second", "two")).build();
+        Function<CvDocument, Stream<ParagraphSection>> sections = drawn -> drawn.sections().stream().map(ParagraphSection.class::cast);
+
+        PresetReading first = read(cv, drawn -> sections.apply(drawn).skip(1).map(ParagraphSection::body).toList());
+        PresetReading never = read(cv, drawn -> sections.apply(drawn).map(ParagraphSection::title).toList());
+
+        assertThat(first.lost()).contains("Toy placements[].section.body [in FIRST]", "Toy placements[].section.title")
+                .doesNotContain("Toy placements[].section.body", "Toy placements[].section.body [in SECOND]");
+        assertThat(never.lost()).contains("Toy placements[].section.body");
+    }
+
+    @Test
+    void anAddressIsLookedForAsAnAddressAndAWordOfATitleAfterTheTitle() {
+        Letter letter = new Letter("Title", "https://own.test/", new Note("Text", "Aside"), List.of("one", "two"));
+        PresetDocument toy = toy("Toy", letter, drawn -> List.of(
+                drawn.code().startsWith("https://") ? drawn.code() : "",
+                drawn.title().startsWith("Title") ? drawn.title() : ""));
+        Set<String> plain = PresetReading.of(List.of(toy), InvoiceProposalDecisions.LISTS, 2).lost();
+        Set<String> written = PresetReading.of(List.of(toy.with(Map.of("code", PresetDocument.MarkedAs.ADDRESS,
+                "title", PresetDocument.MarkedAs.AFTER_ITS_WORDS), List.of())), InvoiceProposalDecisions.LISTS, 2).lost();
+
+        assertThat(plain).contains("Toy code", "Toy title");
+        assertThat(written).contains("Toy note.text").doesNotContain("Toy code", "Toy title");
+    }
+
+    @Test
     void aListWithNoPrintedTextThatIsNotListedIsUnread() {
         PresetReading reading = read(LETTER, letter -> everyText(letter).subList(0, 4));
 
@@ -226,9 +312,14 @@ class PresetReadingTest {
         return read("Toy", sample, texts);
     }
 
-    /** What is read of a preset of this name that sets these texts, each in a paragraph of its own. */
-    @SuppressWarnings("unchecked")
+    /** What is read of a preset of this name that sets these texts. */
     private static <T> PresetReading read(String name, T sample, Function<T, List<String>> texts) {
+        return PresetReading.of(List.of(toy(name, sample, texts)), InvoiceProposalDecisions.LISTS, 2);
+    }
+
+    /** A preset of this name that sets these texts, each in a paragraph of its own. */
+    @SuppressWarnings("unchecked")
+    private static <T> PresetDocument toy(String name, T sample, Function<T, List<String>> texts) {
         DocumentTemplate<Object> template = new DocumentTemplate<>() {
             @Override
             public String id() {
@@ -248,6 +339,6 @@ class PresetReadingTest {
                 page.build();
             }
         };
-        return PresetReading.of(List.of(new PresetDocument(name, sample, template, data -> data, 20)), 2);
+        return new PresetDocument(name, sample, template, data -> data, 20);
     }
 }

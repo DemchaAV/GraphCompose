@@ -102,8 +102,9 @@ the session cannot see that. The recipe has
   average. The pages look the same.
 
   One thing can change in copied text. Some fonts draw two characters with one glyph: in Lato, the
-  hyphen `‐` (U+2010) and the ordinary `-`. If regular text uses one and bold text from the same
-  file the other, both now copy as the one drawn first. Within one style it already was so.
+  hyphen `‐` (U+2010) and the ordinary `-`. If text in one style or family uses one and text in
+  another style or family of the same file the other, both now copy as the one drawn first. Within
+  one style of one family it already was so.
 
 ### Fixed
 
@@ -139,8 +140,8 @@ the session cannot see that. The recipe has
   outcome, and has no list of known gaps any more.
 - **New suites:** `UnreadSessionOptionsTest` and `PdfProtectionAndOtherSettingsTest` hold the warnings
   about the other settings, and that the files stay as they were. `PdfDocumentFontsTest` and
-  `PdfOneFontPerFileTest` hold that a font file is embedded once, and that the page looks and reads
-  as it does with a font for each style.
+  `PdfOneFontPerFileTest` hold that a font file is embedded once, and that the text is placed and
+  reads as it does with a font for each style.
 
 ## v2.6.1 — 2026-12-20
 

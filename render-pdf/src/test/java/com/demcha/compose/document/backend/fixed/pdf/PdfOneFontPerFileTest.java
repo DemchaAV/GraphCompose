@@ -44,7 +44,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Pins that a font file is embedded once in a PDF, whatever styles and families draw with it,
- * and that the page looks and reads as it does with a font for each of them.
+ * and that the text is placed and reads as it does with a font for each of them.
  *
  * <p>The comparison is a second render of the same document in which every style has a copy of
  * the file under a path of its own. Those are different files, so each is embedded by itself.</p>

@@ -29,7 +29,11 @@ import static org.assertj.core.api.Assertions.assertThat;
  *   <li>the order of the parts, the job title after the name and before the contacts among them;</li>
  *   <li>what a level, a slot, a style or a status changes on the page: the lists name those fields;</li>
  *   <li>a section, or a field in one, that no sample has. {@link CvSectionsTest} draws the sections a CV may
- *       have beside those of its sample.</li>
+ *       have beside those of its sample;</li>
+ *   <li>a row between the first and the last of a sample's list, where a preset picks rows by what they
+ *       say: the many rows drawn to count them say what the sample's rows say, and where most are lost,
+ *       only how many are left is listed;</li>
+ *   <li>how a list of fewer rows comes out where some rows of a longer one are left.</li>
  * </ul>
  */
 class CvLetterReceiptRotaFieldsTest {
@@ -69,6 +73,16 @@ class CvLetterReceiptRotaFieldsTest {
     @Test
     void everyFieldThatTakesNoMarkIsDecidedOn() {
         InvoiceProposalFieldsTest.unmarkedFieldsAreDecidedOn(presets.values(), LISTS);
+    }
+
+    @Test
+    void everyMarkAndFontOfItsOwnIsForAFieldAndAPresetThatAreThere() {
+        assertThat(presets.keySet()).describedAs("the presets, against CvLetterReceiptRotaDecisions.FONTS")
+                .containsAll(CvLetterReceiptRotaDecisions.FONTS.keySet());
+        assertThat(presets.values().stream().flatMap(preset -> RecordFields.of(preset.data()).stream())
+                .map(RecordFields.Field::name).collect(Collectors.toSet()))
+                .describedAs("the fields of the data, against CvLetterReceiptRotaDecisions.MARKED")
+                .containsAll(CvLetterReceiptRotaDecisions.MARKED.keySet());
     }
 
     @Test

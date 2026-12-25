@@ -79,6 +79,11 @@ class CvSectionsTest {
             return section(shape, title + " " + titleMark(), contentMark());
         }
 
+        /** Whether the section's content is in a document's text: a title with nothing under it is no section. */
+        boolean isTold(String text) {
+            return text.contains(contentMark());
+        }
+
         /** What a document's text says of the section, null where it says nothing. */
         Outcome in(String text) {
             boolean titled = text.contains(titleMark());
@@ -144,7 +149,8 @@ class CvSectionsTest {
         }
 
         InvoiceProposalFieldsTest.assertSame(found, listed,
-                "a heading whose letters are not on the page. Set it in a font that has them",
+                "a heading whose letters are not on the page. Set it in a font that has them; a gap that is known stands in "
+                        + "CvLetterReceiptRotaDecisions.NO_RUSSIAN_IN_HEADINGS",
                 "a listed heading that has its letters now. Take the preset off "
                         + "CvLetterReceiptRotaDecisions.NO_RUSSIAN_IN_HEADINGS");
     }
@@ -156,14 +162,15 @@ class CvSectionsTest {
         Set<String> lost = new TreeSet<>();
         for (PresetDocument cv : cvs) {
             String text = cv.text(document(cv, Slot.MAIN, List.of(first.as(EntriesSection.class), second.as(EntriesSection.class))));
-            assertThat(first.in(text)).describedAs("%s with two sections named Experience: the first", cv.name()).isNotNull();
-            if (second.in(text) == null) {
+            assertThat(first.isTold(text)).describedAs("%s prints the first of two sections named Experience", cv.name()).isTrue();
+            if (!second.isTold(text)) {
                 lost.add(cv.name());
             }
         }
 
         InvoiceProposalFieldsTest.assertSame(lost, Set.copyOf(CvLetterReceiptRotaDecisions.ONE_SECTION_OF_A_KIND),
-                "prints one section named Experience and loses the next. Print both",
+                "prints one section named Experience and loses the next. Print both; a loss that is known stands in "
+                        + "CvLetterReceiptRotaDecisions.ONE_SECTION_OF_A_KIND",
                 "a listed loss that is mended. Take the preset off CvLetterReceiptRotaDecisions.ONE_SECTION_OF_A_KIND");
     }
 
@@ -173,7 +180,7 @@ class CvSectionsTest {
         Set<String> dropped = new TreeSet<>();
         for (PresetDocument cv : cvs) {
             for (Slot slot : Slot.values()) {
-                if (section.in(cv.text(document(cv, slot, List.of(section.as(EntriesSection.class))))) == null) {
+                if (!section.isTold(cv.text(document(cv, slot, List.of(section.as(EntriesSection.class)))))) {
                     dropped.add(cv.name() + " " + slot);
                 }
             }
@@ -182,7 +189,8 @@ class CvSectionsTest {
                 .flatMap(cv -> Stream.of(Slot.values()).filter(slot -> slot != Slot.MAIN).map(slot -> cv + " " + slot))
                 .collect(Collectors.toSet());
 
-        InvoiceProposalFieldsTest.assertSame(dropped, listed, "prints nothing of a section in this slot",
+        InvoiceProposalFieldsTest.assertSame(dropped, listed,
+                "prints nothing of a section in this slot, and is not in CvLetterReceiptRotaDecisions.MAIN_SLOT_ONLY",
                 "prints a section in this slot. Take the preset off CvLetterReceiptRotaDecisions.MAIN_SLOT_ONLY");
     }
 

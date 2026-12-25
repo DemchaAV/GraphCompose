@@ -122,9 +122,9 @@ final class CvLetterReceiptRotaDecisions {
     private static final String FIRST_FEW = "the design has places for so many and drops the rest";
     private static final String FIRST_ONLY = "the preset draws the first entry and drops the rest";
     private static final String LANGUAGES_ONLY = "the section stands for the languages: a row is drawn where its label says "
-            + "language or its body has a bracket or a bar in it, and three of them";
+            + "language or its body has a bracket or a bar in it, and of the languages in them the first three";
     private static final String NO_WIDTH_LEFT = "the entries stand side by side, each in an equal share of the width; "
-            + "with this many the share leaves no width for the text, and the icons alone are drawn";
+            + "with this many the share leaves no width for the text of most, and their icons alone are drawn";
 
     private static final String ENTRIES = "placements[].section.entries[]";
     private static final String ROWS = "placements[].section.rows[]";

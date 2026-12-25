@@ -239,6 +239,20 @@ class PresetReadingTest {
     }
 
     @Test
+    void aFewLostRowsAreNamedByTheirNumbers() {
+        PresetReading two = read(LETTER, letter -> {
+            List<String> texts = new ArrayList<>(everyText(letter));
+            if (letter.rows().size() > 12) {
+                texts.set(4 + 2, "");
+                texts.set(4 + 6, "");
+            }
+            return texts;
+        });
+
+        assertThat(two.lost()).containsExactly("Toy rows[] [rows [3, 7] of 40]");
+    }
+
+    @Test
     void aFieldOfACvLostInOneSectionIsNamedWithTheSectionAndOneLostInAllIsNot() {
         CvDocument cv = CvDocument.builder().identity(CvIdentity.builder().name("Ann", "Lee")
                         .contact("1", "a@b.test", "Town").build())
@@ -273,6 +287,22 @@ class PresetReadingTest {
 
         assertThat(reading.lost()).containsExactly("Toy rows[]");
         assertThat(reading.unread()).containsOnlyKeys("Toy rows[]");
+    }
+
+    @Test
+    void aListedLossDoesNotExcuseAListWhoseLastRowIsPrinted() {
+        FieldDecisions.Lists listed = new FieldDecisions.Lists("Toys", Map.of(), Set.of(), Map.of(), List.of(),
+                List.of(FieldDecisions.loss("rows[]", "never read", List.of("Toy"))), List.of());
+
+        PresetReading noRow = PresetReading.of(List.of(toy("Toy", LETTER, letter -> everyText(letter).subList(0, 4))), listed, 2);
+        PresetReading lastRow = PresetReading.of(List.of(toy("Toy", LETTER, letter -> {
+            List<String> texts = new ArrayList<>(everyText(letter));
+            texts.set(4, "");
+            return texts;
+        })), listed, 2);
+
+        assertThat(noRow.unread()).isEmpty();
+        assertThat(lastRow.unread()).containsOnlyKeys("Toy rows[]");
     }
 
     @Test

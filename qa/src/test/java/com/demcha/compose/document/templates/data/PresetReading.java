@@ -374,8 +374,8 @@ record PresetReading(Set<String> lost, Set<String> exempt, Map<String, Set<Strin
             String called = list.rows() + section(list.steps());
             if (marked == null) {
                 if (!isNotPrintedByDecision(list)) {
-                    found.unread.put(entry(called), "no text of a row can carry a mark, and not every field of a row "
-                            + "is in " + lists.named() + ".LOSSES or EXEMPT");
+                    found.unread.put(entry(called), "no text of the first row can carry a mark, and a field of a row "
+                            + "is not in " + lists.named() + ".LOSSES or EXEMPT, or is there and printed all the same");
                 }
                 return;
             }
@@ -447,7 +447,9 @@ record PresetReading(Set<String> lost, Set<String> exempt, Map<String, Set<Strin
                                 + " [in the sample's last row]")));
             }
             if (!missing.isEmpty()) {
-                found.lost.add(entry(called + (cut ? " [after row " + left + "]" : " [" + left + " of " + count + " rows left]")));
+                found.lost.add(entry(called + (cut ? " [after row " + left + "]"
+                        : missing.size() <= left ? " [rows " + missing + " of " + count + "]"
+                        : " [" + left + " of " + count + " rows left]")));
             }
             return left > 0;
         }

@@ -3,6 +3,7 @@ package com.demcha.compose.document.templates.data;
 import com.demcha.compose.document.api.DocumentSession;
 import com.demcha.compose.document.dsl.PageFlowBuilder;
 import com.demcha.compose.document.image.DocumentImageData;
+import com.demcha.compose.document.node.DocumentLinkOptions;
 import com.demcha.compose.document.templates.api.DocumentTemplate;
 import com.demcha.compose.document.templates.cv.data.CvDocument;
 import com.demcha.compose.document.templates.cv.data.CvIdentity;
@@ -34,6 +35,9 @@ class PresetReadingTest {
             kind = "always this";
         }
     }
+
+    /** A toy's text that starts with this is not set: the rest of it is the address of a link. */
+    private static final String LINK = "opens ";
 
     private static final Letter LETTER = new Letter("Title", "ab", new Note("Text", "Aside"), List.of("one", "two"));
 
@@ -282,6 +286,34 @@ class PresetReadingTest {
     }
 
     @Test
+    void aTextThatIsOnlyInALinksAddressIsLostAndAnAddressThereIsNot() {
+        Letter letter = new Letter("Title", "https://own.test/", new Note("Text", "Aside"), List.of("one", "two"));
+        Function<Letter, List<String>> linked = drawn -> List.of(LINK + "https://b.test/?to=" + drawn.code(), drawn.note().text(),
+                LINK + "mailto:" + drawn.title() + "@b.test", LINK + "https://" + drawn.note().aside() + ".test/", drawn.note().aside(),
+                LINK + "https://b.test/" + drawn.rows().get(0), LINK + "https://b.test/" + drawn.rows().get(drawn.rows().size() - 1));
+        PresetDocument toy = toy("Toy", letter, linked).with(Map.of("code", PresetDocument.MarkedAs.ADDRESS), List.of());
+        PresetReading reading = PresetReading.of(List.of(toy), InvoiceProposalDecisions.LISTS, 2);
+        PresetReading unlisted = read(letter, linked);
+
+        assertThat(reading.lost()).containsExactly("Toy rows[]", "Toy title");
+        assertThat(reading.unseen()).containsExactly("Toy code");
+        assertThat(unlisted.lost()).as("with no field said to be an address").containsExactly("Toy code", "Toy rows[]", "Toy title");
+        assertThat(unlisted.unseen()).isEmpty();
+    }
+
+    @Test
+    void anAddressAmongTheWordsIsNotUnseenThoughALinkOpensItToo() {
+        Letter letter = new Letter("Title", "https://own.test/", new Note("Text", "Aside"), List.of("one", "two"));
+        PresetDocument toy = toy("Toy", letter, drawn -> Stream.concat(everyText(drawn).stream(), Stream.of(LINK + drawn.code())).toList());
+
+        PresetReading reading = PresetReading.of(List.of(toy.with(Map.of("code", PresetDocument.MarkedAs.ADDRESS), List.of())),
+                InvoiceProposalDecisions.LISTS, 2);
+
+        assertThat(reading.lost()).isEmpty();
+        assertThat(reading.unseen()).isEmpty();
+    }
+
+    @Test
     void aListWithNoPrintedTextThatIsNotListedIsUnread() {
         PresetReading reading = read(LETTER, letter -> everyText(letter).subList(0, 4));
 
@@ -347,7 +379,10 @@ class PresetReadingTest {
         return PresetReading.of(List.of(toy(name, sample, texts)), InvoiceProposalDecisions.LISTS, 2);
     }
 
-    /** A preset of this name that sets these texts, each in a paragraph of its own. */
+    /**
+     * A preset of this name that sets these texts, each in a paragraph of its own. One that starts with
+     * {@link #LINK} is the address a paragraph of other words opens.
+     */
     @SuppressWarnings("unchecked")
     private static <T> PresetDocument toy(String name, T sample, Function<T, List<String>> texts) {
         DocumentTemplate<Object> template = new DocumentTemplate<>() {
@@ -365,7 +400,13 @@ class PresetReadingTest {
             public void compose(DocumentSession session, Object data) {
                 List<String> drawn = texts.apply((T) data);
                 PageFlowBuilder page = session.pageFlow();
-                drawn.stream().filter(text -> !text.isEmpty()).forEach(page::addParagraph);
+                drawn.stream().filter(text -> !text.isEmpty()).forEach(text -> page.addParagraph(paragraph -> {
+                    if (text.startsWith(LINK)) {
+                        paragraph.text("here").link(new DocumentLinkOptions(text.substring(LINK.length())));
+                    } else {
+                        paragraph.text(text);
+                    }
+                }));
                 page.build();
             }
         };

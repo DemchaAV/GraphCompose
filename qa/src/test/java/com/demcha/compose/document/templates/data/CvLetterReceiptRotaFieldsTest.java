@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import static com.demcha.compose.document.templates.data.CvLetterReceiptRotaDecisions.LISTS;
@@ -20,14 +21,17 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>The check is that of the invoices and proposals, with its limits: {@link InvoiceProposalFieldsTest}
  * says how the fields are found, marked and looked for. What is not found is compared with
- * {@link CvLetterReceiptRotaDecisions} both ways. An address is marked by an address and looked for among the
- * links, the receipt's in its QR code. A family of presets that neither test names has no sample
+ * {@link CvLetterReceiptRotaDecisions} both ways. The address of a page is marked by an address, and may be
+ * in a link that shows other words, the receipt's in its QR code; every other text, an e-mail address
+ * among them, has to be in the words. A family of presets that neither test names has no sample
  * document here, and fails.</p>
  *
  * <p>What this does not see, beside that:</p>
  * <ul>
  *   <li>the order of the parts, the job title after the name and before the contacts among them;</li>
  *   <li>what a level, a slot, a style or a status changes on the page: the lists name those fields;</li>
+ *   <li>whether a preset that sets the address of a page among its words goes on doing so, where it makes a
+ *       link of it too;</li>
  *   <li>a section, or a field in one, that no sample has. {@link CvSectionsTest} draws the sections a CV may
  *       have beside those of its sample;</li>
  *   <li>a row between the first and the last of a sample's list, where a preset picks rows by what they
@@ -83,6 +87,19 @@ class CvLetterReceiptRotaFieldsTest {
                 .map(RecordFields.Field::name).collect(Collectors.toSet()))
                 .describedAs("the fields of the data, against CvLetterReceiptRotaDecisions.MARKED")
                 .containsAll(CvLetterReceiptRotaDecisions.MARKED.keySet());
+    }
+
+    @Test
+    void everyListedAddressIsOnlyInALinkOrACodeOfSomePreset() {
+        Set<String> listed = CvLetterReceiptRotaDecisions.MARKED.entrySet().stream()
+                .filter(field -> field.getValue() != PresetDocument.MarkedAs.AFTER_ITS_WORDS)
+                .map(Map.Entry::getKey).collect(Collectors.toSet());
+        // A field that is not listed and is only in a link is lost, and theFieldsNotPrintedAreTheListedLosses says so.
+        listed.removeIf(field -> reading.unseen().stream().anyMatch(entry -> entry.endsWith(" " + field)));
+
+        assertThat(listed).describedAs("the addresses of CvLetterReceiptRotaDecisions.MARKED that no preset has only in a "
+                + "link or a QR code. One that every preset sets among its words comes off that list, for a preset that "
+                + "drops the words and keeps the link has to fail; one that is printed nowhere is a loss").isEmpty();
     }
 
     @Test

@@ -48,9 +48,10 @@ import java.util.stream.IntStream;
  * @param exempt  the fields not on the page that an exemption covers, its condition holding
  * @param refused the fields a preset would not draw a value of and the numbers of rows it would not
  *                draw a list with, each with its messages: a list's first and last element have one entry
+ * @param unseen  the addresses that are in no word of the pages, and in a link or a QR code instead
  * @param unread  what could not be checked, and why. Nothing may stand here
  */
-record PresetReading(Set<String> lost, Set<String> exempt, Map<String, Set<String>> refused,
+record PresetReading(Set<String> lost, Set<String> exempt, Map<String, Set<String>> refused, Set<String> unseen,
                      Map<String, String> unread) {
 
     /** What is written after a field that takes a shorter mark than the full one. */
@@ -93,7 +94,7 @@ record PresetReading(Set<String> lost, Set<String> exempt, Map<String, Set<Strin
     }
 
     private static PresetReading empty() {
-        return new PresetReading(new TreeSet<>(), new TreeSet<>(), new TreeMap<>(), new TreeMap<>());
+        return new PresetReading(new TreeSet<>(), new TreeSet<>(), new TreeMap<>(), new TreeSet<>(), new TreeMap<>());
     }
 
     /** Reads every preset, drawing on this many threads. */
@@ -116,6 +117,7 @@ record PresetReading(Set<String> lost, Set<String> exempt, Map<String, Set<Strin
             all.lost.addAll(found.lost);
             all.exempt.addAll(found.exempt);
             found.refused.forEach((what, messages) -> messages.forEach(message -> all.refuses(what, message)));
+            all.unseen.addAll(found.unseen);
             all.unread.putAll(found.unread);
         }
         return all;
@@ -162,6 +164,9 @@ record PresetReading(Set<String> lost, Set<String> exempt, Map<String, Set<Strin
             }
             for (Outcome outcome : survey) {
                 Field field = outcome.field();
+                if (outcome.unseen()) {
+                    found.unseen.add(entry(field.name()));
+                }
                 if (outcome.refusal() != null) {
                     String marks = outcome.state() == State.REFUSED ? ANY_MARK : WIDE_MARK;
                     found.refuses(entry(field.name() + marks), outcome.refusal());
@@ -254,8 +259,7 @@ record PresetReading(Set<String> lost, Set<String> exempt, Map<String, Set<Strin
         }
 
         private int times(String value, Object data) throws Refused {
-            String read = value.replace(" ", "").toUpperCase(Locale.ROOT);
-            return document.text(data).split(Pattern.quote(read), -1).length - 1;
+            return document.said(data).everything().split(Pattern.quote(PresetDocument.asRead(value)), -1).length - 1;
         }
 
         /**
@@ -296,7 +300,7 @@ record PresetReading(Set<String> lost, Set<String> exempt, Map<String, Set<Strin
         /** How often each whole number stands on the page as a word of its own, its leading zeros left out. */
         private Map<Integer, Integer> numbersOf(Object data) throws Refused {
             Map<Integer, Integer> numbers = new TreeMap<>();
-            for (String word : PresetDocument.wordsOf(document.pdf(data)).split("\\s+")) {
+            for (String word : document.words(data).split("\\s+")) {
                 if (word.matches("[0-9]{1,9}")) {
                     numbers.merge(Integer.valueOf(word), 1, Integer::sum);
                 }
@@ -473,10 +477,10 @@ record PresetReading(Set<String> lost, Set<String> exempt, Map<String, Set<Strin
                 steps.set(list.steps().size(), "[" + row + "]");
                 data = RecordFields.with(data, new Field(steps, Kind.TEXT), document.written(marked, FieldSurvey.textMark(row)));
             }
-            String text = document.text(data);
+            PresetDocument.Said said = document.said(data);
             List<Integer> missing = new ArrayList<>();
             for (int row = 0; row < count; row++) {
-                if (!text.contains(FieldSurvey.textMark(row))) {
+                if (!document.isTold(marked, FieldSurvey.textMark(row), said)) {
                     missing.add(row + 1);
                 }
             }

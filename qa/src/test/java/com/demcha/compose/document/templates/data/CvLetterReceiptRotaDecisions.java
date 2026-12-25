@@ -70,7 +70,10 @@ final class CvLetterReceiptRotaDecisions {
     static final Set<Class<?>> DATA = Set.of(CvDocument.class, CoverLetterDocument.class, ReceiptData.class,
             StructuredRotaData.class);
 
-    /** The fields whose mark is not a plain word. */
+    /**
+     * The fields whose mark is not a plain word. Those marked as an address are the only ones that may be
+     * found in a link or a QR code; each is there because a preset sets it nowhere among its words.
+     */
     static final Map<String, MarkedAs> MARKED = Map.of(
             "identity.links[].url", MarkedAs.ADDRESS,
             "placements[].section.entries[].link", MarkedAs.ADDRESS,
@@ -373,7 +376,7 @@ final class CvLetterReceiptRotaDecisions {
 
     /**
      * Which of these titles each CV prints a section under, by the section's shape. A section under any
-     * other of them is lost, title and content, without a word: a defect, whose cause is that the preset
+     * other of them is lost, title and content, without an error: a defect, whose cause is that the preset
      * looks for the sections it knows by English words in their titles, most of them in one shape only, and
      * never at those that are left. That goes for the last kind above, which no preset knows, and for all
      * but one of the Russian and French titles. ClassicSerif and Panel take a section they know in any
@@ -384,6 +387,10 @@ final class CvLetterReceiptRotaDecisions {
      * is printed and the title is not, which is a loss too, of the causes that {@link #LOSSES} gives for
      * the titles. In square brackets: the title is printed as a heading with nothing under it. After an
      * exclamation mark: the document is refused, see {@link #SECTION_REFUSAL}.</p>
+     *
+     * <p>Not here: of some of the lost sections SidebarPortrait leaves a heading of its own words with
+     * nothing under it, "Education" for one, and MonogramSidebar leaves "SKILLS". Both set the heading
+     * before they look whether the section has the shape they take.</p>
      */
     static final String SECTIONS = """
             preset              | ParagraphSection | RowsSection | EntriesSection | SkillsSection

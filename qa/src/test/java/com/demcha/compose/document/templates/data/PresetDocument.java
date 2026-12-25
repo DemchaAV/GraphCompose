@@ -60,13 +60,18 @@ record PresetDocument(String name, Object data, DocumentTemplate<Object> templat
 
     private static final String PACKAGE = "com.demcha.compose.document.templates.";
 
-    /** How a mark is written in a field that does not take a plain word. */
+    /** How a mark is written in a field that does not take a plain word, and where it may be if not in the words. */
     enum MarkedAs {
-        /** The address of a page: a preset that makes a link of the field draws no other text in it. */
+        /** The address of a page: a preset may make a link of the field and set no text for it. */
         ADDRESS {
             @Override
             String of(Object sample, String mark) {
                 return "https://" + mark + ".test/";
+            }
+
+            @Override
+            String besideTheWords(Said said) {
+                return said.links();
             }
         },
         /** An address that the page says in a QR code, which is read where a field is marked so. */
@@ -74,6 +79,11 @@ record PresetDocument(String name, Object data, DocumentTemplate<Object> templat
             @Override
             String of(Object sample, String mark) {
                 return ADDRESS.of(sample, mark);
+            }
+
+            @Override
+            String besideTheWords(Said said) {
+                return said.code();
             }
         },
         /** After the sample's own words: a preset that chooses what it draws by them still finds them. */
@@ -85,6 +95,25 @@ record PresetDocument(String name, Object data, DocumentTemplate<Object> templat
         };
 
         abstract String of(Object sample, String mark);
+
+        /** What a mark written so may stand in where the words do not say it: nothing, for a text. */
+        String besideTheWords(Said said) {
+            return "";
+        }
+    }
+
+    /**
+     * What a drawn document says, each part in capitals and without spaces, as {@link #asRead} gives it.
+     *
+     * @param words the words of its pages, which a reader sees
+     * @param links the addresses its links open, which a page need not show
+     * @param code  what its QR code says; empty where no field is marked as an address in a code
+     */
+    record Said(String words, String links, String code) {
+
+        String everything() {
+            return words + " " + links + " " + code;
+        }
     }
 
     /** A document whose every field takes a plain word, of a preset that brings its own fonts. */
@@ -242,11 +271,43 @@ record PresetDocument(String name, Object data, DocumentTemplate<Object> templat
         }
     }
 
-    /** What the document says when it is drawn with this data, its QR code too where it has one: see {@link #textOf(byte[])}. */
+    /** The words of the pages when the document is drawn with this data, in capitals and without spaces. */
     String text(Object data) throws Refused {
+        return said(data).words();
+    }
+
+    /** The words of the pages when the document is drawn with this data, as they stand. */
+    String words(Object data) throws Refused {
+        try (PDDocument document = Loader.loadPDF(pdf(data))) {
+            return new PDFTextStripper().getText(document);
+        } catch (IOException broken) {
+            throw new UncheckedIOException(broken);
+        }
+    }
+
+    /** What the document says when it is drawn with this data, in its words and beside them. */
+    Said said(Object data) throws Refused {
         byte[] pdf = pdf(data);
-        String text = textOf(pdf);
-        return marked.containsValue(MarkedAs.ADDRESS_IN_A_CODE) ? text + codeOf(pdf).toUpperCase(Locale.ROOT) : text;
+        try (PDDocument document = Loader.loadPDF(pdf)) {
+            return new Said(asRead(new PDFTextStripper().getText(document)), asRead(linksOf(document)),
+                    marked.containsValue(MarkedAs.ADDRESS_IN_A_CODE) ? asRead(codeOf(pdf)) : "");
+        } catch (IOException broken) {
+            throw new UncheckedIOException(broken);
+        }
+    }
+
+    /**
+     * Whether the document says the field's mark where it has to: a text in the words of a page, an address
+     * there or as {@link MarkedAs#besideTheWords} says.
+     */
+    boolean isTold(Field field, Object mark, Said said) {
+        return said.words().contains(mark.toString()) || isToldBesideTheWords(field, mark, said);
+    }
+
+    /** Whether the field is an address whose mark is only in a link or in the QR code, and not in the words. */
+    boolean isToldBesideTheWords(Field field, Object mark, Said said) {
+        MarkedAs as = marked.get(field.name());
+        return as != null && !said.words().contains(mark.toString()) && as.besideTheWords(said).contains(mark.toString());
     }
 
     /** What the document's QR code says when it is drawn with this data; nothing where no page has one that can be read. */
@@ -270,30 +331,20 @@ record PresetDocument(String name, Object data, DocumentTemplate<Object> templat
         return "";
     }
 
-    /** The words of a PDF and the addresses its links open, in capitals, with no spaces and no thousands separators. */
-    static String textOf(byte[] pdf) {
-        return asRead(wordsOf(pdf));
-    }
-
-    /** The words as {@link #textOf(byte[])} gives them, to be looked for in it. */
+    /** Words in capitals, with no spaces and no thousands separators: as {@link Said} holds them, to be looked for there. */
     static String asRead(String words) {
         return words.replaceAll("[\\s,\\u00A0\\u202F]+", "").toUpperCase(Locale.ROOT);
     }
 
-    /** The words of a PDF and the addresses its links open, as they stand. */
-    static String wordsOf(byte[] pdf) {
-        try (PDDocument document = Loader.loadPDF(pdf)) {
-            StringBuilder words = new StringBuilder(new PDFTextStripper().getText(document));
-            for (PDPage page : document.getPages()) {
-                for (PDAnnotation annotation : page.getAnnotations()) {
-                    if (annotation instanceof PDAnnotationLink link && link.getAction() instanceof PDActionURI address) {
-                        words.append(' ').append(address.getURI());
-                    }
+    private static String linksOf(PDDocument document) throws IOException {
+        StringBuilder links = new StringBuilder();
+        for (PDPage page : document.getPages()) {
+            for (PDAnnotation annotation : page.getAnnotations()) {
+                if (annotation instanceof PDAnnotationLink link && link.getAction() instanceof PDActionURI address) {
+                    links.append(' ').append(address.getURI());
                 }
             }
-            return words.toString();
-        } catch (IOException broken) {
-            throw new UncheckedIOException(broken);
         }
+        return links.toString();
     }
 }

@@ -40,8 +40,11 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>What this does not see: sections of two shapes in one document, other than in the presets' own
  * samples, which {@link CvLetterReceiptRotaFieldsTest} draws; a section that is printed only beside another
- * of its shape; two sections of a kind other than experience; the order of the sections; and the titles
- * that are not among those tried.</p>
+ * of its shape; two sections of a kind other than experience; the slots other than the main one with
+ * anything but one {@code EntriesSection} named Experience, the one section each is tried with; the order
+ * of the sections; the titles that are not among those tried; whether the content's font has the letters
+ * of its language: the content is a Latin mark under every title; and a heading in the preset's own words
+ * that is left with nothing under it where the section is lost.</p>
  */
 class CvSectionsTest {
 

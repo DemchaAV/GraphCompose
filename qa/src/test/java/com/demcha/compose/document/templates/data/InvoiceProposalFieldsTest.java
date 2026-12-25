@@ -51,7 +51,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  *   <li>what a preset prints for an empty field: a caption or a placeholder that stands there with no
  *       value is not looked for;</li>
  *   <li>whether a printed text can be read. A mark under a shape, in the colour of its ground or
- *       outside the page counts as printed, and so does one that is only a link's address;</li>
+ *       outside the page counts as printed;</li>
  *   <li>whether a number is printed whole or a long text to its end: a number's mark has two decimal
  *       places, so a finer price that is rounded passes, and a text's has five letters;</li>
  *   <li>a field left out only for some of its values, a zero or a negative number among them: each is

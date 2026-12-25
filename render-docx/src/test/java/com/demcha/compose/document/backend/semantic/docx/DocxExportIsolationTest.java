@@ -7,15 +7,22 @@ import com.demcha.compose.document.backend.semantic.docx.probe.EditableExportFix
 import com.demcha.compose.document.chart.ChartData;
 import com.demcha.compose.document.chart.ChartSpec;
 import com.demcha.compose.document.dsl.ParagraphBuilder;
+import com.demcha.compose.document.dsl.TimelineMarker;
 import com.demcha.compose.document.image.DocumentImageData;
 import com.demcha.compose.document.node.DocumentBookmarkOptions;
+import com.demcha.compose.document.output.DocumentHeaderFooter;
+import com.demcha.compose.document.output.DocumentHeaderFooterZone;
 import com.demcha.compose.document.output.DocumentPageZone;
 import com.demcha.compose.document.style.DocumentColor;
 import com.demcha.compose.document.style.DocumentCornerRadius;
 import com.demcha.compose.document.style.DocumentInsets;
 import com.demcha.compose.document.style.DocumentTextStyle;
+import com.demcha.compose.font.FontFamilyDefinition;
+import com.demcha.compose.font.FontName;
+import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayInputStream;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -28,6 +35,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 
+import static com.demcha.compose.document.backend.semantic.docx.DocxFontTableFixtures.MONO_REGULAR;
+import static com.demcha.compose.document.backend.semantic.docx.DocxFontTableFixtures.SHIPPED_MONO;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -45,6 +54,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 class DocxExportIsolationTest {
 
     private static final DocumentTextStyle CHIP_TEXT = DocumentTextStyle.builder().size(10).build();
+
+    private static final String RIGHT_SLOT = "Quayside Bar  |  31 Aug - 6 Sep 2026";
 
     @Test
     void aBackendUsedBeforeExportsTheSameBytesAsAFreshOne() throws Exception {
@@ -144,6 +155,54 @@ class DocxExportIsolationTest {
     }
 
     @Test
+    void aRailLeftDrawnIsNamedInEveryExportOfOneBackend() throws Exception {
+        // A drawn rail is named once a section, under a path every rail shares: remembered past the
+        // export that named it, the path would keep the note out of the next document's report. The
+        // busy document cannot show that, since its rail is written along its cells and never named.
+        Exported fresh = new Reporting().export(DocxExportIsolationTest::timelineWithItsRailDrawn);
+        assertThat(fresh.notes()).as("the fixture's rail is drawn, and named").anySatisfy(note -> {
+            assertThat(note.subject()).isEqualTo("timeline rail");
+            assertThat(note.detail()).startsWith("drawn as a filled bar");
+        });
+        assertThat(fresh.notes()).as("the fixture is laid out")
+                .noneMatch(note -> note.subject().equals("measured geometry"));
+
+        Reporting reused = new Reporting();
+        reused.export(DocxExportIsolationTest::timelineWithItsRailDrawn);
+        Exported again = reused.export(DocxExportIsolationTest::timelineWithItsRailDrawn);
+
+        assertThat(again.notes()).as("the notes of the second export").isEqualTo(fresh.notes());
+        assertThat(again.bytes()).as("the bytes of the second export").isEqualTo(fresh.bytes());
+    }
+
+    @Test
+    void aFooterIsMeasuredInTheFontsOfItsOwnSession() throws Exception {
+        // The export loads the fonts it measures with when it first needs them. Kept for the next
+        // session, they would not hold a family that session registers, and its footer's right slot,
+        // whose letters are spaced by its measured width, would be left as Word sets it.
+        Exported freshHelvetica = new Reporting().export(() -> footerWithARightSlot(FontName.HELVETICA));
+        Exported freshOwn = new Reporting().export(() -> footerWithARightSlot(SHIPPED_MONO));
+        for (Exported fresh : List.of(freshHelvetica, freshOwn)) {
+            assertThat(fresh.notes()).as("the fixture is laid out")
+                    .noneMatch(note -> note.subject().equals("measured geometry"));
+        }
+        assertThat(rightSlotSpacing(freshHelvetica)).as("the fixture's slot is spaced in Helvetica").isNotZero();
+        assertThat(rightSlotSpacing(freshOwn)).as("and otherwise in the family its session registers")
+                .isNotZero().isNotEqualTo(rightSlotSpacing(freshHelvetica));
+
+        Reporting reused = new Reporting();
+        Exported helvetica = reused.export(() -> footerWithARightSlot(FontName.HELVETICA));
+        Exported own = reused.export(() -> footerWithARightSlot(SHIPPED_MONO));
+
+        assertThat(rightSlotSpacing(own)).as("the slot's spacing in the second export")
+                .isEqualTo(rightSlotSpacing(freshOwn));
+        assertThat(helvetica.notes()).as("the notes of the first export").isEqualTo(freshHelvetica.notes());
+        assertThat(helvetica.bytes()).as("the bytes of the first export").isEqualTo(freshHelvetica.bytes());
+        assertThat(own.notes()).as("the notes of the second export").isEqualTo(freshOwn.notes());
+        assertThat(own.bytes()).as("the bytes of the second export").isEqualTo(freshOwn.bytes());
+    }
+
+    @Test
     void sessionsExportingAtTheSameMomentDoNotSeeEachOther() throws Exception {
         byte[] alone = exportCorpus(deterministic());
 
@@ -222,6 +281,44 @@ class DocxExportIsolationTest {
         session.pageFlow(page -> page.addParagraph(p -> p.inlineText("HEADING", CHIP_TEXT)
                 .inlineHighlight("   ", CHIP_TEXT, DocumentColor.WHITE, 0, DocumentInsets.zero())));
         return session;
+    }
+
+    /** A timeline whose entries each have a body below their row, which keeps its rail a drawing. */
+    private static DocumentSession timelineWithItsRailDrawn() {
+        DocumentSession session = GraphCompose.document().pageSize(400, 600).margin(DocumentInsets.of(30)).create();
+        session.pageFlow(page -> page.addTimeline(timeline -> timeline
+                .connector(DocumentColor.rgb(200, 60, 40), 1.5)
+                .entry(TimelineMarker.dot(8, DocumentColor.BLACK),
+                        entry -> entry.title("Role 1").body("A body below the row."))
+                .entry(TimelineMarker.dot(8, DocumentColor.BLACK),
+                        entry -> entry.title("Role 2").body("A body below the row."))));
+        return session;
+    }
+
+    /**
+     * A page whose footer has a right slot at a size Word rounds, in Helvetica or in
+     * {@code SHIPPED_MONO}, a name no session knows but the one that registers it.
+     */
+    private static DocumentSession footerWithARightSlot(FontName family) {
+        DocumentSession session = GraphCompose.document().pageSize(400, 300).margin(DocumentInsets.of(30)).create();
+        if (family.equals(SHIPPED_MONO)) {
+            session.registerFontFamily(FontFamilyDefinition.classpath(SHIPPED_MONO, MONO_REGULAR).build());
+        }
+        session.footer(DocumentHeaderFooter.builder().zone(DocumentHeaderFooterZone.FOOTER).height(20)
+                .fontName(family).fontSize(7.28f).leftText("Shifts").rightText(RIGHT_SLOT).build());
+        session.pageFlow(page -> page.addParagraph(p -> p.text("Body")));
+        return session;
+    }
+
+    /** The spacing of the letters of the footer's right slot, in twentieths of a point. */
+    private static int rightSlotSpacing(Exported exported) throws Exception {
+        try (XWPFDocument document = new XWPFDocument(new ByteArrayInputStream(exported.bytes()))) {
+            return document.getFooterList().stream()
+                    .flatMap(footer -> footer.getParagraphs().stream())
+                    .flatMap(paragraph -> paragraph.getRuns().stream())
+                    .filter(run -> RIGHT_SLOT.equals(run.text()))
+                    .findFirst().orElseThrow().getCharacterSpacing();
+        }
     }
 
     /** Fails unless the backend is among the frames of what was thrown: layout alone writes no chip. */

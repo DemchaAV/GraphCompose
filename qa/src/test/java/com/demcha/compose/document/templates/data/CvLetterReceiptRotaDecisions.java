@@ -34,6 +34,9 @@ import static com.demcha.compose.document.templates.data.PresetReading.WIDE_MARK
  * the defects, each with its cause, {@link #REFUSALS} what a preset does not take and says so. That the
  * Javadoc of the data lets a preset pass a field by approves nothing: the field is among the losses
  * unless it is exempt. {@link #SECTIONS} says which sections each CV prints.</p>
+ *
+ * <p>A listed loss or refusal, of a field or of a section, is a record of what a preset does today, never an
+ * approval of it. The entry goes when the preset is mended.</p>
  */
 final class CvLetterReceiptRotaDecisions {
 
@@ -103,6 +106,7 @@ final class CvLetterReceiptRotaDecisions {
 
     // ---------------------------------------------------------------- exemptions
 
+    /** What a design may leave out. Each {@link Exemption} says whose decision it rests on. */
     static final List<Exempt> EXEMPT = List.of(
             // Seven of them draw it in some sections, and leave it out of the others: see the refusals.
             exempt(Exemption.DECORATIVE_ICON, "placements[].section.entries[].icon", CVS),
@@ -110,7 +114,10 @@ final class CvLetterReceiptRotaDecisions {
                     "BoxedSectionsLetter", "ClassicSerifLetter", "CompactMonoLetter", "ExecutiveLetter",
                     "ModernProfessionalLetter")));
 
-    /** Where the data's own Javadoc says that a preset may leave an exempt field out, and in what words. */
+    /**
+     * Where the data's own Javadoc says too that a preset may leave an exempt field out, and in what words. The
+     * exemption does not rest on them.
+     */
     static final Map<Exemption, List<String>> SAID_IN_THE_DATA = Map.of(
             Exemption.DECORATIVE_ICON, List.of("CvEntry", "the presets that draw no marks ignore it"),
             Exemption.NO_LINE_FOR_THE_JOB_TITLE,
@@ -118,16 +125,25 @@ final class CvLetterReceiptRotaDecisions {
 
     // ---------------------------------------------------------------- losses
 
+    // Each cause says what the preset does. None of them is a reason to leave it so.
     private static final String NEVER_READ = "the preset never reads the field";
     private static final String NOT_READ_THERE = "what draws this section never reads the field";
-    private static final String OWN_HEADING = "the preset sets a heading of its own in the title's place";
-    private static final String NO_HEADING = "the design sets this section without a heading: its title is looked for and not printed";
-    private static final String FIRST_FEW = "the design has places for so many and drops the rest";
-    private static final String FIRST_ONLY = "the preset draws the first entry and drops the rest";
-    private static final String LANGUAGES_ONLY = "the section stands for the languages: a row is drawn where its label says "
-            + "language or its body has a bracket or a bar in it, and of the languages in them the first three";
+    private static final String OWN_HEADING = "the preset sets a heading of its own in the title's place, and the author's "
+            + "title is nowhere on the page";
+    private static final String NO_HEADING = "the preset finds the section by its title and prints the content without it, so "
+            + "the reader sees no heading over it";
+    private static final String FIRST_FEW = "the preset draws the first so many and drops the rest, and nothing on the page "
+            + "says there are more";
+    private static final String FIRST_ONLY = "the preset draws the first entry and drops the rest, and nothing on the page "
+            + "says there are more";
+    private static final String LANGUAGES_ONLY = "the preset takes the section for a list of languages: it draws a row only "
+            + "where its label says language or its body has a bracket or a bar in it, of the languages in them the first "
+            + "three, and drops every other row";
     private static final String NO_WIDTH_LEFT = "the entries stand side by side, each in an equal share of the width; "
             + "with this many the share leaves no width for the text of most, and their icons alone are drawn";
+    private static final String NOT_LOOKED_FOR = "the preset does not look for the section, and drops it whole without an error";
+    private static final String NO_ROWS_LOOKED_FOR = "the preset looks for none of the sample's sections that have rows, and "
+            + "drops those sections whole";
 
     private static final String ENTRIES = "placements[].section.entries[]";
     private static final String ROWS = "placements[].section.rows[]";
@@ -158,16 +174,16 @@ final class CvLetterReceiptRotaDecisions {
             loss(TITLE + " [in PROFESSIONAL SUMMARY]", OWN_HEADING, List.of("MintEditorial")),
             loss(TITLE + " [in PROFESSIONAL EXPERIENCE]", OWN_HEADING, List.of("MintEditorial")),
             loss(TITLE + " [in TECHNICAL SKILLS]", OWN_HEADING, List.of("MintEditorial", "MonogramSidebar")),
-            loss(TITLE + " [in PROJECTS]", "the preset does not look for the section", List.of("MintEditorial")),
-            loss(TITLE + " [in ADDITIONAL INFORMATION]", "the preset does not look for the section", List.of("MintEditorial")),
+            loss(TITLE + " [in PROJECTS]", NOT_LOOKED_FOR, List.of("MintEditorial")),
+            loss(TITLE + " [in ADDITIONAL INFORMATION]", NOT_LOOKED_FOR, List.of("MintEditorial")),
             loss(TITLE + " [in SUMMARY]", NO_HEADING, List.of("CharcoalGold", "NavySidebar", "SerifHeadline", "VioletGrid")),
             loss(TITLE + " [in SPECIALISMS]", NO_HEADING, List.of("SlateOrange")),
             loss(TITLE + " [in TAGLINE]", NO_HEADING, List.of("TealPulse")),
             loss(TITLE + " [in QUOTE]", NO_HEADING, List.of("VioletGrid")),
 
             // the rows of a CV's sections
-            loss(ROWS + ".label", "the preset looks for no section of the sample that has rows", List.of("MintEditorial")),
-            loss(ROWS + ".body", "the preset looks for no section of the sample that has rows", List.of("MintEditorial")),
+            loss(ROWS + ".label", NO_ROWS_LOOKED_FOR, List.of("MintEditorial")),
+            loss(ROWS + ".body", NO_ROWS_LOOKED_FOR, List.of("MintEditorial")),
             loss(ENTRIES + " [in PROFESSIONAL EXPERIENCE] [after row 2]", FIRST_FEW,
                     List.of("EngineeringResume", "MonogramSidebar", "SidebarPortrait")),
             loss(ENTRIES + " [in EDUCATION] [after row 1]", FIRST_ONLY, List.of("OrangeOps", "VioletGrid")),
@@ -188,12 +204,12 @@ final class CvLetterReceiptRotaDecisions {
             loss(ROWS + " [in ADDITIONAL INFORMATION] [3 of 40 rows left]", LANGUAGES_ONLY, List.of("SidebarPortrait")),
             loss(ROWS + ".label [in ADDITIONAL INFORMATION] [in the sample's last row]", LANGUAGES_ONLY, List.of("SidebarPortrait")),
             loss(ROWS + ".body [in ADDITIONAL INFORMATION] [in the sample's last row]", LANGUAGES_ONLY, List.of("SidebarPortrait")),
-            loss(GROUPS + " [in TECHNICAL SKILLS] [after row 1]", "the preset draws the first five skills of all groups together",
-                    List.of("SidebarPortrait")),
-            loss(GROUPS + " [in TECHNICAL SKILLS] [after row 2]", "the preset draws the first seven skills of all groups together",
-                    List.of("MonogramSidebar")),
+            loss(GROUPS + " [in TECHNICAL SKILLS] [after row 1]", "the preset draws the first five skills of all groups "
+                    + "together, and drops the rest", List.of("SidebarPortrait")),
+            loss(GROUPS + " [in TECHNICAL SKILLS] [after row 2]", "the preset draws the first seven skills of all groups "
+                    + "together, and drops the rest", List.of("MonogramSidebar")),
             loss(SKILLS + ".name [in TECHNICAL SKILLS]", "the preset draws the first six skills of all groups together, "
-                    + "and of a later group its name alone", List.of("MintEditorial")),
+                    + "and of a later group its name alone, so that group's skills are not on the page", List.of("MintEditorial")),
             loss(GROUPS + " [in TECHNICAL SKILLS] [after row 6]", FIRST_FEW, List.of("MintEditorial")),
             loss(GROUPS + " [in TECHNICAL SKILLS] [after row 7]", FIRST_FEW, List.of("EngineeringResume")),
             loss(SKILLS + " [in TECHNICAL SKILLS] [after row 4]", FIRST_FEW, List.of("CompactMono")),
@@ -212,8 +228,8 @@ final class CvLetterReceiptRotaDecisions {
 
             // the rota
             loss("week.title", NEVER_READ, List.of("CobaltRota")),
-            loss("groups[].staff[].days[] [after row 7]", "the table has a column for each day of the rota, "
-                    + "and a shift beyond them has none", List.of("CobaltRota"))),
+            loss("groups[].staff[].days[] [after row 7]", "the preset draws a person's shifts for as many days as "
+                    + "the rota has, and drops those of any later day without an error", List.of("CobaltRota"))),
 
             // the fields of a CV's entries that a preset reads in some sections only
             Stream.of(
@@ -267,8 +283,8 @@ final class CvLetterReceiptRotaDecisions {
     private static final String ROW_TOO_WIDE = "fixed and auto columns need";
 
     static final List<Refusal> REFUSALS = and(List.of(
-            // An icon is one of the preset's own names, and any other is an error that says so. No mark is
-            // drawn, so whether a name the preset knows is drawn is not read here.
+            // The preset knows icons by names of its own and does not draw the document with any other. No mark
+            // is drawn, so whether a name the preset knows is drawn is not read here.
             refusal(ENTRIES + ".icon" + ANY_MARK, UNKNOWN_ICON, List.of("CharcoalGold", "MidnightNavy", "OrangeOps",
                     "SerifHeadline", "SlateOrange", "TerracottaRail", "VioletGrid")),
             refusal("groups[].icon" + ANY_MARK, UNKNOWN_ICON, List.of("CobaltRota")),
@@ -425,28 +441,34 @@ final class CvLetterReceiptRotaDecisions {
             VioletGrid          | (Summary), (Motto) | | Experience, Education, Projects, Skills, Soft Skills | Languages, Tools
             """.replace("KNOWN", "(Experience), (Education), (Skills), (Soft Skills), (Projects), (Additional), (Certifications)");
 
-    /** What MidnightNavy says of an achievement whose icon is blank, which the data's Javadoc allows. */
+    /**
+     * What MidnightNavy says of an achievement whose icon is blank. The data's Javadoc allows a blank one, and the
+     * author gets no document.
+     */
     static final String SECTION_REFUSAL = "Unknown midnight navy CV icon token ''";
 
     /**
      * The CVs whose heading font has no Russian letters: a title under it is on the page with a question
-     * mark for each of them. The font's gap, and not a section dropped, so it is on a list of its own.
+     * mark for each of them, and the reader cannot read it. A defect too, on a list of its own because the
+     * section is not dropped.
      */
     static final List<String> NO_RUSSIAN_IN_HEADINGS = List.of("EditorialBlue", "Executive", "ModernProfessional", "TimelineMinimal");
 
     /**
-     * The CVs that print the first of two sections named Experience and lose the second: the search for a
-     * title ends with the first it fits.
+     * The CVs that print the first of two sections named Experience and lose the second without an error: the
+     * search for a title ends with the first it fits. A defect too.
      */
     static final List<String> ONE_SECTION_OF_A_KIND = and(KNOWN_SECTIONS_IN_MAIN, PLACE_FOR_EACH_SECTION);
 
     /**
-     * The CVs that print nothing of a section in the sidebar's or the footer's slot. The Javadoc of the
-     * slots says of some of them: "Single-column presets [...] iterate only MAIN sections; sections placed
-     * in SIDEBAR or FOOTER are silently dropped by such presets." It says of presets with more columns that
-     * they read the sidebar's slot too. Several here do not, though their own Javadoc gives them two columns:
-     * MintEditorial, MonogramSidebar, NordicClean, SidebarPortrait and TimelineMinimal among them. Whether
-     * any of it is a defect is not decided: the list neither approves it nor calls it a loss.
+     * The CVs that print nothing of a section in the sidebar's or the footer's slot: what the author put there
+     * is not on the page, and no error says so. The Javadoc of the slots announces it of some of them:
+     * "Single-column presets [...] iterate only MAIN sections; sections placed in SIDEBAR or FOOTER are
+     * silently dropped by such presets." It says of presets with more columns that they read the sidebar's
+     * slot too. Several here do not, though their own Javadoc gives them two columns:
+     * MintEditorial, MonogramSidebar, NordicClean, SidebarPortrait and TimelineMinimal among them. The
+     * maintainer has not decided whether a preset may do so. Until then this is a record of what they do, and
+     * no approval: that the Javadoc announces it does not make it right.
      */
     static final List<String> MAIN_SLOT_ONLY = MAIN_SLOT_CVS;
 

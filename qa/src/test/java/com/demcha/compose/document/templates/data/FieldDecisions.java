@@ -14,21 +14,32 @@ import java.util.stream.Stream;
 /** What a decision about a field is made of: the exemptions there are, and the entries of the lists of decisions. */
 final class FieldDecisions {
 
-    /** Why a design may leave a field out, of which presets and fields that is approved, and under what condition. */
+    /**
+     * Why a design may leave a field out, of which presets and fields that is approved, and under what condition.
+     * Every one rests on a decision of the maintainer of the templates. Where the data's own Javadoc says it
+     * too, that is said beside it.
+     */
     enum Exemption {
-        /** An icon's name picks a mark that repeats what the text beside it says. */
+        /**
+         * An icon's name picks a mark that repeats what the text beside it says. The maintainer decided that a
+         * decorative icon may be left out. The Javadoc of an invoice's line, of a proposal's tile and of a CV's
+         * entry says too that a preset without marks ignores it.
+         */
         DECORATIVE_ICON("\\w+ (.+\\.)?icon", (field, data, printed) -> true),
 
-        /** The initials stand for the brand's name, which has its own field. */
+        /** The initials stand for the brand's name, which has its own field. By the maintainer's decision. */
         BRAND_INITIALS("\\w+ brand\\.monogram(Top|Bottom)?", (field, data, printed) -> true),
 
-        /** The brand's name, where both its logo and the supplier's legal name are there. */
+        /** The brand's name, where both its logo and the supplier's legal name are there. By the maintainer's decision. */
         NAME_BESIDE_LOGO("ConsultingInvoice brand\\.name", (field, data, printed) -> {
             StructuredInvoiceData invoice = (StructuredInvoiceData) data;
             return invoice.brand().hasLogo() && !invoice.supplier().legalName().isBlank();
         }),
 
-        /** A caption that is plain from the value it stands over, where that value is printed. */
+        /**
+         * A caption that is plain from the value it stands over, where that value is printed. By the
+         * maintainer's decision.
+         */
         EVIDENT_CAPTION("\\w+ (billTo|shipTo)\\.emailLabel|LumaStudioInvoice serviceLines\\.columns\\.index"
                         + "|IndigoProposal investment\\.(itemHeader|amountHeader)|EditorialProposal glance\\.heading",
                 (field, data, printed) -> printed.test(captioned(field))),
@@ -36,7 +47,7 @@ final class FieldDecisions {
         /**
          * The part of the due notice a design sets apart, where the notice says the same words. The notice
          * has to be printed in full; that is not asked here, because a notice that is not printed is a loss
-         * of its own.
+         * of its own. The maintainer decided that such an emphasis may be left out.
          */
         EMPHASIS_INSIDE_NOTICE("\\w+ payment\\.dueNoticeEmphasis", (field, data, printed) -> {
             StructuredInvoiceData invoice = (StructuredInvoiceData) data;
@@ -46,7 +57,7 @@ final class FieldDecisions {
         /**
          * The title's first three lines under names of their own, where the lines are printed. The record
          * takes the three from the lines whatever it is given, so they never hold a text of their own and
-         * no mark can stand in them.
+         * no mark can stand in them. The maintainer decided that the three may be left out.
          */
         LINE_OF_THE_TITLE("\\w+ title\\.(lead|second|third)", (field, data, printed) -> {
             ProposalTitleLines title = ((StructuredProposalData) data).title();
@@ -56,7 +67,10 @@ final class FieldDecisions {
                     && named.equals(title.lines().subList(0, Math.min(3, title.lines().size())));
         }),
 
-        /** A line's number, where it says no more than the line's place does: every number its place, or unset. */
+        /**
+         * A line's number, where it says no more than the line's place does: every number its place, or unset.
+         * By the maintainer's decision.
+         */
         NUMBER_BY_PLACE("(Merchant|Metered|Payments|Platform|Workspace)Invoice serviceLines\\.lines\\[]\\.lineNumber",
                 (field, data, printed) -> {
                     List<InvoiceServiceLines.Line> lines = ((StructuredInvoiceData) data).serviceLines().lines();
@@ -70,7 +84,9 @@ final class FieldDecisions {
 
         /**
          * The author's job title in a letter whose design has no line for it under the name, where the
-         * name is printed. Approved for these six letters and for no CV.
+         * name is printed. The maintainer decided it for these six letters and for no CV: a CV has to print
+         * the job title. The Javadoc of the author's data says too that the presets with a line for it print
+         * it; that alone approves nothing.
          */
         NO_LINE_FOR_THE_JOB_TITLE("(BlueBanner|BoxedSections|ClassicSerif|CompactMono|Executive|ModernProfessional)Letter "
                 + "identity\\.jobTitle", (field, data, printed) ->
@@ -121,13 +137,17 @@ final class FieldDecisions {
     record Exempt(Exemption why, String field, List<String> presets) {
     }
 
-    /** A field these presets lose, and why. */
+    /**
+     * A field these presets lose, and why. It records what they do today and approves none of it: what
+     * the author gave is missing or wrong on the page. The entry goes when the preset is mended.
+     */
     record Loss(String field, String cause, List<String> presets) {
     }
 
     /**
      * A field these presets would not draw a value of, or a list they would not draw this many rows of,
-     * and what their message says about it.
+     * and what their message says about it. It records what they do today and approves none of it: the author
+     * gets no document. The entry goes when the preset is mended.
      */
     record Refusal(String field, String message, List<String> presets) {
     }

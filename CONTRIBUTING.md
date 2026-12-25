@@ -434,11 +434,14 @@ Choose the smallest tests that match the change:
   beside it, LibreOffice logging to `libreoffice-tampered.log`; `word-fidelity.ps1` converts
   them too.
   A change that must leave the DOCX as it was is held to the export of the commit before it, with
-  no editor: copy that commit's `qa/target/docx-fidelity/engine` out of `target`, then run the corpus
-  with `-Dgraphcompose.docxFidelity=export -Dgraphcompose.docxFidelity.base=<absolute path of the copy>`,
-  both exports with the same `-Dgraphcompose.renderDate`. Any byte that differs fails, named by
-  document and part. With every build, `DocxCorpusPackageTest` exports the corpus twice in one run and
-  requires the same bytes and the same report notes.
+  no editor. Export that commit:
+  `./mvnw -B -ntp test -pl :graph-compose-qa -am -Dtest=DocxFidelityCorpusTest -Dsurefire.failIfNoSpecifiedTests=false -Dgraphcompose.docxFidelity=export -Dgraphcompose.renderDate=2026-01-15`.
+  Copy its `qa/target/docx-fidelity/engine` out of `target`, then run the same command on the change
+  with `-Dgraphcompose.docxFidelity.base=<absolute path of the copy>` added. Do not use
+  `-f qa/pom.xml` here: it takes the exporter from `~/.m2`, so a change that is not installed
+  compares as the same. Any byte that differs fails, named by document and part. With every build,
+  `DocxCorpusPackageTest` exports the corpus twice in one run and requires the same bytes and the
+  same report notes.
   The corpus also answers for how a document edits in Word.
   `scripts/docx-visual/edit-protocol-corpus.ps1` runs over the DOCX that
   `-Dgraphcompose.docxFidelity=export` leaves in `qa/target/docx-fidelity/engine`. For each

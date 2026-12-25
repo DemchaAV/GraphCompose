@@ -25,6 +25,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -171,11 +172,35 @@ class DocxCorpusPackageTest {
         }
         assertThat(notes.keySet()).as("every document of the first pass, again").isEqualTo(firstPass.keySet());
         assertThat(firstNotes.values()).as("some exports have notes to compare").anyMatch(first -> !first.isEmpty());
+        List<String> otherNotes = new ArrayList<>();
+        notes.forEach((stem, second) -> firstOtherNote(firstNotes.get(stem), second)
+                .ifPresent(difference -> otherNotes.add(stem + ": " + difference)));
         SoftAssertions.assertSoftly(softly -> {
             softly.assertThat(differences).as("what the second pass wrote otherwise").isEmpty();
-            notes.forEach((stem, second) -> softly.assertThat(second).as("%s: the notes of its export, again", stem)
-                    .containsExactlyElementsOf(firstNotes.get(stem)));
+            softly.assertThat(otherNotes).as("the documents whose second export has other notes").isEmpty();
         });
+    }
+
+    @Test
+    void aNoteLostGivenTwiceChangedOrMovedIsShownWhereTheNotesFirstDiffer() {
+        DocxExportReport.Note a = note("a");
+        DocxExportReport.Note b = note("b");
+        DocxExportReport.Note c = note("c");
+        List<DocxExportReport.Note> first = List.of(a, b, c);
+
+        assertThat(firstOtherNote(first, List.of(a, b, c))).as("the same notes").isEmpty();
+        assertThat(firstOtherNote(List.of(), List.of())).as("no notes in either pass").isEmpty();
+        assertThat(firstOtherNote(first, List.of(a, c))).as("one lost")
+                .contains("3 notes in the first pass and 2 in the second; number 2 is now " + c + ", and was " + b);
+        assertThat(firstOtherNote(first, List.of(a, b))).as("the last one lost")
+                .contains("3 notes in the first pass and 2 in the second; number 3 is now missing, and was " + c);
+        assertThat(firstOtherNote(first, List.of(a, b, c, c))).as("the last one twice")
+                .contains("3 notes in the first pass and 4 in the second; number 4 is now " + c + ", and was missing");
+        assertThat(firstOtherNote(first, List.of(a, note("other"), c))).as("one changed")
+                .contains("3 notes in the first pass and 3 in the second; number 2 is now " + note("other")
+                          + ", and was " + b);
+        assertThat(firstOtherNote(first, List.of(b, a, c))).as("two in another order")
+                .contains("3 notes in the first pass and 3 in the second; number 1 is now " + b + ", and was " + a);
     }
 
     @Test
@@ -264,6 +289,28 @@ class DocxCorpusPackageTest {
             assertThat(DocxPackageComparison.between(changed.stem(), firstPass.get(changed.stem()), changed.docx()))
                     .as(kind).extracting(Difference::part).containsExactly(changed.part());
         }
+    }
+
+    /**
+     * How many notes each pass has of a document and the first place they differ, or nothing when they
+     * are the same in the same order. Not both lists: one field left standing can change the notes of
+     * most of the corpus, and all of those printed whole are a message of megabytes.
+     */
+    private static Optional<String> firstOtherNote(List<DocxExportReport.Note> first, List<DocxExportReport.Note> second) {
+        int at = 0;
+        while (at < first.size() && at < second.size() && first.get(at).equals(second.get(at))) {
+            at++;
+        }
+        if (at == first.size() && at == second.size()) {
+            return Optional.empty();
+        }
+        return Optional.of(first.size() + " notes in the first pass and " + second.size() + " in the second; number "
+                           + (at + 1) + " is now " + (at < second.size() ? second.get(at) : "missing")
+                           + ", and was " + (at < first.size() ? first.get(at) : "missing"));
+    }
+
+    private static DocxExportReport.Note note(String detail) {
+        return new DocxExportReport.Note(DocxExportReport.Severity.DROPPED, "probe", null, detail);
     }
 
     /** What one export gave: the document's DOCX, and the notes of its report. */

@@ -53,8 +53,10 @@ class DocxBaseExportTest {
     void twoExportsOfTheSameDocumentsPassAndAreCounted() throws Exception {
         assertThat(new DocxBaseExport(earlier).assertSameAs(export)).isEqualTo(1);
 
+        // Built once: a package carries the time it was made at, so two would differ now and then.
+        byte[] second = DocxFixtures.docx(PARTS);
         for (Path folder : new Path[]{earlier, export}) {
-            Files.write(folder.resolve("second.docx"), DocxFixtures.docx(PARTS));
+            Files.write(folder.resolve("second.docx"), second);
         }
         assertThat(new DocxBaseExport(earlier).assertSameAs(export)).isEqualTo(2);
     }

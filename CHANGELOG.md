@@ -24,6 +24,8 @@ follow semantic versioning; release dates are ISO 8601.
 - **The log now names the other settings a render leaves out**: metadata, watermark, headers and
   footers, and viewer preferences set where the call does not read them. Each is named once, not on
   every render. What is written does not change.
+- **A font file is embedded once in a PDF**, also when several styles or families draw with it, so
+  documents that use one file for several styles get smaller.
 
 No public API changes. You have code to change if you open a PDF that now asks for its password, to
 stamp or merge it for example, if the backend's protection is weaker than the session's, or if the
@@ -90,6 +92,19 @@ on the session, once in a process for each backend class, even if you set the sa
 the session cannot see that. The recipe has
 [the full list](docs/recipes/pdf-chrome.md#which-settings-your-own-backend-reads).
 
+### Changed
+
+- **A font file is embedded once in a PDF.** A family with no file of its own for bold or italic
+  draws them with a file it has, and each of these styles used to embed that file again. So did a
+  second family on the same file. Now all of them share one font, in a document of several sections
+  too, if they name the file by the same path. A one-page document in the four styles of a one-file
+  family went from 27 to 8 KB; shipping labels that use one file for two styles got 6.5 % smaller on
+  average. The pages look the same.
+
+  One thing can change in copied text. Some fonts draw two characters with one glyph: in Lato, the
+  hyphen `‐` (U+2010) and the ordinary `-`. If regular text uses one and bold text from the same
+  file the other, both now copy as the one drawn first. Within one style it already was so.
+
 ### Fixed
 
 - **`session.render(backend)` applies the protection set on the session.** It reaches the PDF backend
@@ -123,7 +138,9 @@ the session cannot see that. The recipe has
 - The table of PDF exports and protections (`PdfProtectionPathsTest`) holds every row to the right
   outcome, and has no list of known gaps any more.
 - **New suites:** `UnreadSessionOptionsTest` and `PdfProtectionAndOtherSettingsTest` hold the warnings
-  about the other settings, and that the files stay as they were.
+  about the other settings, and that the files stay as they were. `PdfDocumentFontsTest` and
+  `PdfOneFontPerFileTest` hold that a font file is embedded once, and that the page looks and reads
+  as it does with a font for each style.
 
 ## v2.6.1 — 2026-12-20
 

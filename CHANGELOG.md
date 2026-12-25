@@ -29,7 +29,8 @@ follow semantic versioning; release dates are ISO 8601.
 
 No public API changes. You have code to change if you open a PDF that now asks for its password, to
 stamp or merge it for example, if the backend's protection is weaker than the session's, or if the
-first protected section of a document is weaker than another section or the backend.
+first protected section of a document is weaker than another section or the backend. Stored PDFs with
+tables that you compare byte for byte have to be renewed.
 
 ### If you protect PDFs with a backend you build
 
@@ -111,12 +112,13 @@ the session cannot see that. The recipe has
   centred, is underlined or struck through, or is drawn in part by a fallback font. This change alters
   no byte of a PDF. The default Producer names the new version, as after every release, so a PDF that
   has it still differs from the one 2.6.1 wrote.
-- **Writing a PDF with a table allocates less memory, and the file is usually a little smaller**: on
-  top of the change above, a document with 500 rows of five cells allocates about 20 % less in
-  Helvetica and 15 % less in Lato, and its file is about 3 % and 2 % smaller. The colours of a cell's
-  fill, border and own text are now written without the name of their colour space; content composed
-  into a cell is written as before. The pages look the same and give the same text, but the bytes of
-  a PDF with a table change.
+- **Writing a PDF with a table allocates less memory, and the file is usually a little smaller**: a
+  document with 500 rows of five cells allocates about 20 % less in Helvetica and 15 % less in Lato
+  than a build that already has the change above, so the figures of the two entries cannot be added
+  up. Its file is about 3 % and 2 % smaller. The colours of a cell's fill, border and own text are now
+  written without the name of their colour space; content composed into a cell is written as before.
+  The pages look the same and give the same text, but the bytes of every PDF with a table change,
+  also when you state the Producer yourself. If you compare PDFs byte for byte, renew the stored ones.
 
 ### Fixed
 

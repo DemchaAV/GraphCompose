@@ -78,14 +78,20 @@ class PdfTableCellColorTest {
     private static final Color NAVY = new Color(12, 34, 86);
     private static final Color CORAL = new Color(240, 101, 67);
 
-    /** An opaque fill, border and text each come right after a translucent one, so an alpha that stays shows. */
+    /**
+     * An opaque fill, border and text each come right after a translucent one, so an alpha that stays shows.
+     * The last cell but one has the colours of the cell before it, so a colour left out because it was
+     * written last shows too.
+     */
     private static final List<Cell> CELLS = List.of(
             new Cell(new Color(200, 30, 61), new Color(11, 90, 201), new Color(250, 241, 22), TextDecoration.DEFAULT),
             new Cell(new Color(3, 128, 64, 80), new Color(90, 14, 7), new Color(33, 66, 99), TextDecoration.UNDERLINE),
             new Cell(new Color(222, 210, 5), new Color(140, 2, 160, 51), new Color(8, 88, 47), TextDecoration.STRIKETHROUGH),
             new Cell(null, new Color(70, 170, 71), new Color(180, 20, 119, 128), TextDecoration.UNDERLINE),
             new Cell(new Color(17, 18, 190), null, new Color(1, 2, 3), TextDecoration.STRIKETHROUGH),
-            new Cell(new Color(101, 202, 44), new Color(255, 0, 128), new Color(0, 255, 254), TextDecoration.DEFAULT));
+            new Cell(new Color(101, 202, 44), new Color(255, 0, 128), new Color(0, 255, 254), TextDecoration.DEFAULT),
+            new Cell(new Color(101, 202, 44), new Color(255, 0, 128), new Color(0, 255, 254), TextDecoration.DEFAULT),
+            new Cell(Color.WHITE, Color.GRAY, Color.BLACK, TextDecoration.DEFAULT));
 
     /**
      * The numbers a cell writes for a colour are the ones PDFBox writes when it is given the

@@ -90,6 +90,15 @@ on the session, once in a process for each backend class, even if you set the sa
 the session cannot see that. The recipe has
 [the full list](docs/recipes/pdf-chrome.md#which-settings-your-own-backend-reads).
 
+### Changed
+
+- **A large table of left-aligned cells allocates less memory when it is written as a PDF**: a
+  document with 500 such rows about 9 % less in Helvetica and about a quarter less in Lato. The width
+  of a line of text is no longer measured while a cell is drawn, unless the line stands right or
+  centred, is underlined or struck through, or is drawn in part by a fallback font. This change alters
+  no byte of a PDF. The default Producer names the new version, as after every release, so a PDF that
+  has it still differs from the one 2.6.1 wrote.
+
 ### Fixed
 
 - **`session.render(backend)` applies the protection set on the session.** It reaches the PDF backend
@@ -123,7 +132,8 @@ the session cannot see that. The recipe has
 - The table of PDF exports and protections (`PdfProtectionPathsTest`) holds every row to the right
   outcome, and has no list of known gaps any more.
 - **New suites:** `UnreadSessionOptionsTest` and `PdfProtectionAndOtherSettingsTest` hold the warnings
-  about the other settings, and that the files stay as they were.
+  about the other settings, and that the files stay as they were. `PdfTableTextWidthTest` holds where
+  the text of a table cell starts and how long its underline or strike-through is.
 
 ## v2.6.1 — 2026-12-20
 

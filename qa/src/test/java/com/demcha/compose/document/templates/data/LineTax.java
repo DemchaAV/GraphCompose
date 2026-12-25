@@ -107,7 +107,17 @@ record LineTax(BigDecimal value, String words) {
 
     private static BigDecimal rate(String written) {
         Matcher percent = PERCENT.matcher(written.strip());
-        return percent.matches() ? new BigDecimal(percent.group(1).replace(',', '.')).movePointLeft(2) : null;
+        return percent.matches() ? fraction(percent) : null;
+    }
+
+    /** The first rate a text names, as 0.20 for {@code VAT (20%)}, or null where it names none. */
+    static BigDecimal rateNamedIn(String text) {
+        Matcher percent = PERCENT.matcher(text);
+        return percent.find() ? fraction(percent) : null;
+    }
+
+    private static BigDecimal fraction(Matcher percent) {
+        return new BigDecimal(percent.group(1).replace(',', '.')).movePointLeft(2);
     }
 
     /** The number or the words, and nothing where the cell is empty. */

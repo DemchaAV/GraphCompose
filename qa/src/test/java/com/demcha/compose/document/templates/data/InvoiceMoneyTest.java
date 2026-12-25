@@ -33,10 +33,12 @@ import static org.assertj.core.api.Assertions.assertThat;
  * one is checked without anyone adding it here. Each draws the invoices of {@link InvoiceMoneyCase}, and
  * a figure on the page is found by the mark in the label it stands beside ({@link PrintedInvoice}). What
  * is not right is compared with {@link InvoiceMoneyDecisions} both ways: a wrong number that is not
- * listed fails, and so does a listed one that is mended or is wrong in another way.</p>
+ * listed fails, and so does a listed one that is mended or is wrong in another way. An invoice a preset
+ * does not draw is held against the lists there too, whatever its message names.</p>
  *
- * <p>The figures are the author's and nothing here adds them up. The one an invoice may work out is the
- * tax of a line, and what that has to be is worked out by {@link LineTax}, which knows no preset.</p>
+ * <p>The figures are the author's and nothing here adds them up; whether our own samples add up is asked by
+ * {@link InvoiceSampleSumsTest}. The one figure an invoice may work out is the tax of a line, and what that
+ * has to be is worked out by {@link LineTax}, which knows no preset.</p>
  *
  * <p>What this does not see:</p>
  * <ul>
@@ -49,6 +51,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  *   <li>large, small and negative figures in a currency other than the pound, but for two totals and an
  *       invoice in yen with figures of up to 1,826. A code of three letters leaves a number less room than
  *       a sign does;</li>
+ *   <li>a figure that loses its currency's sign while another on the page keeps it: the currency has to be
+ *       named once, not beside every figure;</li>
+ *   <li>missing thousands separators: 1234.50 is as right as 1,234.50;</li>
  *   <li>the tax a preset works out, but in the invoices that ask for it;</li>
  *   <li>a second place where a preset prints one of these figures, under a label of its own.</li>
  * </ul>
@@ -66,18 +71,24 @@ class InvoiceMoneyTest {
 
     @BeforeAll
     static void readEveryInvoice() throws IOException {
-        invoices = new ArrayList<>();
+        invoices = shippedInvoices();
+        reading = PresetDocument.withRefusalsUnlogged(() -> InvoiceMoneyReading.of(
+                invoices.stream().filter(invoice -> invoice.data() instanceof StructuredInvoiceData).toList(),
+                InvoiceMoneyCase.all(), Runtime.getRuntime().availableProcessors()));
+    }
+
+    /** The invoices that ship, from the scan of the sources, each with its sample. One without a sample fails. */
+    static List<PresetDocument> shippedInvoices() throws IOException {
+        List<PresetDocument> shipped = new ArrayList<>();
         for (String preset : new TreeSet<>(ShippedPresetLayoutSnapshotCoverageTest.shippedPresets())) {
             if (preset.startsWith("invoice/")) {
                 String sample = InvoiceProposalDecisions.SAMPLES.get(preset);
                 assertThat(sample).describedAs("the sample document of %s. Name it in InvoiceProposalDecisions.SAMPLES",
                         preset).isNotNull();
-                invoices.add(PresetDocument.of(preset, sample));
+                shipped.add(PresetDocument.of(preset, sample));
             }
         }
-        reading = PresetDocument.withRefusalsUnlogged(() -> InvoiceMoneyReading.of(
-                invoices.stream().filter(invoice -> invoice.data() instanceof StructuredInvoiceData).toList(),
-                InvoiceMoneyCase.all(), Runtime.getRuntime().availableProcessors()));
+        return List.copyOf(shipped);
     }
 
     @Test
@@ -98,9 +109,10 @@ class InvoiceMoneyTest {
 
     @Test
     void nothingIsLeftUnread() {
-        assertThat(reading.unread()).describedAs("the figures that could not be told apart on the page. Either the "
-                + "preset draws them in a way PrintedInvoice does not know, or an invoice of InvoiceMoneyCase is at fault")
-                .isEmpty();
+        assertThat(reading.unread()).describedAs("the figures nothing could be said of. Look at the preset first: where "
+                + "one figure is printed in two ways, one of them is most likely a wrong number. Then whether it draws "
+                + "its figures in a way PrintedInvoice does not know, and last whether an invoice of InvoiceMoneyCase "
+                + "is at fault").isEmpty();
     }
 
     @Test
@@ -120,23 +132,44 @@ class InvoiceMoneyTest {
 
     @Test
     void theFiguresRefusedWithoutTheFieldsNameAreTheListedOnes() {
-        Map<String, String> refused = reading.in(State.REFUSED);
+        assertRefused(State.REFUSED, "REFUSED", InvoiceMoneyDecisions.REFUSED,
+                "the preset does not draw the invoice with this figure, and InvoiceMoneyDecisions.REFUSED does not say "
+                        + "so. Draw it");
+    }
+
+    @Test
+    void theFiguresRefusedByTheFieldsNameAreTheOnesDecidedOn() {
+        assertRefused(State.REFUSED_BY_NAME, "REFUSED_BY_NAME", InvoiceMoneyDecisions.REFUSED_BY_NAME,
+                "the preset does not draw the invoice with this figure, and names its field. That is not enough: draw it, "
+                        + "with the number whole, after wrapping or on the next page. Where neither helps, the refusal is a "
+                        + "decision to be taken, and then goes on InvoiceMoneyDecisions.REFUSED_BY_NAME");
+    }
+
+    /**
+     * Holds the figures refused in this way against their list both ways. A refusal is shown with what the
+     * preset says, or with the listed part of it where that is what it says.
+     */
+    private static void assertRefused(State state, String list, List<Refused> decisions, String notListed) {
         Map<String, String> listed = new TreeMap<>();
-        for (Refused refusal : InvoiceMoneyDecisions.REFUSED) {
+        for (Refused refusal : decisions) {
             for (String preset : refusal.presets()) {
                 assertThat(listed.put(preset + ", " + refusal.figure(), refusal.message()))
-                        .describedAs("InvoiceMoneyDecisions.REFUSED names %s of %s once", refusal.figure(), preset).isNull();
+                        .describedAs("InvoiceMoneyDecisions.%s names %s of %s once", list, refusal.figure(), preset).isNull();
             }
         }
+        Map<String, String> refused = reading.in(state);
+        refused.replaceAll((figure, says) -> listed.containsKey(figure) && says.contains(listed.get(figure))
+                ? listed.get(figure) : says);
 
-        assertSame(refused.keySet(), listed.keySet(),
-                "the preset does not draw the invoice with this figure, and it is not on InvoiceMoneyDecisions.REFUSED. "
-                        + "It has to be drawn, or the message has to name the field of a figure in InvoiceMoneyCase.mayNotFit",
-                "a listed refusal the preset no longer makes, or makes by the figure's field. "
-                        + "Take it off InvoiceMoneyDecisions.REFUSED");
-        listed.forEach((figure, message) -> assertThat(refused.get(figure))
-                .describedAs("what is said when %s is refused, against InvoiceMoneyDecisions.REFUSED", figure)
-                .contains(message));
+        assertSame(refusals(refused), refusals(listed), notListed,
+                "a listed refusal the preset no longer makes, or makes with another message. Take it off "
+                        + "InvoiceMoneyDecisions." + list);
+    }
+
+    private static Set<String> refusals(Map<String, String> figures) {
+        Set<String> refusals = new TreeSet<>();
+        figures.forEach((figure, says) -> refusals.add(figure + " is refused with \"" + says + "\""));
+        return refusals;
     }
 
     /**

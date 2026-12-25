@@ -15,7 +15,7 @@ import java.util.stream.Stream;
  * An invoice to draw with figures of one kind in it: a refund, a price of a fraction of a penny, an
  * amount of nine digits, a currency with three decimal places.
  *
- * <p>A figure that a preset may refuse stands in an invoice of its own, so that the refusal is about it.
+ * <p>A figure that may be too large stands in an invoice of its own, so that a refusal is about it.
  * The figures round it are small, and every preset has to draw them. A large tax alone needs a large
  * price and a large amount beside it.</p>
  *
@@ -25,8 +25,9 @@ import java.util.stream.Stream;
  * @param lines     the service lines
  * @param rows      the rows of the totals
  * @param total     the total
- * @param mayNotFit the figures a preset may refuse as too large for their place, in the first line or the
- *                  first row where they are of a line or a row. Empty where every figure has to be drawn
+ * @param mayNotFit the figures that may be too large for their place, in the first line or the first row
+ *                  where they are of a line or a row. A preset may refuse one where that was decided for
+ *                  it. Empty where every figure has to be drawn
  */
 record InvoiceMoneyCase(String name, Asks asks, String code, List<Line> lines, List<Row> rows, BigDecimal total,
                         Set<Figure> mayNotFit) {

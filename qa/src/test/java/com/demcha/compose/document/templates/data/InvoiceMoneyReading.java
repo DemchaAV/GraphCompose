@@ -29,7 +29,8 @@ import java.util.stream.Stream;
  * one line. A quantity needs the value only. Before a number may stand the currency's code or its sign
  * and nothing else. Where the sign is one that several currencies share, or there is none, the code has
  * to be somewhere on the page. No other currency's code or sign may be there that the author did not
- * write. The figures in {@link InvoiceMoneyCase#mayNotFit()} may be refused, by the name of their field.</p>
+ * write. A figure in {@link InvoiceMoneyCase#mayNotFit()} may be refused by the name of its field, where
+ * {@link InvoiceMoneyDecisions#REFUSED_BY_NAME} says that was decided for the preset.</p>
  *
  * @param figures what became of each figure, by preset and by what the figure is called
  * @param unread  what could not be read, and why
@@ -42,7 +43,10 @@ record InvoiceMoneyReading(Map<String, Map<String, Figured>> figures, List<Strin
         WRONG,
         /** The preset does not draw the invoice, and has no reason to or does not say which field it is. */
         REFUSED,
-        /** The preset does not draw the invoice, and its message names the figure too large for its place. That is right. */
+        /**
+         * The preset does not draw the invoice, and its message names the figure too large for its place. It may
+         * do so only for the figures of {@link InvoiceMoneyDecisions#REFUSED_BY_NAME}.
+         */
         REFUSED_BY_NAME
     }
 
@@ -287,8 +291,8 @@ record InvoiceMoneyReading(Map<String, Map<String, Figured>> figures, List<Strin
     }
 
     /**
-     * What became of an invoice the preset does not draw. It is right only where the message names one
-     * field, that of a figure which may be too large: with the number of the first line or row, where it
+     * What became of an invoice the preset does not draw. It is refused by name only where the message names
+     * one field, that of a figure which may be too large: with the number of the first line or row, where it
      * gives a number. The number of a column names no field.
      *
      * @param message   what the preset says
@@ -297,7 +301,7 @@ record InvoiceMoneyReading(Map<String, Map<String, Figured>> figures, List<Strin
     static Figured refusal(String message, Set<Figure> mayNotFit) {
         Set<String> named = FIELD.matcher(message).results().map(field -> field.group().replace("[0]", "[]"))
                 .collect(Collectors.toSet());
-        boolean right = mayNotFit.stream().anyMatch(figure -> named.equals(Set.of(figure.field)));
-        return new Figured(right ? State.REFUSED_BY_NAME : State.REFUSED, message);
+        boolean byName = mayNotFit.stream().anyMatch(figure -> named.equals(Set.of(figure.field)));
+        return new Figured(byName ? State.REFUSED_BY_NAME : State.REFUSED, message);
     }
 }

@@ -121,7 +121,7 @@ class InvoiceMoneyReadingTest {
     }
 
     @Test
-    void aRefusalIsRightWhereItNamesTheFigureTooLargeForItsPlace() {
+    void aRefusalIsByNameWhereItNamesTheFigureTooLargeForItsPlace() {
         assertThat(refusal("serviceLines.lines[0].amount does not fit", Figure.AMOUNT)).isEqualTo(State.REFUSED_BY_NAME);
         assertThat(refusal("serviceLines.lines[].amount does not fit", Figure.AMOUNT)).isEqualTo(State.REFUSED_BY_NAME);
         assertThat(refusal("totals.rows[0].amount does not fit", Figure.ROW)).isEqualTo(State.REFUSED_BY_NAME);
@@ -131,7 +131,7 @@ class InvoiceMoneyReadingTest {
     }
 
     @Test
-    void aRefusalIsNotRightWhereItNamesNoFieldOrOneThatIsNotTheReason() {
+    void aRefusalIsNotByNameWhereItNamesNoFieldOrOneThatIsNotTheReason() {
         assertThat(refusal("Fixed column 3 is too narrow for the amount", Figure.AMOUNT)).isEqualTo(State.REFUSED);
         assertThat(refusal("serviceLines.lines[0].unitPrice does not fit", Figure.AMOUNT)).isEqualTo(State.REFUSED);
         assertThat(refusal("serviceLines.lines[1].amount does not fit", Figure.AMOUNT))
@@ -145,7 +145,7 @@ class InvoiceMoneyReadingTest {
     }
 
     @Test
-    void anInvoiceWithoutALargeFigureIsNeverRightlyRefused() {
+    void anInvoiceWithoutALargeFigureIsNeverRefusedByName() {
         for (Figure figure : Figure.values()) {
             assertThat(refusal(figure.field + " does not fit")).isEqualTo(State.REFUSED);
         }

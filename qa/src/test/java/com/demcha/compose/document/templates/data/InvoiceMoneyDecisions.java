@@ -9,13 +9,15 @@ import static com.demcha.compose.document.templates.data.InvoiceProposalDecision
 import static com.demcha.compose.document.templates.data.InvoiceProposalDecisions.structuredInvoices;
 
 /**
- * The figures the invoices print wrong today, and those they refuse without saying which field is too
- * large for its place.
+ * The figures the invoices print wrong today, and those they do not draw the invoice with.
  *
- * <p>Both lists are defects and may only get shorter: an entry added to them would be a wrong number
- * accepted without a decision. An entry names the figure as {@link InvoiceMoneyCase} does, with the value
- * the author gives, and what the page says in its place. {@value PrintedInvoice#NEXT_LINE} stands where
- * a line ends inside it. Amounts are in pounds where no currency is named.</p>
+ * <p>{@link #WRONG} and {@link #REFUSED} are defects and may only get shorter: an entry added to them would
+ * be a wrong number, or an invoice that is not drawn, accepted without a decision. {@link #REFUSED_BY_NAME}
+ * is not a list of defects. Each entry of it is a decision, taken for one preset and one figure.</p>
+ *
+ * <p>An entry names the figure as {@link InvoiceMoneyCase} does, with the value the author gives, and what
+ * the page or the preset's message says. {@value PrintedInvoice#NEXT_LINE} stands where a line ends inside
+ * it. Amounts are in pounds where no currency is named.</p>
  */
 final class InvoiceMoneyDecisions {
 
@@ -147,9 +149,9 @@ final class InvoiceMoneyDecisions {
     // ---------------------------------------------------------------- refusals
 
     /**
-     * The messages name a column by its number and not the field. The columns do not grow: the number is
-     * wider than its own. Only a refusal of a large figure by the name of its field is right, and is not
-     * listed.
+     * Every refusal but those of a large figure by the name of its field. Today's do not say which field is
+     * too large: the messages name a column by its number. The columns do not grow, and the number is wider
+     * than its own.
      */
     static final List<Refused> REFUSED = List.of(
             refused("quantity 12345.67", "Fixed column 2 width", invoices("LumaStudio", "Subscription")),
@@ -166,6 +168,14 @@ final class InvoiceMoneyDecisions {
             refused("total 999999999.99", "Fixed column 1 width", invoices("Subscription")),
             refused("total 12345.67 in SEK", "Fixed column 1 width", invoices("Subscription")),
             refused("total 1234.567 in KWD", "Fixed column 1 width", invoices("Subscription")));
+
+    /**
+     * The large figures a preset refuses by the name of their field. This is a list of decisions and not of
+     * defects: a figure gets here when a preset is given such a refusal on purpose, after wrapping and the
+     * next page did not help. None has been decided on. A preset that starts to refuse a figure it prints
+     * fails until its entry is here, however well its message names the field.
+     */
+    static final List<Refused> REFUSED_BY_NAME = List.of();
 
     private InvoiceMoneyDecisions() {
     }

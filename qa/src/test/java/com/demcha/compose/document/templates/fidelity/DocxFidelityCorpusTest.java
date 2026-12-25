@@ -201,7 +201,9 @@ class DocxFidelityCorpusTest {
                 }
                 // Last, so that a difference leaves every document written for whoever looks at it.
                 if (base.isPresent()) {
-                    base.get().assertSameAs(engine);
+                    int same = base.get().assertSameAs(engine);
+                    System.out.println(same + " documents are the same bytes as in the earlier export "
+                                       + base.get().folder());
                 }
                 return;
             }

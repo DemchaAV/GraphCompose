@@ -14,6 +14,9 @@ import java.util.Optional;
  * The two exports must have been made in one environment ({@link DocxExportEnvironment}), so that it
  * is not what a difference comes from.</p>
  *
+ * <p>Only the documents are compared. An export's report is not kept beside them, so a note lost or
+ * added between the two builds is not seen here.</p>
+ *
  * @param folder the folder of the earlier export: a copy of its {@code target/docx-fidelity/engine}
  */
 record DocxBaseExport(Path folder) {
@@ -55,10 +58,12 @@ record DocxBaseExport(Path folder) {
 
     /**
      * Fails unless the documents in {@code export} are, to the byte, the ones of this earlier
-     * export: neither side has a document more, and none differs in any part. Says how many it
-     * compared when they are, so that such a run does not read like one that compared nothing.
+     * export: neither side has a document more, and none differs in any part.
+     *
+     * @return how many documents it compared, for the run to say: one that finds nothing would
+     *         otherwise read like one that compared nothing
      */
-    void assertSameAs(Path export) throws IOException {
+    int assertSameAs(Path export) throws IOException {
         List<String> environments = DocxExportEnvironment.readFrom(export)
                 .differencesFrom(DocxExportEnvironment.readFrom(folder));
         if (Files.isSameFile(folder, export)) {
@@ -76,7 +81,6 @@ record DocxBaseExport(Path folder) {
             differences.forEach(difference -> message.append(System.lineSeparator()).append("  ").append(difference));
             throw new AssertionError(message.toString());
         }
-        System.out.println(DocxPackageComparison.documents(export).size()
-                           + " documents are the same bytes as in the earlier export " + folder);
+        return DocxPackageComparison.documents(export).size();
     }
 }

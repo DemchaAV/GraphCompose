@@ -433,6 +433,12 @@ Choose the smallest tests that match the change:
   They are written to `qa/target/docx-fidelity/tampered` and converted into `<editor>-tampered`
   beside it, LibreOffice logging to `libreoffice-tampered.log`; `word-fidelity.ps1` converts
   them too.
+  A change that must leave the DOCX as it was is held to the export of the commit before it, with
+  no editor: copy that commit's `qa/target/docx-fidelity/engine` out of `target`, then run the corpus
+  with `-Dgraphcompose.docxFidelity=export -Dgraphcompose.docxFidelity.base=<absolute path of the copy>`,
+  both exports with the same `-Dgraphcompose.renderDate`. Any byte that differs fails, named by
+  document and part. With every build, `DocxCorpusPackageTest` exports the corpus twice in one run and
+  requires the same bytes and the same report notes.
   The corpus also answers for how a document edits in Word.
   `scripts/docx-visual/edit-protocol-corpus.ps1` runs over the DOCX that
   `-Dgraphcompose.docxFidelity=export` leaves in `qa/target/docx-fidelity/engine`. For each

@@ -5,6 +5,7 @@ import com.demcha.compose.document.backend.semantic.docx.DocxExportReport;
 import com.demcha.compose.document.backend.semantic.docx.DocxSemanticBackend;
 import com.demcha.compose.document.templates.fidelity.DocxPackageComparison.Difference;
 import com.demcha.compose.document.templates.fidelity.DocxPackageComparison.Entry;
+import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
@@ -41,9 +42,13 @@ import static org.assertj.core.api.Assertions.tuple;
  * The corpus exports to the same bytes twice in one run, and one length changed by one in any kind
  * of part a corpus document holds is found, in the part it was changed in.
  *
- * <p>The second pass goes through the corpus backwards, so each document follows another than it did
- * the first time: an export that keeps something of the document before it writes other bytes.
- * Every document of both passes must have been exported from its layout.</p>
+ * <p>The second pass finds what an export keeps of the one before it, which it can keep in two
+ * places. The pass goes through the corpus backwards, so each document follows another than it did
+ * the first time: that shows a static value kept. And it exports the whole corpus through one backend,
+ * where the first pass builds a new one for every document: that shows a field of the backend that is
+ * not set back when an export starts. The notes of each export's report must be the same in both
+ * passes too, in the same order, and every document of both must have been exported from its
+ * layout.</p>
  *
  * <p>For the lengths, the parts of the corpus are sorted into kinds, a header's number aside. A
  * kind stands in one of two lists. {@link #A_LENGTH_OF} names, for each kind that holds lengths, one
@@ -53,13 +58,25 @@ import static org.assertj.core.api.Assertions.tuple;
  * fails, and so does a kind or a name listed that the corpus no longer holds. A chart's workbook,
  * itself a package, is one kind: its parts are compared each by itself, and not sorted.</p>
  *
- * <p>What this does not see: a shape no corpus document has; what an export does on several threads
- * at once; what an export leaves behind for good, when only the documents after it in the first
- * pass show it, since it is still there in the second; an order that changes from one JVM to the
- * next, such as {@code Map.copyOf}'s, since both passes run in one; and a difference between two
- * builds, since both passes are this one's, on one machine. Two builds are compared by hand
- * ({@link DocxBaseExport}): that sees the last of these, and may see the one before it, though two
- * runs can fall on the same order.</p>
+ * <p>What this does not see:</p>
+ * <ul>
+ *   <li>A shape no corpus document has, and with it the code of the export that writes it. Among them
+ *       are Word's own list for task items, the export of several sections, a date token in a header
+ *       or footer, and an export without a layout, which this test refuses.</li>
+ *   <li>A value kept whose leftover no corpus document shows in the order it is exported in. A field
+ *       of the backend that only documents after the one that left it in the corpus would show is not
+ *       seen, since the one backend exports those first; nor is a static value that stays for good and
+ *       that only those show, since they show it in both passes. A value the next export writes over
+ *       reaches only the document exported next: it is not seen when that one does not show it, nor,
+ *       for a static value, when both neighbours of a document leave the same.</li>
+ *   <li>What an export does on several threads at once.</li>
+ *   <li>An order that changes from one JVM to the next, such as {@code Map.copyOf}'s, since both
+ *       passes run in one.</li>
+ *   <li>A difference between two builds, since both passes are this one's, on one machine.</li>
+ * </ul>
+ *
+ * <p>Two builds are compared by hand ({@link DocxBaseExport}): that sees the last of these, and may
+ * see the one before it, though two runs can fall on the same order.</p>
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class DocxCorpusPackageTest {
@@ -124,26 +141,38 @@ class DocxCorpusPackageTest {
     /** Each corpus document's DOCX, by its stem, exported in the corpus's order. */
     private final Map<String, byte[]> firstPass = new LinkedHashMap<>();
 
+    /** The notes of each of those exports, by the document's stem. */
+    private final Map<String, List<DocxExportReport.Note>> firstNotes = new LinkedHashMap<>();
+
     @BeforeAll
     void exportTheCorpus() throws Exception {
         for (DocxCorpusDocument document : DocxFidelityCorpusTest.corpus()) {
-            firstPass.put(document.stem(), export(document));
+            Exported exported = new Exporter().export(document);
+            firstPass.put(document.stem(), exported.docx());
+            firstNotes.put(document.stem(), exported.notes());
         }
     }
 
     @Test
-    void theCorpusExportedAgainBackwardsIsTheSameBytes() throws Exception {
+    void theCorpusExportedAgainBackwardsThroughOneBackendIsTheSame() throws Exception {
         List<DocxCorpusDocument> backwards = new ArrayList<>(DocxFidelityCorpusTest.corpus());
         Collections.reverse(backwards);
+        Exporter one = new Exporter();
         List<Difference> differences = new ArrayList<>();
-        Set<String> compared = new TreeSet<>();
+        Map<String, List<DocxExportReport.Note>> notes = new LinkedHashMap<>();
         for (DocxCorpusDocument document : backwards) {
+            Exported exported = one.export(document);
             differences.addAll(DocxPackageComparison.between(document.stem(), firstPass.get(document.stem()),
-                    export(document)));
-            compared.add(document.stem());
+                    exported.docx()));
+            notes.put(document.stem(), exported.notes());
         }
-        assertThat(compared).as("every document of the first pass, again").isEqualTo(new TreeSet<>(firstPass.keySet()));
-        assertThat(differences).as("what the second pass wrote otherwise").isEmpty();
+        assertThat(notes.keySet()).as("every document of the first pass, again").isEqualTo(firstPass.keySet());
+        assertThat(firstNotes.values()).as("some exports have notes to compare").anyMatch(first -> !first.isEmpty());
+        SoftAssertions.assertSoftly(softly -> {
+            softly.assertThat(differences).as("what the second pass wrote otherwise").isEmpty();
+            notes.forEach((stem, second) -> softly.assertThat(second).as("%s: the notes of its export, again", stem)
+                    .containsExactlyElementsOf(firstNotes.get(stem)));
+        });
     }
 
     @Test
@@ -234,15 +263,29 @@ class DocxCorpusPackageTest {
         }
     }
 
-    /** A corpus document's DOCX, exported from its layout. */
-    private static byte[] export(DocxCorpusDocument document) throws Exception {
-        AtomicReference<DocxExportReport> report = new AtomicReference<>();
-        byte[] docx;
-        try (DocumentSession session = DocxFidelityCorpusTest.composed(document)) {
-            docx = session.export(DocxSemanticBackend.builder().deterministic(true).reportSink(report::set).build());
+    /** What one export gave: the document's DOCX, and the notes of its report. */
+    private record Exported(byte[] docx, List<DocxExportReport.Note> notes) {
+    }
+
+    /** One backend, for one corpus document or for any number of them one after another. */
+    private static final class Exporter {
+
+        private final AtomicReference<DocxExportReport> report = new AtomicReference<>();
+        private final DocxSemanticBackend backend =
+                DocxSemanticBackend.builder().deterministic(true).reportSink(report::set).build();
+
+        /** Exports a corpus document, and checks by the report of this very export that it had its layout. */
+        Exported export(DocxCorpusDocument document) throws Exception {
+            // Emptied first: an export that hands over no report would be judged by the one before it.
+            report.set(null);
+            byte[] docx;
+            try (DocumentSession session = DocxFidelityCorpusTest.composed(document)) {
+                docx = session.export(backend);
+            }
+            assertThat(report.get()).as("%s: the report of its export", document.stem()).isNotNull();
+            assertLaidOut(document.stem(), report.get());
+            return new Exported(docx, report.get().notes());
         }
-        assertLaidOut(document.stem(), report.get());
-        return docx;
     }
 
     /** A corpus document with one part changed. */

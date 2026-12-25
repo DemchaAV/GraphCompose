@@ -13,7 +13,6 @@ import java.util.TimeZone;
 import java.util.TreeMap;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
@@ -51,8 +50,13 @@ class DocxBaseExportTest {
     }
 
     @Test
-    void twoExportsOfTheSameDocumentsPass() {
-        assertThatCode(() -> new DocxBaseExport(earlier).assertSameAs(export)).doesNotThrowAnyException();
+    void twoExportsOfTheSameDocumentsPassAndAreCounted() throws Exception {
+        assertThat(new DocxBaseExport(earlier).assertSameAs(export)).isEqualTo(1);
+
+        for (Path folder : new Path[]{earlier, export}) {
+            Files.write(folder.resolve("second.docx"), DocxFixtures.docx(PARTS));
+        }
+        assertThat(new DocxBaseExport(earlier).assertSameAs(export)).isEqualTo(2);
     }
 
     @Test

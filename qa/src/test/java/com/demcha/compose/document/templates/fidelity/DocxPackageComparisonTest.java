@@ -130,6 +130,17 @@ class DocxPackageComparisonTest {
     }
 
     @Test
+    void aPartThatOnlyGrewAtItsEndIsNamedAndNotTheArchive() throws Exception {
+        Entry longer = xml(HEADER.name(), "<w:hdr/><!---->");
+
+        assertThat(DocxPackageComparison.between("probe", packed(BODY, HEADER), packed(BODY, longer)))
+                .containsExactly(new Difference("probe", HEADER.name(),
+                        "first at byte 8, of 8 before and 15 now: \"<w:hdr/>\" became \"<w:hdr/><!---->\""));
+        assertThat(DocxPackageComparison.between("probe", packed(BODY, longer), packed(BODY, HEADER)))
+                .as("and one that lost its end").extracting(Difference::part).containsExactly(HEADER.name());
+    }
+
+    @Test
     void aPackageWithinThePackageIsReadToItsOwnPart() throws Exception {
         String workbook = "word/embeddings/Microsoft_Excel_Worksheet1.xlsx";
         Entry sheet = xml("xl/worksheets/sheet1.xml", "<v>1</v>");

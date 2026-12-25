@@ -516,7 +516,7 @@ final class InvoiceProposalDecisions {
         return new Refusal(field, message, presets);
     }
 
-    private static List<String> invoices(String... names) {
+    static List<String> invoices(String... names) {
         return Stream.of(names).map(name -> name + "Invoice").toList();
     }
 
@@ -524,7 +524,7 @@ final class InvoiceProposalDecisions {
         return Stream.of(names).map(name -> name + "Proposal").toList();
     }
 
-    private static List<String> structuredInvoices() {
+    static List<String> structuredInvoices() {
         return invoices("Consulting", "LumaStudio", "Merchant", "Metered", "Obsidian", "Payments", "Platform",
                 "Subscription", "Workspace");
     }

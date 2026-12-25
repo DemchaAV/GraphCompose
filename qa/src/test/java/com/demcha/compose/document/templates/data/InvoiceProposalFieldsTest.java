@@ -1,7 +1,5 @@
 package com.demcha.compose.document.templates.data;
 
-import ch.qos.logback.classic.Level;
-import ch.qos.logback.classic.Logger;
 import com.demcha.compose.document.templates.ShippedPresetLayoutSnapshotCoverageTest;
 import com.demcha.compose.document.templates.data.InvoiceProposalDecisions.Exempt;
 import com.demcha.compose.document.templates.data.InvoiceProposalDecisions.Exemption;
@@ -13,7 +11,6 @@ import com.demcha.compose.document.templates.data.RecordFields.ListField;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -78,16 +75,8 @@ class InvoiceProposalFieldsTest {
     static void readEveryPreset() {
         presets = InvoiceProposalDecisions.SAMPLES.entrySet().stream()
                 .map(sample -> PresetDocument.of(sample.getKey(), sample.getValue())).toList();
-        // A session logs a document it cannot draw as an error, with its stack. Here those are the
-        // refusals the test reads.
-        Logger lifecycle = (Logger) LoggerFactory.getLogger("com.demcha.compose.document.lifecycle");
-        Level level = lifecycle.getLevel();
-        lifecycle.setLevel(Level.OFF);
-        try {
-            reading = InvoiceProposalReading.of(presets, Runtime.getRuntime().availableProcessors());
-        } finally {
-            lifecycle.setLevel(level);
-        }
+        reading = PresetDocument.withRefusalsUnlogged(
+                () -> InvoiceProposalReading.of(presets, Runtime.getRuntime().availableProcessors()));
     }
 
     @Test
@@ -289,7 +278,7 @@ class InvoiceProposalFieldsTest {
     }
 
     /** Holds what was measured against a list both ways, and names only the entries that differ. */
-    private static void assertSame(Set<String> measured, Set<String> listed, String notListed, String notMeasured) {
+    static void assertSame(Set<String> measured, Set<String> listed, String notListed, String notMeasured) {
         Set<String> more = new TreeSet<>(measured);
         more.removeAll(listed);
         Set<String> fewer = new TreeSet<>(listed);

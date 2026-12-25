@@ -7,6 +7,7 @@ import com.demcha.compose.document.layout.payloads.TableRowFragmentPayload;
 import com.demcha.compose.engine.components.content.shape.Side;
 import com.demcha.compose.engine.components.content.table.TableResolvedCell;
 import com.demcha.compose.engine.components.layout.Anchor;
+import com.demcha.compose.engine.components.layout.HAnchor;
 import com.demcha.compose.engine.components.style.Padding;
 import com.demcha.compose.engine.render.pdf.PdfFont;
 import com.demcha.compose.engine.text.TextControlSanitizer;
@@ -371,6 +372,7 @@ public final class PdfTableRowFragmentRenderHandler
 
         List<DrawnLine> drawnLines = new ArrayList<>(safeLines.size());
         boolean rightToLeft = cell.style().rightToLeft();
+        boolean placedByWidth = anchor.h() == HAnchor.RIGHT || anchor.h() == HAnchor.CENTER;
         PdfFont.VerticalMetrics metrics = font.verticalMetrics(cell.style().textStyle());
         // The faces the cell's lines are drawn in. Layout grew the cell's line height to the
         // tallest of them (largest ascent, descent and leading), so the baseline stands
@@ -380,7 +382,7 @@ public final class PdfTableRowFragmentRenderHandler
         double leading = metrics.leading();
         boolean fallsBack = false;
         for (String logical : safeLines) {
-            DrawnLine drawn = drawnLine(environment, fonts, font, cell, logical, rightToLeft);
+            DrawnLine drawn = drawnLine(environment, fonts, font, cell, logical, rightToLeft, placedByWidth);
             if (drawn.pieces() != null) {
                 fallsBack = true;
                 for (FallbackPieces.Piece piece : drawn.pieces()) {
@@ -436,14 +438,17 @@ public final class PdfTableRowFragmentRenderHandler
 
     /**
      * Shapes, orders and cuts one line of a cell into what the page draws, before the line
-     * is placed.
+     * is placed. A line its own family draws whole is measured only when
+     * {@code placedByWidth}: at the left edge of its cell the place needs no number. The
+     * length of a mark is measured when the mark is drawn, on the text the page draws.
      */
     private DrawnLine drawnLine(PdfRenderEnvironment environment,
                                 FontLibrary fonts,
                                 PdfFont font,
                                 TableResolvedCell cell,
                                 String logical,
-                                boolean rightToLeft) {
+                                boolean rightToLeft,
+                                boolean placedByWidth) {
         // A PDF is painted: it draws the characters it is handed, in the order it is
         // handed them. So the whole transform happens here — joined forms first,
         // because that is what the layout measured this column against, then display
@@ -461,7 +466,7 @@ public final class PdfTableRowFragmentRenderHandler
         double lineWidth;
         if (pieces == null) {
             drawn = reordered ? BidiVisualOrder.visualize(shaped, rightToLeft) : shaped;
-            lineWidth = font.getTextWidth(cell.style().textStyle(), drawn);
+            lineWidth = placedByWidth ? font.getTextWidth(cell.style().textStyle(), drawn) : Double.NaN;
         } else {
             StringBuilder joined = new StringBuilder();
             for (FallbackPieces.Piece piece : pieces) {
@@ -530,7 +535,9 @@ public final class PdfTableRowFragmentRenderHandler
      * serialization pass over the whole document.</p>
      *
      * <p>{@code pieces} is set only for a line fallback families draw part of: its
-     * pieces in drawing order, each in its own family, and {@code width} their sum.</p>
+     * pieces in drawing order, each in its own family, and {@code width} their sum. Any
+     * other line has a {@code width} only when its cell places it by one, right or centred;
+     * otherwise {@code width} is NaN.</p>
      */
     private record ResolvedTextLine(String text, String written, boolean reordered,
                                     double x, double baselineY,

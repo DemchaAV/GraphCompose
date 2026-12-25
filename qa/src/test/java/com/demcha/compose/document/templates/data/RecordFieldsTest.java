@@ -49,6 +49,35 @@ class RecordFieldsTest {
     private record Sheet(Optional<Party> party, List<Placed> blocks) {
     }
 
+    /** A page keeps its blocks below a list, an optional value and a record of its own. */
+    private record Book(List<Page> pages) {
+        private record Page(String head, List<Optional<Placed>> blocks) {
+        }
+    }
+
+    private record Folder(String name, List<Folder> inside) {
+    }
+
+    private record LabelledFolder(List<LabelledFolder> inside, Block label) {
+    }
+
+    private enum Size {
+        SMALL,
+        LARGE {
+            @Override
+            int points() {
+                return 12;
+            }
+        };
+
+        int points() {
+            return 8;
+        }
+    }
+
+    private record Sized(List<Size> sizes, Size size) {
+    }
+
     private static final Sheet SHEET = new Sheet(Optional.empty(), List.of(new Placed(new Block.Words("a"), 1),
             new Placed(new Block.Scores("b", OptionalDouble.of(0.5), Optional.of("n")), 2),
             new Placed(new Block.Words("c"), 3)));
@@ -87,6 +116,37 @@ class RecordFieldsTest {
                         "blocks[1].place COUNT", "blocks[2].block.text TEXT", "blocks[2].place COUNT");
         assertThat(RecordFields.of(SHEET).stream().map(Field::name).distinct())
                 .contains("blocks[].block.text", "blocks[].block.note");
+    }
+
+    @Test
+    void everyElementIsWalkedWhereSeveralShapesAreFurtherDown() {
+        Book book = new Book(List.of(page("a", new Block.Words("w")),
+                page("b", new Block.Scores("s", OptionalDouble.empty(), Optional.empty())), page("c", new Block.Words("w"))));
+
+        assertThat(RecordFields.of(book).stream().map(Field::path))
+                .contains("pages[1].head", "pages[1].blocks[0].block.level", "pages[2].blocks[0].block.text");
+        assertThat(RecordFields.get(book, field(book, "pages[1].blocks[0].block.name"))).isEqualTo("s");
+    }
+
+    private static Book.Page page(String head, Block block) {
+        return new Book.Page(head, List.of(Optional.of(new Placed(block, 1))));
+    }
+
+    @Test
+    void aTypeThatHoldsItselfIsLookedThroughOnceAndStopsTheWalkWithItsPath() {
+        assertThat(RecordFields.comesInShapes(Folder.class)).isFalse();
+        assertThat(RecordFields.comesInShapes(LabelledFolder.class)).isTrue();
+        assertThatThrownBy(() -> RecordFields.of(new Folder("a", List.of())))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("inside[0].inside[0]").hasMessageContaining("holds itself");
+    }
+
+    @Test
+    void anEnumWithAConstantOfItsOwnBodyIsAChoice() {
+        assertThat(Size.class.isSealed()).describedAs("Java seals such an enum").isTrue();
+        assertThat(RecordFields.of(new Sized(List.of(Size.LARGE, Size.SMALL, Size.LARGE), Size.LARGE)).stream()
+                .map(field -> field.path() + " " + field.kind()))
+                .containsExactly("sizes[0] CHOICE", "sizes[-1] CHOICE", "size CHOICE");
     }
 
     @Test

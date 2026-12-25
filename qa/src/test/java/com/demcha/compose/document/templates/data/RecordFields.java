@@ -10,9 +10,11 @@ import java.lang.reflect.Type;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -24,9 +26,9 @@ import java.util.regex.Pattern;
  * <p>A field is a component that holds a value of its own: a text, a number, a picture, a whole
  * number, a flag, a choice, a level. Records, lists and optional values are walked into. A list gives its
  * first and its last element, or one element where it is empty. A value of a sealed type is walked by
- * the shape it has, so a list whose elements are of such a type, or hold one, gives every element. A
- * component of any other type stops the walk with the component's path, and so does a value of a sealed
- * type that is not there: a new kind of data cannot go by unread.</p>
+ * the shape it has, so a list whose elements are of such a type, or hold one at any depth, gives every
+ * element. A component of any other type stops the walk with the component's path, and so does a value of
+ * a sealed type that is not there: a new kind of data cannot go by unread.</p>
  */
 final class RecordFields {
 
@@ -36,6 +38,8 @@ final class RecordFields {
     /** The steps to a list's first element and to its last. */
     static final String FIRST = "[0]";
     static final String LAST = "[-1]";
+    /** More steps than any document's data has. */
+    private static final int MOST_STEPS = 30;
     private static final Pattern ELEMENT = Pattern.compile("\\[(-?\\d+)]");
 
     /** The components that stay blank among filled neighbours: each takes words of its own kind only. */
@@ -100,6 +104,10 @@ final class RecordFields {
 
     private static void walk(Type type, Object value, List<String> steps, List<Field> fields, List<ListField> lists) {
         Class<?> raw = raw(type);
+        if (steps.size() > MOST_STEPS) {
+            throw new IllegalArgumentException(join(steps) + " is " + steps.size()
+                    + " steps down: a type on the way holds itself, and the walk has no end");
+        }
         if (raw == List.class) {
             List<?> elements = value == null ? List.of() : (List<?>) value;
             lists.add(new ListField(steps, element(type)));
@@ -116,7 +124,7 @@ final class RecordFields {
             }
         } else if (raw == Optional.class) {
             walk(element(type), content(value), steps, fields, lists);
-        } else if (raw.isSealed()) {
+        } else if (isOfSeveralShapes(raw)) {
             if (value == null) {
                 throw new IllegalArgumentException(join(steps) + " is a " + raw.getName()
                         + " of several shapes and holds none: the walk needs a sample that has one there");
@@ -132,11 +140,24 @@ final class RecordFields {
         }
     }
 
-    /** Whether values of the type differ in shape: it is sealed, or a record with a component that is. */
+    /** Whether values of the type differ in shape: it is of several shapes, or holds such a type at any depth. */
     static boolean comesInShapes(Type type) {
+        return comesInShapes(type, new HashSet<>());
+    }
+
+    /** The records on the way are looked into once, so a record that holds itself comes to an end. */
+    private static boolean comesInShapes(Type type, Set<Class<?>> seen) {
         Class<?> raw = raw(type);
-        return raw.isSealed() || raw.isRecord() && Arrays.stream(raw.getRecordComponents())
-                .anyMatch(component -> component.getType().isSealed());
+        if (raw == List.class || raw == Optional.class) {
+            return comesInShapes(element(type), seen);
+        }
+        return isOfSeveralShapes(raw) || raw.isRecord() && seen.add(raw) && Arrays.stream(raw.getRecordComponents())
+                .anyMatch(component -> comesInShapes(component.getGenericType(), seen));
+    }
+
+    /** Sealed, and not an enum: Java seals an enum too when one of its constants has a body. */
+    private static boolean isOfSeveralShapes(Class<?> type) {
+        return type.isSealed() && !type.isEnum();
     }
 
     private static Kind kind(Class<?> type, List<String> steps) {
@@ -176,7 +197,7 @@ final class RecordFields {
         Object at = data;
         for (String step : steps) {
             if (at instanceof List<?> elements) {
-                at = elements.isEmpty() ? null : elements.get(place(step, elements.size()));
+                at = elements.isEmpty() ? null : content(elements.get(place(step, elements.size())));
             } else if (at != null) {
                 at = content(read(component(at.getClass(), step), at));
             }

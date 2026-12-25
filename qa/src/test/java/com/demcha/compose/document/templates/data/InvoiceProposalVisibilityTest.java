@@ -27,9 +27,9 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import static com.demcha.compose.document.templates.data.InvoiceProposalFieldsTest.assertSame;
-import static com.demcha.compose.document.templates.data.InvoiceProposalReading.ANY_MARK;
-import static com.demcha.compose.document.templates.data.InvoiceProposalReading.NOT_IN_THE_NOTES;
-import static com.demcha.compose.document.templates.data.InvoiceProposalReading.NOT_IN_THE_NOTICE;
+import static com.demcha.compose.document.templates.data.PresetReading.ANY_MARK;
+import static com.demcha.compose.document.templates.data.PresetReading.NOT_IN_THE_NOTES;
+import static com.demcha.compose.document.templates.data.PresetReading.NOT_IN_THE_NOTICE;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**

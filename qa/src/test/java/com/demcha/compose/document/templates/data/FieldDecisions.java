@@ -1,0 +1,139 @@
+package com.demcha.compose.document.templates.data;
+
+import com.demcha.compose.document.templates.data.invoice.InvoiceServiceLines;
+import com.demcha.compose.document.templates.data.invoice.StructuredInvoiceData;
+import com.demcha.compose.document.templates.data.proposal.ProposalTitleLines;
+import com.demcha.compose.document.templates.data.proposal.StructuredProposalData;
+
+import java.util.List;
+import java.util.function.Predicate;
+import java.util.stream.Stream;
+
+/** What a decision about a field is made of: the exemptions there are, and the entries of the lists of decisions. */
+final class FieldDecisions {
+
+    /** Why a design may leave a field out, of which presets and fields that is approved, and under what condition. */
+    enum Exemption {
+        /** An icon's name picks a mark that repeats what the text beside it says. */
+        DECORATIVE_ICON("\\w+ (.+\\.)?icon", (field, data, printed) -> true),
+
+        /** The initials stand for the brand's name, which has its own field. */
+        BRAND_INITIALS("\\w+ brand\\.monogram(Top|Bottom)?", (field, data, printed) -> true),
+
+        /** The brand's name, where both its logo and the supplier's legal name are there. */
+        NAME_BESIDE_LOGO("ConsultingInvoice brand\\.name", (field, data, printed) -> {
+            StructuredInvoiceData invoice = (StructuredInvoiceData) data;
+            return invoice.brand().hasLogo() && !invoice.supplier().legalName().isBlank();
+        }),
+
+        /** A caption that is plain from the value it stands over, where that value is printed. */
+        EVIDENT_CAPTION("\\w+ (billTo|shipTo)\\.emailLabel|LumaStudioInvoice serviceLines\\.columns\\.index"
+                        + "|IndigoProposal investment\\.(itemHeader|amountHeader)|EditorialProposal glance\\.heading",
+                (field, data, printed) -> printed.test(captioned(field))),
+
+        /**
+         * The part of the due notice a design sets apart, where the notice says the same words. The notice
+         * has to be printed in full; that is not asked here, because a notice that is not printed is a loss
+         * of its own.
+         */
+        EMPHASIS_INSIDE_NOTICE("\\w+ payment\\.dueNoticeEmphasis", (field, data, printed) -> {
+            StructuredInvoiceData invoice = (StructuredInvoiceData) data;
+            return invoice.payment().dueNotice().contains(invoice.payment().dueNoticeEmphasis());
+        }),
+
+        /**
+         * The title's first three lines under names of their own, where the lines are printed. The record
+         * takes the three from the lines whatever it is given, so they never hold a text of their own and
+         * no mark can stand in them.
+         */
+        LINE_OF_THE_TITLE("\\w+ title\\.(lead|second|third)", (field, data, printed) -> {
+            ProposalTitleLines title = ((StructuredProposalData) data).title();
+            List<String> named = Stream.of(title.lead(), title.second(), title.third())
+                    .filter(line -> !line.isEmpty()).toList();
+            return printed.test("title.lines[]")
+                    && named.equals(title.lines().subList(0, Math.min(3, title.lines().size())));
+        }),
+
+        /** A line's number, where it says no more than the line's place does: every number its place, or unset. */
+        NUMBER_BY_PLACE("(Merchant|Metered|Payments|Platform|Workspace)Invoice serviceLines\\.lines\\[]\\.lineNumber",
+                (field, data, printed) -> {
+                    List<InvoiceServiceLines.Line> lines = ((StructuredInvoiceData) data).serviceLines().lines();
+                    for (int i = 0; i < lines.size(); i++) {
+                        if (lines.get(i).lineNumber() != 0 && lines.get(i).lineNumber() != i + 1) {
+                            return false;
+                        }
+                    }
+                    return true;
+                });
+
+        private final String approved;
+        private final Condition condition;
+
+        /**
+         * @param approved  a pattern of what it is approved for: the preset's name, a space and the field
+         * @param condition when the design may leave the field out
+         */
+        Exemption(String approved, Condition condition) {
+            this.approved = approved;
+            this.condition = condition;
+        }
+
+        /** Whether the exemption was approved for this field of this preset. */
+        boolean covers(String preset, String field) {
+            return (preset + " " + field).matches(approved);
+        }
+
+        /** Whether the field may be left out of a document of this data, of which these fields are printed. */
+        boolean holds(String field, Object data, Predicate<String> printed) {
+            return condition.holds(field, data, printed);
+        }
+    }
+
+    private interface Condition {
+        boolean holds(String field, Object data, Predicate<String> printed);
+    }
+
+    /** The value a caption stands over. */
+    private static String captioned(String caption) {
+        return switch (caption) {
+            case "billTo.emailLabel" -> "billTo.email";
+            case "shipTo.emailLabel" -> "shipTo.email";
+            case "serviceLines.columns.index" -> "serviceLines.lines[].lineNumber";
+            case "investment.itemHeader" -> "investment.rows[].label";
+            case "investment.amountHeader" -> "investment.rows[].amount";
+            case "glance.heading" -> "glance.facts[].value";
+            default -> throw new IllegalArgumentException("no value is known that " + caption
+                    + " captions: name it in FieldDecisions.captioned");
+        };
+    }
+
+    /** A field whose own value these presets need not print, by an exemption. */
+    record Exempt(Exemption why, String field, List<String> presets) {
+    }
+
+    /** A field these presets lose, and why. */
+    record Loss(String field, String cause, List<String> presets) {
+    }
+
+    /**
+     * A field these presets would not draw a value of, or a list they would not draw this many rows of,
+     * and what their message says about it.
+     */
+    record Refusal(String field, String message, List<String> presets) {
+    }
+
+    private FieldDecisions() {
+    }
+
+    static Exempt exempt(Exemption why, String field, List<String> presets) {
+        return new Exempt(why, field, presets);
+    }
+
+    static Loss loss(String field, String cause, List<String> presets) {
+        return new Loss(field, cause, presets);
+    }
+
+    static Refusal refusal(String field, String message, List<String> presets) {
+        return new Refusal(field, message, presets);
+    }
+}

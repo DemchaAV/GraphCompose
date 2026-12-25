@@ -1,11 +1,11 @@
 package com.demcha.compose.document.templates.data;
 
 import com.demcha.compose.document.templates.ShippedPresetLayoutSnapshotCoverageTest;
-import com.demcha.compose.document.templates.data.InvoiceProposalDecisions.Exempt;
-import com.demcha.compose.document.templates.data.InvoiceProposalDecisions.Exemption;
-import com.demcha.compose.document.templates.data.InvoiceProposalDecisions.Loss;
+import com.demcha.compose.document.templates.data.FieldDecisions.Exempt;
+import com.demcha.compose.document.templates.data.FieldDecisions.Exemption;
+import com.demcha.compose.document.templates.data.FieldDecisions.Loss;
+import com.demcha.compose.document.templates.data.FieldDecisions.Refusal;
 import com.demcha.compose.document.templates.data.InvoiceProposalDecisions.NamedInWords;
-import com.demcha.compose.document.templates.data.InvoiceProposalDecisions.Refusal;
 import com.demcha.compose.document.templates.data.RecordFields.Field;
 import com.demcha.compose.document.templates.data.RecordFields.ListField;
 import org.assertj.core.api.SoftAssertions;
@@ -36,7 +36,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * is looked for in the drawn PDF ({@link FieldSurvey}); pictures are looked for among the page's pixels
  * and line numbers among its numbers. A list whose rows print a text is drawn with forty rows, or with
  * twelve, five or as many as the sample has where the preset refuses more, and each refusal is noted
- * ({@link InvoiceProposalReading}). What is not found is compared with {@link InvoiceProposalDecisions}
+ * ({@link PresetReading}). What is not found is compared with {@link InvoiceProposalDecisions}
  * both ways: a loss that is not listed fails, and so does a listed one that is gone.</p>
  *
  * <p>What this does not see:</p>
@@ -69,14 +69,14 @@ class InvoiceProposalFieldsTest {
             "com", "demcha", "compose", "document", "templates");
 
     private static List<PresetDocument> presets;
-    private static InvoiceProposalReading reading;
+    private static PresetReading reading;
 
     @BeforeAll
     static void readEveryPreset() {
         presets = InvoiceProposalDecisions.SAMPLES.entrySet().stream()
                 .map(sample -> PresetDocument.of(sample.getKey(), sample.getValue())).toList();
         reading = PresetDocument.withRefusalsUnlogged(
-                () -> InvoiceProposalReading.of(presets, Runtime.getRuntime().availableProcessors()));
+                () -> PresetReading.of(presets, Runtime.getRuntime().availableProcessors()));
     }
 
     @Test
@@ -139,7 +139,7 @@ class InvoiceProposalFieldsTest {
     void anExemptionIsListedOnlyForThePresetsAndFieldsItWasApprovedFor() {
         assertThat(InvoiceProposalDecisions.EXEMPT).allSatisfy(exempt -> assertThat(exempt.presets())
                 .allSatisfy(preset -> assertThat(exempt.why().covers(preset, exempt.field()))
-                        .describedAs("InvoiceProposalDecisions.Exemption.%s is approved for %s of %s",
+                        .describedAs("FieldDecisions.Exemption.%s is approved for %s of %s",
                                 exempt.why(), exempt.field(), preset).isTrue()));
 
         // Those approved for named presets, asked of a preset that is not one of them.

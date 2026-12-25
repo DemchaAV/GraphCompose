@@ -1,10 +1,10 @@
 package com.demcha.compose.document.templates.data;
 
 import com.demcha.compose.document.image.DocumentImageData;
+import com.demcha.compose.document.templates.data.FieldDecisions.Exemption;
 import com.demcha.compose.document.templates.data.FieldSurvey.Outcome;
 import com.demcha.compose.document.templates.data.FieldSurvey.State;
 import com.demcha.compose.document.templates.data.FieldSurvey.Task;
-import com.demcha.compose.document.templates.data.InvoiceProposalDecisions.Exemption;
 import com.demcha.compose.document.templates.data.PresetDocument.Refused;
 import com.demcha.compose.document.templates.data.RecordFields.Field;
 import com.demcha.compose.document.templates.data.RecordFields.Kind;
@@ -43,8 +43,8 @@ import java.util.stream.Collectors;
  *                draw a list with, each with its messages: a list's first and last element have one entry
  * @param unread  what could not be checked, and why. Nothing may stand here
  */
-record InvoiceProposalReading(Set<String> lost, Set<String> exempt, Map<String, Set<String>> refused,
-                              Map<String, String> unread) {
+record PresetReading(Set<String> lost, Set<String> exempt, Map<String, Set<String>> refused,
+                     Map<String, String> unread) {
 
     /** What is written after a field that takes a shorter mark than the full one. */
     static final String WIDE_MARK = " [a wide mark]";
@@ -82,30 +82,30 @@ record InvoiceProposalReading(Set<String> lost, Set<String> exempt, Map<String, 
     }
 
     private interface Reader {
-        void read(InvoiceProposalReading found) throws Refused;
+        void read(PresetReading found) throws Refused;
     }
 
-    private static InvoiceProposalReading empty() {
-        return new InvoiceProposalReading(new TreeSet<>(), new TreeSet<>(), new TreeMap<>(), new TreeMap<>());
+    private static PresetReading empty() {
+        return new PresetReading(new TreeSet<>(), new TreeSet<>(), new TreeMap<>(), new TreeMap<>());
     }
 
     /** Reads every preset, drawing on this many threads. */
-    static InvoiceProposalReading of(List<PresetDocument> presets, int threads) {
+    static PresetReading of(List<PresetDocument> presets, int threads) {
         FieldSurvey.Survey survey = FieldSurvey.of(presets, threads);
-        List<Task<InvoiceProposalReading>> checks = new ArrayList<>();
+        List<Task<PresetReading>> checks = new ArrayList<>();
         for (PresetDocument preset : presets) {
             for (Check check : new Preset(preset, survey.outcomes().get(preset.name())).checks()) {
                 checks.add(new Task<>(preset.name() + " " + check.about(), () -> {
-                    InvoiceProposalReading found = empty();
+                    PresetReading found = empty();
                     check.reader().read(found);
                     return found;
                 }));
             }
         }
-        InvoiceProposalReading all = empty();
+        PresetReading all = empty();
         survey.refused().forEach((preset, message) -> all.unread.put(preset + " [every mark]",
                 "the preset takes each field's mark alone and refuses the document with all of them: " + message));
-        for (InvoiceProposalReading found : FieldSurvey.onThreads(threads, checks)) {
+        for (PresetReading found : FieldSurvey.onThreads(threads, checks)) {
             all.lost.addAll(found.lost);
             all.exempt.addAll(found.exempt);
             found.refused.forEach((what, messages) -> messages.forEach(message -> all.refuses(what, message)));
@@ -138,7 +138,7 @@ record InvoiceProposalReading(Set<String> lost, Set<String> exempt, Map<String, 
         }
 
         /** The sample as it is, which may not say what the marks are told by. */
-        private void sample(InvoiceProposalReading found) throws Refused {
+        private void sample(PresetReading found) throws Refused {
             List<String> marks = FieldSurvey.marksInTheSample(document);
             if (!marks.isEmpty()) {
                 found.unread.put(document.name(), "the sample itself says " + marks + ", which every mark has in it");
@@ -146,7 +146,7 @@ record InvoiceProposalReading(Set<String> lost, Set<String> exempt, Map<String, 
         }
 
         /** The survey's outcomes, and the line numbers, which carry no mark. */
-        private void textsAndNumbers(InvoiceProposalReading found) throws Refused {
+        private void textsAndNumbers(PresetReading found) throws Refused {
             Set<String> omitted = survey.stream().filter(outcome -> outcome.state() != State.PRINTED)
                     .map(outcome -> outcome.field().name()).collect(Collectors.toCollection(TreeSet::new));
             if (has(NUMBER) && !lineNumbers(found)) {
@@ -216,7 +216,7 @@ record InvoiceProposalReading(Set<String> lost, Set<String> exempt, Map<String, 
          *
          * @return whether the preset prints a line's number
          */
-        private boolean lineNumbers(InvoiceProposalReading found) throws Refused {
+        private boolean lineNumbers(PresetReading found) throws Refused {
             Object ordinary = numbered(1, 2, 3);
             Map<Integer, Integer> before = numbersOf(ordinary);
             boolean printed = change(before, numbersOf(numbered(10, 20, 30)))
@@ -271,7 +271,7 @@ record InvoiceProposalReading(Set<String> lost, Set<String> exempt, Map<String, 
         }
 
         /** A picture of four colours, looked for among the pixels of the drawn pages. */
-        private void picture(Field picture, InvoiceProposalReading found) throws Refused {
+        private void picture(Field picture, PresetReading found) throws Refused {
             if (!coloursOf(RecordFields.with(document.data(), picture, null)).isEmpty()) {
                 throw new IllegalStateException(document.name() + " draws a colour of the marked picture without it");
             }
@@ -321,7 +321,7 @@ record InvoiceProposalReading(Set<String> lost, Set<String> exempt, Map<String, 
          * of them only. Each number it refuses is noted, and the list is drawn with the next smaller one,
          * at last with as many rows as the sample has.
          */
-        private void longList(ListField list, InvoiceProposalReading found) throws Refused {
+        private void longList(ListField list, PresetReading found) throws Refused {
             String marked = markedField(list);
             if (marked == null) {
                 if (!isNotPrintedByDecision(list)) {
@@ -369,7 +369,7 @@ record InvoiceProposalReading(Set<String> lost, Set<String> exempt, Map<String, 
         }
 
         private void rowsShown(ListField list, List<Object> sample, String marked, int count,
-                               InvoiceProposalReading found) throws Refused {
+                               PresetReading found) throws Refused {
             List<Object> rows = new ArrayList<>();
             for (int row = 0; row < count; row++) {
                 Object element = sample.get(row % sample.size());
@@ -394,7 +394,7 @@ record InvoiceProposalReading(Set<String> lost, Set<String> exempt, Map<String, 
          * The due notice with a part of it to set apart, and with none. The third case, a part the
          * notice does not say, is the one the survey's mark makes.
          */
-        private void dueNotice(InvoiceProposalReading found) throws Refused {
+        private void dueNotice(PresetReading found) throws Refused {
             Object noticed = RecordFields.with(document.data(), field("payment.dueNotice"), NOTICE);
             Field emphasis = field("payment.dueNoticeEmphasis");
             Object inside = RecordFields.with(noticed, emphasis, MARK);
@@ -416,7 +416,7 @@ record InvoiceProposalReading(Set<String> lost, Set<String> exempt, Map<String, 
          * case. Where an exemption lets it go beside a logo, it is drawn beside one once more, with no
          * legal name of the supplier.
          */
-        private void brandText(String name, InvoiceProposalReading found) throws Refused {
+        private void brandText(String name, PresetReading found) throws Refused {
             Object marked = RecordFields.with(document.data(), field(name), MARK);
             Object plain = RecordFields.with(marked, field("brand.logo"), null);
             Object pictured = RecordFields.with(marked, field("brand.logo"), markedPicture());
@@ -442,7 +442,7 @@ record InvoiceProposalReading(Set<String> lost, Set<String> exempt, Map<String, 
             return BRAND_TEXTS.contains(name) && has(name) && has("brand.logo");
         }
 
-        private boolean leftOut(String name, String situation, Object data, InvoiceProposalReading found) {
+        private boolean leftOut(String name, String situation, Object data, PresetReading found) {
             return leftOut(name, situation, data, field -> true, found);
         }
 
@@ -453,7 +453,7 @@ record InvoiceProposalReading(Set<String> lost, Set<String> exempt, Map<String, 
          * @return whether it is exempt
          */
         private boolean leftOut(String name, String situation, Object data, Predicate<String> printed,
-                                InvoiceProposalReading found) {
+                                PresetReading found) {
             Exemption exemption = InvoiceProposalDecisions.exemptionOf(document.name(), name);
             boolean exempt = exemption != null && exemption.holds(name, data, printed);
             if (exempt) {

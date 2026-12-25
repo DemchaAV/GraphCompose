@@ -14,7 +14,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** What the reading says of a preset made for the case: one that refuses, drops or fails on purpose. */
-class InvoiceProposalReadingTest {
+class PresetReadingTest {
 
     private record Note(String text, String aside) {
     }
@@ -33,7 +33,7 @@ class InvoiceProposalReadingTest {
 
     @Test
     void aFieldNoMarkWasDrawnInIsToldFromOneThatTakesAShorterMark() {
-        InvoiceProposalReading reading = read(LETTER, letter -> {
+        PresetReading reading = read(LETTER, letter -> {
             refuseIf(letter.code().length() > 3, "code is too wide");
             refuseIf(!letter.note().text().equals("Text"), "unknown note");
             return everyText(letter);
@@ -46,11 +46,11 @@ class InvoiceProposalReadingTest {
 
     @Test
     void aFieldThatRefusesOneOfItsTwoMarksStaysOutOfTheDocumentWithEveryMark() {
-        InvoiceProposalReading takesTheMarkOfItsOwnDocument = read(LETTER, letter -> {
+        PresetReading takesTheMarkOfItsOwnDocument = read(LETTER, letter -> {
             refuseIf(!letter.code().equals("ab") && !letter.code().equals("QZVKX"), "code is a little too wide");
             return everyText(letter);
         });
-        InvoiceProposalReading takesTheOther = read(LETTER, letter -> {
+        PresetReading takesTheOther = read(LETTER, letter -> {
             refuseIf(letter.code().equals("QZVKX"), "code is a little too wide");
             return everyText(letter);
         });
@@ -63,7 +63,7 @@ class InvoiceProposalReadingTest {
 
     @Test
     void aPresetThatRefusesTheDocumentWithEveryMarkIsUnread() {
-        InvoiceProposalReading reading = read(LETTER, letter -> {
+        PresetReading reading = read(LETTER, letter -> {
             refuseIf(!letter.title().equals("Title") && !letter.code().equals("ab"), "one of the two only");
             return everyText(letter);
         });
@@ -83,12 +83,12 @@ class InvoiceProposalReadingTest {
         Sheet sheet = new Sheet(new Brand("Name", "Tagline", own));
         Function<Sheet, String> tagline = drawn -> drawn.brand().tagline();
 
-        InvoiceProposalReading noLogoOnly = read(sheet, drawn ->
+        PresetReading noLogoOnly = read(sheet, drawn ->
                 List.of(drawn.brand().name(), drawn.brand().logo() == null ? tagline.apply(drawn) : ""));
-        InvoiceProposalReading logoOnly = read(sheet, drawn ->
+        PresetReading logoOnly = read(sheet, drawn ->
                 List.of(drawn.brand().name(), drawn.brand().logo() != null ? tagline.apply(drawn) : ""));
-        InvoiceProposalReading never = read(sheet, drawn -> List.of(drawn.brand().name()));
-        InvoiceProposalReading besideOthersOnly = read(sheet, drawn ->
+        PresetReading never = read(sheet, drawn -> List.of(drawn.brand().name()));
+        PresetReading besideOthersOnly = read(sheet, drawn ->
                 List.of(drawn.brand().name(), drawn.brand().logo() != own ? tagline.apply(drawn) : ""));
 
         assertThat(noLogoOnly.lost()).containsExactly("Toy brand.logo", "Toy brand.tagline [with a logo]");
@@ -101,7 +101,7 @@ class InvoiceProposalReadingTest {
     void aFieldLostInTheSampleStaysLostWhereItsFilledNeighboursAreRefused() {
         Letter blank = new Letter("Title", "ab", new Note("", ""), List.of("one", "two"));
 
-        InvoiceProposalReading reading = read(blank, letter -> {
+        PresetReading reading = read(blank, letter -> {
             refuseIf(!letter.note().aside().isEmpty(), "no asides");
             List<String> texts = everyText(letter);
             texts.remove(letter.note().text());
@@ -115,18 +115,18 @@ class InvoiceProposalReadingTest {
 
     @Test
     void aFieldItsRecordFillsInItselfIsUnread() {
-        InvoiceProposalReading reading = read(new Fixed("Title", "own"), fixed -> List.of(fixed.title(), fixed.kind()));
+        PresetReading reading = read(new Fixed("Title", "own"), fixed -> List.of(fixed.title(), fixed.kind()));
 
         assertThat(reading.unread()).containsOnlyKeys("Toy kind");
     }
 
     @Test
     void everyNumberOfRowsAListIsRefusedWithIsNoted() {
-        InvoiceProposalReading twelve = read(LETTER, letter -> {
+        PresetReading twelve = read(LETTER, letter -> {
             refuseIf(letter.rows().size() > 12, "too many rows");
             return everyText(letter);
         });
-        InvoiceProposalReading two = read(LETTER, letter -> {
+        PresetReading two = read(LETTER, letter -> {
             refuseIf(letter.rows().size() > 2, "too many rows");
             return everyText(letter);
         });
@@ -140,7 +140,7 @@ class InvoiceProposalReadingTest {
 
     @Test
     void aListsFirstAndLastElementKeepTheMessageOfEach() {
-        InvoiceProposalReading reading = read(LETTER, letter -> {
+        PresetReading reading = read(LETTER, letter -> {
             refuseIf(!letter.rows().get(0).equals("one"), "wrong at the head");
             refuseIf(!letter.rows().get(letter.rows().size() - 1).equals("two"), "wrong at the foot");
             return everyText(letter);
@@ -160,8 +160,8 @@ class InvoiceProposalReadingTest {
         Bill bill = new Bill(new Party("mail", "Mail to"));
         Function<Bill, List<String>> valueOnly = drawn -> List.of(drawn.billTo().email());
 
-        InvoiceProposalReading printed = read("ObsidianInvoice", bill, valueOnly);
-        InvoiceProposalReading refused = read("ObsidianInvoice", bill, drawn -> {
+        PresetReading printed = read("ObsidianInvoice", bill, valueOnly);
+        PresetReading refused = read("ObsidianInvoice", bill, drawn -> {
             refuseIf(!drawn.billTo().email().equals("mail"), "unknown address");
             return valueOnly.apply(drawn);
         });
@@ -173,7 +173,7 @@ class InvoiceProposalReadingTest {
 
     @Test
     void aListCutShortIsLostAfterItsLastRow() {
-        InvoiceProposalReading reading = read(LETTER, letter -> {
+        PresetReading reading = read(LETTER, letter -> {
             List<String> texts = everyText(letter);
             return texts.subList(0, Math.min(texts.size(), 4 + 7));
         });
@@ -183,7 +183,7 @@ class InvoiceProposalReadingTest {
 
     @Test
     void aListWithNoPrintedTextThatIsNotListedIsUnread() {
-        InvoiceProposalReading reading = read(LETTER, letter -> everyText(letter).subList(0, 4));
+        PresetReading reading = read(LETTER, letter -> everyText(letter).subList(0, 4));
 
         assertThat(reading.lost()).containsExactly("Toy rows[]");
         assertThat(reading.unread()).containsOnlyKeys("Toy rows[]");
@@ -194,9 +194,9 @@ class InvoiceProposalReadingTest {
         Letter letters = new Letter("QZ Ltd", "ab", new Note("Text", "Aside"), List.of("one", "two"));
         Letter digits = new Letter("Title", "ab", new Note("Text", "12.97"), List.of("one", "two"));
 
-        assertThat(read(LETTER, InvoiceProposalReadingTest::everyText).unread()).as("a sample without them").isEmpty();
-        assertThat(read(letters, InvoiceProposalReadingTest::everyText).unread()).containsOnlyKeys("Toy");
-        assertThat(read(digits, InvoiceProposalReadingTest::everyText).unread()).containsOnlyKeys("Toy");
+        assertThat(read(LETTER, PresetReadingTest::everyText).unread()).as("a sample without them").isEmpty();
+        assertThat(read(letters, PresetReadingTest::everyText).unread()).containsOnlyKeys("Toy");
+        assertThat(read(digits, PresetReadingTest::everyText).unread()).containsOnlyKeys("Toy");
     }
 
     @Test
@@ -222,13 +222,13 @@ class InvoiceProposalReadingTest {
         return texts;
     }
 
-    private static <T> InvoiceProposalReading read(T sample, Function<T, List<String>> texts) {
+    private static <T> PresetReading read(T sample, Function<T, List<String>> texts) {
         return read("Toy", sample, texts);
     }
 
     /** What is read of a preset of this name that sets these texts, each in a paragraph of its own. */
     @SuppressWarnings("unchecked")
-    private static <T> InvoiceProposalReading read(String name, T sample, Function<T, List<String>> texts) {
+    private static <T> PresetReading read(String name, T sample, Function<T, List<String>> texts) {
         DocumentTemplate<Object> template = new DocumentTemplate<>() {
             @Override
             public String id() {
@@ -248,6 +248,6 @@ class InvoiceProposalReadingTest {
                 page.build();
             }
         };
-        return InvoiceProposalReading.of(List.of(new PresetDocument(name, sample, template, data -> data, 20)), 2);
+        return PresetReading.of(List.of(new PresetDocument(name, sample, template, data -> data, 20)), 2);
     }
 }

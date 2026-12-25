@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.zip.Deflater;
 import java.util.zip.ZipEntry;
@@ -157,6 +158,15 @@ class DocxPackageComparisonTest {
         byte[] none = "not a package".getBytes(StandardCharsets.UTF_8);
         assertThatThrownBy(() -> DocxPackageComparison.between("probe", none, none))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("probe");
+    }
+
+    @Test
+    void aFileCutShortIsRefusedByItsName() throws Exception {
+        byte[] whole = packed(BODY, HEADER);
+        byte[] cut = Arrays.copyOf(whole, BODY.name().length() + 40);
+
+        assertThatThrownBy(() -> DocxPackageComparison.between("probe", whole, cut))
+                .isInstanceOf(IOException.class).hasMessageStartingWith("probe cannot be read after 0 of its parts");
     }
 
     @Test

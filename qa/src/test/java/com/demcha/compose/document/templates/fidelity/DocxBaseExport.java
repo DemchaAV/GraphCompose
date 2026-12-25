@@ -55,7 +55,8 @@ record DocxBaseExport(Path folder) {
 
     /**
      * Fails unless the documents in {@code export} are, to the byte, the ones of this earlier
-     * export: neither side has a document more, and none differs in any part.
+     * export: neither side has a document more, and none differs in any part. Says how many it
+     * compared when they are, so that such a run does not read like one that compared nothing.
      */
     void assertSameAs(Path export) throws IOException {
         List<String> environments = DocxExportEnvironment.readFrom(export)
@@ -75,5 +76,7 @@ record DocxBaseExport(Path folder) {
             differences.forEach(difference -> message.append(System.lineSeparator()).append("  ").append(difference));
             throw new AssertionError(message.toString());
         }
+        System.out.println(DocxPackageComparison.documents(export).size()
+                           + " documents are the same bytes as in the earlier export " + folder);
     }
 }

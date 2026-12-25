@@ -58,7 +58,8 @@ import static org.assertj.core.api.Assertions.tuple;
  * pass show it, since it is still there in the second; an order that changes from one JVM to the
  * next, such as {@code Map.copyOf}'s, since both passes run in one; and a difference between two
  * builds, since both passes are this one's, on one machine. Two builds are compared by hand
- * ({@link DocxBaseExport}), which sees the last two.</p>
+ * ({@link DocxBaseExport}): that sees the last of these, and may see the one before it, though two
+ * runs can fall on the same order.</p>
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class DocxCorpusPackageTest {
@@ -170,6 +171,7 @@ class DocxCorpusPackageTest {
             byte[] exported = firstPass.get(changed.stem());
 
             // Packed again with nothing changed it is the same file, so what is found is the length's.
+            // A workbook packed again is not, and that alone would be named as the archive's.
             assertThat(DocxPackageComparison.between(changed.stem(), exported, changed(exported, parts -> {
             }))).as("%s, packed again", changed.stem()).isEmpty();
             assertThat(DocxPackageComparison.between(changed.stem(), exported, changed.docx()))

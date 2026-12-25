@@ -29,7 +29,8 @@ import java.util.zip.ZipInputStream;
  * compression level, differ too: nothing passes but the same bytes.</p>
  *
  * <p>It judges no difference: whether a change was meant is for whoever made it to say. And it
- * shows only the first difference of each part, not how many there are.</p>
+ * shows only the first difference of each part, not how many there are; of an order that changed,
+ * the first place another part stands in, which need not be the part that moved.</p>
  */
 final class DocxPackageComparison {
 
@@ -136,6 +137,8 @@ final class DocxPackageComparison {
             for (ZipEntry entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
                 entries.add(new Entry(entry.getName(), entry.getTimeLocal(), zip.readAllBytes()));
             }
+        } catch (IOException broken) {
+            throw new IOException(document + " cannot be read after " + entries.size() + " of its parts", broken);
         }
         if (entries.isEmpty()) {
             throw new IllegalStateException(document + " is no package: no part could be read from it");
@@ -190,7 +193,8 @@ final class DocxPackageComparison {
                + (to < bytes.length ? "..." : "");
     }
 
-    private static Map<String, Path> documents(Path folder) throws IOException {
+    /** The {@code .docx} files directly in a folder, by name; refuses a folder that holds none. */
+    static Map<String, Path> documents(Path folder) throws IOException {
         if (!Files.isDirectory(folder)) {
             throw new IllegalStateException("no folder of exported documents at " + folder);
         }

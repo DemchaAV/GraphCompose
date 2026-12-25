@@ -161,8 +161,9 @@ class DocxFidelityCorpusTest {
             assertThat(LibreOfficeConverter.platform()).as("Word is measured on Windows").isEqualTo("windows");
             WordConversion conversion = WordConversion.read(editor);
             Files.createDirectories(engine);
-            // Written again once every document is this run's: a run that stops on the way leaves
-            // documents of two runs, which no environment describes.
+            // Written again once every document of the corpus is this run's: a run that stops on the
+            // way leaves documents of two runs, which no environment describes. One no longer in the
+            // corpus stays here, and is named as gone if this folder is ever compared with.
             Files.deleteIfExists(engine.resolve(DocxExportEnvironment.FILE));
             List<String> stale = new ArrayList<>();
             for (DocxCorpusDocument document : corpus) {

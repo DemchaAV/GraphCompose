@@ -95,8 +95,9 @@ the session cannot see that. The recipe has
 - **A large table of left-aligned cells allocates less memory when it is written as a PDF**: a
   document with 500 such rows about 9 % less in Helvetica and about a quarter less in Lato. The width
   of a line of text is no longer measured while a cell is drawn, unless the line stands right or
-  centred, is underlined or struck through, or is drawn in part by a fallback font. The PDFs are the
-  same, byte for byte.
+  centred, is underlined or struck through, or is drawn in part by a fallback font. This change alters
+  no byte of a PDF. The default Producer names the new version, as after every release, so a PDF that
+  has it still differs from the one 2.6.1 wrote.
 
 ### Fixed
 

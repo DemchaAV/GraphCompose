@@ -209,12 +209,14 @@ class PdfTableTextWidthTest {
     }
 
     @Test
-    void aRightOrCentredLineIsMeasuredOnceWithOrWithoutAMark() throws Exception {
+    void aRightOrCentredLineIsMeasuredForItsPlaceAndAgainForItsMark() throws Exception {
         for (Place place : List.of(Place.CENTRE, Place.RIGHT, Place.TOP_RIGHT, Place.BOTTOM_RIGHT)) {
-            for (DocumentTextDecoration decoration : List.of(DocumentTextDecoration.DEFAULT,
-                    DocumentTextDecoration.UNDERLINE, DocumentTextDecoration.STRIKETHROUGH)) {
-                assertThat(measuredWhileDrawing(place, decoration, "a\u2192b"))
-                        .as("%s %s", place, decoration).containsExactly("a\u2192b");
+            assertThat(measuredWhileDrawing(place, DocumentTextDecoration.DEFAULT, "a\u2192b"))
+                    .as("%s without a mark", place).containsExactly("a\u2192b");
+            for (DocumentTextDecoration mark : List.of(DocumentTextDecoration.UNDERLINE,
+                    DocumentTextDecoration.STRIKETHROUGH)) {
+                assertThat(measuredWhileDrawing(place, mark, "a\u2192b"))
+                        .as("%s %s", place, mark).containsExactly("a\u2192b", "a?b");
             }
         }
     }

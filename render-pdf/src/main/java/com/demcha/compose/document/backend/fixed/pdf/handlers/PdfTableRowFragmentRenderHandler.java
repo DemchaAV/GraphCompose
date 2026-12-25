@@ -6,7 +6,6 @@ import com.demcha.compose.document.layout.PlacedFragment;
 import com.demcha.compose.document.layout.payloads.TableRowFragmentPayload;
 import com.demcha.compose.engine.components.content.shape.Side;
 import com.demcha.compose.engine.components.content.table.TableResolvedCell;
-import com.demcha.compose.engine.components.content.text.TextStyle;
 import com.demcha.compose.engine.components.layout.Anchor;
 import com.demcha.compose.engine.components.layout.HAnchor;
 import com.demcha.compose.engine.components.style.Padding;
@@ -342,7 +341,7 @@ public final class PdfTableRowFragmentRenderHandler
                     }
                     decorations.add(new PdfTextDecorations.Segment(
                             line.x(), line.baselineY(),
-                            markWidth(font, cell.style().textStyle(), line, safeText),
+                            font.getTextWidth(cell.style().textStyle(), safeText),
                             cell.style().textStyle().size(),
                             cell.style().textStyle().color(),
                             cell.style().textStyle().decoration()));
@@ -354,23 +353,6 @@ public final class PdfTableRowFragmentRenderHandler
         } finally {
             stream.restoreGraphicsState();
         }
-    }
-
-    /**
-     * The width of the mark under or through a line its own family draws: the width that
-     * placed the line, when it was placed by one.
-     *
-     * <p>{@link PdfFont#getTextWidth} replaces the characters the font lacks before it
-     * measures, so the line's text and {@code safeText}, which the page draws for it, have
-     * one width, except on a line of whitespace only. That it measures as it is, and a line
-     * with a wide space the font lacks comes out as zero, while the page draws a
-     * {@code '?'}: there the mark is measured on what is drawn.</p>
-     */
-    private double markWidth(PdfFont font, TextStyle style, ResolvedTextLine line, String safeText) {
-        boolean placedByItsWidth = !Double.isNaN(line.width());
-        return placedByItsWidth && !line.text().isBlank()
-                ? line.width()
-                : font.getTextWidth(style, safeText);
     }
 
     private List<ResolvedTextLine> resolveTextLines(PdfRenderEnvironment environment,
@@ -457,8 +439,8 @@ public final class PdfTableRowFragmentRenderHandler
     /**
      * Shapes, orders and cuts one line of a cell into what the page draws, before the line
      * is placed. A line its own family draws whole is measured only when
-     * {@code placedByWidth}: at the left edge of its cell only a mark needs the number, and
-     * the line is measured when that mark is drawn.
+     * {@code placedByWidth}: at the left edge of its cell the place needs no number. The
+     * length of a mark is measured when the mark is drawn, on the text the page draws.
      */
     private DrawnLine drawnLine(PdfRenderEnvironment environment,
                                 FontLibrary fonts,

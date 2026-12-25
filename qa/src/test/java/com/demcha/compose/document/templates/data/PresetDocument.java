@@ -108,6 +108,11 @@ record PresetDocument(String name, Object data, DocumentTemplate<Object> templat
         return composed(data, DocumentSession::toPdfBytes);
     }
 
+    /** The document drawn with this data, and where its layout put everything on it. */
+    DrawnDocument drawn(Object data) throws Refused {
+        return composed(data, DrawnDocument::of);
+    }
+
     /** Why the preset would not lay out the document with this data, or null where it does. Nothing is drawn. */
     String refusal(Object data) {
         try {

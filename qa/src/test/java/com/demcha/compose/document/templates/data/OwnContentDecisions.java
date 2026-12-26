@@ -23,9 +23,10 @@ import static com.demcha.compose.document.templates.data.InvoiceProposalDecision
  * <ul>
  *   <li>{@link #WORDS} and {@link #PICTURES}: a label or an ornament of the design, not decided;</li>
  *   <li>{@link #WORD_DEFECTS} and {@link #PICTURE_DEFECTS}: words and pictures that claim something of the author,
- *       of the customer or of the terms, a face, a heart and an emblem, and whatever stays when the value it stands for
- *       is empty. Each has its cause;</li>
+ *       of the customer or of the terms, a heading that also stands over a section of another meaning, a face, a heart
+ *       and an emblem, and whatever stays when the value it stands for is empty. Each has its cause;</li>
  *   <li>{@link #IN_PLACE_OF_A_VALUE}: what comes when a field is empty. All of it is a defect;</li>
+ *   <li>{@link #NUMBERS_BY_PLACE}: the number a row gets by its place when the author gave it none, not decided;</li>
  *   <li>{@link #CAPTIONS_OVER_NOTHING}: the author's own caption, still there when its value is empty, not decided;</li>
  *   <li>{@link #REFUSALS}: the fields that may not be empty at all, and what the author is told.</li>
  * </ul>
@@ -40,6 +41,10 @@ final class OwnContentDecisions {
 
     /**
      * Words or a picture of these presets' own.
+     *
+     * <p>What they stand for is tried by emptying it. Where the data refuses that, as it does a CV's phone, mail and
+     * address, nothing is tried, and another field of the data passes here in its place. A list or a section that goes
+     * with words listed for {@link #NOTHING} is not looked for either, only a field.</p>
      *
      * @param what      the words as they are on the page, or the picture as {@link PageContent} calls it
      * @param standsFor what they stand over or beside, as {@link OwnContent#emptied(String)} takes it, or {@link #NOTHING}
@@ -63,7 +68,7 @@ final class OwnContentDecisions {
      *
      * @param field   the empty field
      * @param shows   the words, signs and numbers that come, or the picture
-     * @param cause   what is wrong with it
+     * @param cause   what is wrong with it, or what it is where that is not decided
      * @param presets the presets that do so
      */
     record InPlace(String field, String shows, String cause, List<String> presets) {
@@ -98,13 +103,14 @@ final class OwnContentDecisions {
             own("PROFILE", SUMMARY, "CompactMono", "MintEditorial", "NordicClean", "Panel"),
             own("EXPERIENCE", EXPERIENCE, "ClassicSerif", "CompactMono", "EditorialBlue", "EngineeringResume",
                     "MintEditorial", "NordicClean", "Panel", "SidebarPortrait"),
-            own("EDUCATION", EDUCATION, "ClassicSerif", "CompactMono", "EditorialBlue", "EngineeringResume",
-                    "NordicClean", "Panel", "SidebarPortrait"),
             own("SKILLS", SKILLS, "ClassicSerif", "CompactMono", "EditorialBlue", "EngineeringResume",
                     "MintEditorial", "MonogramSidebar", "NordicClean", "Panel", "SidebarPortrait"),
             own("PROJECTS", PROJECTS, "ClassicSerif", "EditorialBlue", "Panel", "SidebarPortrait"),
             own("ADDITIONAL", ADDITIONAL, "ClassicSerif", "CompactMono", "EditorialBlue", "NordicClean", "Panel"),
             own("DETAILS", ADDITIONAL, "EngineeringResume"),
+
+            // CVs and letters: beside a link whose sign the preset does not have
+            own("@", LINKS, "TimelineMinimal", "TimelineMinimalLetter"),
 
             // invoices
             own("Tax ID", "fromParty.taxId", "ModernInvoice"),
@@ -114,6 +120,8 @@ final class OwnContentDecisions {
             own("Website", "supplier.website", "MeteredInvoice"),
             own("E", "supplier.email", "SubscriptionInvoice"),
             own("W", "supplier.website", "SubscriptionInvoice"),
+            // LumaStudio, Obsidian, Payments and Workspace make the sign from the currency's code too. They take a mark in
+            // the code, and a mark has no sign, so nothing is seen of theirs.
             own("£", "currencyCode", "SubscriptionInvoice"),
             own("Page {page} of {pages}", NOTHING, "LumaStudioInvoice", "MerchantInvoice", "MeteredInvoice",
                     "ObsidianInvoice", "PaymentsInvoice", "PlatformInvoice", "SubscriptionInvoice", "WorkspaceInvoice",
@@ -151,6 +159,9 @@ final class OwnContentDecisions {
                     + "author did not make it and has no field to take it off", "EditorialBlue"),
             defect("PROFESSIONAL PROFILE", SUMMARY, "the profile is called professional whatever title the author gave the "
                     + "section, and that title is not printed", "ClassicSerif", "EditorialBlue", "SidebarPortrait"),
+            defect("EDUCATION", EDUCATION, "certificates are called education too: the preset takes a section of either name, "
+                    + "prints this heading over it, and the author's title is lost", "ClassicSerif", "CompactMono",
+                    "EditorialBlue", "EngineeringResume", "NordicClean", "Panel", "SidebarPortrait"),
             defect("LANGUAGES", ADDITIONAL, "rows of the additional information are called languages by the look of them: one "
                     + "with a bracket in it is, whatever it says", "SidebarPortrait"),
             defect("ENGINEERING PROFILE", SUMMARY, SAYS_MORE, "EngineeringResume"),
@@ -313,7 +324,8 @@ final class OwnContentDecisions {
     private static final String ZERO = "the data makes a zero of a missing number, and the page says the zero as if the "
             + "author had given it";
     private static final String NAMED_BY_THE_PRESET = "the document gets a title from the preset where the author gave none";
-    private static final String COUNTED_BY_THE_PRESET = "the item gets a number from the preset where the author gave none";
+    private static final String BY_THE_ROWS_PLACE = "the row gets the number of its place in the list where the author gave it "
+            + "none";
     private static final String GROUND_WITHOUT_ITS_ICON = "the disc is drawn without the icon it is the ground of";
 
     /** What comes when a field is empty. */
@@ -348,13 +360,9 @@ final class OwnContentDecisions {
                     "MeteredInvoice", "ObsidianInvoice", "PaymentsInvoice", "PlatformInvoice", "WorkspaceInvoice"),
             in("totals.totalAmount", "£0.00", ZERO, "SubscriptionInvoice"),
 
-            // the first and the last of five
-            in("serviceLines.lines[].lineNumber", "1", COUNTED_BY_THE_PRESET, "ObsidianInvoice", "SubscriptionInvoice"),
-            in("serviceLines.lines[].lineNumber", "5", COUNTED_BY_THE_PRESET, "ObsidianInvoice", "SubscriptionInvoice"),
+            // Numbered by its place such a line belongs to NUMBERS_BY_PLACE.
             in("serviceLines.lines[].lineNumber", "0", ZERO, "ConsultingInvoice"),
             in("serviceLines.lines[].lineNumber", "00", ZERO, "LumaStudioInvoice"),
-            in("scope.items[].number", "01", COUNTED_BY_THE_PRESET, "IndigoProposal"),
-            in("scope.items[].number", "05", COUNTED_BY_THE_PRESET, "IndigoProposal"),
             in("meta.entries[].icon", "empty disc", GROUND_WITHOUT_ITS_ICON, "IndigoProposal"),
             in("executiveSummary.icon", "empty disc", GROUND_WITHOUT_ITS_ICON, "NorthlineProposal"),
             in("goals.icon", "empty disc", GROUND_WITHOUT_ITS_ICON, "NorthlineProposal"),
@@ -364,6 +372,16 @@ final class OwnContentDecisions {
             in("investment.icon", "empty disc", GROUND_WITHOUT_ITS_ICON, "NorthlineProposal"),
             in("terms.icon", "empty disc", GROUND_WITHOUT_ITS_ICON, "NorthlineProposal"),
             in("acceptance.icon", "empty disc", GROUND_WITHOUT_ITS_ICON, "NorthlineProposal"));
+
+    /**
+     * The numbers of rows without one, by their place, not decided. SubscriptionInvoice announces it in its Javadoc. In
+     * each sample these are the first row and the last of five.
+     */
+    static final List<InPlace> NUMBERS_BY_PLACE = List.of(
+            in("serviceLines.lines[].lineNumber", "1", BY_THE_ROWS_PLACE, "ObsidianInvoice", "SubscriptionInvoice"),
+            in("serviceLines.lines[].lineNumber", "5", BY_THE_ROWS_PLACE, "ObsidianInvoice", "SubscriptionInvoice"),
+            in("scope.items[].number", "01", BY_THE_ROWS_PLACE, "IndigoProposal"),
+            in("scope.items[].number", "05", BY_THE_ROWS_PLACE, "IndigoProposal"));
 
     /** The author's captions printed over an empty value, not decided. */
     static final List<Caption> CAPTIONS_OVER_NOTHING = List.of(

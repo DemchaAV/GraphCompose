@@ -234,6 +234,11 @@ final class OwnContent {
                 .flatMap(all -> Stream.of(all.get(0), all.get(all.size() - 1)).distinct()).toList();
     }
 
+    /** The sample's data with the marks in it. */
+    Object data() {
+        return filled.data();
+    }
+
     /** The preset's own words, one text for each run of them. */
     List<String> words() {
         return filled.own();
@@ -308,7 +313,7 @@ final class OwnContent {
         List<CvDocument.Placement> left = all.stream()
                 .filter(placed -> !placed.section().title().toUpperCase(Locale.ROOT).startsWith(title)).toList();
         if (left.size() == all.size()) {
-            throw new IllegalStateException(preset.name() + " has no section " + title);
+            throw new IllegalStateException(preset.name() + " has no section " + title + ", which OwnContentDecisions names");
         }
         return RecordFields.withList(data, RecordFields.list(data, "placements[]"), left);
     }
@@ -329,7 +334,7 @@ final class OwnContent {
             }
         }
         if (!found) {
-            throw new IllegalStateException(preset.name() + " has no " + what);
+            throw new IllegalStateException(preset.name() + " has no " + what + ", which OwnContentDecisions names");
         }
         return data;
     }

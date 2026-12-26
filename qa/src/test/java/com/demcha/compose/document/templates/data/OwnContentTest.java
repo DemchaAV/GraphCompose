@@ -4,6 +4,7 @@ import com.demcha.compose.document.templates.ShippedPresetLayoutSnapshotCoverage
 import com.demcha.compose.document.templates.data.FieldSurvey.Task;
 import com.demcha.compose.document.templates.data.OwnContent.Emptied;
 import com.demcha.compose.document.templates.data.OwnContentDecisions.Defect;
+import com.demcha.compose.document.templates.data.OwnContentDecisions.InPlace;
 import com.demcha.compose.document.templates.data.OwnContentDecisions.Own;
 import com.demcha.compose.document.templates.data.PresetDocument.Refused;
 import com.demcha.compose.document.templates.data.RecordFields.Field;
@@ -34,10 +35,11 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>Each shipped preset draws its sample with a mark in the place of every text and number, and what is left when
  * the marks are taken away is the preset's own ({@link OwnContent}). It is drawn once more with a mark also in what
- * the sample leaves blank. Then every field is emptied alone, of the rows of a list those of the first and the last,
- * and everything at once. All of it is compared with {@link OwnContentDecisions} both ways: what is not listed fails,
- * and so does an entry that is no longer true. The lists record what the presets do today. That a word or a picture is
- * listed does not mean that anybody decided it may stay.</p>
+ * the sample leaves blank, and once with links and payment details that no preset can know. Then every field is
+ * emptied alone, of the rows of a list those of the first and the last, and everything at once. All of it is compared
+ * with {@link OwnContentDecisions} both ways: what is not listed fails, and so does an entry that is no longer true.
+ * The lists record what the presets do today. That a word or a picture is listed does not mean that anybody decided it
+ * may stay.</p>
  *
  * <p>What this does not see:</p>
  * <ul>
@@ -57,6 +59,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  *   <li>a word of the preset's own that is equal to a value no mark stands in, an icon's name, a link's address
  *       and the fields of {@link OwnContentDecisions#WITHOUT_A_MARK}, and a number that is equal to a mark;</li>
  *   <li>what comes only with an icon, a picture, a link's address, a flag or a level that the sample leaves out;</li>
+ *   <li>what a preset draws with its options set otherwise than {@code create()} has them;</li>
+ *   <li>a path more or less in a drawing that comes from no file: all paths of one place are one picture;</li>
  *   <li>the signs {@value OwnContent#SEPARATORS} where they stand alone or beside a value. A minus is seen
  *       close before a number or the sign of its currency, and brackets close round them. One with a space, a letter or
  *       more words between is not, nor one behind a letter or a digit or after the number, nor that a number of the
@@ -92,6 +96,8 @@ class OwnContentTest {
 
     private static final List<Own> ALL_WORDS = with(OwnContentDecisions.WORDS, OwnContentDecisions.WORD_DEFECTS);
     private static final List<Own> ALL_PICTURES = with(OwnContentDecisions.PICTURES, OwnContentDecisions.PICTURE_DEFECTS);
+    private static final List<InPlace> ALL_IN_PLACE = Stream.of(OwnContentDecisions.IN_PLACE_OF_A_VALUE,
+            OwnContentDecisions.NUMBERS_BY_PLACE).flatMap(List::stream).toList();
 
     private static final Map<String, Read> READ = new TreeMap<>();
 
@@ -142,8 +148,10 @@ class OwnContentTest {
                 "the author left the value empty, and the preset's own words or picture for it are still on the page. Take "
                         + "them away with it; until then they are a defect that stays, in OwnContentDecisions.WORD_DEFECTS or "
                         + "PICTURE_DEFECTS",
-                "a listed defect that is mended: it goes with its value now. It is no defect that stays any more, in "
-                        + "OwnContentDecisions.WORD_DEFECTS or PICTURE_DEFECTS");
+                "a listed defect that is mended: it goes with its value now. It is no defect that stays any more: take "
+                        + "it off OwnContentDecisions.WORD_DEFECTS or PICTURE_DEFECTS and, where it is still drawn with a value, "
+                        + "list it with own(...) in OwnContentDecisions.WORDS or PICTURES, or with defect(...) where it claims "
+                        + "anything");
     }
 
     @Test
@@ -167,11 +175,12 @@ class OwnContentTest {
 
     @Test
     void anEmptyFieldPutsNothingOnThePageOrIsListed() {
-        assertSame(found(Read::inPlace), entries(OwnContentDecisions.IN_PLACE_OF_A_VALUE, OwnContentDecisions.InPlace::presets,
-                        entry -> entry.field() + ": " + entry.shows()),
-                "the author left the field empty, and this came in its place. Print nothing; until then it stands in "
-                        + "OwnContentDecisions.IN_PLACE_OF_A_VALUE",
-                "a listed defect that is mended. Take it off OwnContentDecisions.IN_PLACE_OF_A_VALUE");
+        assertSame(found(Read::inPlace), entries(ALL_IN_PLACE, InPlace::presets, entry -> entry.field() + ": " + entry.shows()),
+                "the author left the field empty, and this came in its place. The number of a row by its place is not decided "
+                        + "and stands in OwnContentDecisions.NUMBERS_BY_PLACE. Anything else is a defect, and until it is mended "
+                        + "it stands in OwnContentDecisions.IN_PLACE_OF_A_VALUE",
+                "listed, and it does not come any more when the field is empty. Take it off "
+                        + "OwnContentDecisions.IN_PLACE_OF_A_VALUE or NUMBERS_BY_PLACE");
     }
 
     @Test
@@ -207,7 +216,8 @@ class OwnContentTest {
     void aDocumentWithEverythingEmptyHasOnlyWhatIsListed() {
         assertThat(found(Read::left)).describedAs("what is on the page when the author left everything empty that may be, and is "
                 + "neither among the preset's own words and pictures nor among what comes in the place of a value: "
-                + "OwnContentDecisions.WORDS, WORD_DEFECTS, PICTURES, PICTURE_DEFECTS and IN_PLACE_OF_A_VALUE").isEmpty();
+                + "OwnContentDecisions.WORDS, WORD_DEFECTS, PICTURES, PICTURE_DEFECTS, IN_PLACE_OF_A_VALUE and "
+                + "NUMBERS_BY_PLACE").isEmpty();
     }
 
     @Test
@@ -246,8 +256,13 @@ class OwnContentTest {
         OwnContent full = OwnContent.withTheBlanksFilled(preset);
         List<Own> words = of(ALL_WORDS, preset);
         List<Own> drawn = of(ALL_PICTURES, preset);
+        Object unknown = withWhatNoPresetKnows(content.data());
+        PageContent beside = preset.content(unknown);
         Read read = new Read(new TreeSet<>(), new TreeSet<>(), new TreeSet<>(), new TreeSet<>(), new TreeMap<>(),
-                new TreeSet<>(), new TreeSet<>(), new TreeSet<>(), new TreeSet<>(), whateverIsThere(preset));
+                new TreeSet<>(), new TreeSet<>(), new TreeSet<>(), new TreeSet<>(),
+                whateverIsThere(preset, unknown, beside.pictures()));
+        // A link the preset does not know may get a sign made of letters.
+        beside.texts().forEach(text -> read.words().addAll(OwnContent.own(text, unknown)));
         for (OwnContent one : List.of(content, full)) {
             read.words().addAll(one.words());
             read.pictures().addAll(one.pictures());
@@ -260,7 +275,8 @@ class OwnContentTest {
         for (List<Own> listed : List.of(words, drawn)) {
             for (Own own : listed) {
                 if (!own.standsFor().equals(NOTHING) && !content.has(own.standsFor()) && !full.has(own.standsFor())) {
-                    throw new IllegalStateException(preset.name() + " has no " + own.standsFor());
+                    throw new IllegalStateException(preset.name() + " has no " + own.standsFor() + ", which OwnContentDecisions "
+                            + "names for " + own.what());
                 }
                 // In the document that has both what is listed and what it stands for.
                 OwnContent there = Stream.of(content, full)
@@ -283,8 +299,7 @@ class OwnContentTest {
                                     .filter(own -> withRows || own.standsFor().equals(NOTHING) || read.stays().contains(forWhat(own))
                                             || content.has(own.standsFor()) && content.emptied(own.standsFor()).refusal() != null)
                                     .map(Own::what),
-                            OwnContentDecisions.IN_PLACE_OF_A_VALUE.stream().filter(entry -> entry.presets().contains(preset.name()))
-                                    .map(OwnContentDecisions.InPlace::shows))
+                            ALL_IN_PLACE.stream().filter(entry -> entry.presets().contains(preset.name())).map(InPlace::shows))
                     // A price has no sign before it where the currency is empty too.
                     .flatMap(what -> Stream.concat(Stream.of(what, what.replaceFirst("^\\p{Sc}", "")), Stream.of(what.split(" "))))
                     .collect(Collectors.toSet());
@@ -310,20 +325,24 @@ class OwnContentTest {
                 .forEach(own -> read.needsField().add(own.what() + ": " + field));
     }
 
-    /**
-     * The pictures that name what they stand beside and do not look at it: the sign of LinkedIn beside links, and those
-     * over the payment's details, that are drawn when no preset can know what the links and the details are.
-     */
-    private static Set<String> whateverIsThere(PresetDocument preset) throws Refused {
-        Object unknown = preset.data();
-        for (Field field : RecordFields.ofEveryElement(preset.data())) {
+    /** The data with links and payment details that no preset can know. */
+    private static Object withWhatNoPresetKnows(Object data) {
+        Object unknown = data;
+        for (Field field : RecordFields.ofEveryElement(data)) {
             if (Set.of("identity.links[].label", "payment.fields[].label", "payment.fields[].value").contains(field.name())) {
                 unknown = RecordFields.with(unknown, field, "Qxv");
             } else if (field.name().equals("identity.links[].url")) {
                 unknown = RecordFields.with(unknown, field, "https://qxv.test/");
             }
         }
-        List<String> drawn = preset.content(unknown).pictures();
+        return unknown;
+    }
+
+    /**
+     * The pictures that name what they stand beside and do not look at it: of those drawn beside what no preset can
+     * know, the sign of LinkedIn and the ones over the payment's details.
+     */
+    private static Set<String> whateverIsThere(PresetDocument preset, Object unknown, List<String> drawn) throws Refused {
         Set<String> whatever = drawn.stream().filter(picture -> picture.startsWith("linkedin."))
                 .collect(Collectors.toCollection(TreeSet::new));
         for (RecordFields.ListField list : RecordFields.listsOf(unknown)) {

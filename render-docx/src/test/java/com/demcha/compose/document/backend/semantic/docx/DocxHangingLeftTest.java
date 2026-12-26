@@ -145,13 +145,15 @@ class DocxHangingLeftTest {
     @Test
     void aFirstColumnWrittenAsARuleKeepsItsWidth() throws Exception {
         // Outside an overlay the dash is a rule: a paragraph whose border spans its column, so
-        // narrowing the column would shorten the dash.
+        // narrowing the column would shorten the dash. The row is in a stack of one layer, the way
+        // the page takes a row inside another's column, and such a stack lays nothing over anything:
+        // the dash in it is a rule too.
         try (XWPFDocument document = DocxExports.withLayout(400, 600, 30, page -> page
                 .addRow(row -> row
                         .weights(3, 1)
                         .addSection(column -> column
                                 .addSection(hanging -> hanging.margin(new DocumentInsets(0, 0, 0, -HANG))
-                                        .add(headingRow(DocumentRowColumn.fixed(80))))
+                                        .addLayerStack(stack -> stack.layer(headingRow(DocumentRowColumn.fixed(80)))))
                                 .addParagraph("Senior Engineer"))
                         .addParagraph("Sidebar")))) {
             XWPFTable nested = nestedTable(document.getTables().get(0).getRow(0).getCell(0));

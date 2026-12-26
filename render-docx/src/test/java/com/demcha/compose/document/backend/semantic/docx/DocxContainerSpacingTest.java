@@ -336,13 +336,15 @@ class DocxContainerSpacingTest {
         // A table's cell takes no paragraph: the table holds its row at least as tall as the
         // page makes it, and one there was measured to set content lower than the page does —
         // each of ObsidianInvoice's line items 6pt lower. A row's column does (DocxSpaceAboveTest).
+        // The cell's column is fixed: a row is as wide as it may be, so an auto column round it
+        // takes the page's whole width and leaves the column beside it none.
         com.demcha.compose.document.dsl.SectionBuilder composed = new com.demcha.compose.document.dsl.SectionBuilder();
         composed.padding(new DocumentInsets(12, 0, 0, 0))
                 .addRow(inner -> inner.addParagraph("Qty").addParagraph("1"));
         com.demcha.compose.document.node.DocumentNode item = composed.build();
         try (XWPFDocument document = DocxExports.withLayout(400, 600, 0, page -> page
                 .addTable(t -> t
-                        .columns(com.demcha.compose.document.table.DocumentTableColumn.auto(),
+                        .columns(com.demcha.compose.document.table.DocumentTableColumn.fixed(200),
                                 com.demcha.compose.document.table.DocumentTableColumn.auto())
                         .rowCells(com.demcha.compose.document.table.DocumentTableCell.node(item),
                                 com.demcha.compose.document.table.DocumentTableCell.text("Notes"))))) {

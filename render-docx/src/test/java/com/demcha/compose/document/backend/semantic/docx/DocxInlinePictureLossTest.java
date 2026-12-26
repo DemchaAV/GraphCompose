@@ -282,7 +282,7 @@ class DocxInlinePictureLossTest {
     @Test
     void aShapeInAListItemIsNamedForItsWidth() throws Exception {
         // An item's text gives back none of it, before the shape or after it.
-        DocxExportReport report = report(page -> page.addList(list -> list
+        DocxExportReport report = report(page -> page.addList(list -> list.hangingIndent(true)
                 .addItem(item -> item.plain("One ").dot(10, DocumentColor.BLACK, STROKE).plain(" two"))));
 
         assertThat(details(report, "inline shape")).singleElement().asString().contains("up to 3.5pt");

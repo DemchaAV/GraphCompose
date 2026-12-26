@@ -19,6 +19,8 @@ import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -152,7 +154,7 @@ class DocxSemanticBackendTest {
     @Test
     void aRichListItemKeepsOneWordRunPerAuthoredRun() throws Exception {
         try (XWPFDocument document = new XWPFDocument(
-                new ByteArrayInputStream(richListDocx(true)))) {
+                new ByteArrayInputStream(richListDocx(true, report -> { })))) {
             List<XWPFParagraph> paragraphs = document.getParagraphs().stream()
                     .filter(p -> !p.getText().isBlank())
                     .toList();
@@ -177,9 +179,15 @@ class DocxSemanticBackendTest {
     void aRichListItemOptedIntoMarkerGeometryTakesItsColumnAndKeepsItsRunsOtherwise() throws Exception {
         // With the opt-in the layout sets the marker in a column of its own, which the Word
         // list's level takes; without it, the level keeps the stated one. Which runs the item is
-        // made of, and their styles, are the same either way, and no marker is among them.
-        byte[] plainDocx = richListDocx(false);
-        byte[] optedDocx = richListDocx(true);
+        // made of, and their styles, are the same either way, and no marker is among them. The page
+        // refuses such an item without the opt-in, so that half is exported with no layout.
+        AtomicReference<DocxExportReport> plainReport = new AtomicReference<>();
+        AtomicReference<DocxExportReport> optedReport = new AtomicReference<>();
+        byte[] plainDocx = richListDocx(false, plainReport::set);
+        byte[] optedDocx = richListDocx(true, optedReport::set);
+        assertThat(plainReport.get().bySubject().get("measured geometry")).as("not laid out, for want of the opt-in")
+                .singleElement().extracting(DocxExportReport.Note::detail).asString().contains("hangingIndent(true)");
+        assertThat(optedReport.get().bySubject()).as("laid out").doesNotContainKey("measured geometry");
         List<String> plain = runStructure(plainDocx);
         List<String> opted = runStructure(optedDocx);
         assertThat(plain).isEqualTo(opted)
@@ -243,7 +251,7 @@ class DocxSemanticBackendTest {
         }
     }
 
-    private static byte[] richListDocx(boolean hangingIndent) throws Exception {
+    private static byte[] richListDocx(boolean hangingIndent, Consumer<DocxExportReport> report) throws Exception {
         try (DocumentSession session = GraphCompose.document()
                 .pageSize(595, 842)
                 .margin(DocumentInsets.of(36))
@@ -255,7 +263,7 @@ class DocxSemanticBackendTest {
                             .addItem("Plain item")
                             .addItem(t -> t.bold("Status: ").plain("pending")))
                     .build();
-            return session.export(new DocxSemanticBackend());
+            return session.export(new DocxSemanticBackend(report));
         }
     }
 

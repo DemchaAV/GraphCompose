@@ -181,7 +181,8 @@ final class DocxPackageComparison {
                + now.length + " now";
     }
 
-    private static String around(byte[] before, byte[] now) {
+    /** The first place two texts differ, with the text around it in each; they must not be equal. */
+    static String around(byte[] before, byte[] now) {
         int at = Arrays.mismatch(before, now);
         return "\"" + around(before, at) + "\" became \"" + around(now, at) + "\"";
     }

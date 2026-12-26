@@ -1,7 +1,8 @@
 package com.demcha.compose.document.templates.data;
 
-import com.demcha.compose.document.templates.data.FilledDocument.Texts;
-import com.demcha.compose.document.templates.data.VisibleText.Fault;
+import com.demcha.compose.document.templates.data.VisibilityDecisions.Lists;
+import com.demcha.compose.document.templates.data.VisibilityDecisions.NotVisible;
+import com.demcha.compose.document.templates.data.VisibilityDecisions.Refused;
 
 import java.util.List;
 import java.util.Map;
@@ -9,6 +10,8 @@ import java.util.Set;
 
 import static com.demcha.compose.document.templates.data.FilledDocument.Texts.LONG;
 import static com.demcha.compose.document.templates.data.FilledDocument.Texts.ORDINARY;
+import static com.demcha.compose.document.templates.data.VisibilityDecisions.found;
+import static com.demcha.compose.document.templates.data.VisibilityDecisions.refused;
 import static com.demcha.compose.document.templates.data.VisibleText.Fault.CUT_BY_A_FRAME;
 import static com.demcha.compose.document.templates.data.VisibleText.Fault.NOT_SEEN;
 import static com.demcha.compose.document.templates.data.VisibleText.Fault.OFF_THE_PAGE;
@@ -31,29 +34,6 @@ import static com.demcha.compose.document.templates.data.VisibleText.Fault.OVER_
  * page's header or footer.</p>
  */
 final class InvoiceProposalVisibilityDecisions {
-
-    /**
-     * Fields a reader does not see right in one of a preset's two documents.
-     *
-     * @param preset the preset
-     * @param texts  what its fields are filled with
-     * @param cause  why
-     * @param faults everything that is wrong with one of their letters or more
-     * @param fields the fields
-     */
-    record NotVisible(String preset, Texts texts, String cause, Set<Fault> faults, List<String> fields) {
-    }
-
-    /**
-     * Fields a preset does not lay out one of its two documents with.
-     *
-     * @param preset  the preset
-     * @param texts   what its fields are filled with
-     * @param message what is in the message of every one of these refusals, and says why
-     * @param fields  the fields, or lists with their number of rows
-     */
-    record Refused(String preset, Texts texts, String message, List<String> fields) {
-    }
 
     // ---------------------------------------------------------------- not seen right
 
@@ -295,14 +275,10 @@ final class InvoiceProposalVisibilityDecisions {
             Map.entry("ModernProposal", List.of("timeline[].duration")),
             Map.entry("NorthlineProposal", List.of("investment.itemHeader", "timeline.phases[].number")));
 
+    /** The lists together, as a reading of the presets asks them. */
+    static final Lists LISTS = new Lists("InvoiceProposalVisibilityDecisions", InvoiceProposalDecisions.LISTS, NOT_VISIBLE,
+            REFUSED, FILLED_IN_NEITHER);
+
     private InvoiceProposalVisibilityDecisions() {
-    }
-
-    private static NotVisible found(String preset, Texts texts, String cause, Set<Fault> faults, String... fields) {
-        return new NotVisible(preset, texts, cause, faults, List.of(fields));
-    }
-
-    private static Refused refused(String preset, Texts texts, String message, String... fields) {
-        return new Refused(preset, texts, message, List.of(fields));
     }
 }

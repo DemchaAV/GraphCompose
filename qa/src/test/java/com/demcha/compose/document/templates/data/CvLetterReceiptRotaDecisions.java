@@ -56,9 +56,9 @@ final class CvLetterReceiptRotaDecisions {
             "OrangeOps", "ProfessionalSidebar", "SerifHeadline", "SlateOrange", "TealPulse", "TerracottaRail", "VioletGrid");
 
     private static final List<String> MAIN_SLOT_CVS = and(ANY_SECTION, KNOWN_SECTIONS_IN_MAIN);
-    private static final List<String> CVS = and(MAIN_SLOT_CVS, PLACE_FOR_EACH_SECTION);
+    static final List<String> CVS = and(MAIN_SLOT_CVS, PLACE_FOR_EACH_SECTION);
     /** Each letter is the pair of a CV, and has its name. */
-    private static final List<String> LETTERS = MAIN_SLOT_CVS.stream().filter(cv -> !cv.equals("MinimalUnderlined"))
+    static final List<String> LETTERS = MAIN_SLOT_CVS.stream().filter(cv -> !cv.equals("MinimalUnderlined"))
             .map(cv -> cv + "Letter").toList();
 
     /** Where each preset's sample document comes from. */
@@ -412,12 +412,11 @@ final class CvLetterReceiptRotaDecisions {
      *
      * <p>{@code any} is every title there is, but for those that follow it. In round brackets: the content
      * is printed and the title is not, which is a loss too, of the causes that {@link #LOSSES} gives for
-     * the titles. In square brackets: the title is printed as a heading with nothing under it. After an
-     * exclamation mark: the document is refused, see {@link #SECTION_REFUSAL}.</p>
-     *
-     * <p>Not here: of some of the lost sections SidebarPortrait leaves a heading of its own words with
-     * nothing under it, "Education" for one, and MonogramSidebar leaves "SKILLS". Both set the heading
-     * before they look whether the section has the shape they take.</p>
+     * the titles. In square brackets: the title is printed as a heading with nothing under it. In curly
+     * brackets: neither is printed, and something of the preset's own is left there, a text or a picture. In each
+     * one listed it is a heading with nothing under it, "Education" for one, because the preset sets the heading
+     * before it looks whether the section has the shape it takes. After an exclamation mark: the document is
+     * refused, see {@link #SECTION_REFUSAL}.</p>
      */
     static final String SECTIONS = """
             preset              | ParagraphSection | RowsSection | EntriesSection | SkillsSection
@@ -434,9 +433,9 @@ final class CvLetterReceiptRotaDecisions {
             MinimalUnderlined   | any | any | any | any
             MintEditorial       | (Summary) | Awards, Interests, References | (Experience), Education, Certifications | (Skills), (Soft Skills)
             ModernProfessional  | any | any | any | any
-            MonogramSidebar     | Summary, [Experience], [Education], [Certifications], [Projects], [Additional] \
-            | [Summary], [Experience], [Education], [Certifications], Projects, Additional \
-            | [Summary], Experience, Education, Certifications, [Projects], [Additional] \
+            MonogramSidebar     | Summary, [Experience], [Education], [Certifications], [Projects], [Additional], {Skills}, {Soft Skills} \
+            | [Summary], [Experience], [Education], [Certifications], Projects, Additional, {Skills}, {Soft Skills} \
+            | [Summary], Experience, Education, Certifications, [Projects], [Additional], {Skills}, {Soft Skills} \
             | [Summary], [Experience], [Education], [Certifications], [Projects], [Additional], (Skills), (Soft Skills)
             NavySidebar         | (Summary), Certifications, Awards | Languages | Experience, Education | Skills, Soft Skills
             NordicClean         | (Summary) | (Projects), (Additional) | (Experience), (Education), (Certifications) | (Skills), (Soft Skills)
@@ -444,7 +443,10 @@ final class CvLetterReceiptRotaDecisions {
             Panel               | (Summary), KNOWN | (Summary), KNOWN | (Summary), KNOWN | (Summary), KNOWN
             ProfessionalSidebar | Summary, References | | Experience, Education, Certifications, Projects | Skills, Soft Skills, Languages
             SerifHeadline       | (Summary), Soft Skills | Certifications | Experience, Education, Projects, Awards | Skills, Soft Skills
-            SidebarPortrait     | (Summary) | (Projects), (Languages), (Additional) | (Experience), (Education), (Certifications) | (Skills), (Soft Skills), (Languages), (Additional)
+            SidebarPortrait     | (Summary), {Experience}, {Education}, {Certifications}, {Projects}, {Skills}, {Soft Skills}, {Languages}, {Additional} \
+            | (Projects), (Languages), (Additional), {Summary}, {Experience}, {Education}, {Certifications}, {Skills}, {Soft Skills} \
+            | (Experience), (Education), (Certifications), {Summary}, {Projects}, {Skills}, {Soft Skills}, {Languages}, {Additional} \
+            | (Skills), (Soft Skills), (Languages), (Additional), {Summary}, {Experience}, {Education}, {Certifications}, {Projects}
             SlateOrange         | Summary, (Specialisms) | | Experience, Education, Certifications, Awards, Skills, Soft Skills, Additional | Languages
             TealPulse           | Summary, (Motto) | | Experience, Education, Certifications, Additional | Skills, Soft Skills
             TerracottaRail      | Summary | | Experience, Education, Certifications, Projects, Additional | Skills, Soft Skills, Tools
@@ -499,7 +501,7 @@ final class CvLetterReceiptRotaDecisions {
                 .toList();
     }
 
-    private static <T> List<T> and(List<T> some, List<T> more) {
+    static <T> List<T> and(List<T> some, List<T> more) {
         return Stream.concat(some.stream(), more.stream()).toList();
     }
 

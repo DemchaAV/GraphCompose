@@ -46,11 +46,17 @@ import static org.assertj.core.api.Assertions.assertThat;
  * is compared with the same section behind a paragraph: all it writes, read by
  * {@link DocxSectionReading}, and all the export says of it, {@link DocxSectionNotes}.</p>
  *
- * <p>All that holds a character is set the same in all 441. What holds none is written the same in
- * all of them, and takes its size from a default text that the other sections have a say in: a known
- * defect, held where it stands by {@link DocxDefaultTextRecord}. Text states whatever differs from
- * that default, so behind another default it is written otherwise and set the same; which pairs those
- * are is held too, and all the others are the same as written.</p>
+ * <p>What the 441 show is that nothing of the first section is left in the second. What holds a
+ * character is set the same in all of them. What holds none is written the same, and takes its size
+ * from a default text that the other sections have a say in: a known defect, held where it stands by
+ * {@link DocxDefaultTextRecord}. Text states whatever differs from that default, so behind another
+ * default it is written otherwise and set the same; which pairs those are is held too, and all the
+ * others are the same as written.</p>
+ *
+ * <p>What they do not show of every kind is that its text keeps its look when the default is another
+ * one. Seven kinds have more text than the timeline, the one kind set in a style of its own, and are
+ * their own default behind every kind: text of theirs that stated nothing would come out the same.
+ * That is what {@link #everySectionKeepsItsLookBehindALongParagraphInAnotherStyle} shows, in 21 more.</p>
  *
  * <p>None of the kinds has a picture, a link out of the document or a header and footer, and all
  * have the same page. The code that keeps those apart from section to section would be run by none of
@@ -97,25 +103,43 @@ class DocxSectionPairsTest {
     @MethodSource("kinds")
     void everySectionIsTheSameBehindThisOneAsBehindAParagraph(String first) throws Exception {
         List<String> differences = new ArrayList<>();
-        Kind behind = DocxDefaultTextRecord.of(first);
-        Kind paragraph = DocxDefaultTextRecord.of(PARAGRAPH);
         int compared = 0;
         for (String second : SECOND.keySet()) {
-            Exported before = behindAParagraph.get(second);
             Exported now = export(first, second);
-            Kind own = DocxDefaultTextRecord.of(second);
-            differences.addAll(differences(before, now));
-            DocxDefaultTextRecord.broken(behind, own, paragraph, before.resolved(), now.resolved())
-                    .forEach(broken -> differences.add(now.pair() + ": " + broken));
-            Optional<String> written = before.asWritten().firstDifference(now.asWritten());
-            if (written.isPresent() != DocxDefaultTextRecord.isWrittenOtherwise(behind, own, paragraph)) {
-                differences.add(now.pair() + ": " + written.map(place -> "is written otherwise, and the default text is "
-                                + "the same: " + place).orElse("is written the same, and the default text is another"));
-            }
+            differences.addAll(differencesAndTheRecord(DocxDefaultTextRecord.of(first), second,
+                    behindAParagraph.get(second), now));
             compared++;
         }
         assertThat(compared).as("the kinds of section compared behind a %s", first).isEqualTo(KINDS);
         assertThat(differences).as("what a section's place behind a %s changes in it", first).isEmpty();
+    }
+
+    /**
+     * Every kind behind a text longer than its own, in another font, size and colour, which the whole
+     * document takes for its default text.
+     *
+     * <p>Seven kinds have more text than the timeline: the list, the row, the stack, the canvas and the
+     * three with text on the next page. In all 441 they bring the default they are set in, and state
+     * nothing of it. Here every kind meets a default that is not its own. What holds a character has to
+     * state its look and be set the same; what holds none is held to the record, with this default for
+     * the one it takes.</p>
+     *
+     * <p>That the long paragraph is still the longest is held too: the default of each document has to
+     * be its style ({@link DocxDefaultTextRecord#LONG_PARAGRAPH}), so a kind that outgrows it is red.</p>
+     */
+    @Test
+    void everySectionKeepsItsLookBehindALongParagraphInAnotherStyle() throws Exception {
+        List<String> differences = new ArrayList<>();
+        int compared = 0;
+        for (String second : SECOND.keySet()) {
+            Exported now = export("a " + second + " behind a long paragraph", DocxSectionKinds.longParagraph(),
+                    SECOND.get(second));
+            differences.addAll(differencesAndTheRecord(DocxDefaultTextRecord.LONG_PARAGRAPH, second,
+                    behindAParagraph.get(second), now));
+            compared++;
+        }
+        assertThat(compared).as("the kinds of section compared behind a long paragraph").isEqualTo(KINDS);
+        assertThat(differences).as("what a default text in another style changes in a section").isEmpty();
     }
 
     @Test
@@ -231,6 +255,28 @@ class DocxSectionPairsTest {
         return section.lines().stream().filter(line -> places.test(line.place())).map(line -> line.text().strip()).toList();
     }
 
+    /**
+     * The {@link #differences} of a kind behind another from itself behind a paragraph, and where the
+     * two do not match the record of the default text.
+     *
+     * @param behind what stands before it in {@code now}
+     * @param second the kind
+     */
+    private static List<String> differencesAndTheRecord(Kind behind, String second, Exported before, Exported now) {
+        Kind own = DocxDefaultTextRecord.of(second);
+        Kind paragraph = DocxDefaultTextRecord.of(PARAGRAPH);
+        List<String> differences = differences(before, now);
+        DocxDefaultTextRecord.broken(behind, own, paragraph, before.resolved(), now.resolved())
+                .forEach(broken -> differences.add(now.pair() + ": " + broken));
+        Optional<String> written = before.asWritten().firstDifference(now.asWritten());
+        if (written.isPresent() != DocxDefaultTextRecord.isWrittenOtherwise(behind, own, paragraph)) {
+            differences.add(now.pair() + ": " + DocxDefaultTextRecord.NAME + written
+                    .map(place -> "is written otherwise, and has no text or the same default text: " + place)
+                    .orElse("is written the same, and the default text is another"));
+        }
+        return differences;
+    }
+
     /** What a section is in one export and is not in another, and what neither section can be charged with. */
     private static List<String> differences(Exported before, Exported now) {
         List<String> differences = new ArrayList<>();
@@ -275,17 +321,17 @@ class DocxSectionPairsTest {
      */
     private static Exported export(String pair, DocumentSession first, DocumentSession second) throws Exception {
         List<String> placingNothing = new ArrayList<>();
-        if (first.layoutGraph().fragments().isEmpty()) {
-            placingNothing.add("section 1");
-        }
-        if (second.layoutGraph().fragments().isEmpty()) {
-            placingNothing.add("section 2");
-        }
         AtomicReference<DocxExportReport> report = new AtomicReference<>();
         DocxSemanticBackend backend = DocxSemanticBackend.builder().deterministic(true).reportSink(report::set).build();
         byte[] docx;
         try (first; second; MultiSectionDocument document = GraphCompose.documents().section(first).section(second)
                 .create()) {
+            if (first.layoutGraph().fragments().isEmpty()) {
+                placingNothing.add("section 1");
+            }
+            if (second.layoutGraph().fragments().isEmpty()) {
+                placingNothing.add("section 2");
+            }
             docx = document.export(backend);
         }
         assertThat(report.get()).as("%s: the export's report", pair).isNotNull();

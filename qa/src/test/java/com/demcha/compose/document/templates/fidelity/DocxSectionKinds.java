@@ -10,6 +10,7 @@ import com.demcha.compose.document.style.DocumentColor;
 import com.demcha.compose.document.style.DocumentInsets;
 import com.demcha.compose.document.style.DocumentStroke;
 import com.demcha.compose.document.style.DocumentTextStyle;
+import com.demcha.compose.font.FontName;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -27,6 +28,8 @@ import java.util.function.Consumer;
 final class DocxSectionKinds {
 
     private static final DocumentTextStyle STYLE = DocumentTextStyle.DEFAULT;
+    private static final DocumentTextStyle LONG = DocumentTextStyle.builder().fontName(FontName.COURIER).size(9)
+            .color(DocumentColor.rgb(122, 40, 16)).build();
     private static final DocumentColor GREEN = DocumentColor.rgb(9, 99, 9);
 
     private DocxSectionKinds() {
@@ -95,6 +98,15 @@ final class DocxSectionKinds {
         kinds.put("heading", page -> page.addParagraph(p -> p.text(mark + " head").textStyle(STYLE)
                 .anchor(mark + "-h").bookmark(new DocumentBookmarkOptions(mark + " head", 0))));
         return kinds;
+    }
+
+    /**
+     * A section that is none of the kinds: one paragraph of more characters than any of them has, in a
+     * font, a size and a colour that none of them is set in.
+     */
+    static Consumer<PageFlowBuilder> longParagraph() {
+        return page -> page.addParagraph(p -> p.text("A long paragraph in a style that none of the kinds is set in, "
+                + "with more characters in it than any one of them has.").textStyle(LONG));
     }
 
     private static DocumentNode paragraph(String text, double above, double below) {

@@ -22,6 +22,8 @@ class DocxDefaultTextRecordTest {
     private static final Kind TITLES = new Kind(Text.TITLES, 0, 0, 0);
     private static final Kind ONE_EMPTY = new Kind(Text.NONE, 1, 0, 0);
 
+    private static final String FONT =
+            "<w:rFonts w:ascii=\"Helvetica\" w:hAnsi=\"Helvetica\" w:cs=\"Helvetica\" w:eastAsia=\"Helvetica\"/>";
     private static final String BODY = properties(28, "000000");
     private static final String TITLE = properties(22, "222632");
     private static final String EMPTY = "<w:p/>";
@@ -52,7 +54,21 @@ class DocxDefaultTextRecordTest {
                 .anySatisfy(line -> assertThat(line).contains("marks=0", "recorded is", "marks=1"));
         assertThat(broken(TITLES, read(BODY, EMPTY), read(BODY, EMPTY))).as("the default stays what it was")
                 .anySatisfy(line -> assertThat(line).contains("the document's default text is"))
-                .anySatisfy(line -> assertThat(line).contains("where the record has it differ"));
+                .anySatisfy(line -> assertThat(line).startsWith("DocxDefaultTextRecord: ")
+                        .contains("where the record has it differ", "the record goes"));
+    }
+
+    /** Half a repair: the paragraph below states its font or its colour, and its size is still the default's. */
+    @Test
+    void aMendOfTheFontOrTheColourAloneIsSeen() throws Exception {
+        String font = paragraph("<w:pPr><w:rPr>" + FONT + "</w:rPr></w:pPr>");
+        String colour = paragraph("<w:pPr><w:rPr><w:color w:val=\"000000\"/></w:rPr></w:pPr>");
+
+        assertThat(broken(TITLES, read(BODY, font), read(TITLE, font))).singleElement().asString()
+                .contains("leaves [colour, size, size of complex scripts, text fill] to the default");
+        assertThat(broken(TITLES, read(BODY, colour), read(TITLE, colour))).singleElement().asString()
+                .contains("leaves [font for ascii, font for cs, font for eastAsia, font for hAnsi, size, "
+                          + "size of complex scripts, text fill] to the default");
     }
 
     @Test
@@ -105,8 +121,7 @@ class DocxDefaultTextRecordTest {
     }
 
     private static String properties(int halfPoints, String colour) {
-        return "<w:rFonts w:ascii=\"Helvetica\" w:hAnsi=\"Helvetica\" w:cs=\"Helvetica\" w:eastAsia=\"Helvetica\"/>"
-               + "<w:color w:val=\"" + colour + "\"/><w:sz w:val=\"" + halfPoints + "\"/><w:szCs w:val=\"" + halfPoints
-               + "\"/>";
+        return FONT + "<w:color w:val=\"" + colour + "\"/><w:sz w:val=\"" + halfPoints + "\"/><w:szCs w:val=\""
+               + halfPoints + "\"/>";
     }
 }

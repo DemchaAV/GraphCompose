@@ -8,6 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 
 /**
  * The record of a known defect: in a document of several sections, what holds no character and
@@ -26,8 +27,14 @@ import java.util.Set;
  * tall as the default text is, and grow or shrink with it. The first is the last of its section, and
  * the second the last of its page, so no text stands below either on the same page.</p>
  *
- * <p>Seen in Word: an almost full page before a page break gets a blank page after it when another
- * section makes the default text larger, because the line of the break no longer fits.</p>
+ * <p>Seen in Word only, with 2pt and with 4pt of room on the page and 14pt text against 10pt: an
+ * almost full page before a page break gets a blank page after it when another section makes the
+ * default text larger, because the line of the break no longer fits.</p>
+ *
+ * <p>The same default reaches two more places, as the exporter's source has it; none of the kinds comes
+ * to them. Its size says how much room the last page needs below a closing table for an ordinary
+ * paragraph: with less, the paragraph is a point tall and the report has a note of it. And a run of
+ * nothing but a tab, in a page zone or between two texts of a stack set on one line, states no size.</p>
  *
  * <p>What is recorded of a kind is what it is, never which pairs it is in: whose text it holds and
  * how much ({@link Text}), and how many marks and runs without a character it leaves to the default.
@@ -47,7 +54,9 @@ final class DocxDefaultTextRecord {
         /** In the default style of the API, more characters than the timeline's titles have. */
         MUCH,
         /** The timeline's titles, which have a style of their own. */
-        TITLES
+        TITLES,
+        /** One long paragraph in a style of its own, more characters than any kind has. No kind is this. */
+        LONG
     }
 
     /** What the document sets a text in that states nothing. */
@@ -57,7 +66,9 @@ final class DocxDefaultTextRecord {
         /** The default style of the API. */
         BODY(DocxSectionReading.textOf("Helvetica", 28, "000000")),
         /** The style of a timeline's title. */
-        TITLE(DocxSectionReading.textOf("Helvetica", 22, "222632"));
+        TITLE(DocxSectionReading.textOf("Helvetica", 22, "222632")),
+        /** The style of {@link DocxSectionKinds#longParagraph()}. */
+        LONG(DocxSectionReading.textOf("Courier", 18, "7A2810"));
 
         private final Map<String, String> formatting;
 
@@ -81,6 +92,16 @@ final class DocxDefaultTextRecord {
             return marks + runs > 0;
         }
     }
+
+    /** What {@link DocxSectionKinds#longParagraph()} is. It stands before the kinds and is none of them. */
+    static final Kind LONG_PARAGRAPH = new Kind(Text.LONG, 0, 0, 0);
+
+    /** What every mark and run counted in a {@link Kind} leaves to the default: all it could state. */
+    private static final Set<String> LEFT_TO_THE_DEFAULT =
+            Collections.unmodifiableSet(new TreeSet<>(DocxSectionReading.unstated().keySet()));
+
+    /** What each message starts with, for whoever reads it in a red pair and has not seen this class. */
+    static final String NAME = "DocxDefaultTextRecord: ";
 
     private static final Map<String, Kind> KINDS = kinds();
 
@@ -110,8 +131,9 @@ final class DocxDefaultTextRecord {
         // Its rail and its markers stand in cells without text, on lines of an exact height, and it
         // is a table itself: the empty paragraph below it is the one mark that is not.
         kinds.put("timeline", new Kind(Text.TITLES, 8, 3, 10));
-        // More text than a timeline: whatever stands before them, their own is the default. Three of
-        // them open with a spacer or a page break.
+        // More text than a timeline, as the row above: whatever kind stands before them, their own is
+        // the default, and only the long paragraph gives them another. Three of them open with a
+        // spacer or a page break.
         kinds.put("list", new Kind(Text.MUCH, 0, 0, 0));
         kinds.put("stack", new Kind(Text.MUCH, 0, 0, 0));
         kinds.put("canvas", new Kind(Text.MUCH, 0, 0, 0));
@@ -130,14 +152,17 @@ final class DocxDefaultTextRecord {
     static Kind of(String kind) {
         Kind recorded = KINDS.get(kind);
         if (recorded == null) {
-            throw new IllegalStateException("nothing is recorded of the kind \"" + kind + "\": say what text it holds "
-                                            + "and what it leaves to the document's default text");
+            throw new IllegalStateException(NAME + "nothing is recorded of the kind \"" + kind + "\": say what text "
+                                            + "it holds and what it leaves to the document's default text");
         }
         return recorded;
     }
 
     /** The default text of a document of two kinds: the one most of their characters are set in. */
     static Default defaultOf(Text first, Text second) {
+        if (first == Text.LONG || second == Text.LONG) {
+            return Default.LONG;
+        }
         if (first == Text.MUCH || second == Text.MUCH) {
             return Default.BODY;
         }
@@ -155,7 +180,8 @@ final class DocxDefaultTextRecord {
     /**
      * Whether the second kind's text is written otherwise behind the first than behind a paragraph,
      * and set the same: a run states only what the default text does not, so behind another default
-     * it states another part of what it is set in. This is no defect.
+     * it states another part of what it is set in. This is no defect; a text that did not would take
+     * the other default's look.
      */
     static boolean isWrittenOtherwise(Kind first, Kind second, Kind paragraph) {
         return second.text() != Text.NONE && changesTheDefault(first, second, paragraph);
@@ -179,29 +205,38 @@ final class DocxDefaultTextRecord {
         List<String> broken = new ArrayList<>();
         Map<String, String> expected = defaultOf(first.text(), second.text()).formatting;
         if (!now.defaultText().equals(expected)) {
-            broken.add("the document's default text is " + now.defaultText() + ", recorded is " + expected);
+            broken.add(NAME + "the document's default text is " + now.defaultText() + ", recorded is " + expected);
         }
         for (WithoutACharacter held : now.withoutACharacter()) {
             for (String property : held.leaves()) {
                 if (!held.formatting().get(property).equals(expected.get(property))) {
-                    broken.add(held.place() + " takes its " + property + " from elsewhere than the default: "
+                    broken.add(NAME + held.place() + " takes its " + property + " from elsewhere than the default: "
                                + held.formatting().get(property) + ", recorded is " + expected.get(property));
                 }
             }
         }
         List<WithoutACharacter> leaving = now.withoutACharacter().stream().filter(WithoutACharacter::leavesItsSize)
                 .toList();
+        for (WithoutACharacter held : leaving) {
+            if (!held.leaves().equals(LEFT_TO_THE_DEFAULT)) {
+                broken.add(NAME + held.place() + " leaves " + held.leaves() + " to the default, recorded is "
+                           + LEFT_TO_THE_DEFAULT);
+            }
+        }
         int marks = (int) leaving.stream().filter(WithoutACharacter::mark).count();
         Kind seen = new Kind(second.text(), marks, leaving.size() - marks,
                 (int) leaving.stream().filter(WithoutACharacter::exact).count());
         if (!seen.equals(second)) {
-            broken.add("without a character and without a size of their own are " + seen + ", recorded is " + second);
+            broken.add(NAME + "without a character and without a size of their own are " + seen + ", recorded is "
+                       + second);
         }
         boolean differs = !before.withoutACharacter().equals(now.withoutACharacter());
         if (differs != differs(first, second, paragraph)) {
-            broken.add(differs ? "what holds no character is set otherwise than behind a paragraph, which is not recorded: "
-                                 + before.withoutACharacter() + " became " + now.withoutACharacter()
-                    : "what holds no character is set as behind a paragraph, where the record has it differ");
+            broken.add(NAME + (differs
+                    ? "what holds no character is set otherwise than behind a paragraph, which is not recorded: "
+                      + before.withoutACharacter() + " became " + now.withoutACharacter()
+                    : "what holds no character is set as behind a paragraph, where the record has it differ; where the "
+                      + "exporter was mended, the record goes"));
         }
         return broken;
     }

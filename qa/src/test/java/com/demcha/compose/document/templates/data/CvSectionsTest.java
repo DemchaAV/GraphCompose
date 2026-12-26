@@ -36,21 +36,23 @@ import static org.assertj.core.api.Assertions.assertThat;
  * and title. A CV looks for its sections by their titles and takes the first that fits, so the sections of
  * one shape are drawn together, those that were printed are taken away, and the rest is drawn again, until
  * a document prints nothing more of them. A document that is refused is drawn once for each of its
- * sections.</p>
+ * sections. The sections that are lost are drawn once more, to see whether a heading in the preset's own words,
+ * or a picture, is left of them.</p>
  *
  * <p>What this does not see: sections of two shapes in one document, other than in the presets' own
  * samples, which {@link CvLetterReceiptRotaFieldsTest} draws; a section that is printed only beside another
  * of its shape; two sections of a kind other than experience; the slots other than the main one with
  * anything but one {@code EntriesSection} named Experience, the one section each is tried with; the order
  * of the sections; the titles that are not among those tried; whether the content's font has the letters
- * of its language: the content is a Latin mark under every title; and a heading in the preset's own words
- * that is left with nothing under it where the section is lost.</p>
+ * of its language: the content is a Latin mark under every title; a rule or a panel that is left where a section is
+ * lost; and which words of the preset's own stand there: {@link OwnContentTest} names those over the sections of the
+ * presets' samples, and no others.</p>
  */
 class CvSectionsTest {
 
     /** What became of a section, as {@link CvLetterReceiptRotaDecisions#SECTIONS} writes it. */
     private enum Outcome {
-        PRINTED("%s"), NO_TITLE("(%s)"), NO_CONTENT("[%s]"), REFUSED("!%s");
+        PRINTED("%s"), NO_TITLE("(%s)"), NO_CONTENT("[%s]"), OWN_HEADING("{%s}"), REFUSED("!%s");
 
         private final String written;
 
@@ -59,7 +61,13 @@ class CvSectionsTest {
         }
 
         static Outcome of(String word) {
-            return word.startsWith("(") ? NO_TITLE : word.startsWith("[") ? NO_CONTENT : word.startsWith("!") ? REFUSED : PRINTED;
+            return switch (word.charAt(0)) {
+                case '(' -> NO_TITLE;
+                case '[' -> NO_CONTENT;
+                case '{' -> OWN_HEADING;
+                case '!' -> REFUSED;
+                default -> PRINTED;
+            };
         }
     }
 
@@ -215,7 +223,7 @@ class CvSectionsTest {
                     if (word.equals("any")) {
                         TITLES.forEach(title -> words.put(title, title));
                     } else if (!word.isEmpty()) {
-                        String title = word.replaceAll("[()\\[\\]!]", "");
+                        String title = word.replaceAll("[()\\[\\]{}!]", "");
                         assertThat(TITLES).describedAs("%sin CvLetterReceiptRotaDecisions.SECTIONS, against TITLES", where)
                                 .contains(title);
                         words.put(title, Outcome.of(word).written.formatted(title));
@@ -245,18 +253,44 @@ class CvSectionsTest {
                         found.messages().add(refused.getMessage());
                     }
                 }
-                return found;
+                left.removeIf(section -> found.outcomes().containsKey(section.title()));
+                break;
             }
             left.removeIf(section -> found.outcomes().containsKey(section.title()));
             if (left.size() == before) {
                 break;
             }
         }
+        lookForHeadings(cv, shape, left, found);
         return found;
     }
 
+    /**
+     * Notes the lost sections of which a text or a picture is left all the same: it has no mark of the section, so it
+     * is the preset's own. Where all of them together leave the page of a CV with no section, none of them does.
+     */
+    private static void lookForHeadings(PresetDocument cv, Class<?> shape, List<Tried> lost, Found found) {
+        try {
+            PageContent none = cv.content(document(cv, Slot.MAIN, List.of()));
+            if (lost.isEmpty() || cv.content(document(cv, Slot.MAIN, as(shape, lost))).equals(none)) {
+                return;
+            }
+            for (Tried alone : lost) {
+                if (!cv.content(document(cv, Slot.MAIN, as(shape, List.of(alone)))).equals(none)) {
+                    found.outcomes().put(alone.title(), Outcome.OWN_HEADING);
+                }
+            }
+        } catch (Refused refused) {
+            throw new IllegalStateException(cv.name() + " refuses sections it drew before", refused);
+        }
+    }
+
+    private static List<CvSection> as(Class<?> shape, Collection<Tried> sections) {
+        return sections.stream().map(section -> section.as(shape)).toList();
+    }
+
     private static void look(PresetDocument cv, Class<?> shape, Collection<Tried> sections, Found found) throws Refused {
-        String text = cv.text(document(cv, Slot.MAIN, sections.stream().map(section -> section.as(shape)).toList()));
+        String text = cv.text(document(cv, Slot.MAIN, as(shape, sections)));
         for (Tried section : sections) {
             Outcome outcome = section.in(text);
             if (outcome != null) {

@@ -79,14 +79,21 @@ final class RecordFields {
     /** Every field of the data, in the order the records declare them. */
     static List<Field> of(Object data) {
         List<Field> fields = new ArrayList<>();
-        walk(data.getClass(), data, List.of(), fields, new ArrayList<>());
+        walk(data.getClass(), data, List.of(), fields, new ArrayList<>(), false);
+        return List.copyOf(fields);
+    }
+
+    /** Every field of the data, those of every element of its lists too. */
+    static List<Field> ofEveryElement(Object data) {
+        List<Field> fields = new ArrayList<>();
+        walk(data.getClass(), data, List.of(), fields, new ArrayList<>(), true);
         return List.copyOf(fields);
     }
 
     /** Every list of the data, in the order the records declare them. */
     static List<ListField> listsOf(Object data) {
         List<ListField> lists = new ArrayList<>();
-        walk(data.getClass(), data, List.of(), new ArrayList<>(), lists);
+        walk(data.getClass(), data, List.of(), new ArrayList<>(), lists, false);
         return List.copyOf(lists);
     }
 
@@ -102,7 +109,8 @@ final class RecordFields {
                 .findFirst().orElseThrow(() -> new IllegalArgumentException("no list " + rows));
     }
 
-    private static void walk(Type type, Object value, List<String> steps, List<Field> fields, List<ListField> lists) {
+    private static void walk(Type type, Object value, List<String> steps, List<Field> fields, List<ListField> lists,
+                             boolean everyElement) {
         Class<?> raw = raw(type);
         if (steps.size() > MOST_STEPS) {
             throw new IllegalArgumentException(join(steps) + " is " + steps.size()
@@ -111,29 +119,29 @@ final class RecordFields {
         if (raw == List.class) {
             List<?> elements = value == null ? List.of() : (List<?>) value;
             lists.add(new ListField(steps, element(type)));
-            if (comesInShapes(element(type))) {
+            if (everyElement || comesInShapes(element(type))) {
                 for (int i = 0; i < Math.max(1, elements.size()); i++) {
                     walk(element(type), elements.isEmpty() ? null : elements.get(i), plus(steps, "[" + i + "]"),
-                            fields, lists);
+                            fields, lists, everyElement);
                 }
                 return;
             }
-            walk(element(type), elements.isEmpty() ? null : elements.get(0), plus(steps, FIRST), fields, lists);
+            walk(element(type), elements.isEmpty() ? null : elements.get(0), plus(steps, FIRST), fields, lists, false);
             if (elements.size() > 1) {
-                walk(element(type), elements.get(elements.size() - 1), plus(steps, LAST), fields, lists);
+                walk(element(type), elements.get(elements.size() - 1), plus(steps, LAST), fields, lists, false);
             }
         } else if (raw == Optional.class) {
-            walk(element(type), content(value), steps, fields, lists);
+            walk(element(type), content(value), steps, fields, lists, everyElement);
         } else if (isOfSeveralShapes(raw)) {
             if (value == null) {
                 throw new IllegalArgumentException(join(steps) + " is a " + raw.getName()
                         + " of several shapes and holds none: the walk needs a sample that has one there");
             }
-            walk(value.getClass(), value, steps, fields, lists);
+            walk(value.getClass(), value, steps, fields, lists, everyElement);
         } else if (raw.isRecord()) {
             for (RecordComponent component : raw.getRecordComponents()) {
                 walk(component.getGenericType(), value == null ? null : read(component, value),
-                        plus(steps, component.getName()), fields, lists);
+                        plus(steps, component.getName()), fields, lists, everyElement);
             }
         } else {
             fields.add(new Field(steps, kind(raw, steps)));
@@ -203,6 +211,27 @@ final class RecordFields {
             }
         }
         return at;
+    }
+
+    /** Every value of a field that the data holds, with those of every element of its lists. */
+    static List<Object> valuesOf(Object data) {
+        List<Object> values = new ArrayList<>();
+        addValues(data, values);
+        return values;
+    }
+
+    private static void addValues(Object value, List<Object> values) {
+        if (value instanceof List<?> elements) {
+            elements.forEach(element -> addValues(element, values));
+        } else if (value instanceof Optional<?> optional) {
+            addValues(content(optional), values);
+        } else if (value != null && value.getClass().isRecord()) {
+            for (RecordComponent component : value.getClass().getRecordComponents()) {
+                addValues(read(component, value), values);
+            }
+        } else if (value != null) {
+            values.add(value);
+        }
     }
 
     /** Which element of a list of this size the step leads to. */

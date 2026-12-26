@@ -48,8 +48,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  *       sample, in the document with every mark, or with the blank fields round it filled; that the
  *       author who fills it alone loses it is not reported. Nor is a field that another one hides,
  *       other than the brand's name, qualifier and tagline behind its logo;</li>
- *   <li>what a preset prints for an empty field: a caption or a placeholder that stands there with no
- *       value is not looked for;</li>
+ *   <li>what a preset prints for an empty field, and what it prints that no field holds:
+ *       {@link OwnContentTest} looks for both;</li>
  *   <li>whether a printed text can be read. A mark under a shape, in the colour of its ground or
  *       outside the page counts as printed;</li>
  *   <li>whether a number is printed whole or a long text to its end: a number's mark has two decimal

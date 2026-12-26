@@ -95,7 +95,6 @@ final class OwnContentDecisions {
             // CVs. A heading here stands in the place of the section's own title.
             own("CONTACT", "identity.contact", "CharcoalGold", "MidnightNavy", "MintEditorial", "MonogramSidebar",
                     "NavySidebar", "ProfessionalSidebar"),
-            own("SOCIAL", LINKS, "MintEditorial"),
             own("PROFILE", SUMMARY, "CompactMono", "MintEditorial", "NordicClean", "Panel"),
             own("EXPERIENCE", EXPERIENCE, "ClassicSerif", "CompactMono", "EditorialBlue", "EngineeringResume",
                     "MintEditorial", "NordicClean", "Panel", "SidebarPortrait"),
@@ -134,6 +133,7 @@ final class OwnContentDecisions {
             // the receipt
             own("Generated on", "generatedOn", "ModernReceipt"),
             own("Reference", "reference", "ModernReceipt"),
+            // The caller can set another heading in the preset's options.
             own("PAYMENT PROGRESS", "timeline[]", "ModernReceipt"),
             own("NOTES", "notes[]", "ModernReceipt"));
 
@@ -156,6 +156,7 @@ final class OwnContentDecisions {
             defect("ENGINEERING PROFILE", SUMMARY, SAYS_MORE, "EngineeringResume"),
             defect("TECHNICAL EVIDENCE", PROJECTS, SAYS_MORE, "EngineeringResume"),
             defect("EXPERTISE", SKILLS, SAYS_MORE, "MintEditorial"),
+            defect("SOCIAL", LINKS, "every link is called a social one, a portfolio too", "MintEditorial"),
             defect("SELECTED PROJECTS", PROJECTS, SAYS_MORE, "CompactMono", "NordicClean"),
 
             // invoices

@@ -40,9 +40,11 @@ final class VisibilityDecisions {
      * @param preset  the preset
      * @param texts   what its fields are filled with
      * @param message what is in the message of every one of these refusals, and says why
+     * @param laidOut of an ordinary text, how many of its words are laid out in its place, as {@link FilledDocument.Printed}
+     *                says it: what is known of the field is known of that text. Empty for a long text or a number of rows
      * @param fields  the fields, or lists with their number of rows
      */
-    record Refused(String preset, Texts texts, String message, List<String> fields) {
+    record Refused(String preset, Texts texts, String message, String laidOut, List<String> fields) {
     }
 
     /**
@@ -80,7 +82,12 @@ final class VisibilityDecisions {
     }
 
     static Refused refused(String preset, Texts texts, String message, String... fields) {
-        return new Refused(preset, texts, message, List.of(fields));
+        return new Refused(preset, texts, message, "", List.of(fields));
+    }
+
+    /** Ordinary texts that are refused, and how many of the words of each are laid out. */
+    static Refused shortened(String preset, String message, String laidOut, String... fields) {
+        return new Refused(preset, Texts.ORDINARY, message, laidOut, List.of(fields));
     }
 
     static NotPrinted printed(String preset, Texts texts, String cause, String words, String... fields) {

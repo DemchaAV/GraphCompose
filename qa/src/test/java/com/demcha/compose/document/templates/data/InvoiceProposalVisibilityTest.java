@@ -22,10 +22,11 @@ import static com.demcha.compose.document.templates.data.PresetReading.NOT_IN_TH
  * is mended or has become another.</p>
  *
  * <p>What is not filled is listed. A field the preset does not lay out the document with is held against the list of
- * refusals, both ways too. One that {@link InvoiceProposalDecisions} already lists as not printed, or that takes the
- * name of an icon, is not filled and keeps the sample's value. So does a value of one to four letters in the ordinary
- * document, where a word would not be about as long; if the preset refuses the long text for it as well, the field is
- * filled in neither, and there is a list of those, both ways again.</p>
+ * refusals, both ways too, and an ordinary one with the number of its words that are laid out after all. One that
+ * {@link InvoiceProposalDecisions} already lists as not printed, or that takes the name of an icon, is not filled
+ * and keeps the sample's value. So does a value of one to four letters in the ordinary document, where a word would not
+ * be about as long; if the preset refuses the long text for it as well, the field is filled in neither, and there is a
+ * list of those, both ways again.</p>
  *
  * <p>Of a field that is filled every word has to be printed in every row, unless {@link InvoiceProposalDecisions} lists
  * the loss for just such a document: one with a logo, or one whose notes or due notice do not say the address or the

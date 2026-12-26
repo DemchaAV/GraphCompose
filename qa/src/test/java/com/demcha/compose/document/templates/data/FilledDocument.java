@@ -38,10 +38,17 @@ import java.util.stream.Stream;
  * words of a section's title stay, because presets look for a section by them, and the others stand behind them. An
  * address is written as {@link PresetDocument#written} says, all its words without a space.</p>
  *
+ * <p>Where a line of the sample ends in a bracket, as {@code Name (Java, Maven)}, the last word of the filled line stands in
+ * one too, with a word or more before it if the sample has any there and is as long as two: some CVs draw what such a
+ * bracket holds in a style of its own, and SidebarPortrait takes a row for a language by it. For a shorter sample, as
+ * {@code VAT (20%)}, the bracket is the whole ordinary text. A long text is one line, and ends as the sample's last one does.
+ * This and the lines of an ordinary text are all that is kept of a text's form. A bracket that only a later row of the sample
+ * has is lost, and so are commas, the words a label is known by and the marks of bold and italic.</p>
+ *
  * <p>A value the preset does not lay out with the others is left out again, and {@link #refused} says so and
  * why. The fields are filled together and, while that is refused, by halves, so the document has as many of
- * them as fit, the first ones first. An ordinary text that is refused so is then tried with fewer words. A field that
- * has no word in the end keeps the sample's value, and
+ * them as fit, the first ones first. An ordinary text that is refused so is then tried with fewer words, and
+ * {@link Refusal#laidOut} says how many are left. A field that has no word in the end keeps the sample's value, and
  * {@link #notFilled} names it.</p>
  */
 final class FilledDocument {
@@ -50,12 +57,13 @@ final class FilledDocument {
     enum Texts {
         /**
          * Every field has as many words as are not longer than the sample's text, line by line where that has lines of its
-         * own, or one where the sample's is shorter than a word, and where it is empty too. In a list every row has the
-         * text made for the first: where the sample's other rows are shorter, the list has more text than the sample. A
-         * section's title has one word more than the sample's. A value with no room for a mark, a monogram or the code of
-         * a currency, stays the sample's own. A text that is refused gets shorter, down to one word in each line, until
-         * the preset lays it out: words of nine letters take more lines than the sample's. It is among the refused ones
-         * all the same.
+         * own, or one where the sample's is shorter than a word, and where it is empty too. A short one that ends in a
+         * bracket is the bracket alone, with one word in it. In a list every row has the text made for the first: where the
+         * sample's other rows are shorter, the list has more text than the sample. A section's title has one word more than
+         * the sample's. A value with no room for a mark, a monogram or the code of a currency, stays the sample's own. A text
+         * that is refused gets shorter, down to one word in each line, or two where one of them stands before a bracket,
+         * until the preset lays it out: words of nine letters take more lines than the sample's. It is among the refused
+         * ones all the same.
          */
         ORDINARY("ordinary"),
 
@@ -99,6 +107,9 @@ final class FilledDocument {
     /** How many rows a long list has: the first of these that the preset lays out. */
     private static final List<Integer> ROWS = List.of(20, 10);
 
+    /** A text that ends in a bracket, and in front of it, if there are any, the words before. */
+    private static final Pattern IN_A_BRACKET = Pattern.compile("(?:(.*\\S)\\s+)?\\([^()]*\\)\\s*", Pattern.DOTALL);
+
     private static final Pattern MARKED = Pattern.compile(
             FieldSurvey.TEXT_MARK + "[A-Z]{3}" + TAIL + "|\\d,?\\d{3}\\.\\d{2}", Pattern.CASE_INSENSITIVE);
 
@@ -110,7 +121,7 @@ final class FilledDocument {
     private final Map<String, String> fieldsByMark = new HashMap<>();
     private final Map<String, Object> values = new HashMap<>();
     private final Map<String, Integer> rows = new HashMap<>();
-    private final Map<String, String> refused = new TreeMap<>();
+    private final Map<String, Refusal> refused = new TreeMap<>();
 
     private FilledDocument(PresetDocument preset, Predicate<String> leftOut) {
         this.preset = preset;
@@ -159,11 +170,19 @@ final class FilledDocument {
         fill(texts, List.copyOf(texts.keySet()));
         // Only when all the others stand: a shorter text takes the room that they leave.
         refused.keySet().forEach(this::shorten);
+        refused.replaceAll((field, refusal) -> new Refusal(refusal.says(),
+                new Printed(wordsOf(field, values.get(field)), wordsOf(field, texts.get(field)))));
     }
 
-    /** The text of an ordinary document, with no more than so many words in a line. */
+    /** How many words a field has in this text, and none where there is no text. */
+    private int wordsOf(String field, Object text) {
+        return text == null ? 0 : words(List.of(text.toString())).getOrDefault(field, 0);
+    }
+
+    /** The text of an ordinary document, with no more than so many words in a line but for the fewest its form takes. */
     private String ordinary(String field, String word, int most) {
-        return text(field, Stream.of(sample(field).split("\n", -1)).map(line -> words(word, Math.min(most, fitting(line, word))))
+        return text(field, Stream.of(sample(field).split("\n", -1))
+                .map(line -> words(word, Math.max(fewest(line, word), Math.min(most, fitting(line, word))), line))
                 .collect(Collectors.joining("\n")));
     }
 
@@ -187,7 +206,9 @@ final class FilledDocument {
         Map<String, Object> texts = new LinkedHashMap<>();
         marks.forEach((field, mark) -> {
             if (mark instanceof String word) {
-                texts.put(field, text(field, words(word, Math.max(WORDS, fitting(sample(field), word)))));
+                // A title keeps the sample's own words, and their form with them.
+                String form = preset.marked().get(fields.get(field).name()) == MarkedAs.AFTER_ITS_WORDS ? "" : sample(field);
+                texts.put(field, text(field, words(word, Math.max(WORDS, fitting(sample(field), word)), form)));
             }
         });
         fill(texts, List.copyOf(texts.keySet()));
@@ -209,13 +230,22 @@ final class FilledDocument {
         return preset.isAnAddress(field) ? text.replaceAll("\\s", "") : text;
     }
 
-    private static String words(String word, int times) {
-        return String.join(" ", Collections.nCopies(times, word));
+    /** So many of these words, the last one in a bracket where the text they stand for ends in one. */
+    private static String words(String word, int times, String text) {
+        String last = IN_A_BRACKET.matcher(text).matches() ? "(" + word + ")" : word;
+        return (word + " ").repeat(times - 1) + last;
     }
 
-    /** How many of these words are as long as the text, and one where it is shorter. */
+    /** How many of these words are as long as the text, bracket and all, and one where it is shorter. */
     private static int fitting(String text, String word) {
-        return Math.max(1, (text.length() + 1) / (word.length() + 1));
+        int brackets = IN_A_BRACKET.matcher(text).matches() ? 2 : 0;
+        return Math.max(1, (text.length() + 1 - brackets) / (word.length() + 1));
+    }
+
+    /** One word, or two where the text ends in a bracket, has words before it and is as long as two. */
+    private static int fewest(String text, String word) {
+        Matcher bracket = IN_A_BRACKET.matcher(text);
+        return bracket.matches() && bracket.group(1) != null && fitting(text, word) > 1 ? 2 : 1;
     }
 
     private String sample(String field) {
@@ -232,7 +262,7 @@ final class FilledDocument {
             return;
         }
         if (names.size() == 1) {
-            refused.put(names.get(0), refusal);
+            refused.put(names.get(0), new Refusal(refusal, null));
         }
         values.clear();
         values.putAll(before);
@@ -264,7 +294,7 @@ final class FilledDocument {
                 if (refusal == null) {
                     return;
                 }
-                refused.put(name + " [" + count + " rows]", refusal);
+                refused.put(name + " [" + count + " rows]", new Refusal(refusal, null));
                 rows.remove(name);
             }
         }
@@ -377,8 +407,19 @@ final class FilledDocument {
         return filled;
     }
 
-    /** Why the preset does not lay out a text, by its field, or a list of so many rows, by the list and the number. */
-    Map<String, String> refused() {
+    /**
+     * Why the preset does not lay out a text or a number of rows.
+     *
+     * @param says    the message of the refusal
+     * @param laidOut of an ordinary text, how many of its words the preset did lay out in the end, each row having as many.
+     *                Null for a long text and a number of rows, which are not tried shorter: the document has the ordinary
+     *                text there, and the sample's number of rows or the smaller of the long ones
+     */
+    record Refusal(String says, Printed laidOut) {
+    }
+
+    /** What the preset does not lay out: a text by its field, or a list of so many rows by the list and the number. */
+    Map<String, Refusal> refused() {
         return Collections.unmodifiableMap(refused);
     }
 
@@ -393,10 +434,10 @@ final class FilledDocument {
     }
 
     /**
-     * How much of a field is printed.
+     * How much of a field is printed, in all its rows, or of its text is laid out, in one.
      *
      * @param words how many of its words
-     * @param given how many the data has, in all its rows
+     * @param given how many it was given
      */
     record Printed(int words, int given) {
 

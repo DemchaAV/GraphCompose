@@ -15,6 +15,7 @@ import static com.demcha.compose.document.templates.data.VisibilityDecisions.COL
 import static com.demcha.compose.document.templates.data.VisibilityDecisions.ROW;
 import static com.demcha.compose.document.templates.data.VisibilityDecisions.found;
 import static com.demcha.compose.document.templates.data.VisibilityDecisions.refused;
+import static com.demcha.compose.document.templates.data.VisibilityDecisions.shortened;
 import static com.demcha.compose.document.templates.data.VisibleText.Fault.CUT_BY_A_FRAME;
 import static com.demcha.compose.document.templates.data.VisibleText.Fault.NOT_SEEN;
 import static com.demcha.compose.document.templates.data.VisibleText.Fault.OFF_THE_PAGE;
@@ -53,6 +54,8 @@ final class InvoiceProposalVisibilityDecisions {
             + "make room for each other, and what is longer than the page is off it";
     private static final String RULE = "the rule below the header is moved up by a fixed distance, and an issuer's "
             + "block of more lines reaches down to it";
+    private static final String CLOSE_HEADING = "a longer heading breaks into one word a line in its narrow column, and "
+            + "the distance of the lines leaves no room for a bracket: it touches the tail of the letter above it";
 
     static final List<NotVisible> NOT_VISIBLE = List.of(
             found("ConsultingInvoice", ORDINARY, BAND, Set.of(OUT_OF_ITS_BLOCK), "payment.dueNotice"),
@@ -107,6 +110,7 @@ final class InvoiceProposalVisibilityDecisions {
                     "brand.monogramBottom"),
             found("ObsidianInvoice", LONG, FRAME, Set.of(OUT_OF_ITS_BLOCK, CUT_BY_A_FRAME, NOT_SEEN),
                     "brand.monogramTop"),
+            found("ObsidianInvoice", LONG, CLOSE_HEADING, Set.of(OVER_ANOTHER_TEXT), "serviceLines.columns.vat"),
 
             found("PaymentsInvoice", LONG, RULE, Set.of(NOT_SEEN),
                     "supplier.taxRegistrationLabel", "supplier.taxRegistrationNumber"),
@@ -176,7 +180,7 @@ final class InvoiceProposalVisibilityDecisions {
                     "serviceLines.columns.servicePeriod", "serviceLines.columns.unitPrice"),
             refused("MerchantInvoice", LONG, HIGHER_THAN_A_PAGE, "masthead.entries[] [20 rows]", "totals.rows[] [20 rows]"),
 
-            refused("MeteredInvoice", ORDINARY, ROW, "payment.fields[].value"),
+            shortened("MeteredInvoice", ROW, "2 of 3 words", "payment.fields[].value"),
             refused("MeteredInvoice", LONG, ROW, "billTo.registrationNumber", "masthead.entries[].value",
                     "payment.dueNotice", "payment.dueNoticeEmphasis", "payment.fields[].value", "payment.heading",
                     "shipTo.heading", "shipTo.registrationNumber", "supplier.email", "supplier.phone",
@@ -234,7 +238,7 @@ final class InvoiceProposalVisibilityDecisions {
                     "terms.items[] [10 rows]", "terms.items[] [20 rows]", "title.lines[] [10 rows]",
                     "title.lines[] [20 rows]", "title.standfirst[] [10 rows]", "title.standfirst[] [20 rows]"),
 
-            refused("ModernProposal", ORDINARY, COLUMN, "timeline[].duration"),
+            shortened("ModernProposal", COLUMN, "0 of 1 words", "timeline[].duration"),
             refused("ModernProposal", LONG, COLUMN, "pricingRows[].amount", "pricingRows[].label",
                     "timeline[].duration", "timeline[].phase"),
             refused("ModernProposal", LONG, TABLE, "pricingRows[].description", "timeline[].details"),

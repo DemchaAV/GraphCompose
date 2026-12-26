@@ -1,6 +1,7 @@
 package com.demcha.compose.document.templates.data;
 
 import com.demcha.compose.document.templates.data.FilledDocument.Printed;
+import com.demcha.compose.document.templates.data.FilledDocument.Refusal;
 import com.demcha.compose.document.templates.data.FilledDocument.Texts;
 import com.demcha.compose.document.templates.data.TextPlaces.Text;
 import com.demcha.compose.document.templates.data.VisibilityDecisions.Lists;
@@ -44,12 +45,12 @@ record VisibilityReading(List<Seen> documents, Lists lists) {
      * @param preset    the preset
      * @param texts     what its fields are filled with
      * @param pages     how many pages it has
-     * @param refused   why the preset did not lay out a text or a number of rows
+     * @param refused   why the preset did not lay out a text or a number of rows, and how much of the text it did
      * @param notFilled the fields that keep the sample's value, though nothing is decided on them
      * @param missing   the fields that are not printed or not in full, and are not a listed loss
      * @param faulty    the fields a reader does not see right
      */
-    record Seen(String preset, Texts texts, int pages, Map<String, String> refused, Set<String> notFilled,
+    record Seen(String preset, Texts texts, int pages, Map<String, Refusal> refused, Set<String> notFilled,
                 Map<String, Printed> missing, Map<String, Fields> faulty) {
 
         String name() {
@@ -191,29 +192,32 @@ record VisibilityReading(List<Seen> documents, Lists lists) {
     }
 
     void theTextsAPresetDoesNotLayOutAreTheListedOnes() {
-        Map<String, String> listed = new TreeMap<>();
+        Map<String, Refused> listed = new TreeMap<>();
         for (Refused entry : lists.refused()) {
             for (String field : entry.fields()) {
                 String place = entry.preset() + " " + entry.texts() + ": " + field;
-                assertThat(listed.put(place, entry.message()))
+                assertThat(listed.put(place, entry))
                         .describedAs("%s.REFUSED names %s once", lists.named(), place).isNull();
             }
         }
         Set<String> refused = new TreeSet<>();
         for (Seen document : documents) {
-            document.refused().forEach((field, says) -> {
+            document.refused().forEach((field, refusal) -> {
                 String place = document.name() + ": " + field;
-                String message = listed.get(place);
-                refused.add(refusal(place, message != null && says.contains(message) ? message : says));
+                Refused entry = listed.get(place);
+                refused.add(refusal(place,
+                        entry != null && refusal.says().contains(entry.message()) ? entry.message() : refusal.says(),
+                        refusal.laidOut() == null ? "" : refusal.laidOut().toString()));
             });
         }
 
-        assertSame(refused, listed.entrySet().stream().map(entry -> refusal(entry.getKey(), entry.getValue()))
+        assertSame(refused, listed.entrySet().stream()
+                        .map(entry -> refusal(entry.getKey(), entry.getValue().message(), entry.getValue().laidOut()))
                         .collect(Collectors.toCollection(TreeSet::new)),
                 "a text or a number of rows the preset does not lay out, and " + lists.named() + ".REFUSED "
-                        + "does not say so. Draw it",
-                "a listed refusal the preset no longer makes, or makes with another message. Take it off "
-                        + lists.named() + ".REFUSED");
+                        + "does not say so, or not with this number of words. Draw it",
+                "a listed refusal the preset no longer makes, or makes with another message, or with another number of words "
+                        + "laid out after it. Take it off " + lists.named() + ".REFUSED");
     }
 
     void theFieldsFilledInNeitherDocumentAreTheListedOnes() {
@@ -229,8 +233,8 @@ record VisibilityReading(List<Seen> documents, Lists lists) {
                 "a listed field that is filled now. Take it off " + lists.named() + ".FILLED_IN_NEITHER");
     }
 
-    private static String refusal(String place, String message) {
-        return place + " is refused with \"" + message + "\"";
+    private static String refusal(String place, String message, String laidOut) {
+        return place + " is refused with \"" + message + "\"" + (laidOut.isEmpty() ? "" : ", laid out are " + laidOut);
     }
 
     private static String named(Set<Fault> faults) {

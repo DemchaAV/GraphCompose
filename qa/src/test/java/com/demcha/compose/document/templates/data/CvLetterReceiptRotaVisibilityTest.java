@@ -23,7 +23,13 @@ import java.io.IOException;
  *       sample's;</li>
  *   <li>the address a link opens: it has to be there, and nothing is asked of the place on the page that opens it. A link
  *       whose words take two lines is two there, so in a long list it makes up for one that is lost;</li>
- *   <li>a CV with a photograph where its sample has none.</li>
+ *   <li>a CV with a photograph where its sample has none;</li>
+ *   <li>a text in the author's bold or italic: the filled ones have no such marks, so no letter is drawn that way for them.
+ *       A bracket at a text's end is kept, with what a preset draws in it, as {@link FilledDocument} says;</li>
+ *   <li>the languages that SidebarPortrait takes from between the commas of a row called Languages, as its sample has them.
+ *       Here each of its rows is one language, for the bracket at its end, drawn in the same two styles;</li>
+ *   <li>the highlights that MintEditorial makes of the lines of an entry that begin with a dash or a star: the sample has
+ *       none.</li>
  * </ul>
  */
 class CvLetterReceiptRotaVisibilityTest {

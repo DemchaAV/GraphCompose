@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
 
+import static com.demcha.compose.document.templates.data.CvLetterReceiptRotaDecisions.LANGUAGES_ONLY;
 import static com.demcha.compose.document.templates.data.FilledDocument.Texts.LONG;
 import static com.demcha.compose.document.templates.data.FilledDocument.Texts.ORDINARY;
 import static com.demcha.compose.document.templates.data.VisibilityDecisions.BESIDE_IT;
@@ -18,6 +19,7 @@ import static com.demcha.compose.document.templates.data.VisibilityDecisions.COL
 import static com.demcha.compose.document.templates.data.VisibilityDecisions.ROW;
 import static com.demcha.compose.document.templates.data.VisibilityDecisions.found;
 import static com.demcha.compose.document.templates.data.VisibilityDecisions.printed;
+import static com.demcha.compose.document.templates.data.VisibilityDecisions.shortened;
 import static com.demcha.compose.document.templates.data.VisibleText.Fault.CUT_BY_A_FRAME;
 import static com.demcha.compose.document.templates.data.VisibleText.Fault.NOT_SEEN;
 import static com.demcha.compose.document.templates.data.VisibleText.Fault.OFF_THE_PAGE;
@@ -42,10 +44,13 @@ final class CvLetterReceiptRotaVisibilityDecisions {
 
     private static final String BAND = "the text stands in a band of a fixed height, which is not drawn round it and "
             + "does not grow: from the second line on it goes over what is above and below, or under it where that has a "
-            + "ground or a picture of its own. A title and a date in one band do not make room for each other either";
+            + "ground or a picture of its own. Where it begins some way into the band it is still broken to the band's whole "
+            + "width, and goes past the right edge by as much. A title and a date in one band do not make room for each other "
+            + "either";
     private static final String LANGUAGE = "how well a language is spoken stands at a fixed distance from the row's left "
-            + "edge, whatever the language is called: a longer name runs into it. The row has a fixed height too, and a "
-            + "second line of either goes over the next row";
+            + "edge, whatever the language is called: a longer name runs into it. The level is still broken to the row's whole "
+            + "width, and goes past the right edge by as much. The row has a fixed height too, and a second line of either goes "
+            + "over the next row";
     private static final String LEVEL = "the row has a fixed height, and its level stands over the name: from the second "
             + "line on the name goes over the next row, and its end is under the dots or the bar";
     private static final String PLATE = "the text stands on a plate or a chip of a fixed size, which cuts off what does "
@@ -134,8 +139,9 @@ final class CvLetterReceiptRotaVisibilityDecisions {
     private static final String HIGHER_THAN_A_PAGE = "AtomicNodeTooLargeException";
 
     static final List<Refused> REFUSED = List.of(
-            refused("CharcoalGold", ORDINARY, HIGHER_THAN_A_PAGE, in("TECHNICAL TOOLS", "body"),
-                    in("EXPERIENCE", "entries[].body"), in("CERTIFICATIONS", "title")),
+            shortened("CharcoalGold", HIGHER_THAN_A_PAGE, "0 of 6 words", in("TECHNICAL TOOLS", "body")),
+            shortened("CharcoalGold", HIGHER_THAN_A_PAGE, "20 of 24 words", in("EXPERIENCE", "entries[].body")),
+            shortened("CharcoalGold", HIGHER_THAN_A_PAGE, "0 of 1 words", in("CERTIFICATIONS", "title")),
             refused("CharcoalGold", LONG, HIGHER_THAN_A_PAGE,
                     fields("identity.contact.email", "identity.jobTitle", "identity.links[] [10 rows]",
                             "identity.links[] [20 rows]", "identity.links[].label", "identity.name.first",
@@ -164,7 +170,7 @@ final class CvLetterReceiptRotaVisibilityDecisions {
 
             refused("EngineeringResume", LONG, HIGHER_THAN_A_PAGE, in("TECHNICAL SKILLS", "groups[].entries[].name")),
 
-            refused("MidnightNavy", ORDINARY, HIGHER_THAN_A_PAGE, in("EXPERIENCE", "entries[].body")),
+            shortened("MidnightNavy", HIGHER_THAN_A_PAGE, "24 of 46 words", in("EXPERIENCE", "entries[].body")),
             refused("MidnightNavy", LONG, ROW, in("ACHIEVEMENTS", "entries[] [10 rows]", "entries[] [20 rows]")),
             refused("MidnightNavy", LONG, HIGHER_THAN_A_PAGE,
                     fields("identity.contact.address", "identity.contact.email", "identity.contact.phone",
@@ -196,9 +202,10 @@ final class CvLetterReceiptRotaVisibilityDecisions {
                     in("TECHNICAL SKILLS", "groups[].entries[].name"),
                     in("ADDITIONAL INFORMATION", "rows[].body", "rows[].label", "title")),
 
-            refused("NavySidebar", ORDINARY, HIGHER_THAN_A_PAGE,
-                    fields("identity.name.last", "identity.name.middle"),
-                    in("ACHIEVEMENTS", "body"), in("SUMMARY", "body"), in("EXPERIENCE", "entries[].body")),
+            shortened("NavySidebar", HIGHER_THAN_A_PAGE, "0 of 1 words", "identity.name.last", "identity.name.middle"),
+            shortened("NavySidebar", HIGHER_THAN_A_PAGE, "18 of 22 words", in("ACHIEVEMENTS", "body")),
+            shortened("NavySidebar", HIGHER_THAN_A_PAGE, "20 of 28 words", in("SUMMARY", "body")),
+            shortened("NavySidebar", HIGHER_THAN_A_PAGE, "18 of 31 words", in("EXPERIENCE", "entries[].body")),
             refused("NavySidebar", LONG, HIGHER_THAN_A_PAGE,
                     fields("identity.contact.address", "identity.contact.email", "identity.contact.phone",
                             "identity.links[] [10 rows]", "identity.links[] [20 rows]", "identity.links[].label",
@@ -219,18 +226,19 @@ final class CvLetterReceiptRotaVisibilityDecisions {
                     in("ADDITIONAL INFORMATION", "rows[] [10 rows]", "rows[] [20 rows]"),
                     in("PROJECTS", "rows[] [20 rows]")),
 
-            refused("OrangeOps", ORDINARY, HIGHER_THAN_A_PAGE, in("WORK EXPERIENCE", "entries[].body")),
+            shortened("OrangeOps", HIGHER_THAN_A_PAGE, "42 of 72 words", in("WORK EXPERIENCE", "entries[].body")),
             refused("OrangeOps", LONG, ROW,
                     fields("identity.contact.address", "identity.contact.email", "identity.contact.phone",
                             "identity.links[] [10 rows]", "identity.links[] [20 rows]", "identity.links[].label")),
             refused("OrangeOps", LONG, HIGHER_THAN_A_PAGE,
                     in("ACHIEVEMENTS", "entries[] [10 rows]", "entries[] [20 rows]", "entries[].title", "title"),
-                    in("ADDITIONAL INFORMATION", "entries[] [10 rows]", "entries[] [20 rows]", "entries[].title"),
+                    in("ADDITIONAL INFORMATION", "entries[] [10 rows]", "entries[] [20 rows]", "entries[].body",
+                            "entries[].title", "title"),
                     in("CERTIFICATIONS", "entries[] [10 rows]", "entries[] [20 rows]", "entries[].title", "title"),
                     in("KEY KPI SNAPSHOT (RECENT 12 MONTHS)", "entries[] [10 rows]", "entries[] [20 rows]",
-                            "entries[].body", "entries[].title"),
+                            "entries[].body", "entries[].title", "title"),
                     in("WORK EXPERIENCE", "entries[] [10 rows]", "entries[] [20 rows]", "entries[].body",
-                            "entries[].date", "entries[].place", "entries[].subtitle", "entries[].title"),
+                            "entries[].date", "entries[].place"),
                     in("EDUCATION", "entries[].body", "entries[].title"),
                     in("SKILLS", "groups[] [10 rows]", "groups[] [20 rows]", "groups[].entries[] [20 rows]",
                             "groups[].entries[].name")),
@@ -258,17 +266,19 @@ final class CvLetterReceiptRotaVisibilityDecisions {
                     in("SKILLS", "groups[] [10 rows]", "groups[] [20 rows]", "groups[].category",
                             "groups[].entries[] [10 rows]", "groups[].entries[] [20 rows]")),
 
-            refused("SidebarPortrait", ORDINARY, HIGHER_THAN_A_PAGE, in("PROFESSIONAL EXPERIENCE", "entries[].body")),
+            shortened("SidebarPortrait", HIGHER_THAN_A_PAGE, "15 of 23 words", in("PROFESSIONAL EXPERIENCE", "entries[].body")),
             refused("SidebarPortrait", LONG, HIGHER_THAN_A_PAGE,
-                    fields("identity.links[] [10 rows]", "identity.links[] [20 rows]", "identity.name.first",
+                    fields("identity.contact.address", "identity.contact.email", "identity.links[] [10 rows]",
+                            "identity.links[] [20 rows]", "identity.links[].label", "identity.name.first",
                             "identity.name.last", "identity.name.middle"),
+                    in("ADDITIONAL INFORMATION", "rows[].body", "rows[].label"),
                     in("PROFESSIONAL EXPERIENCE", "entries[].body", "entries[].date", "entries[].subtitle",
                             "entries[].title"),
                     in("EDUCATION", "entries[].date", "entries[].subtitle", "entries[].title"),
                     in("TECHNICAL SKILLS", "groups[].entries[].name"),
                     in("PROJECTS", "rows[].label")),
 
-            refused("SlateOrange", ORDINARY, HIGHER_THAN_A_PAGE, in("PROFESSIONAL EXPERIENCE", "entries[].body")),
+            shortened("SlateOrange", HIGHER_THAN_A_PAGE, "28 of 31 words", in("PROFESSIONAL EXPERIENCE", "entries[].body")),
             refused("SlateOrange", LONG, HIGHER_THAN_A_PAGE,
                     fields("identity.links[] [20 rows]", "identity.name.last", "identity.name.middle"),
                     in("ADDITIONAL INFORMATION", "entries[] [10 rows]", "entries[] [20 rows]", "entries[].title", "title"),
@@ -330,8 +340,6 @@ final class CvLetterReceiptRotaVisibilityDecisions {
             + "rest";
     private static final String FIRST_SEVEN = "the preset draws the first seven skills of all groups together, and drops "
             + "the rest";
-    private static final String LANGUAGES_ONLY = "the preset takes the section for a list of languages, and drops every row "
-            + "that does not look like one";
     private static final String NO_WIDTH_LEFT = "the elements stand side by side, each in an equal share of the width: with "
             + "twenty of them the share leaves no width for a text, and their icons alone are drawn";
 
@@ -348,10 +356,10 @@ final class CvLetterReceiptRotaVisibilityDecisions {
                     in("TECHNICAL SKILLS", "groups[].entries[].name")),
             printed("MonogramSidebar", LONG, FIRST_SEVEN, "7 of 400 words",
                     in("TECHNICAL SKILLS", "groups[].entries[].name")),
-            printed("SidebarPortrait", ORDINARY, LANGUAGES_ONLY, "0 of 20 words", in("ADDITIONAL INFORMATION", "rows[].body")),
-            printed("SidebarPortrait", ORDINARY, LANGUAGES_ONLY, "0 of 4 words", in("ADDITIONAL INFORMATION", "rows[].label")),
-            printed("SidebarPortrait", LONG, LANGUAGES_ONLY, "0 of 160 words",
-                    in("ADDITIONAL INFORMATION", "rows[].body", "rows[].label")),
+            printed("SidebarPortrait", ORDINARY, LANGUAGES_ONLY, "15 of 20 words", in("ADDITIONAL INFORMATION", "rows[].body")),
+            printed("SidebarPortrait", ORDINARY, LANGUAGES_ONLY, "3 of 4 words", in("ADDITIONAL INFORMATION", "rows[].label")),
+            printed("SidebarPortrait", LONG, LANGUAGES_ONLY, "15 of 100 words", in("ADDITIONAL INFORMATION", "rows[].body")),
+            printed("SidebarPortrait", LONG, LANGUAGES_ONLY, "3 of 20 words", in("ADDITIONAL INFORMATION", "rows[].label")),
             printed("SerifHeadline", LONG, NO_WIDTH_LEFT, "0 of 160 words",
                     in("ACHIEVEMENTS", "entries[].body", "entries[].link", "entries[].title")),
             printed("SerifHeadline", LONG, NO_WIDTH_LEFT, "0 of 220 words", in("PROJECTS", "entries[].body")),

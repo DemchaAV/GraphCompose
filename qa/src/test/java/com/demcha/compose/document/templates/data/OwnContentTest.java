@@ -15,11 +15,13 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.function.Predicate;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -33,18 +35,18 @@ import static org.assertj.core.api.Assertions.assertThat;
  * the preset's own, and an empty field puts nothing on the page.
  *
  * <p>Each shipped preset draws its sample with a mark in the place of every text and number, and what is left when
- * the marks are taken away is the preset's own ({@link OwnContent}). Then every field is emptied alone, of the
- * rows of a list those of the first and the last, and everything at once. All of it is compared with
- * {@link OwnContentDecisions} both ways: what is not listed fails, and so does an entry that is no longer true. The
- * lists record what the presets do today. That a word or a picture is listed does not mean that anybody decided it may
- * stay.</p>
+ * the marks are taken away is the preset's own ({@link OwnContent}). It is drawn once more with a mark also in what
+ * the sample leaves blank. Then every field is emptied alone, of the rows of a list those of the first and the last,
+ * and everything at once. All of it is compared with {@link OwnContentDecisions} both ways: what is not listed fails,
+ * and so does an entry that is no longer true. The lists record what the presets do today. That a word or a picture is
+ * listed does not mean that anybody decided it may stay.</p>
  *
  * <p>What this does not see:</p>
  * <ul>
  *   <li>whether an own word or picture is a claim or a label. The lists tell them apart, and only a reader can
  *       check it;</li>
- *   <li>whether a picture fits the value it stands beside. That the sign of LinkedIn stands beside other links too in
- *       six CVs is on the lists because it was read in their code;</li>
+ *   <li>whether a picture fits the value it stands beside, other than the sign of LinkedIn and the pictures over the
+ *       payment's details;</li>
  *   <li>what comes in the place of a value in a row between the first and the last;</li>
  *   <li>how often a word or a picture of the preset's own is on the page, and where: the same word in a second
  *       place passes;</li>
@@ -54,8 +56,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  *       one row in which everything is empty;</li>
  *   <li>a value of the author's that is printed in the place of another one, and a heading of the author's, over a
  *       list, a column or a section, that is printed over nothing. Only the captions of single values are looked for;</li>
- *   <li>a word of the preset's own that is equal to a value no mark stands in: an icon's name, a link's address
- *       and the fields of {@link OwnContentDecisions#WITHOUT_A_MARK};</li>
+ *   <li>a word of the preset's own that is equal to a value no mark stands in, an icon's name, a link's address
+ *       and the fields of {@link OwnContentDecisions#WITHOUT_A_MARK}, and a number that is equal to a mark;</li>
+ *   <li>what comes only with an icon or a picture that the sample leaves out;</li>
  *   <li>the signs {@value OwnContent#SEPARATORS} where they stand alone or beside a value. A minus is seen
  *       close before a number or the sign of its currency, and brackets close round them. One with a space, a letter or
  *       more words between is not, nor one behind a letter or a digit or after the number, nor that a number of the
@@ -82,10 +85,11 @@ class OwnContentTest {
      * @param stays      the listed words and pictures that stay when what they stand for is empty
      * @param needsField the words and pictures listed for nothing that go with a field
      * @param left       what is left of a document with everything empty, and is not listed
+     * @param whatever   the pictures that name a value and are drawn whatever it is
      */
     private record Read(Set<String> words, Set<String> pictures, Set<String> inPlace, Set<String> captions,
                         Map<String, String> refused, Set<String> unmarked, Set<String> stays, Set<String> needsField,
-                        Set<String> left) {
+                        Set<String> left, Set<String> whatever) {
     }
 
     private static final List<Own> ALL_WORDS = with(OwnContentDecisions.WORDS, OwnContentDecisions.WORD_DEFECTS);
@@ -142,6 +146,19 @@ class OwnContentTest {
                         + "PICTURE_DEFECTS",
                 "a listed defect that is mended: it goes with its value now. It is no defect that stays any more, in "
                         + "OwnContentDecisions.WORD_DEFECTS or PICTURE_DEFECTS");
+    }
+
+    @Test
+    void thePicturesThatDoNotLookAtTheirValueAreListed() {
+        List<Own> whatever = OwnContentDecisions.PICTURE_DEFECTS.stream()
+                .filter(defect -> Set.of(OwnContentDecisions.LINKEDIN, OwnContentDecisions.BY_ITS_PLACE).contains(defect.cause()))
+                .map(Defect::own).toList();
+
+        assertSame(found(Read::whatever), entries(whatever, Own::presets, Own::what),
+                "a picture says what stands beside it and is drawn whatever that is. Draw it for what it names; until then it is "
+                        + "a defect in OwnContentDecisions.PICTURE_DEFECTS, with the cause LINKEDIN or BY_ITS_PLACE",
+                "a listed defect that is mended: the picture looks at the value now. It has another cause or none, in "
+                        + "OwnContentDecisions.PICTURE_DEFECTS");
     }
 
     @Test
@@ -228,36 +245,25 @@ class OwnContentTest {
 
     private static Read read(PresetDocument preset) throws Refused {
         OwnContent content = OwnContent.of(preset);
-        List<String> pictures = content.pictures();
+        OwnContent full = OwnContent.withTheBlanksFilled(preset);
         List<Own> words = of(ALL_WORDS, preset);
         List<Own> drawn = of(ALL_PICTURES, preset);
-        Read read = new Read(new TreeSet<>(content.words()), new TreeSet<>(pictures), new TreeSet<>(), new TreeSet<>(),
-                new TreeMap<>(), content.unmarked(), new TreeSet<>(), new TreeSet<>(), new TreeSet<>());
-        for (Field field : content.fields()) {
-            Emptied emptied = content.emptied(field);
-            if (emptied.refusal() != null) {
-                read.refused().put(field.name(), said(emptied));
-                continue;
-            }
-            if (!emptied.words().isEmpty()) {
-                read.inPlace().add(field.name() + ": " + emptied.words());
-            }
-            emptied.pictures().forEach(picture -> read.inPlace().add(field.name() + ": " + picture));
-            emptied.captions().forEach(caption -> read.captions().add(caption + " over " + field.name()));
-            Stream.concat(words.stream().filter(own -> OwnContentTest.isGone(own, emptied.wordsGone(), 1)),
-                            drawn.stream().filter(own -> emptied.picturesGone().contains(own.what())))
-                    .filter(own -> own.standsFor().equals(NOTHING))
-                    .forEach(own -> read.needsField().add(own.what() + ": " + field.name()));
-        }
-        for (Own own : words) {
-            if (stays(content, own, words, content.words())) {
-                read.stays().add(forWhat(own));
-            }
-        }
-        for (Own own : drawn) {
-            if (stays(content, own, drawn, pictures)) {
-                read.stays().add(forWhat(own));
-            }
+        Read read = new Read(new TreeSet<>(), new TreeSet<>(), new TreeSet<>(), new TreeSet<>(), new TreeMap<>(),
+                new TreeSet<>(), new TreeSet<>(), new TreeSet<>(), new TreeSet<>(), whateverIsThere(preset));
+        for (OwnContent one : List.of(content, full)) {
+            List<String> pictures = one.pictures();
+            read.words().addAll(one.words());
+            read.pictures().addAll(pictures);
+            read.unmarked().addAll(one.unmarked());
+            // What the sample leaves blank is emptied in the other document.
+            one.fields(field -> one == content || !content.has(field))
+                    .forEach(field -> note(read, field.name(), one.emptied(field), Stream.concat(words.stream(), drawn.stream())
+                            .filter(own -> own.standsFor().equals(NOTHING)).toList()));
+            // A name that is in neither document is looked for in the first, which says that it is not there.
+            Predicate<Own> here = own -> one == (full.has(own.standsFor()) && !content.has(own.standsFor()) ? full : content);
+            Stream.concat(words.stream().filter(here).filter(own -> stays(one, own, words, one.words())),
+                            drawn.stream().filter(here).filter(own -> stays(one, own, drawn, pictures)))
+                    .forEach(own -> read.stays().add(forWhat(own)));
         }
         for (boolean withRows : new boolean[] {false, true}) {
             OwnContent.Left left = content.bare(withRows);
@@ -280,6 +286,51 @@ class OwnContentTest {
                     .forEach(read.left()::add);
         }
         return read;
+    }
+
+    /** Notes what an empty field changes on the page, and which of the words and pictures listed for nothing go with it. */
+    private static void note(Read read, String field, Emptied emptied, List<Own> forNothing) {
+        if (emptied.refusal() != null) {
+            read.refused().put(field, said(emptied));
+            return;
+        }
+        if (!emptied.words().isEmpty()) {
+            read.inPlace().add(field + ": " + emptied.words());
+        }
+        emptied.pictures().forEach(picture -> read.inPlace().add(field + ": " + picture));
+        emptied.captions().forEach(caption -> read.captions().add(caption + " over " + field));
+        forNothing.stream().filter(own -> ALL_PICTURES.contains(own) ? emptied.picturesGone().contains(own.what())
+                        : isGone(own, emptied.wordsGone(), 1))
+                .forEach(own -> read.needsField().add(own.what() + ": " + field));
+    }
+
+    /**
+     * The pictures that name what they stand beside and do not look at it: the sign of LinkedIn when every link leads
+     * elsewhere, and the pictures over the payment's details when they are the same with the details turned round.
+     */
+    private static Set<String> whateverIsThere(PresetDocument preset) throws Refused {
+        Set<String> whatever = new TreeSet<>();
+        Object elsewhere = preset.data();
+        for (Field field : RecordFields.ofEveryElement(preset.data())) {
+            if (field.name().equals("identity.links[].label")) {
+                elsewhere = RecordFields.with(elsewhere, field, "My portfolio");
+            } else if (field.name().equals("identity.links[].url")) {
+                elsewhere = RecordFields.with(elsewhere, field, "https://portfolio.test/");
+            }
+        }
+        preset.content(elsewhere).pictures().stream().filter(picture -> picture.startsWith("linkedin.")).forEach(whatever::add);
+        for (RecordFields.ListField list : RecordFields.listsOf(preset.data())) {
+            if (list.rows().equals("payment.fields[]")) {
+                List<Object> details = new ArrayList<>(RecordFields.elementsOrSample(preset.data(), list));
+                List<String> drawn = preset.content(preset.data()).pictures();
+                List<String> without = preset.content(RecordFields.withList(preset.data(), list, List.of())).pictures();
+                Collections.reverse(details);
+                if (preset.content(RecordFields.withList(preset.data(), list, details)).pictures().equals(drawn)) {
+                    whatever.addAll(OwnContent.less(drawn, without));
+                }
+            }
+        }
+        return whatever;
     }
 
     /** What the author is told, without the exception's name, the token's neighbours and the numbers of this sample. */

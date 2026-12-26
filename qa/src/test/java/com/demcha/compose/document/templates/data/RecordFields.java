@@ -213,7 +213,10 @@ final class RecordFields {
         return at;
     }
 
-    /** Every value of a field that the data holds, with those of every element of its lists. */
+    /**
+     * Every value of a field that the data holds, with those of every element of its lists. Unlike the walk over the
+     * fields it also takes data whose list of several shapes is empty: it needs no field there, only what is given.
+     */
     static List<Object> valuesOf(Object data) {
         List<Object> values = new ArrayList<>();
         addValues(data, values);

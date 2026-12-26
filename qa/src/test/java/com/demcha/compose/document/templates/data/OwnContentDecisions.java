@@ -127,7 +127,6 @@ final class OwnContentDecisions {
             own("Phase", "timeline[]", "ModernProposal"),
             own("Duration", "timeline[]", "ModernProposal"),
             own("Details", "timeline[]", "ModernProposal"),
-            own("Investment", "pricingRows[]", "ModernProposal"),
             own("Item", "pricingRows[]", "ModernProposal"),
             own("Description", "pricingRows[]", "ModernProposal"),
             own("Amount", "pricingRows[]", "ModernProposal"),
@@ -167,7 +166,8 @@ final class OwnContentDecisions {
             stays("Payment terms", "paymentTerms[]", STAYS + ". It says that there are terms", "ClassicInvoice", "ModernInvoice"),
             stays("Due", "dueDate", STAYS + ". It says that there is a day to pay by", "ClassicInvoice", "ModernInvoice"),
             defect("0.00", "serviceLines.lines[]", "the preset works out a tax for each line and prints it as the author's. "
-                    + "The data has no such amount", "ObsidianInvoice"),
+                    + "The data has no such amount. With no quantity or no price it prints the whole amount as the tax",
+                    "ObsidianInvoice"),
             stays("Invoice", "invoiceNumber", STAYS, "ClassicInvoice", "ModernInvoice"),
             stays("Issued", "issueDate", STAYS, "ClassicInvoice", "ModernInvoice"),
             stays("Status", "status", STAYS, "ClassicInvoice", "ModernInvoice"),
@@ -184,6 +184,8 @@ final class OwnContentDecisions {
             stays("Valid until", "validUntil", STAYS + ". It says that the offer ends on a day", "ModernProposal"),
             defect("Acceptance terms", "acceptanceTerms[]", "it calls what the author wrote there terms, and the author has "
                     + "no say in the name", "ModernProposal"),
+            defect("Investment", "pricingRows[]", "it calls the author's prices an investment, and the author has no say in "
+                    + "the name", "ModernProposal"),
             stays("Proposal", "proposalNumber", STAYS, "ModernProposal"),
             stays("Prepared", "preparedDate", STAYS, "ModernProposal"),
             stays("Executive summary", "executiveSummary", STAYS, "ModernProposal"),
@@ -215,16 +217,10 @@ final class OwnContentDecisions {
             own("website.svg", LINKS, "CharcoalGold", "MidnightNavy", "MintEditorial", "VioletGrid"),
             own("website.png", LINKS, "ProfessionalSidebar"),
             own("briefcase.png", "section EXPERIENCE", "NavySidebar"),
-            // Not decided either: a cup, a paper and medals, here and in certifications.svg, beside the achievements and
-            // certificates the author gave under that title. MintEditorial's badge stands beside skills, for which the
-            // author gave no certificate, and so is a defect.
-            own("trophy.png", "section ACHIEVEMENTS", "NavySidebar"),
             own("certificate.png", CERTIFICATIONS, "NavySidebar"),
-            own("medal.png", CERTIFICATIONS, "SerifHeadline"),
             own("summary.svg", SUMMARY, "TealPulse"),
             own("experience.svg", EXPERIENCE, "TealPulse"),
             own("education.svg", EDUCATION, "TealPulse"),
-            own("certifications.svg", CERTIFICATIONS, "TealPulse"),
             own("additional.svg", ADDITIONAL, "TealPulse"),
             own("square.svg", "section SKILLS", "TerracottaRail"),
             own("quote.svg", "section QUOTE", "VioletGrid"),
@@ -253,10 +249,11 @@ final class OwnContentDecisions {
 
     private static final String MEDICAL_EMBLEM = "a medical emblem stands beside every author's name, whatever their trade "
             + "is";
+    private static final String MEDAL = "a medal with ribbons stands beside the certificates, as if they were awards";
     private static final String HEART = "a heart the author did not ask for and has no field to take off";
-    private static final String LINKEDIN = "the sign of LinkedIn stands beside links that lead elsewhere too, so a portfolio "
+    static final String LINKEDIN = "the sign of LinkedIn stands beside links that lead elsewhere too, so a portfolio "
             + "is shown as a profile there";
-    private static final String BY_ITS_PLACE = "the picture says what kind of detail it stands over, and is chosen by the "
+    static final String BY_ITS_PLACE = "the picture says what kind of detail it stands over, and is chosen by the "
             + "place of the detail in the list, whatever the author wrote there";
 
     /** A face, hearts, emblems, pictures that claim something, and those that stay when what they stand for is empty. */
@@ -271,6 +268,10 @@ final class OwnContentDecisions {
                     + "none", "OrangeOps"),
             defect("expertise-badge.svg", SKILLS, "a badge with a tick beside the author's skills, as if somebody had "
                     + "certified them", "MintEditorial"),
+            defect("trophy.png", "section ACHIEVEMENTS", "a prize cup stands over the achievements, whether the author won a "
+                    + "prize or not", "NavySidebar"),
+            defect("medal.png", CERTIFICATIONS, MEDAL, "SerifHeadline"),
+            defect("certifications.svg", CERTIFICATIONS, MEDAL, "TealPulse"),
             defect("linkedin.svg", LINKS, LINKEDIN, "MonogramSidebar", "SidebarPortrait", "SlateOrange", "TealPulse"),
             defect("linkedin.png", LINKS, LINKEDIN, "NavySidebar", "SerifHeadline"),
 

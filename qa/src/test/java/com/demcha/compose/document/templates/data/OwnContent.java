@@ -17,6 +17,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
@@ -26,9 +27,10 @@ import java.util.stream.Stream;
  * What a preset puts on the page by itself, beside what the author gave: its own words and its own pictures.
  *
  * <p>The document is the preset's sample with a mark in the place of every text and number the author filled, in
- * every element of its lists. The author's values are taken out of its texts, and what is left was not given. A value
- * has its mark in it, so no word of the preset's own can hide behind an equal one of the author's. The same document
- * is then read with a field empty, and what came and what went is told by comparing the two.</p>
+ * every element of its lists, or also in those they left blank. The author's values are taken out of its texts, and
+ * what is left was not given. A value has its mark in it, so no word of the preset's own can hide behind an equal one
+ * of the author's. The same document is then read with a field empty, and what came and what went is told by comparing
+ * the two.</p>
  *
  * <p>What counts as the author's, and there is no other rule:</p>
  * <ul>
@@ -118,12 +120,14 @@ final class OwnContent {
     }
 
     private final PresetDocument preset;
+    private final boolean blanksToo;
     private final Set<String> unmarked = new TreeSet<>();
     private final Read filled;
     private final Map<Field, Emptied> byField = new HashMap<>();
     private final Map<String, Emptied> byName = new HashMap<>();
 
-    private OwnContent(PresetDocument sample) throws Refused {
+    private OwnContent(PresetDocument sample, boolean blanksToo) throws Refused {
+        this.blanksToo = blanksToo;
         Map<String, MarkedAs> marks = new HashMap<>(sample.marked());
         // A preset picks the icon of a link by the words of its label.
         marks.put("identity.links[].label", MarkedAs.AFTER_ITS_WORDS);
@@ -134,7 +138,12 @@ final class OwnContent {
 
     /** Reads the preset's sample with the marks in it. */
     static OwnContent of(PresetDocument sample) throws Refused {
-        return new OwnContent(sample);
+        return new OwnContent(sample, false);
+    }
+
+    /** The same with a mark also in every text and number that the sample leaves blank: some words come only then. */
+    static OwnContent withTheBlanksFilled(PresetDocument sample) throws Refused {
+        return new OwnContent(sample, true);
     }
 
     private boolean takes(Object data) {
@@ -144,7 +153,7 @@ final class OwnContent {
     /** The sample with its marks; one by one, without those the preset refuses, which are noted. */
     private Object marked(boolean oneByOne) {
         Object data = preset.data();
-        List<Field> fields = filled(data).stream().filter(OwnContent::takesAMark).toList();
+        List<Field> fields = (blanksToo ? thatMayBeFilled(data) : filled(data)).stream().filter(OwnContent::takesAMark).toList();
         for (int i = 0; i < fields.size(); i++) {
             Field field = fields.get(i);
             // Two digits, as a line's number may have, and for a number whose column is narrow.
@@ -179,21 +188,45 @@ final class OwnContent {
         return field.steps().get(field.steps().size() - 1);
     }
 
-    /** The texts, the numbers and the pictures that the data has, in every element of its lists. A whole number may be 0 for none. */
-    private static List<Field> filled(Object data) {
+    /** The texts, the numbers and the pictures of the data, in every element of its lists and in one of an empty list. */
+    private static List<Field> thatMayBeFilled(Object data) {
         return RecordFields.ofEveryElement(data).stream()
-                .filter(field -> Set.of(Kind.TEXT, Kind.NUMBER, Kind.PICTURE, Kind.COUNT).contains(field.kind()))
-                .filter(field -> !RecordFields.blank(RecordFields.get(data, field))
-                        && !Integer.valueOf(0).equals(RecordFields.get(data, field))).toList();
+                .filter(field -> Set.of(Kind.TEXT, Kind.NUMBER, Kind.PICTURE, Kind.COUNT).contains(field.kind())).toList();
+    }
+
+    /** Those of them that the data has. */
+    private static List<Field> filled(Object data) {
+        return thatMayBeFilled(data).stream().filter(field -> isGiven(data, field)).toList();
+    }
+
+    /** Whether the data has something in the field. A whole number may be 0 for none. */
+    private static boolean isGiven(Object data, Field field) {
+        Object value = RecordFields.get(data, field);
+        return !RecordFields.blank(value) && !Integer.valueOf(0).equals(value);
+    }
+
+    /** Whether this document has something in the field, or in what is named so. */
+    boolean has(Field field) {
+        return isGiven(filled.data(), field);
+    }
+
+    boolean has(String what) {
+        return what.startsWith(SECTION) || Stream.of(what.split(" \\+ ")).allMatch(one -> filled(filled.data()).stream()
+                .anyMatch(field -> isNamed(field.name(), one)));
+    }
+
+    /** Whether the field or the list is what is named, or stands in the record or the list that is. */
+    private static boolean isNamed(String name, String what) {
+        return name.equals(what) || name.startsWith(what + ".");
     }
 
     /**
-     * The texts, the numbers and the pictures of the marked document, of those with one name the first and the last.
-     * Of a CV these are the first and the last in each section.
+     * The texts, the numbers and the pictures of the marked document that are wanted, of those with one name the first
+     * and the last. Of a CV these are the first and the last in each section.
      */
-    List<Field> fields() {
+    List<Field> fields(Predicate<Field> wanted) {
         Map<String, List<Field>> named = new LinkedHashMap<>();
-        for (Field field : filled(filled.data())) {
+        for (Field field : filled(filled.data()).stream().filter(wanted).toList()) {
             String section = filled.data() instanceof CvDocument && field.path().startsWith("placements") ? field.steps().get(1) : "";
             named.computeIfAbsent(section + field.name(), name -> new ArrayList<>()).add(field);
         }
@@ -284,13 +317,13 @@ final class OwnContent {
         Object data = full;
         boolean found = false;
         for (ListField list : RecordFields.listsOf(data)) {
-            if ((list.rows().equals(what) || list.rows().startsWith(what + ".")) && RecordFields.get(data, list.steps()) != null) {
+            if (isNamed(list.rows(), what) && RecordFields.get(data, list.steps()) != null) {
                 data = RecordFields.withList(data, list, List.of());
                 found = true;
             }
         }
         for (Field field : filled(data)) {
-            if (field.name().equals(what) || field.name().startsWith(what + ".")) {
+            if (isNamed(field.name(), what)) {
                 data = empty(data, field);
                 found = true;
             }

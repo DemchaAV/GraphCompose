@@ -15,7 +15,6 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -23,7 +22,6 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import static com.demcha.compose.document.templates.data.InvoiceProposalFieldsTest.assertSame;
@@ -261,8 +259,10 @@ class OwnContentTest {
         }
         for (List<Own> listed : List.of(words, drawn)) {
             for (Own own : listed) {
-                // In the document that has both what is listed and what it stands for. A name that is in neither is looked
-                // for in the sample, which says that it is not there.
+                if (!own.standsFor().equals(NOTHING) && !content.has(own.standsFor()) && !full.has(own.standsFor())) {
+                    throw new IllegalStateException(preset.name() + " has no " + own.standsFor());
+                }
+                // In the document that has both what is listed and what it stands for.
                 OwnContent there = Stream.of(content, full)
                         .filter(one -> one.has(own.standsFor()) && allOf(one, own).contains(own.what()))
                         .findFirst().orElse(content);
@@ -311,34 +311,24 @@ class OwnContentTest {
     }
 
     /**
-     * The pictures that name what they stand beside and do not look at it: the sign of LinkedIn when every link leads
-     * elsewhere, and each picture over the payment's details that keeps its place when the details move on by one or
-     * by two.
+     * The pictures that name what they stand beside and do not look at it: the sign of LinkedIn beside links, and those
+     * over the payment's details, that are drawn when no preset can know what the links and the details are.
      */
     private static Set<String> whateverIsThere(PresetDocument preset) throws Refused {
-        Set<String> whatever = new TreeSet<>();
-        Object elsewhere = preset.data();
-        // No word in them that a preset could know.
+        Object unknown = preset.data();
         for (Field field : RecordFields.ofEveryElement(preset.data())) {
-            if (field.name().equals("identity.links[].label")) {
-                elsewhere = RecordFields.with(elsewhere, field, "Qxv");
+            if (Set.of("identity.links[].label", "payment.fields[].label", "payment.fields[].value").contains(field.name())) {
+                unknown = RecordFields.with(unknown, field, "Qxv");
             } else if (field.name().equals("identity.links[].url")) {
-                elsewhere = RecordFields.with(elsewhere, field, "https://qxv.test/");
+                unknown = RecordFields.with(unknown, field, "https://qxv.test/");
             }
         }
-        preset.content(elsewhere).pictures().stream().filter(picture -> picture.startsWith("linkedin.")).forEach(whatever::add);
-        for (RecordFields.ListField list : RecordFields.listsOf(preset.data())) {
+        List<String> drawn = preset.content(unknown).pictures();
+        Set<String> whatever = drawn.stream().filter(picture -> picture.startsWith("linkedin."))
+                .collect(Collectors.toCollection(TreeSet::new));
+        for (RecordFields.ListField list : RecordFields.listsOf(unknown)) {
             if (list.rows().equals("payment.fields[]")) {
-                List<Object> details = new ArrayList<>(RecordFields.elementsOrSample(preset.data(), list));
-                List<String> drawn = preset.content(preset.data()).pictures();
-                List<String> without = preset.content(RecordFields.withList(preset.data(), list, List.of())).pictures();
-                List<String> overThem = OwnContent.less(drawn, without);
-                for (int by = 1; by <= 2; by++) {
-                    Collections.rotate(details, 1);
-                    List<String> moved = preset.content(RecordFields.withList(preset.data(), list, details)).pictures();
-                    IntStream.range(0, Math.min(drawn.size(), moved.size())).filter(i -> moved.get(i).equals(drawn.get(i)))
-                            .mapToObj(drawn::get).filter(overThem::contains).forEach(whatever::add);
-                }
+                whatever.addAll(OwnContent.less(drawn, preset.content(RecordFields.withList(unknown, list, List.of())).pictures()));
             }
         }
         return whatever;

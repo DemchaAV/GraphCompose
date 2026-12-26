@@ -10,6 +10,15 @@ import java.util.Set;
 /** What the lists of the texts that a reader does not see right are made of. */
 final class VisibilityDecisions {
 
+    /** Why a text is not seen right that has nothing wrong of its own. */
+    static final String BESIDE_IT = "the text is where it belongs, and one beside it, listed here too, goes over it";
+
+    /** What a refusal says where a table's column has a fixed width, and its texts are not broken into lines. */
+    static final String COLUMN = "is smaller than required natural width";
+
+    /** What a refusal says where a row whose columns take their texts' whole width has more of them than room. */
+    static final String ROW = "fixed and auto columns need";
+
     /**
      * Fields a reader does not see right in one of a preset's two documents.
      *
@@ -23,7 +32,10 @@ final class VisibilityDecisions {
     }
 
     /**
-     * Fields a preset does not lay out one of its two documents with.
+     * Fields a preset does not lay out one of its two documents with, together with the texts that are in the document
+     * already. In a long one those are long too, so not every one of these would be refused in the sample alone: where the
+     * message is of a block higher than a page, its neighbours may take the room. That is why the entry of one field can
+     * go or a new one come when another field is mended.
      *
      * @param preset  the preset
      * @param texts   what its fields are filled with
@@ -34,6 +46,18 @@ final class VisibilityDecisions {
     }
 
     /**
+     * Fields a preset takes and does not print, or not every word of, in one of its two documents.
+     *
+     * @param preset  the preset
+     * @param texts   what its fields are filled with
+     * @param cause   why
+     * @param printed how many of each field's words are printed, as {@link FilledDocument.Printed} says it
+     * @param fields  the fields
+     */
+    record NotPrinted(String preset, Texts texts, String cause, String printed, List<String> fields) {
+    }
+
+    /**
      * What is known about the texts of some families of presets.
      *
      * @param named           the class that holds the lists, which a failure names
@@ -41,9 +65,11 @@ final class VisibilityDecisions {
      * @param notVisible      what a reader does not see right, each with its cause
      * @param refused         what is not laid out, each with its message
      * @param filledInNeither the fields that keep the sample's value in both documents, by the preset
+     * @param notPrinted      what is taken and not printed in full, beside the losses in {@code fields}
+     * @param onOnePage       the presets whose long document does not get to a second page
      */
     record Lists(String named, FieldDecisions.Lists fields, List<NotVisible> notVisible, List<Refused> refused,
-                 Map<String, List<String>> filledInNeither) {
+                 Map<String, List<String>> filledInNeither, List<NotPrinted> notPrinted, Set<String> onOnePage) {
     }
 
     private VisibilityDecisions() {
@@ -55,5 +81,9 @@ final class VisibilityDecisions {
 
     static Refused refused(String preset, Texts texts, String message, String... fields) {
         return new Refused(preset, texts, message, List.of(fields));
+    }
+
+    static NotPrinted printed(String preset, Texts texts, String cause, String words, String... fields) {
+        return new NotPrinted(preset, texts, cause, words, List.of(fields));
     }
 }

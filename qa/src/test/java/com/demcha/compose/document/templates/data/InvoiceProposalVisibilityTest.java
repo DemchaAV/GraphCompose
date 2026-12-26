@@ -11,7 +11,8 @@ import static com.demcha.compose.document.templates.data.PresetReading.NOT_IN_TH
 
 /**
  * Every invoice and proposal shows its reader the text the author put in, but for what is listed: no letter is off the
- * page, cut, over another text, out of its cell or column, or painted over.
+ * page, cut, over another text, out of its cell or column, painted over, or smaller than five
+ * points.
  *
  * <p>The presets come from the scan of the shipped sources. Each draws two documents, with its fields filled: one with
  * texts about as long as the sample's, one with texts of several lines and lists that run over the page
@@ -39,12 +40,17 @@ import static com.demcha.compose.document.templates.data.PresetReading.NOT_IN_TH
  *       or, where there is none, under the text itself in quotation marks;</li>
  *   <li>texts of a length between the two. A field that is right with one word and with eight may be wrong with
  *       three;</li>
+ *   <li>the sample as it is: only the two filled documents are looked at;</li>
  *   <li>which row of a list a text is in, or how many of its letters are wrong: the field is listed once;</li>
  *   <li>a second fault of the same kind in a listed field;</li>
  *   <li>a document with fields left empty, or without a logo where the sample has one;</li>
  *   <li>a payment notice with a part that is set apart. The part is not filled and the notice is, so in Consulting,
  *       LumaStudio, Obsidian and Subscription the notice does not say it;</li>
  *   <li>a word that is lost in one place, where the preset prints the field in another too;</li>
+ *   <li>a word of the preset's own that is no longer drawn, {@code BILL TO} for one: only what is on the page is
+ *       looked at. {@link OwnContentTest} lists those words, and fails when one is gone from the sample;</li>
+ *   <li>whether an ordinary document is one an author would write. A field the sample leaves empty has a word too, so
+ *       ObsidianInvoice's {@code brand.monogramBottom} is cut there by a disc made for a letter or two;</li>
  *   <li>whose fault it is where the preset sets words of its own between two fields: they count to the field before
  *       them.</li>
  * </ul>

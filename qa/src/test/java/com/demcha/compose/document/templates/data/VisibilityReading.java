@@ -4,6 +4,7 @@ import com.demcha.compose.document.templates.data.FilledDocument.Printed;
 import com.demcha.compose.document.templates.data.FilledDocument.Texts;
 import com.demcha.compose.document.templates.data.TextPlaces.Text;
 import com.demcha.compose.document.templates.data.VisibilityDecisions.Lists;
+import com.demcha.compose.document.templates.data.VisibilityDecisions.NotPrinted;
 import com.demcha.compose.document.templates.data.VisibilityDecisions.NotVisible;
 import com.demcha.compose.document.templates.data.VisibilityDecisions.Refused;
 import com.demcha.compose.document.templates.data.VisibleText.Fault;
@@ -13,6 +14,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -82,11 +84,15 @@ record VisibilityReading(List<Seen> documents, Lists lists) {
             throws PresetDocument.Refused {
         FilledDocument filled = FilledDocument.of(preset, texts, field -> isDecidedOn(decided, preset.name(), field));
         Object data = filled.data();
-        VisibleText.Reading reading = VisibleText.of(preset.drawn(data));
+        DrawnDocument drawn = preset.drawn(data);
+        VisibleText.Reading reading = VisibleText.of(drawn);
         Set<Text> printed = Collections.newSetFromMap(new IdentityHashMap<>());
         reading.letters().forEach(letter -> printed.add(letter.line().text()));
-        Map<String, Printed> missing = filled.shortIn(printed.stream().map(Text::says).toList());
-        missing.entrySet().removeIf(cut -> isALossHere(decided, isTheCase, preset.name(), cut.getKey(), cut.getValue(), data));
+        Map<String, Printed> missing = filled.shortIn(printed.stream().map(Text::says).toList(),
+                preset.addressesIn(drawn.pdf()), rowsPrinted(decided, preset.name()));
+        missing.entrySet().removeIf(cut -> cut.getValue().words() == 0
+                && (decided.isNotPrinted(preset.name(), cut.getKey())
+                || isALossHere(decided, isTheCase, preset.name(), cut.getKey(), data)));
         Map<String, Fields> faulty = new TreeMap<>();
         for (Finding finding : reading.findings()) {
             String field = filled.fieldAt(finding.text().says(), finding.at());
@@ -103,43 +109,63 @@ record VisibilityReading(List<Seen> documents, Lists lists) {
                 + (text.name().equals(VisibleText.HEADER_OR_FOOTER) ? " in " + VisibleText.HEADER_OR_FOOTER : "");
     }
 
-    /** Whether the field is on a list already, as one that is never printed or takes no word at all. */
+    /**
+     * Whether the field is on a list already, as one that is never printed or takes no word at all. One that is lost in
+     * one section only, in a list there that ends after so many rows, is asked all the same: it may be lost after those
+     * rows and printed in them.
+     */
     private static boolean isDecidedOn(FieldDecisions.Lists decided, String preset, String field) {
-        return decided.isNotPrinted(preset, field) || decided.refusals().stream()
-                .anyMatch(refusal -> refusal.field().equals(field + ANY_MARK) && refusal.presets().contains(preset));
+        String everywhere = PresetReading.inEverySection(field);
+        return decided.isNotPrinted(preset, everywhere) || decided.refusals().stream()
+                .anyMatch(refusal -> refusal.field().equals(everywhere + ANY_MARK) && refusal.presets().contains(preset))
+                || decided.isNotPrinted(preset, field) && rowsPrinted(decided, preset).keySet().stream()
+                .noneMatch(list -> FilledDocument.isIn(field, list));
     }
 
-    /**
-     * Whether the list of losses says that the preset does not print the field of a document such as this one, or not
-     * after a row, and the words of just so many rows are printed.
-     */
-    private static boolean isALossHere(FieldDecisions.Lists decided, Case isTheCase, String preset, String field,
-                                       Printed printed, Object data) {
-        return decided.losses().stream().filter(loss -> loss.presets().contains(preset)).anyMatch(loss -> {
-            Matcher rows = AFTER_ROW.matcher(loss.field());
-            if (rows.matches()) {
-                return (field + ".").startsWith(rows.group(1) + ".")
-                        && printed.words() == Integer.parseInt(rows.group(2)) * printed.inARow();
-            }
-            return printed.words() == 0 && loss.field().startsWith(field + " [")
-                    && isTheCase.holds(loss.field().substring(field.length()), field, data);
-        });
+    /** The lists of a preset that the list of losses says end after so many rows, whatever the data has. */
+    private static Map<String, Integer> rowsPrinted(FieldDecisions.Lists decided, String preset) {
+        Map<String, Integer> rows = new HashMap<>();
+        decided.losses().stream().filter(loss -> loss.presets().contains(preset)).map(loss -> AFTER_ROW.matcher(loss.field()))
+                .filter(Matcher::matches).forEach(loss -> rows.put(loss.group(1), Integer.valueOf(loss.group(2))));
+        return rows;
+    }
+
+    /** Whether the list of losses says that the preset does not print the field of a document such as this one. */
+    private static boolean isALossHere(FieldDecisions.Lists decided, Case isTheCase, String preset, String field, Object data) {
+        return decided.losses().stream().anyMatch(loss -> loss.presets().contains(preset)
+                && loss.field().startsWith(field + " [")
+                && isTheCase.holds(loss.field().substring(field.length()), field, data));
     }
 
     void theLongTextsRunOverThePage() {
-        assertThat(documents).filteredOn(document -> document.texts() == Texts.LONG)
-                .isNotEmpty()
-                .allSatisfy(document -> assertThat(document.pages()).describedAs("the pages of %s. With fewer than two "
-                        + "nothing is known of a page's end: make FilledDocument.ROWS more", document.name()).isGreaterThan(1));
+        List<Seen> longOnes = documents.stream().filter(document -> document.texts() == Texts.LONG).toList();
+        assertThat(longOnes).isNotEmpty();
+
+        assertSame(longOnes.stream().filter(document -> document.pages() < 2).map(Seen::preset)
+                        .collect(Collectors.toCollection(TreeSet::new)), new TreeSet<>(lists.onOnePage()),
+                "a long document of one page, and " + lists.named() + ".ON_ONE_PAGE does not say so. Nothing is known of what "
+                        + "the preset does at a page's end: make FilledDocument.ROWS more, or let the preset draw a second page",
+                "a listed preset whose long document has more pages now. Take it off " + lists.named() + ".ON_ONE_PAGE");
     }
 
     void everyWordOfEveryFieldIsPrinted() {
         Set<String> missing = new TreeSet<>();
         documents.forEach(document -> document.missing().forEach((field, printed) ->
                 missing.add(document.name() + ": " + field + " has " + printed)));
+        Map<String, String> listed = new TreeMap<>();
+        for (NotPrinted entry : lists.notPrinted()) {
+            for (String field : entry.fields()) {
+                String place = entry.preset() + " " + entry.texts() + ": " + field;
+                assertThat(listed.put(place, place + " has " + entry.printed()))
+                        .describedAs("%s.NOT_PRINTED names %s once", lists.named(), place).isNull();
+            }
+        }
 
-        assertThat(missing).describedAs("taken by the preset, and not or not all of it printed, though "
-                + "%s.LOSSES does not say so of a document such as this one. Print the field", lists.fields().named()).isEmpty();
+        assertSame(missing, new TreeSet<>(listed.values()),
+                "taken by the preset, and not or not all of it printed, though neither " + lists.fields().named()
+                        + ".LOSSES says so of a document such as this one nor " + lists.named() + ".NOT_PRINTED. Print the field",
+                "a listed field that is printed now, or in another number of words. Take it off " + lists.named()
+                        + ".NOT_PRINTED");
     }
 
     void theTextsAReaderDoesNotSeeRightAreTheListedOnes() {

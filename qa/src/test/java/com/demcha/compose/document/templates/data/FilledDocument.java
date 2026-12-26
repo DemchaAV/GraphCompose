@@ -1,5 +1,6 @@
 package com.demcha.compose.document.templates.data;
 
+import com.demcha.compose.document.templates.data.PresetDocument.MarkedAs;
 import com.demcha.compose.document.templates.data.RecordFields.Field;
 import com.demcha.compose.document.templates.data.RecordFields.Kind;
 import com.demcha.compose.document.templates.data.RecordFields.ListField;
@@ -19,6 +20,8 @@ import java.util.TreeSet;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * The data of a preset with its fields filled, by words that say which field they are of.
@@ -30,9 +33,15 @@ import java.util.regex.Pattern;
  * the row's place. Where the preset makes a link of a text and the words are no address with spaces between them, they
  * stand without.</p>
  *
+ * <p>The sections of a CV are filled each with words of its own, since a preset draws each in its own way, and a
+ * field in one has the section behind its name, as {@code placements[].section.entries[].date [in EDUCATION]}. The
+ * words of a section's title stay, because presets look for a section by them, and the others stand behind them. An
+ * address is written as {@link PresetDocument#written} says, all its words without a space.</p>
+ *
  * <p>A value the preset does not lay out with the others is left out again, and {@link #refused} says so and
  * why. The fields are filled together and, while that is refused, by halves, so the document has as many of
- * them as fit, the first ones first. A field that has no word in the end keeps the sample's value, and
+ * them as fit, the first ones first. An ordinary text that is refused so is then tried with fewer words. A field that
+ * has no word in the end keeps the sample's value, and
  * {@link #notFilled} names it.</p>
  */
 final class FilledDocument {
@@ -40,8 +49,13 @@ final class FilledDocument {
     /** What the fields are filled with. */
     enum Texts {
         /**
-         * Every field has as many words as are not longer than the sample's text, or one where the sample's is shorter
-         * than a word. A value with no room for a mark, a monogram or the code of a currency, stays the sample's own.
+         * Every field has as many words as are not longer than the sample's text, line by line where that has lines of its
+         * own, or one where the sample's is shorter than a word, and where it is empty too. In a list every row has the
+         * text made for the first: where the sample's other rows are shorter, the list has more text than the sample. A
+         * section's title has one word more than the sample's. A value with no room for a mark, a monogram or the code of
+         * a currency, stays the sample's own. A text that is refused gets shorter, down to one word in each line, until
+         * the preset lays it out: words of nine letters take more lines than the sample's. It is among the refused ones
+         * all the same.
          */
         ORDINARY("ordinary"),
 
@@ -49,6 +63,12 @@ final class FilledDocument {
          * Every text field has eight words, or more where the sample's text is longer, and every list has many rows, one
          * in a row of another too. The numbers are those of the ordinary document, and so is a text that is refused; a
          * list has the sample's number of rows where many are.
+         *
+         * <p>Two kinds of lists are never made longer. More sections of a CV would be the same ones again, under the same
+         * titles, and a preset looks for one of each; it is the lists in them that are long. And a list in a row
+         * of a list in a row stays as the sample has it where both of those are long, as the days of each person in a
+         * rota. The list between the two, the people of a group there, is long in the first row and in the last of the one
+         * it is in, and has the sample's number of rows in the others: a long group between two others is not seen.</p>
          */
         LONG("long");
 
@@ -83,7 +103,9 @@ final class FilledDocument {
             FieldSurvey.TEXT_MARK + "[A-Z]{3}" + TAIL + "|\\d,?\\d{3}\\.\\d{2}", Pattern.CASE_INSENSITIVE);
 
     private final PresetDocument preset;
-    /** The word or number of each field that is filled, in the fields' order. */
+    /** The fields that are filled, by the name each goes by here: its own and the section's it is in. */
+    private final Map<String, Field> fields = new LinkedHashMap<>();
+    /** The word or number of each, in the fields' order. */
     private final Map<String, Object> marks = new LinkedHashMap<>();
     private final Map<String, String> fieldsByMark = new HashMap<>();
     private final Map<String, Object> values = new HashMap<>();
@@ -93,11 +115,13 @@ final class FilledDocument {
     private FilledDocument(PresetDocument preset, Predicate<String> leftOut) {
         this.preset = preset;
         for (Field field : RecordFields.of(preset.data())) {
-            if (FieldSurvey.takesAMark(field) && !leftOut.test(field.name()) && !marks.containsKey(field.name())) {
+            String name = field.name() + PresetReading.section(preset.data(), field.steps());
+            if (FieldSurvey.takesAMark(field) && !leftOut.test(name) && !marks.containsKey(name)) {
                 Object mark = field.kind() == Kind.TEXT ? FieldSurvey.textMark(marks.size()) + TAIL
                         : FieldSurvey.numberMark(marks.size());
-                marks.put(field.name(), mark);
-                fieldsByMark.put(key(mark.toString()), field.name());
+                fields.put(name, field);
+                marks.put(name, mark);
+                fieldsByMark.put(key(mark.toString()), name);
             }
         }
     }
@@ -126,25 +150,63 @@ final class FilledDocument {
             int letters = TextPlaces.letters(sample).length();
             if (!(mark instanceof String word)) {
                 texts.put(field, mark);
+            } else if (preset.marked().get(fields.get(field).name()) == MarkedAs.AFTER_ITS_WORDS) {
+                texts.put(field, text(field, word));
             } else if (letters == 0 || letters >= MARK) {
-                texts.put(field, words(word, fitting(sample, word)));
+                texts.put(field, ordinary(field, word, Integer.MAX_VALUE));
             }
         });
         fill(texts, List.copyOf(texts.keySet()));
+        // Only when all the others stand: a shorter text takes the room that they leave.
+        refused.keySet().forEach(this::shorten);
+    }
+
+    /** The text of an ordinary document, with no more than so many words in a line. */
+    private String ordinary(String field, String word, int most) {
+        return text(field, Stream.of(sample(field).split("\n", -1)).map(line -> words(word, Math.min(most, fitting(line, word))))
+                .collect(Collectors.joining("\n")));
+    }
+
+    /** Fills a field whose ordinary text is refused with the most words the preset does lay out, if there is a number. */
+    private void shorten(String field) {
+        if (!(marks.get(field) instanceof String word)
+                || preset.marked().get(fields.get(field).name()) == MarkedAs.AFTER_ITS_WORDS) {
+            return;
+        }
+        int longest = Stream.of(sample(field).split("\n", -1)).mapToInt(line -> fitting(line, word)).max().orElse(1);
+        for (int most = longest - 1; most > 0; most--) {
+            values.put(field, ordinary(field, word, most));
+            if (refusalOf(field) == null) {
+                return;
+            }
+            values.remove(field);
+        }
     }
 
     private void fillLong() {
         Map<String, Object> texts = new LinkedHashMap<>();
         marks.forEach((field, mark) -> {
             if (mark instanceof String word) {
-                texts.put(field, words(word, Math.max(WORDS, fitting(sample(field), word))));
+                texts.put(field, text(field, words(word, Math.max(WORDS, fitting(sample(field), word)))));
             }
         });
         fill(texts, List.copyOf(texts.keySet()));
         Map<String, ListField> lists = new LinkedHashMap<>();
-        RecordFields.listsOf(preset.data()).stream().filter(list -> hasAField(list.rows()))
-                .forEach(list -> lists.putIfAbsent(list.rows(), list));
-        lists.values().forEach(this::lengthen);
+        RecordFields.listsOf(preset.data()).stream().filter(list -> !RecordFields.comesInShapes(list.element()))
+                .forEach(list -> {
+                    String section = PresetReading.section(preset.data(), list.steps());
+                    if (hasAField(list.rows(), section)) {
+                        lists.putIfAbsent(list.rows() + section, list);
+                    }
+                });
+        lists.forEach(this::lengthen);
+    }
+
+    /** The words as the field takes them. */
+    private String text(String name, String words) {
+        Field field = fields.get(name);
+        String text = preset.written(field, words).toString();
+        return preset.isAnAddress(field) ? text.replaceAll("\\s", "") : text;
     }
 
     private static String words(String word, int times) {
@@ -157,7 +219,7 @@ final class FilledDocument {
     }
 
     private String sample(String field) {
-        Object value = RecordFields.get(preset.data(), RecordFields.field(preset.data(), field));
+        Object value = RecordFields.get(preset.data(), fields.get(field));
         return value == null ? "" : value.toString();
     }
 
@@ -165,11 +227,7 @@ final class FilledDocument {
     private void fill(Map<String, Object> texts, List<String> names) {
         Map<String, Object> before = new HashMap<>(values);
         names.forEach(name -> values.put(name, texts.get(name)));
-        String refusal = preset.refusal(data());
-        if (names.size() == 1 && refusal != null && refusal.contains(NO_ADDRESS)) {
-            values.computeIfPresent(names.get(0), (name, text) -> text.toString().replace(" ", ""));
-            refusal = preset.refusal(data());
-        }
+        String refusal = names.size() == 1 ? refusalOf(names.get(0)) : preset.refusal(data());
         if (refusal == null) {
             return;
         }
@@ -184,75 +242,137 @@ final class FilledDocument {
         }
     }
 
-    private void lengthen(ListField list) {
+    /** Why the preset does not lay out the data with this field's text, which loses its spaces if it has to be an address. */
+    private String refusalOf(String field) {
+        String refusal = preset.refusal(data());
+        if (refusal != null && refusal.contains(NO_ADDRESS)) {
+            values.computeIfPresent(field, (name, text) -> text.toString().replace(" ", ""));
+            refusal = preset.refusal(data());
+        }
+        return refusal;
+    }
+
+    private void lengthen(String name, ListField list) {
+        if (rows.keySet().stream().filter(longer -> isIn(name, longer)).count() > 1) {
+            return;
+        }
         int sample = RecordFields.elementsOrSample(preset.data(), list).size();
         for (int count : ROWS) {
             if (count > sample) {
-                rows.put(list.rows(), count);
+                rows.put(name, count);
                 String refusal = preset.refusal(data());
                 if (refusal == null) {
                     return;
                 }
-                refused.put(list.rows() + " [" + count + " rows]", refusal);
-                rows.remove(list.rows());
+                refused.put(name + " [" + count + " rows]", refusal);
+                rows.remove(name);
             }
         }
     }
 
-    /** The record's lists with a field that is filled, but for those in a row of another. */
-    private List<ListField> lists(Object record, String within) {
-        return RecordFields.listsOf(record).stream()
-                .filter(list -> list.rows().indexOf("[]") == list.rows().length() - 2)
-                .filter(list -> hasAField(within + list.rows())).toList();
+    /** Whether a field or a list stands in the rows of this list, each by its name and its section. */
+    static boolean isIn(String name, String list) {
+        String rows = PresetReading.inEverySection(list);
+        return name.startsWith(rows) && name.length() > list.length() && name.endsWith(list.substring(rows.length()));
     }
 
-    private boolean hasAField(String rows) {
-        return marks.keySet().stream().anyMatch(field -> field.startsWith(rows));
+    private boolean hasAField(String rows, String section) {
+        return marks.keySet().stream().anyMatch(field -> field.startsWith(rows) && field.endsWith(section));
+    }
+
+    /** Whether a row of this list has a list with a field in it. */
+    private boolean holdsLists(String rows, String section) {
+        return marks.keySet().stream().anyMatch(field -> field.startsWith(rows) && field.endsWith(section)
+                && field.indexOf("[]", rows.length()) >= 0);
     }
 
     /** The data, filled. */
     Object data() {
-        return filled(preset.data(), "", 0, new HashMap<>());
+        return filled(new Counted(Map.of()));
+    }
+
+    private Object filled(Counted counted) {
+        return filled(preset.data(), "", "", 0, true, counted);
+    }
+
+    /**
+     * Counts how many times each field is filled.
+     *
+     * @param times how many times, by the field
+     * @param upTo  after how many rows a list ends, by the list, whatever number of rows it has otherwise
+     */
+    private record Counted(Map<String, Integer> times, Map<String, Integer> upTo) {
+
+        Counted(Map<String, Integer> upTo) {
+            this(new HashMap<>(), upTo);
+        }
+
+        void add(String field) {
+            times.merge(field, 1, Integer::sum);
+        }
     }
 
     /**
      * A record of the data, filled.
      *
-     * @param record the sample's
-     * @param within what the names of its fields start with
-     * @param place  which row it is, from one, or zero where it is in no list
-     * @param times  counts how many times each field is filled
+     * @param record  the sample's
+     * @param within  what the names of its fields start with
+     * @param section what they end with, empty where the record is in no section
+     * @param place   which row it is, from one, or zero where it is in no list
+     * @param many    whether a list in it whose rows hold lists too has the number of rows it is to have, and not the
+     *                sample's
+     * @param counted counts the fields
      */
-    private Object filled(Object record, String within, int place, Map<String, Integer> times) {
+    private Object filled(Object record, String within, String section, int place, boolean many, Counted counted) {
         Object filled = record;
         for (Field field : RecordFields.of(record)) {
-            String name = within + field.name();
             if (field.name().contains("[]")) {
                 continue;
             }
+            String name = within + field.name() + sectionOf(record, field.steps(), section);
             if (values.containsKey(name)) {
                 filled = RecordFields.with(filled, field, values.get(name));
-                times.merge(name, 1, Integer::sum);
+                counted.add(name);
             } else if (field.kind() == Kind.COUNT && place > 0) {
                 filled = RecordFields.with(filled, field, place);
             }
         }
-        for (ListField list : lists(record, within)) {
-            String name = within + list.rows();
-            List<Object> sample = RecordFields.elementsOrSample(record, list);
-            List<Object> elements = new ArrayList<>();
-            for (int i = 0; i < rows.getOrDefault(name, sample.size()); i++) {
-                Object element = sample.get(i % sample.size());
-                if (element.getClass().isRecord()) {
-                    elements.add(filled(element, name + ".", i + 1, times));
-                } else if (values.containsKey(name)) {
-                    elements.add(values.get(name));
-                    times.merge(name, 1, Integer::sum);
-                } else {
-                    elements.add(element);
-                }
+        for (ListField list : RecordFields.listsOf(record)) {
+            String rows = within + list.rows();
+            String in = sectionOf(record, list.steps(), section);
+            // A list in a row of this one is filled with the row.
+            if (list.rows().indexOf("[]") == list.rows().length() - 2 && hasAField(rows, in)) {
+                filled = RecordFields.withList(filled, list,
+                        filledRows(RecordFields.elementsOrSample(record, list), rows, in, many, counted));
             }
-            filled = RecordFields.withList(filled, list, elements);
+        }
+        return filled;
+    }
+
+    private static String sectionOf(Object record, List<String> steps, String section) {
+        return section.isEmpty() ? PresetReading.section(record, steps) : section;
+    }
+
+    /** The rows of a list, filled: the sample's number of them, or many. */
+    private List<Object> filledRows(List<?> sample, String list, String section, boolean many, Counted counted) {
+        String name = list + section;
+        int all = many || !holdsLists(list, section) ? rows.getOrDefault(name, sample.size()) : sample.size();
+        int count = Math.min(all, counted.upTo().getOrDefault(name, Integer.MAX_VALUE));
+        List<Object> filled = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            Object element = sample.get(i % sample.size());
+            boolean manyInIt = many && (i == 0 || i == all - 1 || !rows.containsKey(name));
+            if (element instanceof List<?> inner) {
+                // A day nobody works is an empty one, and stays so.
+                filled.add(inner.isEmpty() ? inner : filledRows(inner, list + "[]", section, manyInIt, counted));
+            } else if (element.getClass().isRecord()) {
+                filled.add(filled(element, list + ".", section, i + 1, manyInIt, counted));
+            } else if (values.containsKey(name)) {
+                filled.add(values.get(name));
+                counted.add(name);
+            } else {
+                filled.add(element);
+            }
         }
         return filled;
     }
@@ -275,11 +395,10 @@ final class FilledDocument {
     /**
      * How much of a field is printed.
      *
-     * @param words  how many of its words
-     * @param given  how many the data has, in all its rows
-     * @param inARow how many each row has
+     * @param words how many of its words
+     * @param given how many the data has, in all its rows
      */
-    record Printed(int words, int given, int inARow) {
+    record Printed(int words, int given) {
 
         @Override
         public String toString() {
@@ -287,18 +406,34 @@ final class FilledDocument {
         }
     }
 
-    /** The fields these texts have fewer words of than the data does, though the preset took them all. */
-    Map<String, Printed> shortIn(Collection<String> texts) {
-        Map<String, Integer> times = new HashMap<>();
-        filled(preset.data(), "", 0, times);
+    /**
+     * The fields these texts have fewer words of than the data does, though the preset took them all.
+     *
+     * @param texts     what is printed
+     * @param addresses the addresses a page has beside its words. A field that takes one may be there and in no text. A
+     *                  link of two lines has its address twice, and so may make up for a link that is lost
+     * @param upTo      the lists that end after so many rows, by their names: of those all words have to be printed and no
+     *                  others, or the field is among these
+     */
+    Map<String, Printed> shortIn(Collection<String> texts, String addresses, Map<String, Integer> upTo) {
+        Counted given = new Counted(Map.of());
+        filled(given);
+        Counted expected = new Counted(upTo);
+        filled(expected);
         Map<String, Integer> printed = words(texts);
+        Map<String, Integer> beside = words(List.of(addresses));
         Map<String, Printed> cut = new TreeMap<>();
         values.forEach((field, value) -> {
             int inARow = words(List.of(value.toString())).get(field);
-            int given = inARow * Objects.requireNonNull(times.get(field), () -> field + " is in no row of the data");
+            int all = inARow * Objects.requireNonNull(given.times().get(field), () -> field + " is in no row of the data");
+            int due = inARow * expected.times().getOrDefault(field, 0);
             int has = printed.getOrDefault(field, 0);
-            if (has < given) {
-                cut.put(field, new Printed(has, given, inARow));
+            if (has == 0 && preset.isAnAddress(fields.get(field))) {
+                // A link of several lines is several links.
+                has = Math.min(due, beside.getOrDefault(field, 0));
+            }
+            if (has < all && has != due) {
+                cut.put(field, new Printed(has, all));
             }
         });
         return cut;

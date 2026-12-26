@@ -162,6 +162,9 @@ The flagship `BusinessReportExample` uses exactly this footer in a
 real document — `"Confidential and proprietary"` on the left,
 `"Page {page} of {pages}"` on the right, with a 0.5pt separator rule.
 
+A slot is always one line, so a PDF does not draw a soft hyphen (U+00AD)
+typed in it, and draws a no-break space (U+00A0) as an ordinary space.
+
 ### Reserving the zone's height
 
 A zone's `height` positions its text; by default it takes nothing away from the

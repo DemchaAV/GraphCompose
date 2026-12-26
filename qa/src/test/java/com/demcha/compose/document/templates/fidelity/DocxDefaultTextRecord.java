@@ -20,11 +20,14 @@ import java.util.Set;
  * of {@link DocxSectionKinds}, so that it cannot spread unseen, and cannot be mended without
  * the record being taken away.</p>
  *
- * <p>What it moves on the page is calculated from the file, and not measured in an editor. Most of
+ * <p>How far it moves a line is calculated from the file, and not measured in an editor. Most of
  * these paragraphs have lines of an exact height, which no size moves. Two do not: the empty
  * paragraph below a table that ends its section, and the line of a page break. Their lines are as
  * tall as the default text is, and grow or shrink with it. The first is the last of its section, and
  * the second the last of its page, so no text stands below either on the same page.</p>
+ *
+ * <p>Seen in Word: an almost full page before a page break gets a blank page after it when another
+ * section makes the default text larger, because the line of the break no longer fits.</p>
  *
  * <p>What is recorded of a kind is what it is, never which pairs it is in: whose text it holds and
  * how much ({@link Text}), and how many marks and runs without a character it leaves to the default.

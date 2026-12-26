@@ -123,6 +123,25 @@ record PresetReading(Set<String> lost, Set<String> exempt, Map<String, Set<Strin
         return all;
     }
 
+    /**
+     * The section of a CV that the steps lead into, by its title in the sample, in capitals: a preset
+     * can print a field in one section and not in another. Empty for steps that lead into none.
+     */
+    static String section(Object data, List<String> steps) {
+        for (int step = 1; step < steps.size(); step++) {
+            if (RecordFields.get(data, steps.subList(0, step)) instanceof CvSection section) {
+                return " [in " + section.title().toUpperCase(Locale.ROOT) + "]";
+            }
+        }
+        return "";
+    }
+
+    /** The field as the lists name it where it is meant in every section. */
+    static String inEverySection(String field) {
+        int section = field.indexOf(" [in ");
+        return section < 0 ? field : field.substring(0, section);
+    }
+
     private void refuses(String what, String message) {
         refused.computeIfAbsent(what, none -> new TreeSet<>()).add(message);
     }
@@ -208,17 +227,8 @@ record PresetReading(Set<String> lost, Set<String> exempt, Map<String, Set<Strin
             return null;
         }
 
-        /**
-         * The section of a CV that the steps lead into, by its title in the sample, in capitals: a preset
-         * can print a field in one section and not in another. Empty for steps that lead into none.
-         */
         private String section(List<String> steps) {
-            for (int step = 1; step < steps.size(); step++) {
-                if (RecordFields.get(document.data(), steps.subList(0, step)) instanceof CvSection section) {
-                    return " [in " + section.title().toUpperCase(Locale.ROOT) + "]";
-                }
-            }
-            return "";
+            return PresetReading.section(document.data(), steps);
         }
 
         /**

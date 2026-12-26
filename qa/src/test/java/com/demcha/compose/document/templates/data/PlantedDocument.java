@@ -13,6 +13,7 @@ import com.demcha.compose.document.style.ClipPolicy;
 import com.demcha.compose.document.style.DocumentColor;
 import com.demcha.compose.document.style.DocumentInsets;
 import com.demcha.compose.document.style.DocumentTextStyle;
+import com.demcha.compose.document.style.DocumentTransform;
 import com.demcha.compose.document.table.DocumentTableCell;
 import com.demcha.compose.document.table.DocumentTableColumn;
 import com.demcha.compose.document.templates.data.VisibleText.Fault;
@@ -80,7 +81,30 @@ enum PlantedDocument {
     OVER_ANOTHER_LINE(Map.of(Fault.OVER_ANOTHER_TEXT, "PaidbycardPaidbycash"), (page, broken) ->
             page.addContainer(frame -> frame.rectangle(200, 40).clipPolicy(ClipPolicy.OVERFLOW_VISIBLE)
                     .topLeft(text("Paid by card", DocumentColor.BLACK))
-                    .position(text("Paid by cash", DocumentColor.BLACK), 0, broken ? 2 : 16, LayerAlign.TOP_LEFT)));
+                    .position(text("Paid by cash", DocumentColor.BLACK), 0, broken ? 2 : 16, LayerAlign.TOP_LEFT))),
+
+    HALF_A_POINT(Map.of(Fault.TOO_SMALL, "Paidbycard"), (page, broken) ->
+            page.add(text("Paid by card", DocumentColor.BLACK, broken ? 0.5 : 11))),
+
+    SHRUNK_TO_FIT(Map.of(Fault.TOO_SMALL, "Paidbycard"), (page, broken) ->
+            page.add(text("Paid by card", DocumentColor.BLACK, broken ? 4.5 : 5.1))),
+
+    /** The layout has the text at its full size, so what is drawn is out of its box as well. */
+    SCALED_DOWN(Map.of(Fault.TOO_SMALL, "Paidbycard", Fault.OUT_OF_ITS_BLOCK, "Paidbycard"), (page, broken) ->
+            page.addContainer(frame -> frame.rectangle(200, 20).clipPolicy(ClipPolicy.OVERFLOW_VISIBLE)
+                    .topLeft(text("Paid by card", DocumentColor.BLACK))
+                    .transform(broken ? DocumentTransform.scale(0.05) : DocumentTransform.none()))),
+
+    SQUEEZED(Map.of(Fault.TOO_SMALL, "Paidbycard"), (page, broken) ->
+            page.addContainer(frame -> frame.rectangle(200, 20).clipPolicy(ClipPolicy.OVERFLOW_VISIBLE)
+                    .topLeft(text("Paid by card", DocumentColor.BLACK))
+                    .transform(broken ? DocumentTransform.scale(1, 0.05) : DocumentTransform.none()))),
+
+    /** As in {@link #SCALED_DOWN} the text is out of its box as well, by its sides. */
+    NARROWED(Map.of(Fault.TOO_SMALL, "Paidbycard", Fault.OUT_OF_ITS_BLOCK, "Paidbycard"), (page, broken) ->
+            page.addContainer(frame -> frame.rectangle(200, 20).clipPolicy(ClipPolicy.OVERFLOW_VISIBLE)
+                    .topLeft(text("Paid by card", DocumentColor.BLACK))
+                    .transform(broken ? DocumentTransform.scale(0.05, 1) : DocumentTransform.none())));
 
     private final Map<Fault, String> faults;
     private final BiConsumer<PageFlowBuilder, Boolean> content;
@@ -109,8 +133,12 @@ enum PlantedDocument {
     }
 
     static DocumentNode text(String text, DocumentColor color) {
+        return text(text, color, 11);
+    }
+
+    private static DocumentNode text(String text, DocumentColor color, double size) {
         return new ParagraphBuilder().text(text)
-                .textStyle(DocumentTextStyle.builder().size(11).color(color).build()).build();
+                .textStyle(DocumentTextStyle.builder().size(size).color(color).build()).build();
     }
 
     /** The words in a box that is as wide as they are, so far to the right of its left edge. */

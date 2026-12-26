@@ -27,12 +27,22 @@ import java.util.Set;
  *       the letters of every other line ({@link Fault#OVER_ANOTHER_TEXT});</li>
  *   <li>is it really there: the page is drawn with its letters and without them, and has to look different where the
  *       letter's ink is ({@link Fault#NOT_SEEN}). This finds a text under a picture or a shape, one in the colour of
- *       its ground, and one that is cut, whatever cut it.</li>
+ *       its ground, and one that is cut, whatever cut it;</li>
+ *   <li>is its font as large as the smallest that a preset prints today, or nearly ({@link Fault#TOO_SMALL}).</li>
  * </ul>
  *
  * <p>What this does not see:</p>
  * <ul>
- *   <li>a text that is hard to read: a colour one step from its ground's is another colour;</li>
+ *   <li>a text that is hard to read. How far its colour is from its ground's is not asked, and one step is enough. There
+ *       are two cases of it today, both dark ink on a dark band at a contrast of less than 1.3 to 1, and both count as
+ *       seen: the header of ClassicInvoice's table, and the profile in SlateOrange once its body stands on a second page,
+ *       where the band of the masthead is drawn again. A small text is one too: {@link #TOO_SMALL} is no size to aim
+ *       at;</li>
+ *   <li>a page that is empty, or a body that has moved to the next page as a whole and left the first with a masthead and
+ *       nothing under it, as in SlateOrange and OrangeOps with a little more text than their samples have;</li>
+ *   <li>a text under a shape that lets a little of it through. The two pictures differ there, and it is only asked whether
+ *       a pixel is another one and not by how much, so a white panel that covers 97 parts of a hundred hides
+ *       nothing;</li>
  *   <li>by the two pictures, a letter hidden under a shape that has another letter on top of it, since the page does
  *       look different there. The two letters cross, and that is found;</li>
  *   <li>letters of one line that run into each other;</li>
@@ -48,11 +58,15 @@ import java.util.Set;
  *       after the layout's last line is taken for them, whatever it is.</li>
  * </ul>
  *
+ * <p>A text that is turned is no text these checks are made for. Its letters go along the page's height, and what is
+ * measured is their way from side to side, so one turned by 90 or 180 degrees is out of its block although it is drawn
+ * right. No shipped preset turns a text; the first that does is reported, and the checks have to learn it then.</p>
+ *
  * <p>A letter that its font does not draw as an outline cannot be read, and the reading fails with the font's name. It
  * fails with the text's path where the layout does not say which blocks the text is in, as of a page zone.</p>
  *
- * <p>The limits below stand between what was measured of letters that are right, in the samples of the shipped invoices
- * and proposals and in {@link PlantedDocument} without its faults, and of letters that are not.</p>
+ * <p>The limits below stand between what was measured of letters that are right, in the documents of the shipped presets
+ * and in {@link PlantedDocument} without its faults, and of letters that are not.</p>
  */
 final class VisibleText {
 
@@ -62,7 +76,8 @@ final class VisibleText {
         OUT_OF_ITS_BLOCK("out of its block"),
         CUT_BY_A_FRAME("cut by a frame"),
         OVER_ANOTHER_TEXT("over another text"),
-        NOT_SEEN("not seen");
+        NOT_SEEN("not seen"),
+        TOO_SMALL("too small");
 
         private final String words;
 
@@ -78,8 +93,9 @@ final class VisibleText {
 
     /**
      * How far a letter may be past the edge of a block, as a share of its font's size. Right letters are up to 0.065
-     * past it, since a font's letters may be higher than its lines. The nearest below the limit is a title at 0.090,
-     * whose lines go over other texts and are found by that. In the planted documents it is 0.27 at least.
+     * past it, since a font's letters may be higher than its lines. In fields that are wrong in another way single letters
+     * come nearer to the limit from below, up to 0.096 in LumaStudioInvoice's {@code supplier.website}, and it is by their
+     * neighbours or by another check that the field is found. In the planted documents it is 0.27 at least.
      */
     static final double PAST_ITS_BLOCK = 0.1;
 
@@ -97,11 +113,20 @@ final class VisibleText {
     static final double SHARED = 0.01;
 
     /**
-     * How much of a letter's ink has to be seen. Of every right letter all of it is. Of the letters of the planted
-     * documents that are cut, under a picture or white on white, 0.85 is at most. Between the two are letters that a
-     * rule or another letter covers a part of: with a tenth covered or less this does not report them.
+     * How much of a letter's ink has to be seen. Of a right letter all of it is, but for up to 0.083 of a g that the line
+     * under a link goes through. Of the letters of the planted documents that are cut, under a picture or white on
+     * white, 0.85 is at most. Between the two are letters that a rule or another letter covers a part of: with a tenth
+     * covered or less this does not report them.
      */
     static final double SEEN = 0.9;
+
+    /**
+     * The smallest font size a letter may have, in points on the page after every scaling. It is below all that the
+     * presets print today, of which a page number of 5.65 points is the smallest, so a text that is shrunk to make it fit
+     * is noticed. It says nothing of 5 points being a good size, nor that a text of 5.65 is easy to read. The letters of
+     * the planted documents that are too small have 4.5 points at most.
+     */
+    static final double TOO_SMALL = 5;
 
     /** The name of a text that is drawn after the layout's own. */
     static final String HEADER_OR_FOOTER = "the page's header or footer";
@@ -170,6 +195,9 @@ final class VisibleText {
         }
         if (letter.seen() < SEEN) {
             faults.add(Fault.NOT_SEEN);
+        }
+        if (letter.size() < TOO_SMALL) {
+            faults.add(Fault.TOO_SMALL);
         }
         return faults;
     }

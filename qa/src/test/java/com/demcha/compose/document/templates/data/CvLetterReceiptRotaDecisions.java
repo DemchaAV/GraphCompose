@@ -143,7 +143,7 @@ final class CvLetterReceiptRotaDecisions {
             + "says there are more";
     private static final String FIRST_ONLY = "the preset draws the first entry and drops the rest, and nothing on the page "
             + "says there are more";
-    private static final String LANGUAGES_ONLY = "the preset takes the section for a list of languages: it draws a row only "
+    static final String LANGUAGES_ONLY = "the preset takes the section for a list of languages: it draws a row only "
             + "where its label says language or its body has a bracket or a bar in it, of the languages in them the first "
             + "three, and drops every other row";
     private static final String NO_WIDTH_LEFT = "the entries stand side by side, each in an equal share of the width; "

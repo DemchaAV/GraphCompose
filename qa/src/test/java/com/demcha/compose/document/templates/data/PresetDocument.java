@@ -142,6 +142,11 @@ record PresetDocument(String name, Object data, DocumentTemplate<Object> templat
         return as == null ? mark : as.of(RecordFields.get(data, field), mark.toString());
     }
 
+    /** Whether the field takes the address of a page, which has no spaces and need not be among the words. */
+    boolean isAnAddress(Field field) {
+        return marked.get(field.name()) == MarkedAs.ADDRESS || marked.get(field.name()) == MarkedAs.ADDRESS_IN_A_CODE;
+    }
+
     /** The preset would not draw the document, and why. */
     static final class Refused extends Exception {
 
@@ -296,6 +301,15 @@ record PresetDocument(String name, Object data, DocumentTemplate<Object> templat
         try (PDDocument document = Loader.loadPDF(pdf)) {
             return new Said(asRead(new PDFTextStripper().getText(document)), asRead(linksOf(document)),
                     marked.containsValue(MarkedAs.ADDRESS_IN_A_CODE) ? asRead(codeOf(pdf)) : "");
+        } catch (IOException broken) {
+            throw new UncheckedIOException(broken);
+        }
+    }
+
+    /** The addresses this preset's document has beside its words: those its links open and the one in its QR code. */
+    String addressesIn(byte[] pdf) {
+        try (PDDocument document = Loader.loadPDF(pdf)) {
+            return linksOf(document) + (marked.containsValue(MarkedAs.ADDRESS_IN_A_CODE) ? " " + codeOf(pdf) : "");
         } catch (IOException broken) {
             throw new UncheckedIOException(broken);
         }

@@ -19,6 +19,7 @@ import com.demcha.compose.font.FontLibrary;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.font.PDFont;
 
+import java.awt.Color;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -114,7 +115,7 @@ public final class PdfTableRowFragmentRenderHandler
                 stream.saveGraphicsState();
                 try {
                     PdfAlphaSupport.applyFillAlpha(environment, stream, cell.style().fillColor());
-                    stream.setNonStrokingColor(cell.style().fillColor());
+                    writeFillColor(stream, cell.style().fillColor());
                     stream.addRect((float) cellX, (float) cellY, (float) cell.width(), (float) cell.height());
                     stream.fill();
                 } finally {
@@ -144,7 +145,7 @@ public final class PdfTableRowFragmentRenderHandler
         try {
             double strokeWidth = cell.style().stroke().width();
             PdfAlphaSupport.applyStrokeAlpha(environment, stream, cell.style().stroke().strokeColor().color());
-            stream.setStrokingColor(cell.style().stroke().strokeColor().color());
+            writeStrokeColor(stream, cell.style().stroke().strokeColor().color());
             stream.setLineWidth((float) strokeWidth);
             // Default butt caps. Adjacent cells' perpendicular borders
             // would otherwise leave a ~1px notch at every cell corner
@@ -228,7 +229,7 @@ public final class PdfTableRowFragmentRenderHandler
             PDFont cellFace = spaced == null ? face : spaced.font();
             float cellSpacing = spaced == null ? (float) letterSpacing : spaced.characterSpacing();
             stream.setFont(cellFace, size);
-            stream.setNonStrokingColor(cell.style().textStyle().color());
+            writeFillColor(stream, cell.style().textStyle().color());
             if (cellSpacing != 0f) {
                 // One style for the whole cell, so Tc is set once here. Emitted
                 // only when there is spacing to apply: this q..Q block starts at
@@ -492,6 +493,21 @@ public final class PdfTableRowFragmentRenderHandler
             sides.add(Side.TOP);
         }
         return sides;
+    }
+
+    /**
+     * Sets the colour of a fill or of text as three numbers. Given the {@link Color} itself,
+     * PDFBox writes the name of its colour space first unless the enclosing state already has
+     * that space. A cell sets each of its colours in a saved state of its own, so that name
+     * would be built and written anew for every fill, border and text of every cell.
+     */
+    private static void writeFillColor(PDPageContentStream stream, Color color) throws IOException {
+        stream.setNonStrokingColor(color.getRed() / 255f, color.getGreen() / 255f, color.getBlue() / 255f);
+    }
+
+    /** Sets the colour of a border as three numbers, for the reason {@link #writeFillColor} gives. */
+    private static void writeStrokeColor(PDPageContentStream stream, Color color) throws IOException {
+        stream.setStrokingColor(color.getRed() / 255f, color.getGreen() / 255f, color.getBlue() / 255f);
     }
 
     private void line(PDPageContentStream stream, double x1, double y1, double x2, double y2) throws IOException {

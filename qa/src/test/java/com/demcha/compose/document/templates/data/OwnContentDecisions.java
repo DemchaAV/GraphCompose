@@ -58,7 +58,8 @@ final class OwnContentDecisions {
      *
      * @param own   the words or the picture
      * @param stays whether it is still there when what it stands for is empty
-     * @param cause what is wrong with it
+     * @param cause what is wrong with it. No test reads it, but for LINKEDIN and BY_ITS_PLACE: where a preset is mended in
+     *              part and the entry stays, it has to be corrected by hand
      */
     record Defect(Own own, boolean stays, String cause) {
     }
@@ -159,6 +160,10 @@ final class OwnContentDecisions {
                     + "author did not make it and has no field to take it off", "EditorialBlue"),
             defect("PROFESSIONAL PROFILE", SUMMARY, "the profile is called professional whatever title the author gave the "
                     + "section, and that title is not printed", "ClassicSerif", "EditorialBlue", "SidebarPortrait"),
+            // The samples do not show the cause of EDUCATION, LANGUAGES and SOCIAL: they have no section of certifications, and
+            // they have a row of languages and a social link. A preset that keeps the heading for these alone is mended, and no
+            // test asks for its entry here to go: move it to WORDS by hand. For the first two CvSectionsTest fails, and it
+            // asks only for its own table, CvLetterReceiptRotaDecisions.SECTIONS.
             defect("EDUCATION", EDUCATION, "certificates are called education too: the preset takes a section of either name, "
                     + "prints this heading over it, and the author's title is lost", "ClassicSerif", "CompactMono",
                     "EditorialBlue", "EngineeringResume", "NordicClean", "Panel", "SidebarPortrait"),

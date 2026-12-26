@@ -47,6 +47,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  *       check it;</li>
  *   <li>whether a picture fits the value it stands beside, other than the sign of LinkedIn and the pictures over the
  *       payment's details;</li>
+ *   <li>a picture other than those, drawn only beside a link the sample does not have, as the globe of OrangeOps and
+ *       TerracottaRail;</li>
+ *   <li>that a heading listed for what it also stands over is mended, where the sample does not have that: see the
+ *       comment at {@code EDUCATION} in {@link OwnContentDecisions#WORD_DEFECTS};</li>
  *   <li>what comes in the place of a value in a row between the first and the last;</li>
  *   <li>how often a word or a picture of the preset's own is on the page, and where: the same word in a second
  *       place passes;</li>

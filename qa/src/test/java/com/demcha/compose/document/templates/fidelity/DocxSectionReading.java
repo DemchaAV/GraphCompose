@@ -622,8 +622,8 @@ final class DocxSectionReading {
 
     /**
      * A number that only counts, as its place in the order the section first uses its like. A
-     * picture's own is not looked for in the section before: the export gives every picture the same
-     * one, and it is the drawing around it that has to have its own.
+     * picture's own is not looked for in the section before: the export gives every picture set in a
+     * line of text the same one, and it is the drawing around it that has to have its own.
      */
     private String order(String what, String number) {
         List<String> met = counted.computeIfAbsent(what, first -> new ArrayList<>());

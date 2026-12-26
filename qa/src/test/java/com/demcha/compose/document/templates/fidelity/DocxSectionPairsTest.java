@@ -41,7 +41,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>The export writes the sections of a document one after another through one object, and starts
  * each by putting back what the last one left in it. What is not put back shows only behind some
- * section that leaves something: space owed below a paragraph, a list's level, a header. So every
+ * section that leaves something: space owed below a paragraph, a list's number, a header. So every
  * kind of {@link DocxSectionKinds} is exported behind every kind, 441 pairs, and the second section
  * is compared with the same section behind a paragraph: all it writes, read by
  * {@link DocxSectionReading}, and all the export says of it, {@link DocxSectionNotes}.</p>

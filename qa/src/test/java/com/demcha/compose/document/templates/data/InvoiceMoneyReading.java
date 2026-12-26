@@ -129,7 +129,7 @@ record InvoiceMoneyReading(Map<String, Map<String, Figured>> figures, List<Strin
             case FIGURES -> true;
             case TAXES -> InvoiceMoneyDecisions.WORKS_OUT_THE_TAX.contains(preset);
             case RATES -> !InvoiceMoneyDecisions.WORKS_OUT_THE_TAX.contains(preset)
-                    && !InvoiceProposalDecisions.isNotPrinted(preset, "serviceLines.lines[].vatRate");
+                    && !InvoiceProposalDecisions.LISTS.isNotPrinted(preset, "serviceLines.lines[].vatRate");
         };
     }
 

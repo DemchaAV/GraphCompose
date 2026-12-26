@@ -27,9 +27,9 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import static com.demcha.compose.document.templates.data.InvoiceProposalFieldsTest.assertSame;
-import static com.demcha.compose.document.templates.data.InvoiceProposalReading.ANY_MARK;
-import static com.demcha.compose.document.templates.data.InvoiceProposalReading.NOT_IN_THE_NOTES;
-import static com.demcha.compose.document.templates.data.InvoiceProposalReading.NOT_IN_THE_NOTICE;
+import static com.demcha.compose.document.templates.data.PresetReading.ANY_MARK;
+import static com.demcha.compose.document.templates.data.PresetReading.NOT_IN_THE_NOTES;
+import static com.demcha.compose.document.templates.data.PresetReading.NOT_IN_THE_NOTICE;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -146,7 +146,7 @@ class InvoiceProposalVisibilityTest {
 
     /** Whether the field is on a list already, as one that is never printed or takes no word at all. */
     private static boolean isDecidedOn(String preset, String field) {
-        return InvoiceProposalDecisions.isNotPrinted(preset, field) || InvoiceProposalDecisions.REFUSALS.stream()
+        return InvoiceProposalDecisions.LISTS.isNotPrinted(preset, field) || InvoiceProposalDecisions.REFUSALS.stream()
                 .anyMatch(refusal -> refusal.field().equals(field + ANY_MARK) && refusal.presets().contains(preset));
     }
 

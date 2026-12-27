@@ -180,9 +180,6 @@ final class OwnContentDecisions {
                     + "invoice's number and its dates do", "ClassicInvoice"),
             stays("Payment terms", "paymentTerms[]", STAYS + ". It says that there are terms", "ClassicInvoice", "ModernInvoice"),
             stays("Due", "dueDate", STAYS + ". It says that there is a day to pay by", "ClassicInvoice", "ModernInvoice"),
-            defect("0.00", "serviceLines.lines[]", "the preset works out a tax for each line and prints it as the author's. "
-                    + "The data has no such amount. With no quantity or no price it prints the whole amount as the tax",
-                    "ObsidianInvoice"),
             stays("Invoice", "invoiceNumber", STAYS, "ClassicInvoice", "ModernInvoice"),
             stays("Issued", "issueDate", STAYS, "ClassicInvoice", "ModernInvoice"),
             stays("Status", "status", STAYS, "ClassicInvoice", "ModernInvoice"),

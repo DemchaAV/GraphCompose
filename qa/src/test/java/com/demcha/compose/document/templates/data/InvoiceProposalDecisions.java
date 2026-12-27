@@ -211,7 +211,7 @@ final class InvoiceProposalDecisions {
             loss("serviceLines.lines[].unit", NEVER_READ,
                     invoices("LumaStudio", "Merchant", "Obsidian", "Payments", "Subscription")),
             loss("serviceLines.lines[].vatRate", NEVER_READ,
-                    invoices("Consulting", "Merchant", "Metered", "Obsidian", "Platform", "Workspace")),
+                    invoices("Consulting", "Merchant", "Metered", "Platform", "Workspace")),
             loss("serviceLines.lines[].region", NEVER_READ, structuredInvoicesBut("Platform")),
 
             // payment and notes

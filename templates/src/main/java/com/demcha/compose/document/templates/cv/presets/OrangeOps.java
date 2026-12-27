@@ -266,16 +266,11 @@ public final class OrangeOps {
                                 GUTTER / 2, MARGIN_X, room, laterPages, mainPieces)));
                 document.pageFlow(page -> {
                     top.accept(page);
-                    ColumnPages.addRows(page, plan, "Body", (row, index) -> {
-                        if (index > 0) {
-                            // The row's padding and not the columns': the divider is
-                            // an edge of the main cell and would run up through its own.
-                            row.padding(new DocumentInsets(LATER_PAGE_TOP, 0, 0, 0));
-                        }
-                        body(row,
-                                side -> ColumnPages.compose(side, asidePieces, plan.blocks(0, index)),
-                                main -> ColumnPages.compose(main, mainPieces, plan.blocks(1, index)));
-                    });
+                    // The top margin stands above the row and not in its columns: the divider
+                    // is an edge of the main cell and would run up through its padding.
+                    ColumnPages.addRows(page, plan, "Body", LATER_PAGE_TOP, (row, index) -> body(row,
+                            side -> ColumnPages.compose(side, asidePieces, plan.blocks(0, index)),
+                            main -> ColumnPages.compose(main, mainPieces, plan.blocks(1, index))));
                 });
             });
         }

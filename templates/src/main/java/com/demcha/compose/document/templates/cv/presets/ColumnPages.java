@@ -216,10 +216,33 @@ final class ColumnPages {
      * @param row  composes each page's row
      */
     static void addRows(PageFlowBuilder flow, Plan plan, String name, PageRow row) {
+        addRows(flow, plan, name, 0, row);
+    }
+
+    /**
+     * The same, with a gap above the row of every page after the first.
+     *
+     * <p>The gap is a spacer and not the row's own padding. The DOCX writes a row's top padding as
+     * space before the page's first paragraph, and Word leaves that out after a page break. On a
+     * page too short for the gap and the row the row goes on alone, and the gap's page is
+     * empty.</p>
+     *
+     * @param flow         the page flow, which must add no spacing of its own
+     * @param plan         the plan the rows follow
+     * @param name         the first row's name; a later row's name adds its page's index
+     * @param laterPageTop the gap, which the plan's later pages have already been made shorter by;
+     *                     zero for none
+     * @param row          composes each page's row
+     */
+    static void addRows(PageFlowBuilder flow, Plan plan, String name, double laterPageTop,
+                        PageRow row) {
         for (int index = 0; index < plan.pages(); index++) {
             int page = index;
             if (page > 0) {
                 flow.addPageBreak(pageBreak -> pageBreak.name(name + "Break_" + page));
+                if (laterPageTop > 0) {
+                    flow.addSpacer(gap -> gap.name(name + "Top_" + page).height(laterPageTop));
+                }
             }
             flow.addRow(page == 0 ? name : name + "_" + page, builder -> row.compose(builder, page));
         }

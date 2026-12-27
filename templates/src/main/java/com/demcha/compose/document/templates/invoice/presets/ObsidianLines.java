@@ -12,6 +12,7 @@ import com.demcha.compose.document.style.DocumentRowColumn;
 import com.demcha.compose.document.table.DocumentTableCell;
 import com.demcha.compose.document.table.DocumentTableColumn;
 import com.demcha.compose.document.templates.data.invoice.InvoiceServiceLines;
+import com.demcha.compose.document.templates.data.invoice.InvoiceTotalsBlock;
 
 import java.util.List;
 
@@ -62,11 +63,14 @@ final class ObsidianLines {
      *
      * @param page         the page flow
      * @param serviceLines the lines and their column captions
+     * @param totals       the totals, whose tax may confirm the lines' own
      * @param currencyCode the code every figure carries as a mark
      */
     static void render(PageFlowBuilder page, InvoiceServiceLines serviceLines,
-                       String currencyCode) {
+                       InvoiceTotalsBlock totals, String currencyCode) {
         List<InvoiceServiceLines.Line> lines = serviceLines.lines();
+        List<String> taxes = ObsidianTax.cells(currencyCode, serviceLines.columns().vat(),
+                lines, totals.rows());
         page.addSection("LineItemsCard", card -> {
             card.spacing(0)
                     .fillColor(SURFACE)
@@ -82,7 +86,8 @@ final class ObsidianLines {
                 renderHeader(table, serviceLines.columns());
                 for (int i = 0; i < lines.size(); i++) {
                     table.rowCells(DocumentTableCell
-                            .node(lineCell(lines.get(i), i, i == lines.size() - 1, currencyCode))
+                            .node(lineCell(lines.get(i), i, i == lines.size() - 1, taxes.get(i),
+                                    currencyCode))
                             .withStyle(CELL_STYLE));
                 }
             });
@@ -125,7 +130,7 @@ final class ObsidianLines {
     }
 
     private static DocumentNode lineCell(InvoiceServiceLines.Line line, int index, boolean last,
-                                         String currencyCode) {
+                                         String tax, String currencyCode) {
         int number = line.lineNumber() > 0 ? line.lineNumber() : index + 1;
         SectionBuilder cell = new SectionBuilder();
         cell.name("LineCell_" + index).spacing(0);
@@ -160,10 +165,8 @@ final class ObsidianLines {
                     ObsidianText.quantity(line.quantity()), TextAlign.CENTER);
             valueCell(row, "LineUnitPrice_" + index,
                     ObsidianText.money(currencyCode, line.unitPrice()), TextAlign.RIGHT);
-            valueCell(row, "LineTax_" + index,
-                    ObsidianText.lineTax(currencyCode, line.quantity(), line.unitPrice(),
-                            line.amount()),
-                    TextAlign.RIGHT);
+            // Set where it is empty too: the row has a child for each of its columns.
+            valueCell(row, "LineTax_" + index, tax, TextAlign.RIGHT);
             valueCell(row, "LineAmount_" + index,
                     ObsidianText.money(currencyCode, line.amount()), TextAlign.RIGHT);
         });

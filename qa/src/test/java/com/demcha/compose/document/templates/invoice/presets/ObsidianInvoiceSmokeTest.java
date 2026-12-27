@@ -49,7 +49,7 @@ class ObsidianInvoiceSmokeTest {
                 ObsidianInvoiceFixtures.invoice().serviceLines().columns(),
                 List.of(new InvoiceServiceLines.Line(1, "Zero-rated service", "No tax due", "",
                         BigDecimal.ONE, "", new BigDecimal("150.00"),
-                        new BigDecimal("150.00"), "", "", ""))));
+                        new BigDecimal("150.00"), "0%", "", ""))));
         assertThat(textOf(render(data))).contains("£0.00");
     }
 

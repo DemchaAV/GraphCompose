@@ -659,8 +659,10 @@ public final class MonogramSidebar {
                 parts.add("");
             }
             String jobTitle = identity == null ? "" : identity.jobTitle();
+            // Without a title the paragraph stays, empty: it holds the line's
+            // place, so nothing under it moves.
             String subline = jobTitle == null || jobTitle.isBlank()
-                    ? "Your Professional Title"
+                    ? ""
                     : jobTitle;
             DocumentTextStyle nameStyle = nameStyle();
             DocumentTextStyle titleStyle = subtitleStyle();

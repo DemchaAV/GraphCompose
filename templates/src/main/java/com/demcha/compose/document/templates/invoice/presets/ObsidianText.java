@@ -50,7 +50,8 @@ final class ObsidianText {
      * three for the Kuwaiti dinar.
      *
      * @param currencyCode the code the invoice is billed in
-     * @return the places, two where the code is empty or no currency's
+     * @return the places, two where the code is empty, no currency's or, as
+     *         {@code XXX}, of one without a smallest unit
      */
     static int places(String currencyCode) {
         try {

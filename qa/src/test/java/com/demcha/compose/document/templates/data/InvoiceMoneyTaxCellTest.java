@@ -53,13 +53,15 @@ class InvoiceMoneyTaxCellTest {
     }
 
     @Test
-    void anEmptyTaxCellMovesNeitherThePriceNorTheAmount()throws Exception {
+    void anEmptyTaxCellMovesNeitherThePriceNorTheAmount() throws Exception {
         Reading empty = drawn("");
         Reading filled = drawn("Exempt");
 
         for (String figure : List.of(PRICE, AMOUNT)) {
             assertThat(Math.abs(endOf(empty, figure) - endOf(filled, figure)))
-                    .describedAs("how far %s has moved", figure).isLessThan(SAME);
+                    .describedAs("how far %s has moved sideways", figure).isLessThan(SAME);
+            assertThat(Math.abs(footOf(empty, figure) - footOf(filled, figure)))
+                    .describedAs("how far %s has moved up or down", figure).isLessThan(SAME);
         }
     }
 
@@ -82,5 +84,11 @@ class InvoiceMoneyTaxCellTest {
     /** Where the text that says this ends on its right. */
     private static double endOf(Reading page, String says) {
         return lettersOf(page, says).stream().mapToDouble(Letter::next).max().orElseThrow();
+    }
+
+    /** Where the ink of the text that says this begins, from the foot of the page. */
+    private static double footOf(Reading page, String says) {
+        return lettersOf(page, says).stream().filter(letter -> letter.ink() != null)
+                .mapToDouble(letter -> letter.ink().getBounds2D().getMinY()).min().orElseThrow();
     }
 }

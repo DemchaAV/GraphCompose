@@ -4,6 +4,8 @@ import com.demcha.compose.GraphCompose;
 import com.demcha.compose.document.api.DocumentPageSize;
 import com.demcha.compose.document.api.DocumentSession;
 import com.demcha.compose.document.backend.semantic.docx.DocxSemanticBackend;
+import com.demcha.compose.document.layout.PlacedNode;
+import com.demcha.compose.document.style.DocumentInsets;
 import com.demcha.compose.document.templates.coverletter.presets.CoverLetterDocxCorpus;
 import com.demcha.compose.document.templates.cv.presets.CvDocxCorpus;
 import com.demcha.compose.document.templates.invoice.presets.InvoiceDocxCorpus;
@@ -25,6 +27,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 /**
  * Every template preset's DOCX, and that of each document built for a shape no preset has
@@ -78,6 +81,9 @@ class DocxFidelityCorpusTest {
     private static final String LIBREOFFICE = "libreoffice";
     private static final String WORD = "word";
     private static final String EXPORT = "export";
+
+    /** The margin of the documents with a page break under an almost full page, in points. */
+    private static final double BREAK_PAGE_MARGIN = 20;
 
     /** The corpus document the gate is fed changed most ways: it has a paragraph, a card and a table. */
     static final String TAMPERED_SOURCE = "invoice-modern";
@@ -402,6 +408,97 @@ class DocxFidelityCorpusTest {
             });
         };
         return costs ? null : change.stem() + ": failed, but without " + cost + ": " + String.join("; ", apart);
+    }
+
+    /**
+     * A page break under a page all but full opens the next page and adds none: LibreOffice sets the
+     * DOCX on as many pages as the layout has. With 5 or 10 points free under a text or a table a
+     * break on a line of text's height went to the next page itself and broke that one too. Two
+     * breaks in a row leave one page empty, as the layout does.
+     *
+     * <p>The documents are this test's own and no part of the corpus: no baseline holds them. Run in
+     * the corpus's {@code libreoffice} mode alone, in a folder and with a log apart from the
+     * corpus's.</p>
+     */
+    @Test
+    void aPageBreakUnderAnAlmostFullPageAddsNoPage() throws Exception {
+        Assumptions.assumeTrue(System.getProperty("graphcompose.docxFidelity", "").equals(LIBREOFFICE),
+                "NOT_RUN: the page breaks are set by LibreOffice, with -Dgraphcompose.docxFidelity=libreoffice");
+        LibreOfficeConverter converter = LibreOfficeConverter.find().orElseThrow(() -> new IllegalStateException(
+                "the DOCX page breaks were asked for, and no LibreOffice was found: set -Dgraphcompose.soffice"));
+        Path work = Path.of("target", "docx-fidelity", "page-breaks").toAbsolutePath();
+        deleteTree(work);
+        Files.createDirectories(work);
+        Map<Path, Integer> pages = new LinkedHashMap<>();
+        for (boolean table : List.of(false, true)) {
+            for (int breaks : List.of(1, 2)) {
+                for (double free : List.of(5.0, 10.0)) {
+                    Path docx = work.resolve((table ? "table-" : "text-") + breaks + "-" + (int) free + "pt.docx");
+                    try (DocumentSession session = brokenWithRoom(table, breaks, free)) {
+                        assertThat(session.layoutGraph().totalPages()).as("the layout's pages of %s", docx.getFileName())
+                                .isEqualTo(1 + breaks);
+                        pages.put(docx, session.layoutGraph().totalPages());
+                        Files.write(docx, session.export(DocxSemanticBackend.builder().deterministic(true).build()));
+                    }
+                }
+            }
+        }
+        converter.convert(List.copyOf(pages.keySet()), work.resolve(LIBREOFFICE), work);
+        Map<String, Integer> expected = new LinkedHashMap<>();
+        Map<String, Integer> set = new LinkedHashMap<>();
+        for (Map.Entry<Path, Integer> document : pages.entrySet()) {
+            String pdf = document.getKey().getFileName().toString().replace(".docx", ".pdf");
+            expected.put(pdf, document.getValue());
+            set.put(pdf, PdfLines.of(work.resolve(LIBREOFFICE).resolve(pdf)).pages());
+        }
+        assertThat(set).as("pages LibreOffice (%s) sets, by document", converter.build()).isEqualTo(expected);
+    }
+
+    /**
+     * A text or a table, {@code breaks} page breaks and a paragraph, on pages as tall as leaves
+     * {@code free} points under the text or the table.
+     */
+    private static DocumentSession brokenWithRoom(boolean table, int breaks, double free) throws Exception {
+        double tall = 700;
+        try (DocumentSession measured = broken(table, breaks, tall)) {
+            tall -= roomOnTheFirstPage(measured) - free;
+        }
+        DocumentSession session = broken(table, breaks, tall);
+        assertThat(roomOnTheFirstPage(session)).as("points free under the first page's content")
+                .isCloseTo(free, within(0.01));
+        return session;
+    }
+
+    private static DocumentSession broken(boolean table, int breaks, double pageHeight) {
+        DocumentSession session = GraphCompose.document().pageSize(400, pageHeight)
+                .margin(DocumentInsets.of(BREAK_PAGE_MARGIN)).create();
+        session.pageFlow(page -> {
+            page.addParagraph("Above");
+            if (table) {
+                page.addTable(rows -> {
+                    rows.autoColumns(2);
+                    for (int row = 1; row <= 12; row++) {
+                        rows.row("Row " + row, "Value " + row);
+                    }
+                });
+            } else {
+                for (int line = 1; line <= 12; line++) {
+                    page.addParagraph("Text " + line);
+                }
+            }
+            for (int index = 0; index < breaks; index++) {
+                page.addPageBreak(pageBreak -> { });
+            }
+            page.addParagraph("After the break");
+        });
+        return session;
+    }
+
+    /** How far above the bottom margin the lowest block standing on the first page alone ends. */
+    private static double roomOnTheFirstPage(DocumentSession session) throws Exception {
+        return session.layoutGraph().nodes().stream()
+                       .filter(node -> node.startPage() == 0 && node.endPage() == 0 && node.placementHeight() > 0)
+                       .mapToDouble(PlacedNode::placementY).min().orElseThrow() - BREAK_PAGE_MARGIN;
     }
 
     @Test

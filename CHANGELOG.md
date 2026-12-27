@@ -82,9 +82,20 @@ follow semantic versioning; release dates are ISO 8601.
   example, can leave a page empty or stop the render. Set the page size, the margins, headers and
   footers before it. As with `OrangeOps`, the log of a longer CV can hold a `document.layout.failed`
   warning although the document comes out whole.
-- **Known limit: the DOCX of a longer `OrangeOps` or `Panel` CV can have a page more in Word.** Where a
-  page has less than about 12 points free under its columns, Word can add a page, a blank one in most
-  cases. No text is lost, and the PDF is not affected.
+- **A page break in a DOCX no longer adds a page where little room is left above it.** With less than a
+  line of text free, about 16 points, Word and LibreOffice moved the break to the next page and the
+  document got a page more than the PDF, a blank one in most cases. The break's line is 0.1 points tall
+  now, and that much free is enough (measured in Word 16 and LibreOffice 26.8 on Windows, after text in
+  the default size, a table and a row of columns). With formatting marks shown, Word no longer writes
+  "Page Break" on it.
+  - A page too many is still possible where a card is cut at the break and less than its bottom padding
+    is free, under some tables with less than about half a point free, and at a break that is the first
+    or the last thing in a block with an anchor. A longer `OrangeOps` CV still has one in LibreOffice on
+    Windows, for another reason.
+  - Breaks at the end of a document or a section are written as before. What stands between such a break
+    and an earlier one is now on its own page, as in the PDF. The PDF's empty last page is missing in
+    the DOCX, and a section after it starts one page earlier. Before, that was so only with about a line
+    of text or more free above the earlier break; with less, a blank page stood in front of the content.
 - **`ProfessionalSidebar` takes more contact lines.** When they fit a page but not the space under
   the initials on page 1, they open page 2 now. The template stopped with an
   `AtomicNodeTooLargeException` before.

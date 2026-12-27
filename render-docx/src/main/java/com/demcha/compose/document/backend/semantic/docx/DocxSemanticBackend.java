@@ -39,7 +39,10 @@ import com.demcha.compose.document.node.RowArrangement;
 import com.demcha.compose.document.node.RowNode;
 import com.demcha.compose.document.node.RowVerticalAlign;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTHyperlink;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTP;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTPPr;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTR;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.STBrType;
 import com.demcha.compose.document.node.SectionNode;
 import com.demcha.compose.document.node.ShapeContainerNode;
 import com.demcha.compose.document.node.SpacerNode;
@@ -1680,6 +1683,7 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
             settleThePageReferences();
             cutThePanelsAtTheirPages(document);
             hideTheClosingMark(document);
+            holdTheBreaksToAHairline(document);
             hideTheCellClosingMarks(document.getTables());
             letTheOneRowTablesKeptWithTheNextBreak(document.getTables());
             nameTheDrawingsAPaintedPanelCovers();
@@ -2127,6 +2131,65 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
                && spacing.getLineRule() == STLineSpacingRule.EXACT
                && twipsOf(spacing.getLine()) == Math.round(points * POINT_TO_TWIP)
                && twipsOf(spacing.getBefore()) == 0 && twipsOf(spacing.getAfter()) == 0;
+    }
+
+    /**
+     * Makes a page break's line a hairline, where the paragraph holds nothing but the break
+     * ({@link #holdsAPageBreakAlone}) and something other than a page break follows it in its section.
+     *
+     * <p>Written as tall as the document's text, the line went to the next page where less room was
+     * left, and broke that page too. Measured in Word 16 and LibreOffice 26.8 on Windows under a
+     * table, a row of columns and plain text of the default size: a page too many with up to 16pt
+     * free, none from 16.2pt; as a hairline none from 0.1pt, and no line of the next page moves.</p>
+     *
+     * <p>The breaks a document or a section ends with keep their height. The layout has an empty
+     * page after the last of them, and the document has it only where a break's line runs onto the
+     * next page: with the first of two at the document's end a hairline, that page was gone.</p>
+     *
+     * <p>Runs once every section is written: a drawing is anchored in a break's paragraph only at
+     * its section's end ({@link #reportDrawingsLeftOver}).</p>
+     */
+    private static void holdTheBreaksToAHairline(XWPFDocument document) {
+        List<IBodyElement> body = document.getBodyElements();
+        boolean followed = false;
+        for (int index = body.size() - 1; index >= 0; index--) {
+            if (!(body.get(index) instanceof XWPFParagraph paragraph) || !showsAPageBreakAlone(paragraph)) {
+                followed = true;
+                continue;
+            }
+            if (paragraph.getCTP().isSetPPr() && paragraph.getCTP().getPPr().isSetSectPr()) {
+                followed = false;
+            }
+            if (followed && holdsAPageBreakAlone(paragraph)) {
+                holdToHairline(paragraph);
+            }
+        }
+    }
+
+    /**
+     * Whether a paragraph breaks the page and shows nothing: it may still hold a bookmark, or carry
+     * its section's properties.
+     */
+    private static boolean showsAPageBreakAlone(XWPFParagraph paragraph) {
+        return paragraph.getRuns().stream().flatMap(run -> run.getCTR().getBrList().stream())
+                       .anyMatch(written -> written.getType() == STBrType.PAGE)
+               && !showsSomething(paragraph);
+    }
+
+    /**
+     * Whether a paragraph is one run holding one page break and nothing else: no text, drawing,
+     * bookmark, comment's or note's mark, and no properties, such as those of the line holding a
+     * canvas's room.
+     */
+    static boolean holdsAPageBreakAlone(XWPFParagraph paragraph) {
+        CTP written = paragraph.getCTP();
+        if (written.sizeOfRArray() != 1 || written.getRArray(0).sizeOfBrArray() != 1) {
+            return false;
+        }
+        CTR run = written.getRArray(0);
+        return run.getBrArray(0).getType() == STBrType.PAGE
+               && run.getDomNode().getChildNodes().getLength() == 1
+               && written.getDomNode().getChildNodes().getLength() == 1;
     }
 
     /**
@@ -25509,7 +25572,8 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         blocksAtTheLastBreak = blocksWritten;
         // It stands on the page the break ends, and carries what is drawn there when nothing else
         // written on that page does (DocxDrawingAnchors.breakOn): a shape alone before a break
-        // was dropped, its note saying it was drawn.
+        // was dropped, its note saying it was drawn. How tall its line is, is settled once it is
+        // known whether it carries one (holdTheBreaksToAHairline).
         if (currentCell == null) {
             anchors.breakOn(lastEndPage, para);
         }

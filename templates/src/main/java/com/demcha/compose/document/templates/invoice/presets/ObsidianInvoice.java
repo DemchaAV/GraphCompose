@@ -60,12 +60,36 @@ import static com.demcha.compose.document.templates.invoice.presets.ObsidianWidg
  *
  * <h2>The tax column is worked out, not asked for</h2>
  *
- * <p>This design gives the tax its own money column where the model carries a
- * rate. The figure is not a second thing to state: a line already gives the
- * quantity, the unit price and the total it comes to, so the tax is the
- * difference between what was charged and what the goods cost. Reading it off
- * the line is also what keeps the column and the total consistent when either
- * moves.</p>
+ * <p>This design gives the tax its own money column, and the model carries a
+ * rate and not that figure. The preset works the figure out, and prints it only
+ * where the invoice's own data confirms it. What a line's amount has over its
+ * quantity times its price may be tax, but it may be a delivery or a discount as
+ * well, and the preset cannot tell which.</p>
+ *
+ * <p><b>To get the figure, give the line its {@code vatRate}</b>, as
+ * {@code 20%}. The line's amount may be with the tax or without it:</p>
+ * <ul>
+ *   <li>where the amount is the quantity times the price, the tax is that at the
+ *       rate, and {@code 0%} prints a zero;</li>
+ *   <li>where the amount is that with the tax added, the tax is the
+ *       difference;</li>
+ *   <li>where it is neither, the cell is empty: there is something else than tax
+ *       in the amount;</li>
+ *   <li>a rate in words, such as {@code Exempt}, is printed as it stands. A
+ *       number without the percent sign is not printed, since it would read as
+ *       an amount.</li>
+ * </ul>
+ *
+ * <p>A line without a rate has its difference printed where the totals confirm
+ * it: the taxes of all lines come to the rows of the totals whose label opens
+ * with the label of the tax column, or the other way round, as {@code VAT} and
+ * {@code VAT (20%)}. Without such a row, with another sum in it, or beside a line
+ * whose rate and amount do not agree, the cell is empty.</p>
+ *
+ * <p>The tax is rounded half up to the currency's smallest unit. Two amounts agree
+ * where they are no more than one such unit apart, and the taxes and their total
+ * where they are no more than one for each line. A refund has its tax below
+ * zero.</p>
  *
  * <h2>The marks are the caller's, and there are two of them</h2>
  *
@@ -153,7 +177,7 @@ public final class ObsidianInvoice {
                         .margin(new DocumentInsets(
                                 Math.max(0, blockGap(28.5, META_VALUE_SIZE, 0)), 0, px(27), 0)));
                 ObsidianParties.render(page, data.brand(), data.supplier(), data.billTo());
-                ObsidianLines.render(page, data.serviceLines(), currency);
+                ObsidianLines.render(page, data.serviceLines(), data.totals(), currency);
                 ObsidianSettlement.render(page, data.totals(), currency);
                 ObsidianCards.render(page, data.notes(), data.payment());
                 page.addLine(line -> rule(line, "FooterDivider", CONTENT_W, HAIRLINE)

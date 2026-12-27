@@ -27,7 +27,9 @@ import java.util.regex.Pattern;
  *   <li>the line has no rate, and nothing confirms the difference: nothing.</li>
  * </ul>
  * <p>The totals confirm all the lines without a rate or none: one line with a rate and something else in
- * its amount takes the confirmation from every line without one, whatever the taxes come to.</p>
+ * its amount takes the confirmation from every line without one, whatever the taxes come to. A rate is a
+ * number and a percent sign, with or without a space between them, and that space may be one that does not
+ * break; anything else is words.</p>
  * <p>The tax in the totals is every row whose label opens with the label of the tax column, or the other
  * way round. Amounts are the same where they are no more than the currency's smallest unit apart; the
  * taxes and their total, no more than that unit for each line.</p>
@@ -38,6 +40,9 @@ import java.util.regex.Pattern;
 record LineTax(BigDecimal value, String words) {
 
     private static final LineTax NOTHING = new LineTax(null, "");
+
+    /** The spaces that keep a number and its sign on one line, as a French text has them. */
+    private static final Pattern NO_BREAK_SPACE = Pattern.compile("[\\u00A0\\u202F]");
     private static final Pattern PERCENT = Pattern.compile("(\\d+(?:[.,]\\d+)?)\\s*%");
 
     /** The places money is written with where the currency does not say. */
@@ -60,7 +65,7 @@ record LineTax(BigDecimal value, String words) {
             } else if (rate != null) {
                 taxes.add(NOTHING);
                 explained = false;
-            } else if (!line.vatRate().isBlank()) {
+            } else if (!spaced(line.vatRate()).isBlank()) {
                 taxes.add(new LineTax(null, line.vatRate()));
             } else {
                 unconfirmed.add(taxes.size());
@@ -106,13 +111,18 @@ record LineTax(BigDecimal value, String words) {
     }
 
     private static BigDecimal rate(String written) {
-        Matcher percent = PERCENT.matcher(written.strip());
+        Matcher percent = PERCENT.matcher(spaced(written).strip());
         return percent.matches() ? fraction(percent) : null;
+    }
+
+    /** The text with ordinary spaces for those that do not break. */
+    private static String spaced(String text) {
+        return NO_BREAK_SPACE.matcher(text).replaceAll(" ");
     }
 
     /** The first rate a text names, as 0.20 for {@code VAT (20%)}, or null where it names none. */
     static BigDecimal rateNamedIn(String text) {
-        Matcher percent = PERCENT.matcher(text);
+        Matcher percent = PERCENT.matcher(spaced(text));
         return percent.find() ? fraction(percent) : null;
     }
 

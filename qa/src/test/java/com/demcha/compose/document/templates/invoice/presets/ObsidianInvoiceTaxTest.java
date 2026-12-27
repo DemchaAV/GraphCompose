@@ -1,0 +1,90 @@
+package com.demcha.compose.document.templates.invoice.presets;
+
+import com.demcha.compose.GraphCompose;
+import com.demcha.compose.document.api.DocumentSession;
+import com.demcha.compose.document.templates.data.invoice.InvoiceServiceLines;
+import com.demcha.compose.document.templates.data.invoice.InvoiceTotalsBlock;
+import com.demcha.compose.document.templates.data.invoice.StructuredInvoiceData;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.text.PDFTextStripper;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+import java.math.BigDecimal;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * Which row of the totals confirms the taxes of lines without a rate: one whose label opens with the label of the
+ * tax column, or the other way round.
+ *
+ * <p>Every invoice here has the same two lines, 100.00 charged at 120.00 and 50.00 at 60.00, and nothing else on the
+ * page is 20.00 or 10.00. What the taxes have to be, whatever the labels, is asked by {@code InvoiceMoneyTest}. The
+ * labels there carry marks, so they cannot be shorter than the column's, nor empty.</p>
+ */
+class ObsidianInvoiceTaxTest {
+
+    private static final String FIRST_TAX = "£20.00";
+    private static final String SECOND_TAX = "£10.00";
+
+    @ParameterizedTest(name = "column \"{0}\", row \"{1}\"")
+    @CsvSource(delimiter = '|', ignoreLeadingAndTrailingWhitespace = false, value = {
+            "VAT|VAT",
+            "VAT (20%)|VAT",
+            "VAT|VAT (20%)",
+            "Vat|VAT 20%",
+            "MWST. 20 %|MwSt.",
+            "VAT |  VAT (20%)"})
+    void aRowWhoseLabelOpensWithTheColumnsOrTheOtherWayRoundConfirmsTheTaxes(String column, String row) throws Exception {
+        assertThat(textOf(column, row(row, "30.00"))).contains(FIRST_TAX).contains(SECOND_TAX);
+    }
+
+    @ParameterizedTest(name = "column \"{0}\", row \"{1}\"")
+    @CsvSource(delimiter = '|', ignoreLeadingAndTrailingWhitespace = false, value = {
+            "''|VAT",
+            "VAT|''",
+            "''|''",
+            " |VAT",
+            "VAT| ",
+            "VAT|Sales tax",
+            "VAT|Total VAT"})
+    void anEmptyLabelAndAnotherOneConfirmNothing(String column, String row) throws Exception {
+        assertThat(textOf(column, row(row, "30.00"))).contains("£120.00").contains("£60.00")
+                .doesNotContain(FIRST_TAX).doesNotContain(SECOND_TAX);
+    }
+
+    @Test
+    void anEmptyRowBesideTheTaxIsNotAddedToIt() throws Exception {
+        assertThat(textOf("VAT", row("VAT", "30.00"), row("", "7.00"))).contains(FIRST_TAX).contains(SECOND_TAX);
+    }
+
+    private static InvoiceTotalsBlock.Row row(String label, String amount) {
+        return new InvoiceTotalsBlock.Row(label, new BigDecimal(amount));
+    }
+
+    private static InvoiceServiceLines.Line line(int number, String title, String price, String amount) {
+        return new InvoiceServiceLines.Line(number, title, "", "", BigDecimal.ONE, "", new BigDecimal(price),
+                new BigDecimal(amount));
+    }
+
+    /** The words of the sample with the two lines, this label over their taxes and these rows in its totals. */
+    private static String textOf(String column, InvoiceTotalsBlock.Row... rows) throws Exception {
+        StructuredInvoiceData sample = ObsidianInvoiceFixtures.invoice();
+        StructuredInvoiceData data = StructuredInvoiceData.builder()
+                .brand(sample.brand()).supplier(sample.supplier()).masthead(sample.masthead()).billTo(sample.billTo())
+                .serviceLines(new InvoiceServiceLines(
+                        new InvoiceServiceLines.Columns("#", "Description", "", "Qty", "Unit price", "Amount", column),
+                        List.of(line(1, "Setup", "100.00", "120.00"), line(2, "Support", "50.00", "60.00"))))
+                .totals(new InvoiceTotalsBlock(List.of(rows), "Total due", new BigDecimal("180.00")))
+                .payment(sample.payment()).notes(sample.notes()).currencyCode(sample.currencyCode()).build();
+        try (DocumentSession session = GraphCompose.document().create()) {
+            ObsidianInvoice.create().compose(session, data);
+            try (PDDocument document = Loader.loadPDF(session.toPdfBytes())) {
+                return new PDFTextStripper().getText(document);
+            }
+        }
+    }
+}

@@ -1,14 +1,12 @@
 package com.demcha.compose.document.templates.invoice.presets;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.text.NumberFormat;
 import java.util.Currency;
 import java.util.Locale;
 
 /**
- * How the Obsidian invoice writes its figures, and the one figure it works out
- * for itself.
+ * How the Obsidian invoice writes its figures.
  *
  * <p>Money is written with the currency's mark against the digits, so every
  * figure names its own currency and no column states one. The locale is stated
@@ -16,6 +14,9 @@ import java.util.Locale;
  * machine.</p>
  */
 final class ObsidianText {
+
+    /** The decimal places money is written with where nothing else is said. */
+    private static final int PLACES = 2;
 
     private ObsidianText() {
     }
@@ -28,30 +29,36 @@ final class ObsidianText {
      * @return the amount as the sheet prints it
      */
     static String money(String currencyCode, BigDecimal value) {
-        return mark(currencyCode) + amount(value);
+        return mark(currencyCode) + amount(value, PLACES);
     }
 
     /**
-     * The tax carried on one line.
-     *
-     * <p>This design gives the tax its own money column, where the model carries
-     * a rate. The figure is not a second thing to state: a line already gives the
-     * quantity, the unit price and the total it comes to, so the tax is the
-     * difference between what was charged and what the goods cost. Reading it off
-     * the line rather than asking for it again is also what keeps the column and
-     * the total consistent when either moves.</p>
+     * A line's tax behind its currency mark, with the decimal places of the
+     * currency's smallest unit and two at least. {@link ObsidianTax} says which
+     * tax that is.
      *
      * @param currencyCode the code the invoice is billed in
-     * @param quantity     how much was delivered
-     * @param unitPrice    the price per unit
-     * @param amount       the line total
+     * @param value        the tax, rounded to that unit already
      * @return the tax as the sheet prints it
      */
-    static String lineTax(String currencyCode, BigDecimal quantity, BigDecimal unitPrice,
-                          BigDecimal amount) {
-        BigDecimal net = quantity.multiply(unitPrice);
-        BigDecimal tax = amount.subtract(net).max(BigDecimal.ZERO);
-        return money(currencyCode, tax.setScale(2, RoundingMode.HALF_UP));
+    static String tax(String currencyCode, BigDecimal value) {
+        return mark(currencyCode) + amount(value, Math.max(PLACES, places(currencyCode)));
+    }
+
+    /**
+     * How many decimal places the currency's smallest unit has: none for the yen,
+     * three for the Kuwaiti dinar.
+     *
+     * @param currencyCode the code the invoice is billed in
+     * @return the places, two where the code is empty or no currency's
+     */
+    static int places(String currencyCode) {
+        try {
+            int places = Currency.getInstance(currencyCode.trim()).getDefaultFractionDigits();
+            return places < 0 ? PLACES : places;
+        } catch (IllegalArgumentException notACurrency) {
+            return PLACES;
+        }
     }
 
     /** A count, bare, with no fraction when it has none. */
@@ -73,11 +80,11 @@ final class ObsidianText {
         }
     }
 
-    private static String amount(BigDecimal value) {
+    private static String amount(BigDecimal value, int places) {
         NumberFormat format = NumberFormat.getNumberInstance(Locale.ENGLISH);
         format.setGroupingUsed(true);
-        format.setMinimumFractionDigits(2);
-        format.setMaximumFractionDigits(2);
+        format.setMinimumFractionDigits(places);
+        format.setMaximumFractionDigits(places);
         return format.format(value);
     }
 }

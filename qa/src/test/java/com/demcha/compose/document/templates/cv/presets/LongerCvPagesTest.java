@@ -34,6 +34,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import java.util.stream.IntStream;
@@ -91,7 +92,11 @@ class LongerCvPagesTest {
             new Cv("ProfessionalSidebar", ProfessionalSidebarFixtures::canonicalCv, ProfessionalSidebar.create(),
                     () -> GraphCompose.document().create(), List.of("SidebarBody", "Main"), "EXPERIENCE",
                     // Nor are the names of the groups of these skills and languages.
-                    List.of("Core", "Spoken"), name -> List.of("CONTACT", initials(name)), 43, 22));
+                    List.of("Core", "Spoken"), name -> List.of("CONTACT", initials(name)), 43, 22),
+            new Cv("Panel", PanelFixtures::canonicalCv, Panel.create(), PanelFixtures::session,
+                    // The profile's card is above the columns, and its text belongs with its title too.
+                    List.of("CvV2PanelProfileCard", "CvV2PanelStackedLeft", "CvV2PanelStackedRight"), "Experience",
+                    List.of(), name -> List.of(), 18, 22));
 
     /** What a job's last sentence goes on with: whole words of it, as many as are needed. */
     private static final String MORE = "and trained four new colleagues, kept the records of the harbour office in order, "
@@ -319,10 +324,14 @@ class LongerCvPagesTest {
         return text.path().contains("/" + column + "[");
     }
 
-    /** The first text that says this and no more, or else the first that says it among other words. */
+    /**
+     * The first text that says this and no more, or else the first that begins with it, a title with its date for one, or
+     * else the first that says it among other words.
+     */
     private static Drawn saying(List<Drawn> texts, String words) {
-        return Stream.concat(texts.stream().filter(text -> letters(text.says()).equals(letters(words))),
-                        texts.stream().filter(text -> letters(text.says()).contains(letters(words))))
+        String wanted = letters(words);
+        return Stream.<Predicate<String>>of(wanted::equals, says -> says.startsWith(wanted), says -> says.contains(wanted))
+                .flatMap(is -> texts.stream().filter(text -> is.test(letters(text.says()))))
                 .findFirst().orElseThrow(() -> new AssertionError("no text says \"" + words + "\""));
     }
 

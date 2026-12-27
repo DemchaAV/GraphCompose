@@ -6,6 +6,7 @@ import com.demcha.compose.document.templates.core.text.TextStyles;
 
 import com.demcha.compose.document.api.DocumentSession;
 import com.demcha.compose.document.dsl.PageFlowBuilder;
+import com.demcha.compose.document.dsl.RowBuilder;
 import com.demcha.compose.document.dsl.SectionBuilder;
 import com.demcha.compose.document.node.DocumentLinkOptions;
 import com.demcha.compose.document.node.TextAlign;
@@ -19,15 +20,17 @@ import com.demcha.compose.font.FontName;
 
 import com.demcha.compose.document.templates.core.identity.ContactUri;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.function.Consumer;
 
 /**
  * v2 port of the legacy "Panel" CV preset.
  *
- * <p>Panel-led CV. The page is composed of four full-width cards of
- * equal width, all sharing the same shell (rounded corner, thin teal
+ * <p>Panel-led CV. Two full-width cards stand over two columns of cards
+ * of equal width, all sharing the same shell (rounded corner, thin teal
  * stroke):</p>
  * <ol>
  *   <li><strong>Header card</strong> — pale-teal fill, centred Poppins
@@ -36,14 +39,37 @@ import java.util.Objects;
  *   <li><strong>Profile card</strong> — full-width white card with
  *       UPPERCASE teal title, accent strip, and the summary
  *       paragraph.</li>
- *   <li><strong>Two-column row</strong> — left card stacks
- *       <em>Skills + Education</em>, right card stacks
- *       <em>Experience + Projects</em>. Each side is one card with
- *       internal sub-modules separated by a small vertical gap, so the
- *       page reads as four panels of consistent width.</li>
- *   <li><strong>Additional card</strong> — full-width closer with the
- *       same shell as Profile.</li>
+ *   <li><strong>Two-column row</strong> — a card for each section:
+ *       <em>Skills</em>, <em>Education</em> and <em>Additional</em> on
+ *       the left, <em>Experience</em> and <em>Projects</em> on the
+ *       right, with a small vertical gap between the cards.</li>
  * </ol>
+ *
+ * <h2>One page, and what happens past it</h2>
+ *
+ * <p>A CV that fits the page is one sheet. A longer one goes on to as many
+ * pages as it needs: each column fills the page under the profile and
+ * continues on the next one. A card is cut between two of its entries. Its
+ * part on the next page is a card with the same frame on all four sides and
+ * without the heading, which stays with the first entry. A job or a degree, a
+ * group of skills, a row of a list and a section that is one paragraph each
+ * move to another page whole. When only the profile runs over, and the columns
+ * fit the page it ends on or the one after it, the CV stays the one sheet.</p>
+ *
+ * <p>An entry too tall for a card of its own on one page raises
+ * {@link com.demcha.compose.document.exceptions.AtomicNodeTooLargeException
+ * AtomicNodeTooLargeException}, whose message names it, from {@code compose}
+ * and not from the render.</p>
+ *
+ * <p>The pages are fixed in {@code compose}, by the page size and the margins
+ * the session has then. Set those, {@code pageMargins}, and any header or
+ * footer that takes room from the page, before it. A larger page set afterwards
+ * is not filled further, and on a smaller one the columns of a page can go to
+ * the next one whole or be refused at the render. Every page after the one the
+ * profile ends on is planned by the height of the page that follows it and by
+ * the width of the page the columns begin on. Where the columns of a page then
+ * do not fit it, the CV stays the one sheet if that can be drawn. If not, a page
+ * can stay empty, or the render refuses the CV.</p>
  *
  * <p>The preset stays a thin orchestrator. Every visual shell goes
  * through {@link CardWidget}; the module title + accent strip pair is
@@ -141,6 +167,57 @@ public final class Panel {
         return new Template(theme);
     }
 
+    /**
+     * A card of the two columns.
+     *
+     * @param title   its heading
+     * @param section what it holds; {@code null} when the CV has no such section
+     */
+    private record Card(String title, CvSection section) {
+
+        /** How many entries it holds. A paragraph is one. */
+        int size() {
+            if (section instanceof SkillsSection skills) {
+                return skills.groups().size();
+            }
+            if (section instanceof RowsSection rows) {
+                return rows.rows().size();
+            }
+            if (section instanceof EntriesSection entries) {
+                return entries.entries().size();
+            }
+            return 1;
+        }
+
+        /** The section with the entries from one index up to another alone. */
+        CvSection part(int from, int to) {
+            if (section instanceof SkillsSection skills) {
+                return new SkillsSection(skills.title(), skills.groups().subList(from, to));
+            }
+            if (section instanceof RowsSection rows) {
+                return new RowsSection(rows.title(), rows.rows().subList(from, to), rows.style());
+            }
+            if (section instanceof EntriesSection entries) {
+                return new EntriesSection(entries.title(), entries.entries().subList(from, to));
+            }
+            return section;
+        }
+    }
+
+    /**
+     * One entry of a card: what moves to another page whole.
+     *
+     * @param card  the card
+     * @param index the entry's index in the card's section
+     */
+    private record Entry(Card card, int index) {
+
+        /** The card's title, with the index behind it for every entry but the first. */
+        String name() {
+            return index == 0 ? card.title() : card.title() + "_" + index;
+        }
+    }
+
     private record Template(BrandTheme theme) implements DocumentTemplate<CvDocument> {
 
         @Override
@@ -173,11 +250,6 @@ public final class Panel {
                         (innerWidth - gap) / 2 - 2 * cardPadding;
 
                 List<CvSection> sections = doc.sectionsIn(Slot.MAIN);
-                PageFlowBuilder flow = document.dsl()
-                        .pageFlow()
-                        .name("CvV2PanelRoot")
-                        .spacing(gap);
-
                 CvSection summary = SectionLookup.firstMatching(sections, SUMMARY_KEYS);
                 CvSection skills = SectionLookup.firstMatching(sections, SKILL_KEYS);
                 CvSection education = SectionLookup.firstMatching(sections, EDUCATION_KEYS);
@@ -185,40 +257,178 @@ public final class Panel {
                 CvSection projects = SectionLookup.firstMatching(sections, PROJECT_KEYS);
                 CvSection additional = SectionLookup.firstMatching(sections, ADDITIONAL_KEYS);
 
-                addHeader(flow, doc.identity(), fullCardContentWidth);
-                addFullWidthPanel(flow, "Profile", "Profile", summary,
-                        fullCardContentWidth);
-
                 // Left column = three separate cards (Skills, Education,
                 // Additional). Right column = two separate cards (Experience,
                 // Projects). Every card is anchored to sideCardContentWidth
                 // so all panels in each column are visually identical width.
-                boolean leftHasContent = hasContent(skills) || hasContent(education)
-                                         || hasContent(additional);
-                boolean rightHasContent = hasContent(experience) || hasContent(projects);
-                if (leftHasContent || rightHasContent) {
-                    flow.addRow("CvV2PanelStacked", row -> row
-                            .spacing(gap)
-                            .weights(1.0, 1.0)
-                            .addSection("CvV2PanelStackedLeft", left -> {
-                                left.spacing(gap);
-                                addSidePanel(left, "Skills", "Skills",
-                                        skills, sideCardContentWidth);
-                                addSidePanel(left, "Education", "Education",
-                                        education, sideCardContentWidth);
-                                addSidePanel(left, "Additional", "Additional",
-                                        additional, sideCardContentWidth);
-                            })
-                            .addSection("CvV2PanelStackedRight", right -> {
-                                right.spacing(gap);
-                                addSidePanel(right, "Experience", "Experience",
-                                        experience, sideCardContentWidth);
-                                addSidePanel(right, "Projects", "Projects",
-                                        projects, sideCardContentWidth);
+                List<Entry> left = entries(new Card("Skills", skills),
+                        new Card("Education", education),
+                        new Card("Additional", additional));
+                List<Entry> right = entries(new Card("Experience", experience),
+                        new Card("Projects", projects));
+                boolean hasColumns = !left.isEmpty() || !right.isEmpty();
+
+                Runnable sheet = () -> document.pageFlow(flow -> {
+                    flow.name("CvV2PanelRoot").spacing(gap);
+                    addHeader(flow, doc.identity(), fullCardContentWidth);
+                    addFullWidthPanel(flow, "Profile", "Profile", summary,
+                            fullCardContentWidth);
+                    if (hasColumns) {
+                        flow.addRow("CvV2PanelStacked", row -> columns(row,
+                                side -> addCards(side, left, sideCardContentWidth),
+                                side -> addCards(side, right, sideCardContentWidth)));
+                    }
+                });
+                if (!hasColumns) {
+                    sheet.run();
+                    return;
+                }
+                // The rows of a longer CV stand in a flow without spacing of its
+                // own, so the gaps the sheet's flow puts between its cards are
+                // spacers here.
+                Consumer<PageFlowBuilder> top = flow -> {
+                    flow.name("CvV2PanelRoot").spacing(0);
+                    addHeader(flow, doc.identity(), fullCardContentWidth);
+                    flow.spacer(0, gap);
+                    if (hasContent(summary)) {
+                        addFullWidthPanel(flow, "Profile", "Profile", summary,
+                                fullCardContentWidth);
+                        flow.spacer(0, gap);
+                    }
+                };
+                SheetOrPages.compose(document, sheet, top,
+                        room -> composePages(document, room, sheet, top, left, right));
+            }
+
+            /**
+             * Composes a CV whose columns do not all fit under the profile: one row
+             * of cards per page.
+             *
+             * @return the number of pages, the one with the top among them
+             */
+            private int composePages(DocumentSession document, SheetOrPages.Room room,
+                                     Runnable sheet, Consumer<PageFlowBuilder> top,
+                                     List<Entry> left, List<Entry> right) {
+                double gap = theme.spacing().pageFlowSpacing();
+                double cardPadding = theme.spacing().bannerInnerPadding();
+                double columnWidth = (room.width() - gap) / 2;
+                double contentWidth = columnWidth - 2 * cardPadding;
+                // A page's column always has one card open: its frame comes off the
+                // height, and the entries fill what is left.
+                double firstPage = room.firstPage() - cardFrame();
+                double laterPages = room.nextPage() - cardFrame();
+                ColumnPages.Plan plan = ColumnPages.split(document, room.page(), List.of(
+                        new ColumnPages.Column(0, columnWidth + gap, cardPadding, cardPadding,
+                                firstPage, laterPages, blocks(left)),
+                        new ColumnPages.Column(columnWidth + gap, 0, cardPadding, cardPadding,
+                                firstPage, laterPages, blocks(right))));
+
+                // Under a long profile there may be no room for a single entry. The
+                // first row then goes on to the next page by itself.
+                int skipped = plan.blocks(0, 0).isEmpty() && plan.blocks(1, 0).isEmpty() ? 1 : 0;
+                if (plan.pages() == skipped + 1) {
+                    // Only the profile runs over: the columns are whole on one page.
+                    sheet.run();
+                    return plan.pages();
+                }
+                ColumnPages.Plan rows = new ColumnPages.Plan(plan.columns().stream()
+                        .map(column -> column.subList(skipped, column.size())).toList());
+                document.pageFlow(flow -> {
+                    top.accept(flow);
+                    ColumnPages.addRows(flow, rows, "CvV2PanelStacked", (row, page) -> columns(row,
+                            side -> addCards(side, onPage(left, rows.blocks(0, page)), contentWidth),
+                            side -> addCards(side, onPage(right, rows.blocks(1, page)), contentWidth)));
+                });
+                return plan.pages();
+            }
+
+            /** The two columns of cards, side by side. */
+            private void columns(RowBuilder row, Consumer<SectionBuilder> left,
+                                 Consumer<SectionBuilder> right) {
+                double gap = theme.spacing().pageFlowSpacing();
+                row.spacing(gap)
+                        .weights(1.0, 1.0)
+                        .addSection("CvV2PanelStackedLeft", side -> {
+                            side.spacing(gap);
+                            left.accept(side);
+                        })
+                        .addSection("CvV2PanelStackedRight", side -> {
+                            side.spacing(gap);
+                            right.accept(side);
+                        });
+            }
+
+            /** What the frame of a card adds to the height of its entries. */
+            private double cardFrame() {
+                // The width anchor has no height, but the card's spacing follows it.
+                return 2 * theme.spacing().bannerInnerPadding()
+                       + theme.spacing().sectionBodySpacing();
+            }
+
+            /** The entries of a column's cards, in reading order; empty cards are left out. */
+            private static List<Entry> entries(Card... cards) {
+                List<Entry> entries = new ArrayList<>();
+                for (Card card : cards) {
+                    if (hasContent(card.section())) {
+                        for (int index = 0; index < card.size(); index++) {
+                            entries.add(new Entry(card, index));
+                        }
+                    }
+                }
+                return List.copyOf(entries);
+            }
+
+            private static List<Entry> onPage(List<Entry> entries, List<Integer> indices) {
+                return indices.stream().map(entries::get).toList();
+            }
+
+            /**
+             * The entries as blocks to be measured, without the frames of their
+             * cards. What separates an entry from the one above it is its lead: the
+             * gap inside the card, or the foot of one card, the gap between the two
+             * and the head of the next.
+             */
+            private List<ColumnPages.Block> blocks(List<Entry> entries) {
+                List<ColumnPages.Block> blocks = new ArrayList<>(entries.size());
+                for (Entry entry : entries) {
+                    double above = entry.index() == 0
+                            ? cardFrame() + theme.spacing().pageFlowSpacing()
+                            : entryGap(entry.card().section());
+                    blocks.add(new ColumnPages.Block(entry.name(),
+                            lead -> lead.spacer(0, above),
+                            block -> {
+                                block.spacing(theme.spacing().sectionBodySpacing());
+                                renderModule(block, entry.card(), entry.index(), entry.index() + 1);
                             }));
                 }
+                return blocks;
+            }
 
-                flow.build();
+            /** The height between two entries of a card, as {@link #renderCardBody} leaves it. */
+            private double entryGap(CvSection section) {
+                double spacing = theme.spacing().sectionBodySpacing();
+                boolean separated = section instanceof EntriesSection
+                                    || section instanceof RowsSection rows
+                                       && rows.style() == RowStyle.BULLETED_STACKED;
+                return separated ? spacing + theme.spacing().entrySeparation() + spacing : spacing;
+            }
+
+            /**
+             * Draws the entries in their cards, one card for each run of entries of
+             * the same section. A card whose first entry is on an earlier page has
+             * the same frame and no heading.
+             */
+            private void addCards(SectionBuilder column, List<Entry> entries, double anchorWidth) {
+                int from = 0;
+                while (from < entries.size()) {
+                    Entry first = entries.get(from);
+                    int to = from + 1;
+                    while (to < entries.size() && entries.get(to).card() == first.card()) {
+                        to++;
+                    }
+                    addSidePanel(column, first, first.index() + to - from, anchorWidth);
+                    from = to;
+                }
             }
 
             private void addHeader(PageFlowBuilder flow, CvIdentity identity,
@@ -330,7 +540,8 @@ public final class Panel {
                         panelStyle(),
                         card -> {
                             widthAnchor(card, anchorWidth);
-                            renderModuleBody(card, title, section);
+                            renderModuleHeader(card, title);
+                            renderCardBody(card, section);
                         });
             }
 
@@ -339,19 +550,26 @@ public final class Panel {
              * Each section in a side column gets its own card so the
              * column reads as a stack of separately-bordered panels of
              * identical width but varying height.
+             *
+             * @param first the first entry the card holds
+             * @param end   the index, in its section, of the entry after the last
              */
-            private void addSidePanel(SectionBuilder column, String name,
-                                      String title, CvSection section,
+            private void addSidePanel(SectionBuilder column, Entry first, int end,
                                       double anchorWidth) {
-                if (!hasContent(section)) {
-                    return;
-                }
-                CardWidget.render(column, "CvV2Panel" + name + "Card",
+                CardWidget.render(column, "CvV2Panel" + first.name() + "Card",
                         panelStyle(),
                         card -> {
                             widthAnchor(card, anchorWidth);
-                            renderModuleBody(card, title, section);
+                            renderModule(card, first.card(), first.index(), end);
                         });
+            }
+
+            /** The entries from one index up to another, under the heading if the first is among them. */
+            private void renderModule(SectionBuilder host, Card card, int from, int to) {
+                if (from == 0) {
+                    renderModuleHeader(host, card.title());
+                }
+                renderCardBody(host, card.part(from, to));
             }
 
             /**
@@ -369,8 +587,7 @@ public final class Panel {
                 return SectionLookup.hasContent(section);
             }
 
-            private void renderModuleBody(SectionBuilder card, String title,
-                                          CvSection section) {
+            private void renderModuleHeader(SectionBuilder card, String title) {
                 // Header (title + accent strip) in a keep-with-next subsection so, when
                 // this is the full-width single-column Profile card and a long summary
                 // splits it across a page break, the title stays with the first line of
@@ -395,7 +612,6 @@ public final class Panel {
                                 .cornerRadius(
                                         theme.spacing().accentRuleWidth() / 2.0)
                                 .margin(DocumentInsets.zero())));
-                renderCardBody(card, section);
             }
 
             /**

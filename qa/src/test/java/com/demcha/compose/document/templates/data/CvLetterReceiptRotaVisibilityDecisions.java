@@ -234,15 +234,6 @@ final class CvLetterReceiptRotaVisibilityDecisions {
                     in("KEY KPI SNAPSHOT (RECENT 12 MONTHS)", "entries[] [10 rows]", "entries[] [20 rows]"),
                     in("SKILLS", "groups[] [10 rows]", "groups[] [20 rows]")),
 
-            refused("Panel", LONG, HIGHER_THAN_A_PAGE,
-                    in("EDUCATION", "entries[] [10 rows]", "entries[] [20 rows]", "entries[].date", "entries[].title"),
-                    in("PROFESSIONAL EXPERIENCE", "entries[] [10 rows]", "entries[] [20 rows]", "entries[].date",
-                            "entries[].subtitle", "entries[].title"),
-                    in("TECHNICAL SKILLS", "groups[] [10 rows]", "groups[] [20 rows]", "groups[].entries[] [10 rows]",
-                            "groups[].entries[] [20 rows]", "groups[].entries[].name"),
-                    in("ADDITIONAL INFORMATION", "rows[] [10 rows]", "rows[] [20 rows]", "rows[].body", "rows[].label"),
-                    in("PROJECTS", "rows[] [10 rows]", "rows[] [20 rows]")),
-
             refused("ProfessionalSidebar", LONG, HIGHER_THAN_A_PAGE,
                     fields("identity.links[] [20 rows]", "identity.name.last", "identity.name.middle"),
                     in("EDUCATION", "entries[] [10 rows]", "entries[] [20 rows]"),

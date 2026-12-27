@@ -296,27 +296,31 @@ class NavySidebarPagesTest {
         CvDocument sample = NavySidebarFixtures.canonicalCv();
         CvName name = sample.identity().name();
         List<String> sheet = drawn(layout(sample, session -> { }));
-        // The last ones end in a mark that is not drawn: a soft hyphen, a zero-width space.
-        for (String end : List.of(" ", "  ", "\u2009", "\n", " \u00AD", " \u200B")) {
+        // The last ones end in a character that is not drawn: a soft hyphen, a zero-width space, a control character.
+        for (String end : List.of(" ", "  ", "\u2009", "\n", " \u00AD", " \u200B", " \u0000")) {
             LayoutGraph layout = layout(called(sample, CvName.of(name.first(), name.last() + end)), session -> { });
             assertThat(layout.totalPages()).describedAs("the pages with %s after the name", codes(end)).isEqualTo(1);
             assertThat(drawn(layout)).describedAs("the CV with %s after the name", codes(end)).isEqualTo(sheet);
         }
     }
 
-    /** A soft hyphen, and the mark that says which way a Hebrew name runs, with no white space before them. */
+    /**
+     * A soft hyphen, and the mark that says which way a Hebrew name runs, with no white space before them. And two spaces
+     * before the first name.
+     */
     @Test
-    void aMarkRightAfterTheLastLetterOfTheNameStays() {
+    void aMarkRightAfterTheLastLetterAndWhiteSpaceBeforeTheNameStay() {
         CvDocument sample = NavySidebarFixtures.canonicalCv();
-        for (CvName name : List.of(CvName.of("Olivia", "Martinez\u00AD"), CvName.of("\u05D3\u05D5\u05D3", "\u05DB\u05D4\u05DF\u200F"))) {
+        for (CvName name : List.of(CvName.of("Olivia", "Martinez\u00AD"), CvName.of("\u05D3\u05D5\u05D3", "\u05DB\u05D4\u05DF\u200F"),
+                CvName.of("  Olivia", "Martinez"))) {
             CvDocument cv = called(sample, name);
             SectionBuilder column = new SectionBuilder();
             NavySidebarMain.composeName(column, cv.identity());
             assertThat(column.build().children().get(0).children()).singleElement().isInstanceOfSatisfying(ParagraphNode.class,
                     paragraph -> assertThat(paragraph.text()).isEqualTo(name.full().toUpperCase(Locale.ROOT)));
             LayoutGraph layout = layout(cv, session -> { });
-            assertThat(layout.totalPages()).describedAs("the pages with %s", codes(name.last())).isEqualTo(1);
-            assertThat(named(layout, "NamePlace").placementHeight()).describedAs("the place kept for %s", codes(name.last()))
+            assertThat(layout.totalPages()).describedAs("the pages with %s", codes(name.full())).isEqualTo(1);
+            assertThat(named(layout, "NamePlace").placementHeight()).describedAs("the place kept for %s", codes(name.full()))
                     .isCloseTo(named(layout, "Name").placementHeight(), within(0.01));
         }
     }

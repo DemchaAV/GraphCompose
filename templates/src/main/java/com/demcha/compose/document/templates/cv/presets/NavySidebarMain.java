@@ -79,9 +79,13 @@ final class NavySidebarMain {
 
     private static final DocumentInsets NAME_MARGIN = new DocumentInsets(0, 0, NAME_TO_ROLE, 0);
 
-    /** White space at the end of a name, with the soft hyphens and zero-width marks after it that are not drawn. */
-    private static final Pattern BLANK_END =
-            Pattern.compile("\\p{javaWhitespace}[\\p{javaWhitespace}\\u00AD\\u200B\\u2060\\uFEFF]*\\z");
+    /**
+     * White space at the end of a name, with the characters after it that the
+     * engine takes out before it breaks lines: Unicode category C, without the
+     * direction marks and the two joiners, which it keeps.
+     */
+    private static final Pattern BLANK_END = Pattern.compile("\\p{javaWhitespace}"
+            + "[\\p{javaWhitespace}\\p{C}&&[^\\u061C\\u200C-\\u200F\\u202A-\\u202E\\u2066-\\u2069]]*\\z");
 
     private NavySidebarMain() {
     }

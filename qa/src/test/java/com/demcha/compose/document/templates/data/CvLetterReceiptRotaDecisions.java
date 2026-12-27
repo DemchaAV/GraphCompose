@@ -162,8 +162,6 @@ final class CvLetterReceiptRotaDecisions {
             // the author
             loss("identity.jobTitle", NEVER_READ, List.of("BlueBanner", "BoxedSections", "ClassicSerif", "CompactMono",
                     "Executive", "MinimalUnderlined", "ModernProfessional")),
-            loss("identity.jobTitle", "the words PROFESSIONAL TITLE stand in its place, whatever the author wrote",
-                    List.of("CenteredHeadline")),
             loss("identity.name.middle", "the preset sets the first name and the last and never reads the middle one",
                     List.of("CharcoalGold", "MidnightNavy", "MonogramSidebar", "OrangeOps", "VioletGrid")),
             loss("identity.portrait", NEVER_READ, and(but(CVS, "CharcoalGold", "NavySidebar", "SidebarPortrait"), LETTERS)),

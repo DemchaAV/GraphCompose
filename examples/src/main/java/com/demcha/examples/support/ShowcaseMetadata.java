@@ -135,8 +135,11 @@ final class ShowcaseMetadata {
             "ATS Reader (pdfplumber 0.11.10)",
             "resume-parser-ats 1.2.3 (pdf-parse 1.1.4, pdf.js 1.10.100)");
 
-    /** The day the CV showcase samples were last read with those parsers. */
-    static final String ATS_LAST_VALIDATED = "2026-12-25";
+    /**
+     * The day all the CV showcase samples were last read with those parsers. A sample that changed
+     * since was read again by itself, and its card gives that day.
+     */
+    private static final String ATS_LAST_VALIDATED = "2026-12-25";
 
     /** The page that states the claim, the two categories and the known limitations. */
     static final String ATS_DETAILS_URL =
@@ -184,7 +187,7 @@ final class ShowcaseMetadata {
         // preset keeps its layout; its limitations say what that costs a parser.
         certified("cv-blue-banner-v2");
         certified("cv-boxed-sections-v2");
-        certified("cv-centered-headline-v2");
+        certifiedOn("2026-12-27", "cv-centered-headline-v2");
         certified("cv-classic-serif-v2");
         certified("cv-editorial-blue-v2");
         certified("cv-executive-v2");
@@ -482,19 +485,24 @@ final class ShowcaseMetadata {
     }
 
     private static void certified(String id) {
-        classify(id, AtsStatus.ATS_CERTIFIED);
+        certifiedOn(ATS_LAST_VALIDATED, id);
+    }
+
+    /** As {@link #certified(String)}, for a sample read again by itself on this day. */
+    private static void certifiedOn(String day, String id) {
+        classify(id, AtsStatus.ATS_CERTIFIED, day);
     }
 
     private static void compatible(String id, String... limitations) {
-        classify(id, AtsStatus.ATS_COMPATIBLE_WITH_KNOWN_PARSER_LIMITATIONS, limitations);
+        classify(id, AtsStatus.ATS_COMPATIBLE_WITH_KNOWN_PARSER_LIMITATIONS, ATS_LAST_VALIDATED, limitations);
     }
 
     private static void designFirst(String id, String... limitations) {
-        classify(id, AtsStatus.DESIGN_FIRST, limitations);
+        classify(id, AtsStatus.DESIGN_FIRST, ATS_LAST_VALIDATED, limitations);
     }
 
-    private static void classify(String id, AtsStatus status, String... limitations) {
-        ATS.put(id, new Ats(status, ATS_PARSERS, ATS_LAST_VALIDATED, List.of(limitations)));
+    private static void classify(String id, AtsStatus status, String day, String... limitations) {
+        ATS.put(id, new Ats(status, ATS_PARSERS, day, List.of(limitations)));
     }
 
     static Entry lookup(String basename, String category, String group) {

@@ -29,12 +29,10 @@ import java.util.Objects;
  * {@link LetterBody}. Both documents read everything from
  * {@link BrandTheme#centeredHeadline()}.</p>
  *
- * <p>The subheadline uses the real {@link CvIdentity#jobTitle()} (the
- * CV preset still shows a hard-coded placeholder pending its own
- * jobTitle wiring); on a letter the writer's actual title reads more
- * naturally and stays a faithful match to the CV's <em>design</em>. The
- * rule that the CV places below the contact is dropped here because the
- * shared {@code LetterBody} already supplies the gap to the greeting.</p>
+ * <p>The subheadline is {@link CvIdentity#jobTitle()}, as in the CV, and
+ * its line is left out where there is none. The rule that the CV places
+ * below the contact is dropped here because the shared
+ * {@code LetterBody} already supplies the gap to the greeting.</p>
  */
 public final class CenteredHeadlineLetter {
 

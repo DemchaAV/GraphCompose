@@ -208,7 +208,7 @@ Nine shipped today:
 | `BoxedSections.create()` | Centred letter-spaced name, pale-grey panel section banners, two-page friendly |
 | `MinimalUnderlined.create()` | Centred name with thin rule, small spaced-caps section titles with accent rule, single page |
 | `ModernProfessional.create()` | Right-aligned big slate-blue name, flat bright-blue bold section titles, dense single page |
-| `CenteredHeadline.create()` | Centred spaced-caps name, small subheadline, full-width rules around contact and modules |
+| `CenteredHeadline.create()` | Centred spaced-caps name, optional job-title subheadline, full-width rules around contact and modules |
 | `BlueBanner.create()` | Centred PT-Serif name, compact Lato body, blue full-width section banners between thin rules |
 | `EditorialBlue.create()` | Centred uppercase masthead, optional job-title subtitle, blue editorial rules, compact skills table |
 | `ClassicSerif.create()` | PT-Serif cover/detail layout, cream profile band, tan rules |
@@ -240,8 +240,9 @@ sees it, so every CV preset falls into one of two categories:
 
 The badge is earned, not assumed. Each preset's showcase sample was read with
 the OpenResume parser (pdf.js), ATS Reader (pdfplumber) and resume-parser-ats
-(pdf-parse), last on 2026-12-25. It is not a claim about every ATS product,
-and a document with different content can parse differently.
+(pdf-parse), last on 2026-12-25, and `CenteredHeadline` on 2026-12-27. It is
+not a claim about every ATS product, and a document with different content can
+parse differently.
 
 | ATS-friendly preset | Known parser limitation |
 |---|---|

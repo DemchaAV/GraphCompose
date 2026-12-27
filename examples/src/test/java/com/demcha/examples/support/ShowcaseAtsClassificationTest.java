@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -38,6 +39,16 @@ class ShowcaseAtsClassificationTest {
 
     /** A row of the ATS-friendly table in the templates guide. */
     private static final Pattern GUIDE_ROW = Pattern.compile("^\\| `(\\w+)\\.create\\(\\)` \\|");
+
+    private static final Pattern ISO_DAY = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
+
+    /** The day the guide gives for every preset it names no other day for. */
+    private static final Pattern GUIDE_DAY = Pattern.compile("last on (" + ISO_DAY + ")");
+
+    /** A preset the guide gives a day of its own. */
+    private static final Pattern GUIDE_DAY_OF_A_PRESET = Pattern.compile("`(\\w+)` on (" + ISO_DAY + ")");
+
+    private static final Pattern IN_CODE = Pattern.compile("`([^`]*)`");
 
     /** Where the CV presets live; a certification names one of them. */
     private static final String CV_PRESETS = "com.demcha.compose.document.templates.cv.presets.";
@@ -207,9 +218,6 @@ class ShowcaseAtsClassificationTest {
                 .describedAs("the templates guide lists the ATS-friendly presets; it names exactly the "
                         + "presets the register badges")
                 .isEqualTo(badgedClasses);
-        assertThat(guide)
-                .describedAs("the guide dates the check the badges rest on")
-                .contains("last on " + ShowcaseMetadata.ATS_LAST_VALIDATED);
 
         String paragraph = paragraphContaining(read(REPO_ROOT.resolve("examples/README.md")),
                 "**ATS-friendly**");
@@ -221,6 +229,51 @@ class ShowcaseAtsClassificationTest {
                     .describedAs("the examples README names every ATS-friendly preset")
                     .contains(title);
         }
+    }
+
+    @Test
+    void theGuideDatesEveryCardsCheckByTheDayTheCardShows() throws IOException {
+        String checked = paragraphContaining(
+                read(REPO_ROOT.resolve("docs/templates/v2-layered/using-templates.md")), "last on ");
+        Matcher everyOther = GUIDE_DAY.matcher(checked);
+        assertThat(everyOther.find())
+                .describedAs("the guide dates the check the badges rest on")
+                .isTrue();
+        Map<String, String> named = new TreeMap<>();
+        Matcher own = GUIDE_DAY_OF_A_PRESET.matcher(checked);
+        while (own.find()) {
+            named.put(own.group(1), own.group(2));
+        }
+
+        Map<String, String> onTheCards = new TreeMap<>();
+        Map<String, String> inTheGuide = new TreeMap<>();
+        Set<String> presets = new TreeSet<>();
+        ShowcaseMetadata.registeredAts().forEach((id, ats) -> {
+            String preset = ShowcaseMetadata.registeredEntries().get(id).presetClass();
+            preset = preset.substring(preset.lastIndexOf('.') + 1);
+            presets.add(preset);
+            onTheCards.put(id, ats.lastValidated());
+            inTheGuide.put(id, named.getOrDefault(preset, everyOther.group(1)));
+        });
+        assertThat(inTheGuide)
+                .describedAs("the guide gives the day of the last check, and a preset checked by itself its own: "
+                        + "for every card the day the card shows")
+                .isEqualTo(onTheCards);
+        assertThat(presets)
+                .describedAs("a preset the guide gives a day of its own has a card")
+                .containsAll(named.keySet());
+        List<String> days = ISO_DAY.matcher(checked).results().map(MatchResult::group).toList();
+        assertThat(new TreeSet<>(days))
+                .describedAs("the days in the guide's paragraph are those of the cards and no other")
+                .isEqualTo(new TreeSet<>(onTheCards.values()));
+        // What the two patterns above do not read would be a claim no card is held to.
+        assertThat(days)
+                .describedAs("the guide's paragraph has the day of the last check once and one for each preset "
+                        + "it names, written as `Preset` on DAY")
+                .hasSize(1 + named.size());
+        assertThat(IN_CODE.matcher(checked).results().map(name -> name.group(1)).toList())
+                .describedAs("every preset the guide's paragraph names has its day beside it")
+                .containsExactlyInAnyOrderElementsOf(named.keySet());
     }
 
     private static boolean isCvPreset(String preset) {

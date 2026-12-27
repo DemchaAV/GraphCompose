@@ -475,7 +475,7 @@ class DocxInlinePictureTest {
 
     @Test
     void anIconInARichListItemIsAPictureToo() throws Exception {
-        try (XWPFDocument document = export(page -> page.addList(l -> l.addItem(item -> item
+        try (XWPFDocument document = export(page -> page.addList(l -> l.hangingIndent(true).addItem(item -> item
                 .plain("Call ").svgIcon(ICON, 10))))) {
             boolean pictured = document.getParagraphs().stream()
                     .flatMap(p -> p.getRuns().stream())

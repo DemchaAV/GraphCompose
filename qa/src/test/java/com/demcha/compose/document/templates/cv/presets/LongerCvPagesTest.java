@@ -51,7 +51,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <ul>
  *   <li>does it say every word of the data once, and nothing else;</li>
  *   <li>is a page filled before the next one is begun: under the masthead there is text in every column, and what opens a
- *       column on the next page did not fit in what the column had left on this one;</li>
+ *       column on the next page did not fit in what the column had left on this one. In {@link Panel} that is a card with
+ *       all its entries, so a page with room for the first of them passes here: {@code PanelPagesTest} holds that;</li>
  *   <li>is every letter on its page, whole, uncovered and to be seen, as {@code VisibleText} reads it;</li>
  *   <li>does every job's text come after its own title and before the next one, across the pages too;</li>
  *   <li>does a title, of a section or of a job, have the first line of its text under it on its page;</li>

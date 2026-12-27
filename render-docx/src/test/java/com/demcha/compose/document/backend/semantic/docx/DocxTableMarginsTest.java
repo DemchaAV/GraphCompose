@@ -115,9 +115,10 @@ class DocxTableMarginsTest {
 
     @Test
     void aTableIndentedInACellStillEndsInsideIt() throws Exception {
-        // The page sets the two columns 209.3pt wide in the 210pt its 20pt margin leaves of a 230pt
-        // cell. The editor's point for each would take them 1.3pt past it, and no padding holds it
-        // (withEditorSlack): they get the 0.7pt there is.
+        // By the widths of its letters the page sets the two columns 209.3pt wide, in the 210pt the
+        // 20pt margin leaves of a 230pt cell. The editor's point for each does not fit there, and no
+        // padding holds it (withEditorSlack), so they get what room there is. The test holds that
+        // the table takes all of that room and no more, not how wide the page sets it.
         try (XWPFDocument document = DocxExports.withLayout(500, 600, 20, page -> page
                 .addRow(row -> row.name("Columns")
                         .addSection("Left", section -> section.add(new TableBuilder().name("Auto")

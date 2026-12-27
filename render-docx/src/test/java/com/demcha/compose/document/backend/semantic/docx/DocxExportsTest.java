@@ -14,7 +14,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * A test that asks for an export with its layout fails where the document has none, and says why.
  *
  * <p>The export writes a document that cannot be laid out all the same, by another path. A test of
- * the laid-out path whose document did not fit its page read that other output and passed.</p>
+ * the laid-out path whose document the page refuses would read that other output and could pass.</p>
  */
 class DocxExportsTest {
 

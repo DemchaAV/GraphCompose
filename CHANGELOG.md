@@ -57,9 +57,10 @@ follow semantic versioning; release dates are ISO 8601.
   page, a whole job, achievement or list at a time. A CV that fits its page is as before. A single
   job or list taller than a page is still refused with that exception, but `compose` throws it now
   and not the render, and the message names the block. Such a CV cannot be saved as DOCX any more,
-  which it could before. Set page margins, headers and footers, and register the fonts, before
-  `compose`: the pages are fixed there. The template tries one page first, so the log of a longer CV
-  can hold a `document.layout.failed` warning although the document comes out whole.
+  which it could before. The pages are fixed in `compose`, for A4: a larger page size set after it
+  no longer puts a longer CV on one page. Register the fonts and set `pageMargins`, headers and
+  footers before it. The template tries one page first, so the log of a longer CV can hold a
+  `document.layout.failed` warning although the document comes out whole.
 - **`ProfessionalSidebar` takes more contact lines.** When they fit a page but not the space under
   the initials on page 1, they open page 2 now. The template stopped with an
   `AtomicNodeTooLargeException` before.
@@ -68,12 +69,13 @@ No public API changes. You have code to change if you open a PDF that now asks f
 stamp or merge it for example, if the backend's protection is weaker than the session's, if the
 first protected section of a document is weaker than another section or the backend, if you give
 `SidebarPortrait` a photograph that is no picture or a PNG that is cut off, or if you catch the
-`AtomicNodeTooLargeException` of an `OrangeOps` CV at the render. If you compare PDFs
-byte for byte, renew the stored ones: the default Producer names the version, so every PDF that keeps
-it differs from the one 2.6.1 wrote. With a Producer of your own, these still differ: PDFs with
-tables, with one font file for several styles or families, or with a soft hyphen or a no-break space
-in a header or footer; `SidebarPortrait` with a photograph; `CenteredHeadline`; `OrangeOps` longer
-than a page; and `MonogramSidebar`, `SidebarPortrait` and `EngineeringResume` without a job title.
+`AtomicNodeTooLargeException` of an `OrangeOps` CV at the render, or give that CV a larger page
+after `compose`. If you compare PDFs byte for byte, renew the stored ones: the default Producer names
+the version, so every PDF that keeps it differs from the one 2.6.1 wrote. With a Producer of your
+own, these still differ: PDFs with tables, with one font file for several styles or families, or
+with a soft hyphen or a no-break space in a header or footer; `SidebarPortrait` with a photograph;
+`CenteredHeadline`; `OrangeOps` longer than a page; and `MonogramSidebar`, `SidebarPortrait` and
+`EngineeringResume` without a job title.
 
 ### If you protect PDFs with a backend you build
 

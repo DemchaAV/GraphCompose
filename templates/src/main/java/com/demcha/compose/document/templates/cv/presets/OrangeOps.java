@@ -93,11 +93,13 @@ import static com.demcha.compose.document.templates.cv.presets.OrangeOpsStyles.R
  * {@link com.demcha.compose.document.exceptions.AtomicNodeTooLargeException
  * AtomicNodeTooLargeException}, whose message names it, from {@code compose} and
  * not from the render. One that would fit a page but for the margin at its top
- * leaves the CV as the one sheet, whose columns then go to page 2 whole, with
- * nothing under the masthead.</p>
+ * is refused too, unless both columns whole fit a page: then the CV stays the one
+ * sheet, whose columns go to page 2 with nothing left under the masthead.</p>
  *
- * <p>The pages are fixed in {@code compose}: set the session's page margins and
- * any header or footer that takes room from the page before it.</p>
+ * <p>The pages are fixed in {@code compose}, for the A4 page and the margin the
+ * preset sets there. A page size or a margin set on the session afterwards does
+ * not move a block to another page. Set {@code pageMargins}, and any header or
+ * footer that takes room from the page, before it.</p>
  *
  * <h2>How a document reaches its berth</h2>
  *

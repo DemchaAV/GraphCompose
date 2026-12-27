@@ -21,8 +21,8 @@ import java.util.function.Consumer;
  * that does not fit is taken out again, and the CV is composed a second time, over pages.</p>
  *
  * <p>The layout is the whole session's, so what the caller already put there is laid out with the
- * sheet. What the caller changes afterwards, a margin or a footer that takes room from the page,
- * does not reach the decision.</p>
+ * sheet. What the caller changes afterwards, the page size, a margin or a footer that takes room
+ * from the page, does not reach the decision.</p>
  *
  * <p>Whatever else is wrong with a document is not reported from here. A layout that fails for
  * another reason than a block too tall for its page, or fails over something the CV shares its
@@ -33,12 +33,13 @@ import java.util.function.Consumer;
  */
 final class SheetOrPages {
 
-    private static final String END_OF_THE_TOP = "EndOfTheTop";
+    private static final String REST_OF_THE_PAGE = "RestOfThePage";
 
     private SheetOrPages() {
     }
 
     /** Adds a CV to the session over several pages. */
+    @FunctionalInterface
     interface Pages {
         /**
          * Adds it.
@@ -131,19 +132,21 @@ final class SheetOrPages {
 
     /** The height left on the page under the session's roots and the CV's top, and the next page's. */
     private static Room roomUnder(DocumentSession document, Consumer<PageFlowBuilder> top) {
+        // An empty box as tall as the sheet of paper is recorded down to the foot of its page's
+        // content area and no further, so its height is what the page has left, by that page's
+        // own margins.
+        float paper = (float) document.canvas().height();
         document.pageFlow(flow -> {
             top.accept(flow);
-            flow.addSpacer(spacer -> spacer.name(END_OF_THE_TOP).height(0));
+            flow.addSection(REST_OF_THE_PAGE, rest -> rest.spacing(0).padding(0f, 0f, paper, 0f));
         });
         LayoutGraph layout = document.layoutGraph();
-        PlacedNode end = layout.nodes().stream()
-                .filter(node -> END_OF_THE_TOP.equals(node.semanticName()))
+        PlacedNode rest = layout.nodes().stream()
+                .filter(node -> REST_OF_THE_PAGE.equals(node.semanticName()))
                 .findFirst()
-                .orElseThrow(() -> new IllegalStateException("The layout has no end of the top"));
-        // A page can have margins of its own.
-        int page = end.startPage();
-        return new Room(end.placementY() - layout.pageGeometry().marginForPage(page).bottom(),
-                layout.pageGeometry().innerHeightForPage(page + 1));
+                .orElseThrow(() -> new IllegalStateException("The layout has no box under the top"));
+        return new Room(rest.placementHeight(),
+                layout.pageGeometry().innerHeightForPage(rest.startPage() + 1));
     }
 
     private static void put(DocumentSession document, List<DocumentNode> roots) {

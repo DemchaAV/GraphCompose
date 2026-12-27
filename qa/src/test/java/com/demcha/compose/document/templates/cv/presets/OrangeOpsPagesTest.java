@@ -31,6 +31,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.stream.IntStream;
 
@@ -185,6 +186,39 @@ class OrangeOpsPagesTest {
         assertThat(named(layout, "Skills").startPage()).isEqualTo(1);
         assertThat(named(layout, "Profile").startPage()).isZero();
         assertThat(layout.totalPages()).isEqualTo(2);
+    }
+
+    @Test
+    void theBlocksOfAColumnDrawnTogetherAreTheColumnOfTheSheet() {
+        // So a page of a longer CV has the gaps and the hairlines of the sheet.
+        ParagraphSection profile = OrangeOpsFixtures.profile();
+        EntriesSection jobs = OrangeOpsFixtures.experience();
+        EntriesSection metrics = OrangeOpsFixtures.metrics();
+        EntriesSection additional = OrangeOpsFixtures.additional();
+        SkillsSection skills = OrangeOpsFixtures.skills();
+        EntriesSection cards = OrangeOpsFixtures.achievements();
+        EntriesSection education = OrangeOpsFixtures.education();
+        EntriesSection certifications = OrangeOpsFixtures.certifications();
+        assertThat(jobs.entries()).hasSizeGreaterThan(1);
+        assertThat(cards.entries()).hasSizeGreaterThan(1);
+
+        assertDrawnAlike(MARGIN_X, column -> OrangeOpsMain.compose(column, profile, jobs, metrics, additional),
+                OrangeOpsMain.pieces(profile, jobs, metrics, additional));
+        assertDrawnAlike(PAGE_WIDTH * MAIN_CELL_WEIGHT, column -> OrangeOpsAside.compose(column, skills, cards, education, certifications),
+                OrangeOpsAside.pieces(skills, cards, education, certifications));
+    }
+
+    private static void assertDrawnAlike(double right, Consumer<SectionBuilder> sheet, List<ColumnPages.Block> blocks) {
+        List<Integer> all = IntStream.range(0, blocks.size()).boxed().toList();
+        assertThat(placed(right, column -> ColumnPages.compose(column, blocks, all))).isEqualTo(placed(right, sheet)).isNotEmpty();
+    }
+
+    /** Where everything of a column is drawn, to a hundredth of a point, alone on a page that is tall enough. */
+    private static List<String> placed(double right, Consumer<SectionBuilder> column) {
+        return columnAlone(0, right, column).fragments().stream()
+                .map(fragment -> String.format(Locale.ROOT, "%.2f %.2f %.2f %.2f", fragment.x(), fragment.y(), fragment.width(),
+                        fragment.height()))
+                .toList();
     }
 
     @Test
@@ -376,13 +410,17 @@ class OrangeOpsPagesTest {
 
     /** A column's height, drawn alone on a page that is tall enough, between the edges it has in the CV. */
     private static double heightOf(double left, double right, Consumer<SectionBuilder> column) {
+        return named(columnAlone(left, right, column), "Column").placementHeight();
+    }
+
+    private static LayoutGraph columnAlone(double left, double right, Consumer<SectionBuilder> column) {
         try (DocumentSession session = session()) {
             session.pageSize(PAGE_WIDTH, 5000).margin(DocumentInsets.zero());
             session.pageFlow(page -> page.spacing(0).addSection("Column", section -> {
                 section.spacing(0).padding(new DocumentInsets(0, right, 0, left));
                 column.accept(section);
             }));
-            return named(session.layoutGraph(), "Column").placementHeight();
+            return session.layoutGraph();
         }
     }
 

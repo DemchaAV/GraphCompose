@@ -193,8 +193,12 @@ and `CompactMono` also read `Slot.MAIN`, but lay it out as their own
 two-column rail/body compositions. Sidebar content is silently dropped
 — switch to a multi-column preset to render it.
 
-If you don't use slots at all, your sections go to `MAIN` and every
-preset renders them. The slot model is opt-in.
+If you don't use slots at all, your sections go to `MAIN`. Eight CV
+presets print every section there. The other 18 print only the sections
+they know, by English words in the title and most of them by the section
+type too, and leave out the rest without an error. The
+[recipe for Russian and Ukrainian](../../recipes/russian-and-ukrainian.md)
+names the eight. The slot model is opt-in.
 
 ---
 

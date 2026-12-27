@@ -25,8 +25,8 @@ import static com.demcha.compose.document.templates.data.InvoiceProposalDecision
 final class InvoiceMoneyDecisions {
 
     /**
-     * The presets that work out a line's tax themselves, where the author's rate is not printed. It is the
-     * one amount an invoice may work out, by the rule of {@link LineTax}.
+     * The presets that work out a line's tax themselves and print it in place of the author's percentage. It
+     * is the one amount an invoice may work out, by the rule of {@link LineTax}.
      */
     static final Set<String> WORKS_OUT_THE_TAX = Set.of("ObsidianInvoice");
 
@@ -69,17 +69,6 @@ final class InvoiceMoneyDecisions {
             + "broken between them: the number is whole, and its currency is on another line";
     private static final String SHARED_SIGN = "the sign belongs to several currencies, and the preset prints the "
             + "code nowhere. The page says it only where the author writes it in another field too";
-
-    private static final String RATE_NOT_READ = "the tax is always what the amount has over the quantity times the "
-            + "price, and never below zero, and the line's rate is not read";
-    private static final String NEVER_BELOW_ZERO = "an amount below the quantity times the price is printed as no tax";
-    private static final String NOT_CONFIRMED = "what the amount has over the quantity times the price is printed as "
-            + "tax, and nothing the author gave says it is one";
-    private static final String NOT_THE_RATE = "what the amount has over the quantity times the price is printed as "
-            + "tax, and the line's rate gives another one";
-    private static final String OTHER_LINE = "what the amount has over the quantity times the price is printed as tax, "
-            + "but another line has something else than tax in its amount, so the tax in the totals confirms none";
-    private static final String NOTHING_SAID = "a zero is printed where nothing the author gave says the line has no tax";
 
     static final List<Wrong> WRONG = List.of(
             // decimal places
@@ -129,26 +118,7 @@ final class InvoiceMoneyDecisions {
 
             // currencies
             wrong("the currency in USD", "$", SHARED_SIGN, invoices("LumaStudio", "Obsidian", "Subscription")),
-            wrong("the currency in JPY", "¥", SHARED_SIGN, invoices("LumaStudio", "Obsidian", "Subscription")),
-
-            // the tax of a line
-            tax("a net amount at 20%", "0.00", RATE_NOT_READ),
-            tax("a rate in words", "0.00", RATE_NOT_READ),
-            tax("dinars at 5%", "0.50", A_THIRD_PLACE),
-            tax("a refund at 20%", "0.00", NEVER_BELOW_ZERO),
-            tax("a refund, no rate, confirmed by the total", "0.00", NEVER_BELOW_ZERO),
-            tax("a discount in the amount at 20%", "0.00", NEVER_BELOW_ZERO),
-            tax("a discount in the amount, no rate", "0.00", NEVER_BELOW_ZERO),
-            tax("a net amount, no rate, not explained by the total", "0.00", NOTHING_SAID),
-            tax("delivery in the amount, no rate", "10.00", NOT_CONFIRMED),
-            tax("delivery in the amount at 20%", "10.00", NOT_THE_RATE),
-            tax("a surcharge in the amount at 20%", "30.00", NOT_THE_RATE),
-            tax("dinars at 5%, 0.005 too much", "0.51", NOT_THE_RATE + ". Its third decimal place is rounded off too"),
-            tax("a line that does not add up beside one without a rate, line 1", "10.00", NOT_THE_RATE),
-            tax("a line that does not add up beside one without a rate, line 2", "10.00", OTHER_LINE),
-            tax("three lines, the total more than a penny a line off, line 1", "2.01", NOT_CONFIRMED),
-            tax("three lines, the total more than a penny a line off, line 2", "2.01", NOT_CONFIRMED),
-            tax("three lines, the total more than a penny a line off, line 3", "2.01", NOT_CONFIRMED));
+            wrong("the currency in JPY", "¥", SHARED_SIGN, invoices("LumaStudio", "Obsidian", "Subscription")));
 
     // ---------------------------------------------------------------- refusals
 
@@ -186,10 +156,6 @@ final class InvoiceMoneyDecisions {
 
     private static Wrong wrong(String figure, String says, String cause, List<String> presets) {
         return new Wrong(figure, says, cause, presets);
-    }
-
-    private static Wrong tax(String invoice, String says, String cause) {
-        return new Wrong("tax of " + invoice, says, cause, invoices("Obsidian"));
     }
 
     private static Refused refused(String figure, String message, List<String> presets) {

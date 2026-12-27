@@ -37,9 +37,10 @@ public final class InvoiceDocxCorpus {
                 invoice("obsidian", -1, s -> ObsidianInvoice.create().compose(s, ObsidianInvoiceFixtures.invoice())),
                 // Twelve times its line items: the card holding them runs over four pages, the pages
                 // after the first set against other margins, and the layout breaks page 5 between
-                // the info cards and the footer divider.
+                // the info cards and the footer divider. The totals stay those of the five lines and do
+                // not confirm the taxes of sixty, so each line has its rate.
                 invoice("obsidian_long", -1, s -> ObsidianInvoice.create()
-                        .compose(s, withLinesRepeated(ObsidianInvoiceFixtures.invoice(), 12))),
+                        .compose(s, withRate(withLinesRepeated(ObsidianInvoiceFixtures.invoice(), 12), "20%"))),
                 invoice("platform", -1, s -> PlatformInvoice.create().compose(s, PlatformInvoiceFixtures.invoice())),
                 invoice("payments", -1,
                         s -> PaymentsInvoice.create().compose(s, PaymentsInvoiceFixtures.canonicalInvoice())),
@@ -55,6 +56,19 @@ public final class InvoiceDocxCorpus {
         for (int time = 0; time < times; time++) {
             lines.addAll(data.serviceLines().lines());
         }
+        return withLines(data, lines);
+    }
+
+    /** The invoice with this tax rate on every line item. */
+    private static StructuredInvoiceData withRate(StructuredInvoiceData data, String rate) {
+        return withLines(data, data.serviceLines().lines().stream()
+                .map(line -> new InvoiceServiceLines.Line(line.lineNumber(), line.title(), line.description(),
+                        line.servicePeriod(), line.quantity(), line.unit(), line.unitPrice(), line.amount(), rate,
+                        line.icon(), line.region()))
+                .toList());
+    }
+
+    private static StructuredInvoiceData withLines(StructuredInvoiceData data, List<InvoiceServiceLines.Line> lines) {
         return new StructuredInvoiceData(data.brand(), data.supplier(), data.masthead(),
                 data.billTo(), data.shipTo(), data.summary(),
                 new InvoiceServiceLines(data.serviceLines().columns(), lines), data.totals(), data.payment(),

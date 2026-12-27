@@ -44,6 +44,14 @@ follow semantic versioning; release dates are ISO 8601.
   picks a font for them. For PDF and DOCX you can put Fira Sans behind Poppins, as the
   [recipe for Russian and Ukrainian](docs/recipes/russian-and-ukrainian.md) shows; PPTX does not
   read the fallback yet.
+- **`ObsidianInvoice` prints a line's tax only where the invoice confirms it**, and leaves the cell
+  empty otherwise. It used to print whatever the amount had over quantity times price, a delivery
+  charge too. **To get the figure, give the line its `vatRate`, as `20%`**, with an amount before
+  that tax or with it. The percentage itself is not printed, and a number without its `%` leaves the
+  cell empty. A line without a rate keeps its figure where the taxes of all lines come to the tax in
+  the totals: the rows whose label begins with the tax column's, or the other way round. `VAT` and
+  `VAT (20%)` match, `VAT rate` and `VAT (20%)` do not. Words such as `Exempt` are printed as
+  written, a refund's tax is below zero, and the tax in dinars keeps three decimal places.
 - **A recipe for CVs and invoices in Russian and Ukrainian.** Many templates use a font without
   Cyrillic letters, and a name or a price in ₴ then prints as question marks in the PDF. The
   [new page](docs/recipes/russian-and-ukrainian.md) has an example to copy that mends it, and a table
@@ -74,14 +82,16 @@ follow semantic versioning; release dates are ISO 8601.
 No public API changes. You have code to change if you open a PDF that now asks for its password, to
 stamp or merge it for example, if the backend's protection is weaker than the session's, if the
 first protected section of a document is weaker than another section or the backend, if you give
-`SidebarPortrait` a photograph that is no picture or a PNG that is cut off, or if you catch the
+`SidebarPortrait` a photograph that is no picture or a PNG that is cut off, if you catch the
 `AtomicNodeTooLargeException` of an `OrangeOps` CV at the render, or give that CV a larger page
-after `compose`. If you compare PDFs byte for byte, renew the stored ones: the default Producer names
-the version, so every PDF that keeps it differs from the one 2.6.1 wrote. With a Producer of your
-own, these still differ: PDFs with tables, with one font file for several styles or families, or
-with a soft hyphen or a no-break space in a header or footer; `SidebarPortrait` with a photograph;
-`CenteredHeadline`; `OrangeOps` longer than a page; and `MonogramSidebar`, `SidebarPortrait` and
-`EngineeringResume` without a job title.
+after `compose`, or if you print `ObsidianInvoice` with lines that have no `vatRate` and totals that
+do not match their taxes, or with a `vatRate` that has no `%` or does not fit the line's amount. If
+you compare PDFs byte for byte, renew the stored ones: the default Producer names the version, so
+every PDF that keeps it differs from the one 2.6.1 wrote. With a Producer of your own, these still
+differ: PDFs with tables, with one font file for several styles or families, or with a soft hyphen
+or a no-break space in a header or footer; `SidebarPortrait` with a photograph; `CenteredHeadline`;
+`OrangeOps` longer than a page; `MonogramSidebar`, `SidebarPortrait` and `EngineeringResume` without
+a job title; and `ObsidianInvoice` where a line's tax cell has changed.
 
 ### If you protect PDFs with a backend you build
 

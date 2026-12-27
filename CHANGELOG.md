@@ -29,11 +29,17 @@ follow semantic versioning; release dates are ISO 8601.
 - **A soft hyphen (U+00AD) no longer shows in the header or footer of a PDF**: `co-op` typed with one
   now reads `coop`, and a centred or right text moves by the width it lost. Type an ordinary `-` where
   the hyphen should show.
+- **The `SidebarPortrait` CV template draws the photograph you give it** with `CvIdentity.portrait`,
+  cut to the circle and not squeezed. Until now it drew a face of its own there instead. Without a
+  photograph the page is as before. A file that is not a picture stops the render now, as in the
+  other templates that draw one. A PNG that is cut off stops the PDF and the PPTX; the DOCX is
+  written and carries it as it is.
 
 No public API changes. You have code to change if you open a PDF that now asks for its password, to
-stamp or merge it for example, if the backend's protection is weaker than the session's, or if the
-first protected section of a document is weaker than another section or the backend. Stored PDFs with
-tables that you compare byte for byte have to be renewed.
+stamp or merge it for example, if the backend's protection is weaker than the session's, if the
+first protected section of a document is weaker than another section or the backend, or if you give
+`SidebarPortrait` a photograph that is no picture or a PNG that is cut off. Stored PDFs with tables
+that you compare byte for byte have to be renewed.
 
 ### If you protect PDFs with a backend you build
 

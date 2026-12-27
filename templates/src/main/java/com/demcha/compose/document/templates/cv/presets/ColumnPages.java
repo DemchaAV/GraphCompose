@@ -153,7 +153,7 @@ final class ColumnPages {
      * the column's first page empty.</p>
      *
      * @param document the session the preset composes into, with its page already set
-     * @param columns  the row's columns, left to right
+     * @param columns  the page's columns, left to right
      * @return the pages each column's blocks land on
      * @throws AtomicNodeTooLargeException if a block is taller than the page it opens — raised while
      *                                     measuring when the block cannot be split even there
@@ -178,7 +178,7 @@ final class ColumnPages {
      *
      * @param document  the session the preset composes into, with its page already set
      * @param startPage the page the columns begin on, from zero
-     * @param columns   the row's columns, left to right
+     * @param columns   the page's columns, left to right
      * @return the pages each column's blocks land on
      * @throws AtomicNodeTooLargeException as {@link #plan} does
      * @throws IllegalArgumentException    if two blocks share a name

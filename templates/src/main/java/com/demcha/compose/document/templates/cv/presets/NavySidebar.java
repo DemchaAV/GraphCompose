@@ -128,9 +128,9 @@ import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles
  *
  * <h2>Fonts</h2>
  *
- * <p>The sheet is set in Lato. The templates artifact does not carry it —
- * register it on the session, or the engine substitutes and the measured
- * geometry here no longer matches the type sitting in it.</p>
+ * <p>The sheet is set in Lato. The templates artifact does not carry it: add
+ * {@code graph-compose-fonts}, or register the family on the session before
+ * {@code compose}, which measures the text and fails without it.</p>
  *
  * <p>Usage:</p>
  * <pre>{@code

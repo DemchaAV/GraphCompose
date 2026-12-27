@@ -83,15 +83,16 @@ No public API changes. You have code to change if you open a PDF that now asks f
 stamp or merge it for example, if the backend's protection is weaker than the session's, if the
 first protected section of a document is weaker than another section or the backend, if you give
 `SidebarPortrait` a photograph that is no picture or a PNG that is cut off, if you catch the
-`AtomicNodeTooLargeException` of an `OrangeOps` CV at the render, or give that CV a larger page
-after `compose`, or if you print `ObsidianInvoice` with lines that have no `vatRate` and totals that
-do not match their taxes, or with a `vatRate` that has no `%` or does not fit the line's amount. If
-you compare PDFs byte for byte, renew the stored ones: the default Producer names the version, so
-every PDF that keeps it differs from the one 2.6.1 wrote. With a Producer of your own, these still
-differ: PDFs with tables, with one font file for several styles or families, or with a soft hyphen
-or a no-break space in a header or footer; `SidebarPortrait` with a photograph; `CenteredHeadline`;
-`OrangeOps` longer than a page; `MonogramSidebar`, `SidebarPortrait` and `EngineeringResume` without
-a job title; and `ObsidianInvoice` where a line's tax cell has changed.
+`AtomicNodeTooLargeException` of an `OrangeOps` CV at the render, save one as DOCX with a job or a
+list too tall for a page, or give that CV a larger page after `compose`, or if you print
+`ObsidianInvoice` with lines that have no `vatRate` and totals that do not match their taxes, or
+with a `vatRate` that has no `%` or does not fit the line's amount. If you compare PDFs byte for
+byte, renew the stored ones: the default Producer names the version, so every PDF that keeps it
+differs from the one 2.6.1 wrote. With a Producer of your own, these still differ: PDFs with tables,
+with one font file for several styles or families, or with a soft hyphen or a no-break space in a
+header or footer; `SidebarPortrait` with a photograph; `CenteredHeadline`; `OrangeOps` longer than a
+page; `MonogramSidebar`, `SidebarPortrait` and `EngineeringResume` without a job title; and
+`ObsidianInvoice` where a line's tax cell has changed.
 
 ### If you protect PDFs with a backend you build
 

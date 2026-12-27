@@ -46,7 +46,8 @@ final class PrintedLetters {
      * @param run   which piece of text of the page it belongs to, a piece being what stands between the
      *              PDF's operators that begin and end a text
      * @param text  what the letter says
-     * @param size  its font's size
+     * @param size  its font's size on the page, with every scaling of the text in it: the smaller one where its height
+     *              and its width are scaled otherwise
      * @param pen   where the pen stands before the letter
      * @param next  where the pen stands after it
      * @param ink   what the font draws, or null where it draws nothing
@@ -189,7 +190,8 @@ final class PrintedLetters {
         protected void showGlyph(Matrix place, PDFont font, int code, Vector advance) throws IOException {
             Shape ink = ink(place, font, code);
             String text = font.toUnicode(code);
-            letters.add(new Drawn(run, text == null ? "\uFFFD" : text, place.getScalingFactorY(), place.getTranslateX(),
+            letters.add(new Drawn(run, text == null ? "\uFFFD" : text,
+                    Math.min(place.getScalingFactorX(), place.getScalingFactorY()), place.getTranslateX(),
                     place.transformPoint(advance.getX(), 0).x, ink, ink == null ? null : shown(ink)));
             if (draws) {
                 super.showGlyph(place, font, code, advance);

@@ -1,7 +1,8 @@
 package com.demcha.compose.document.templates.data;
 
-import com.demcha.compose.document.templates.data.FilledDocument.Texts;
-import com.demcha.compose.document.templates.data.VisibleText.Fault;
+import com.demcha.compose.document.templates.data.VisibilityDecisions.Lists;
+import com.demcha.compose.document.templates.data.VisibilityDecisions.NotVisible;
+import com.demcha.compose.document.templates.data.VisibilityDecisions.Refused;
 
 import java.util.List;
 import java.util.Map;
@@ -9,6 +10,12 @@ import java.util.Set;
 
 import static com.demcha.compose.document.templates.data.FilledDocument.Texts.LONG;
 import static com.demcha.compose.document.templates.data.FilledDocument.Texts.ORDINARY;
+import static com.demcha.compose.document.templates.data.VisibilityDecisions.BESIDE_IT;
+import static com.demcha.compose.document.templates.data.VisibilityDecisions.COLUMN;
+import static com.demcha.compose.document.templates.data.VisibilityDecisions.ROW;
+import static com.demcha.compose.document.templates.data.VisibilityDecisions.found;
+import static com.demcha.compose.document.templates.data.VisibilityDecisions.refused;
+import static com.demcha.compose.document.templates.data.VisibilityDecisions.shortened;
 import static com.demcha.compose.document.templates.data.VisibleText.Fault.CUT_BY_A_FRAME;
 import static com.demcha.compose.document.templates.data.VisibleText.Fault.NOT_SEEN;
 import static com.demcha.compose.document.templates.data.VisibleText.Fault.OFF_THE_PAGE;
@@ -32,35 +39,11 @@ import static com.demcha.compose.document.templates.data.VisibleText.Fault.OVER_
  */
 final class InvoiceProposalVisibilityDecisions {
 
-    /**
-     * Fields a reader does not see right in one of a preset's two documents.
-     *
-     * @param preset the preset
-     * @param texts  what its fields are filled with
-     * @param cause  why
-     * @param faults everything that is wrong with one of their letters or more
-     * @param fields the fields
-     */
-    record NotVisible(String preset, Texts texts, String cause, Set<Fault> faults, List<String> fields) {
-    }
-
-    /**
-     * Fields a preset does not lay out one of its two documents with.
-     *
-     * @param preset  the preset
-     * @param texts   what its fields are filled with
-     * @param message what is in the message of every one of these refusals, and says why
-     * @param fields  the fields, or lists with their number of rows
-     */
-    record Refused(String preset, Texts texts, String message, List<String> fields) {
-    }
-
     // ---------------------------------------------------------------- not seen right
 
     private static final String BAND = "the text stands in a band of a fixed height, which is not drawn round it and "
             + "does not grow: from the second line on it goes over what is above and below. Where it begins some way "
             + "into the band it is still broken to the band's whole width, and goes past the right edge by as much";
-    private static final String BESIDE_IT = "the text is where it belongs, and one beside it, listed here too, goes over it";
     private static final String CLOSE_LINES = "the lines stand at a fixed distance, smaller than the letters of two "
             + "lines need and too small for a line that is broken: what does not fit goes over the next one";
     private static final String FRAME = "the text is centred in a disc or a tile of a fixed size, which cuts off what "
@@ -71,6 +54,8 @@ final class InvoiceProposalVisibilityDecisions {
             + "make room for each other, and what is longer than the page is off it";
     private static final String RULE = "the rule below the header is moved up by a fixed distance, and an issuer's "
             + "block of more lines reaches down to it";
+    private static final String CLOSE_HEADING = "a longer heading breaks into one word a line in its narrow column, and "
+            + "the distance of the lines leaves no room for a bracket: it touches the tail of the letter above it";
 
     static final List<NotVisible> NOT_VISIBLE = List.of(
             found("ConsultingInvoice", ORDINARY, BAND, Set.of(OUT_OF_ITS_BLOCK), "payment.dueNotice"),
@@ -125,6 +110,7 @@ final class InvoiceProposalVisibilityDecisions {
                     "brand.monogramBottom"),
             found("ObsidianInvoice", LONG, FRAME, Set.of(OUT_OF_ITS_BLOCK, CUT_BY_A_FRAME, NOT_SEEN),
                     "brand.monogramTop"),
+            found("ObsidianInvoice", LONG, CLOSE_HEADING, Set.of(OVER_ANOTHER_TEXT), "serviceLines.columns.vat"),
 
             found("PaymentsInvoice", LONG, RULE, Set.of(NOT_SEEN),
                     "supplier.taxRegistrationLabel", "supplier.taxRegistrationNumber"),
@@ -164,12 +150,8 @@ final class InvoiceProposalVisibilityDecisions {
 
     // ---------------------------------------------------------------- not laid out
 
-    /** A column of a table has a fixed width, and its texts are not broken into lines. */
-    private static final String COLUMN = "is smaller than required natural width";
     /** The one column of a table that grows makes the table wider than the page, and its texts are not broken either. */
     private static final String TABLE = "exceeds available width";
-    /** A row whose columns take their texts' whole width has more of them than room. */
-    private static final String ROW = "fixed and auto columns need";
     /** A block that is not divided between two pages is higher than one. */
     private static final String HIGHER_THAN_A_PAGE = "requires outer height";
     /**
@@ -198,7 +180,7 @@ final class InvoiceProposalVisibilityDecisions {
                     "serviceLines.columns.servicePeriod", "serviceLines.columns.unitPrice"),
             refused("MerchantInvoice", LONG, HIGHER_THAN_A_PAGE, "masthead.entries[] [20 rows]", "totals.rows[] [20 rows]"),
 
-            refused("MeteredInvoice", ORDINARY, ROW, "payment.fields[].value"),
+            shortened("MeteredInvoice", ROW, "2 of 3 words", "payment.fields[].value"),
             refused("MeteredInvoice", LONG, ROW, "billTo.registrationNumber", "masthead.entries[].value",
                     "payment.dueNotice", "payment.dueNoticeEmphasis", "payment.fields[].value", "payment.heading",
                     "shipTo.heading", "shipTo.registrationNumber", "supplier.email", "supplier.phone",
@@ -256,7 +238,7 @@ final class InvoiceProposalVisibilityDecisions {
                     "terms.items[] [10 rows]", "terms.items[] [20 rows]", "title.lines[] [10 rows]",
                     "title.lines[] [20 rows]", "title.standfirst[] [10 rows]", "title.standfirst[] [20 rows]"),
 
-            refused("ModernProposal", ORDINARY, COLUMN, "timeline[].duration"),
+            shortened("ModernProposal", COLUMN, "0 of 1 words", "timeline[].duration"),
             refused("ModernProposal", LONG, COLUMN, "pricingRows[].amount", "pricingRows[].label",
                     "timeline[].duration", "timeline[].phase"),
             refused("ModernProposal", LONG, TABLE, "pricingRows[].description", "timeline[].details"),
@@ -286,7 +268,6 @@ final class InvoiceProposalVisibilityDecisions {
                     "serviceLines.columns.quantity", "serviceLines.lines[].unit")),
             Map.entry("LumaStudioInvoice", List.of("currencyCode", "serviceLines.lines[].vatRate")),
             Map.entry("MerchantInvoice", List.of("currencyCode", "serviceLines.columns.quantity")),
-            Map.entry("MeteredInvoice", List.of("payment.fields[].value")),
             Map.entry("ModernInvoice", List.of("lineItems[].quantity")),
             Map.entry("PlatformInvoice", List.of("currencyCode")),
             Map.entry("SubscriptionInvoice", List.of("currencyCode", "serviceLines.lines[].vatRate")),
@@ -295,14 +276,10 @@ final class InvoiceProposalVisibilityDecisions {
             Map.entry("ModernProposal", List.of("timeline[].duration")),
             Map.entry("NorthlineProposal", List.of("investment.itemHeader", "timeline.phases[].number")));
 
+    /** The lists together, as a reading of the presets asks them. */
+    static final Lists LISTS = new Lists("InvoiceProposalVisibilityDecisions", InvoiceProposalDecisions.LISTS, NOT_VISIBLE,
+            REFUSED, FILLED_IN_NEITHER, List.of(), Set.of());
+
     private InvoiceProposalVisibilityDecisions() {
-    }
-
-    private static NotVisible found(String preset, Texts texts, String cause, Set<Fault> faults, String... fields) {
-        return new NotVisible(preset, texts, cause, faults, List.of(fields));
-    }
-
-    private static Refused refused(String preset, Texts texts, String message, String... fields) {
-        return new Refused(preset, texts, message, List.of(fields));
     }
 }

@@ -27,6 +27,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -97,7 +98,12 @@ class LongerCvPagesTest {
             new Cv("Panel", PanelFixtures::canonicalCv, Panel.create(), PanelFixtures::session,
                     // The profile's card is above the columns, and its text belongs with its title too.
                     List.of("CvV2PanelProfileCard", "CvV2PanelStackedLeft", "CvV2PanelStackedRight"), "Experience",
-                    List.of(), name -> List.of(), 18, 22));
+                    List.of(), name -> List.of(), 18, 22),
+            new Cv("NavySidebar", NavySidebarFixtures::canonicalCv, NavySidebar.create(), () -> GraphCompose.document().create(),
+                    List.of("Sidebar", "Main"), "Experience",
+                    // The summary has no heading here, and the name of the skills' group is not drawn.
+                    // 32 points between two blocks, and 36.5 that the columns keep at the foot of a page without margins.
+                    List.of("SUMMARY", "Core"), name -> List.of("CONTACT"), 68.5, 30));
 
     /** What a job's last sentence goes on with: whole words of it, as many as are needed. */
     private static final String MORE = "and trained four new colleagues, kept the records of the harbour office in order, "
@@ -290,6 +296,10 @@ class LongerCvPagesTest {
                                                CvLetterReceiptRotaDrawnTexts drawn) {
         Map<String, String> firstLines = new LinkedHashMap<>();
         for (CvSection section : data.sections()) {
+            if (cv.notDrawn().contains(section.title()) && Collections.frequency(words(data), section.title()) == 1) {
+                // The design has no place for this title, and nothing else says it.
+                continue;
+            }
             firstLines.put(section.title(), words(section).stream()
                     .filter(text -> !text.equals(section.title()) && !cv.notDrawn().contains(text)).findFirst().orElseThrow());
         }

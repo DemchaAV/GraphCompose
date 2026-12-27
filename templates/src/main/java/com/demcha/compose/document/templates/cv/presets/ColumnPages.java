@@ -129,6 +129,19 @@ final class ColumnPages {
         void compose(RowBuilder row, int page);
     }
 
+    /** Adds the columns of one page of a plan to the page flow. */
+    @FunctionalInterface
+    interface PageColumns {
+
+        /**
+         * Adds them, as one node.
+         *
+         * @param name the node's name
+         * @param page the page's index, from zero
+         */
+        void add(String name, int page);
+    }
+
     /**
      * Measures every block and cuts each column into pages.
      *
@@ -262,6 +275,24 @@ final class ColumnPages {
      */
     static void addRows(PageFlowBuilder flow, Plan plan, String name, double laterPageTop,
                         PageRow row) {
+        addPages(flow, plan, name, laterPageTop, (pageName, page) ->
+                flow.addRow(pageName, builder -> row.compose(builder, page)));
+    }
+
+    /**
+     * The same for a preset whose columns on a page are not a row: the page breaks and the gaps are
+     * added here, and what stands on a page by the preset. That has to be one node that moves whole,
+     * as a row does.
+     *
+     * @param flow         the page flow, which must add no spacing of its own
+     * @param plan         the plan the pages follow
+     * @param name         the first page's name; a later page's name adds its index
+     * @param laterPageTop the gap above every page after the first, which the plan's later pages
+     *                     have already been made shorter by; zero for none
+     * @param columns      adds each page's columns to the flow
+     */
+    static void addPages(PageFlowBuilder flow, Plan plan, String name, double laterPageTop,
+                         PageColumns columns) {
         for (int index = 0; index < plan.pages(); index++) {
             int page = index;
             if (page > 0) {
@@ -270,7 +301,7 @@ final class ColumnPages {
                     flow.addSpacer(gap -> gap.name(name + "Top_" + page).height(laterPageTop));
                 }
             }
-            flow.addRow(page == 0 ? name : name + "_" + page, builder -> row.compose(builder, page));
+            columns.add(page == 0 ? name : name + "_" + page, page);
         }
     }
 

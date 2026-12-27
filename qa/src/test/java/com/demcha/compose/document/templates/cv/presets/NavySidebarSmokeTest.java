@@ -26,6 +26,7 @@ import org.apache.pdfbox.text.PDFTextStripper;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -35,8 +36,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * Smoke test for {@link NavySidebar} — proves the preset renders a
  * {@link CvDocument} end-to-end with its packaged marks and the portrait
  * from the identity, composes without one, and pins the limits the class
- * documents: the sheet holds one page, and the fields this design has no
- * place for are not drawn.
+ * documents: a longer CV goes on to more pages, a job taller than a page is
+ * refused, and the fields this design has no place for are not drawn.
  */
 class NavySidebarSmokeTest {
 
@@ -187,9 +188,9 @@ class NavySidebarSmokeTest {
     }
 
     @Test
-    void refusesACvLongerThanTheSheet() {
-        // The sheet holds one page: the two columns are a single row, and a
-        // row is atomic. A CV past that raises rather than flowing.
+    void carriesACvLongerThanTheSheetOnToMorePages() throws Exception {
+        // The two columns of a page are one stack, and a stack is atomic: the
+        // preset cuts a CV past the sheet into one stack for every page.
         EntriesSection.Builder experience = EntriesSection.builder("Experience");
         for (int i = 0; i < 14; i++) {
             experience.entry("Role " + i, "Employer " + i + ", City", "2010 - 2011",
@@ -202,11 +203,32 @@ class NavySidebarSmokeTest {
                 .identity(identity())
                 .section(experience.build())
                 .build();
+        byte[] pdfBytes = render(doc);
+        try (PDDocument document = Loader.loadPDF(pdfBytes)) {
+            assertThat(document.getNumberOfPages()).isGreaterThan(1);
+        }
+        String text = textOf(pdfBytes);
+        for (int i = 0; i < 14; i++) {
+            assertThat(text).containsOnlyOnce("Employer " + i + ", City");
+        }
+    }
+
+    @Test
+    void refusesAJobTallerThanAPageByItsName() {
+        // A job moves to another page whole, so one that no page holds raises
+        // rather than losing its end.
+        CvDocument doc = CvDocument.builder()
+                .identity(identity())
+                .section(EntriesSection.builder("Experience")
+                        .entry("Role", "Employer, City", "2010 - 2011",
+                                String.join("\n", Collections.nCopies(70, "Did a thing.")))
+                        .build())
+                .build();
         try (DocumentSession session = GraphCompose.document().create()) {
-            NavySidebar.create().compose(session, doc);
-            assertThatThrownBy(session::toPdfBytes)
+            assertThatThrownBy(() -> NavySidebar.create().compose(session, doc))
                     .isInstanceOf(AtomicNodeTooLargeException.class)
-                    .hasMessageContaining("PageGrid");
+                    .hasMessageContaining("Experience");
+            assertThat(session.roots()).isEmpty();
         }
     }
 

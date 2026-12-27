@@ -17,8 +17,9 @@ example below, whatever its title: `BlueBanner`, `BoxedSections`, `CenteredHeadl
 `EditorialBlue`, `Executive`, `MinimalUnderlined`, `ModernProfessional` and
 `TimelineMinimal`.
 
-You need `graph-compose-templates`, `graph-compose-render-pdf` and
-`graph-compose-fonts` on the classpath. `graph-compose-bundle` brings all three.
+You need GraphCompose 2.6.0 or later, with `graph-compose-templates`,
+`graph-compose-render-pdf` and `graph-compose-fonts` on the classpath.
+`graph-compose-bundle` brings all three.
 
 > **Experimental (`@Beta`).** `withFallbacks(...)` may still change its shape. See
 > [API stability](../api-stability.md).
@@ -70,8 +71,8 @@ CvDocument cv = CvDocument.builder()
                 .build())
         .section(new ParagraphSection("О себе",
                 "Разрабатываю системы, которые выпускают счета и договоры. Пишу на Java с 2016 года."))
-        .section(EntriesSection.builder("Мої проєкти")
-                .entry("Керівниця розробки", "Видавництво «Світлий ґанок»", "2021 – дотепер",
+        .section(EntriesSection.builder("Досвід роботи")
+                .entry("Керівниця проєктів автоматизації", "Видавництво «Світлий ґанок»", "2021 – дотепер",
                         "Її команда створює 40 000 рахунків на місяць. Середній рахунок: 12 000 ₴, "
                                 + "найбільший: **2 000 000 ₴**.")
                 .entry("Инженер-программист", "Типография «Подъём»", "2016 – 2021",
@@ -95,7 +96,7 @@ try (DocumentSession document = GraphCompose.document(Path.of("cv.pdf"))
 StructuredInvoiceData invoice = StructuredInvoiceData.builder()
         .brand(new InvoiceBrand(null, "Їжак і єнот", "", ""))
         .supplier(new InvoiceContactBlock("Студія «Їжак і єнот»",
-                List.of("вул. Садова, 7, ґанок 2", "Київ, Україна"),
+                List.of("вул. Садова, 7", "Київ, Україна"),
                 "+380 44 000 00 00", "info@example.com", "example.com", "", ""))
         .masthead(new InvoiceMasthead("РАХУНОК / СЧЁТ", List.of(
                 new InvoiceMasthead.Entry("Номер рахунку:", "2026-07", true),
@@ -108,7 +109,7 @@ StructuredInvoiceData invoice = StructuredInvoiceData.builder()
         .serviceLines(new InvoiceServiceLines(
                 new InvoiceServiceLines.Columns("", "ПОСЛУГА / УСЛУГА", "ПЕРІОД", "ОБСЯГ",
                         "ЦІНА", "СУМА", "", "МІСТО"),
-                List.of(new InvoiceServiceLines.Line(1, "Верстання книжки", "Вёрстка книги",
+                List.of(new InvoiceServiceLines.Line(1, "Верстання книжки", "Вёрстка книги «Старий ґанок»",
                                 "липень 2026", new BigDecimal("120"), "сторінок",
                                 new BigDecimal("150.00"), new BigDecimal("18000.00"), "", "", "Київ"),
                         new InvoiceServiceLines.Line(2, "Обкладинка", "Обложка",
@@ -213,11 +214,13 @@ or Ukrainian. Each of them knows only some English titles, so compare the first 
 your data.
 
 **Words and numbers a template writes itself.** Some templates print English words that are
-not in your data. `EditorialBlue` ends every CV with `References available upon request.`
-`ClassicInvoice`, `ModernInvoice`, `ModernProposal` and `ModernReceipt` have headings of
-their own, such as `FROM` or `Notes`. `MeteredInvoice` writes `Phone`, `Email` and
-`Website`. Most invoices write `Page 1 of 1`, and amounts as `24,500.00`. Look at a first
-PDF of your template before you send one.
+not in your data. Some examples: `EditorialBlue` ends every CV with
+`References available upon request.` `ClassicInvoice`, `ModernInvoice`, `ModernProposal`
+and `ModernReceipt` have headings of their own, such as `FROM` or `Notes`.
+`ObsidianInvoice` writes `From`, `MeteredInvoice` writes `Phone`, `Email` and `Website`,
+and `SubscriptionInvoice` puts `E` and `W` before the e-mail and web addresses. Most
+invoices write `Page 1 of 1`, and amounts as `24,500.00`. Your template may write others:
+look at a first PDF of it before you send one.
 
 ## See also
 

@@ -64,8 +64,8 @@ class RussianAndUkrainianRecipeTest {
                 "на", "місяць", "Середній", "₴", "ґанок", "Типография", "Подъём", "движок", "українська", "русский"))
                 .describedAs("words of the CV that do not stand whole in the regular or italic face; the page says%n%s", cv)
                 .isEmpty();
-        assertThat(cv.missing(cv.bold, "Олена", "Ґалаґан", "О", "себе", "Мої", "проєкти", "Керівниця", "розробки",
-                "Инженер", "программист", "₴", "Навыки", "Мови", "Разработка"))
+        assertThat(cv.missing(cv.bold, "Олена", "Ґалаґан", "О", "себе", "Досвід", "роботи", "Керівниця", "проєктів",
+                "автоматизації", "Инженер","программист", "₴", "Навыки", "Мови", "Разработка"))
                 .describedAs("words of the CV that do not stand whole in the bold face; the page says%n%s", cv)
                 .isEmpty();
         assertHoldsTheRareLetters(cv);

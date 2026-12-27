@@ -91,9 +91,10 @@ follow semantic versioning; release dates are ISO 8601.
   exception, from `compose` now and by its name, so such a CV cannot be saved as DOCX any more. The
   pages are fixed in `compose`, for A4. A larger page size set after it no longer puts a longer CV on
   one page, and a job or list only the larger page would hold is refused. A smaller one can leave a
-  page empty or stop the render. Set `pageMargins`, headers and footers before it. As with
-  `OrangeOps`, the log of a longer CV can hold a `document.layout.failed` warning although the
-  document comes out whole.
+  page empty or stop the render. Set `pageMargins`, headers and footers before it. Behind a letter
+  whose page has wide side margins of its own, the gap under the name can be a line too large, as
+  before, and the CV then takes a page more. As with `OrangeOps`, the log of a longer CV can hold a
+  `document.layout.failed` warning although the document comes out whole.
 - **Known limit: the DOCX of a longer `OrangeOps`, `Panel` or `NavySidebar` CV can have a page more in
   Word.** Where a page has less than about 12 points free under its columns, Word can add a page, a
   blank one in most cases. No text is lost, and the PDF is not affected.
@@ -123,8 +124,9 @@ compare PDFs byte for byte, renew the stored ones: the default Producer names th
 PDF that keeps it differs from the one 2.6.1 wrote. With a Producer of your own, these still differ:
 PDFs with tables, with one font file for several styles or families, or with a soft hyphen or a
 no-break space in a header or footer; `SidebarPortrait` with a photograph; `CenteredHeadline`;
-`OrangeOps` and `Panel` longer than a page; `MonogramSidebar`, `SidebarPortrait` and
-`EngineeringResume` without a job title; and `ObsidianInvoice` where a line's tax cell has changed.
+`OrangeOps` and `Panel` longer than a page; `NavySidebar` longer than A4 on a larger page set after
+`compose`; `MonogramSidebar`, `SidebarPortrait` and `EngineeringResume` without a job title; and
+`ObsidianInvoice` where a line's tax cell has changed.
 
 ### If you protect PDFs with a backend you build
 

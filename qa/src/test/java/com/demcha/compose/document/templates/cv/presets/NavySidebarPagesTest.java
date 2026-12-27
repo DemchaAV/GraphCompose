@@ -271,7 +271,26 @@ class NavySidebarPagesTest {
     }
 
     @Test
-    void aLetterBeforeALongerCvChangesNothingInItWhateverItsSideMargins() {
+    void aPageSizeSetAfterComposeDoesNotChangeWhichBlocksShareAPage() {
+        try (DocumentSession session = GraphCompose.document().create()) {
+            NavySidebar.create().compose(session, longSample());
+            List<String> pages = blocksByPage(session.layoutGraph());
+            session.pageSize(PAGE.width(), 2 * PAGE.height());
+            assertThat(blocksByPage(session.layoutGraph())).describedAs("the blocks on a page twice as tall").isEqualTo(pages);
+            // The columns of page 1 are too tall for this page, and a stack is not cut.
+            session.pageSize(PAGE.width(), PAGE.height() - 150);
+            assertThatThrownBy(session::layoutGraph).isInstanceOf(AtomicNodeTooLargeException.class).hasMessageContaining(GRID);
+        }
+    }
+
+    private static List<String> blocksByPage(LayoutGraph layout) {
+        return layout.nodes().stream().filter(node -> node.semanticName() != null)
+                .map(node -> node.semanticName() + " on " + node.startPage()).toList();
+    }
+
+    /** At side margins of 52 points and more the sample's name breaks into two lines on the letter's page, where it is measured. */
+    @Test
+    void aLetterBeforeALongerCvWhoseMarginsLeaveTheNameOnOneLineChangesNothingInIt() {
         List<String> alone = placed(layout(longSample(), session -> { }), 0);
         for (double side : new double[] {0, 30}) {
             LayoutGraph layout = layout(longSample(), session -> {

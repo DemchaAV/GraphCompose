@@ -73,6 +73,12 @@ import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles
  * Where a text above the CV sends it to a new page, the height is that of the
  * first page too.</p>
  *
+ * <p>The place of the name is measured on the session's first page. Behind a
+ * letter whose page has other side margins than the CV's, a name that breaks into
+ * another number of lines there leaves a gap above the role, which can take the CV
+ * to one page more, or stands over it. Compose the letter in a session of its own
+ * then.</p>
+ *
  * <h2>How a document reaches its berth</h2>
  *
  * <p>The columns are fixed, so the preset assigns each section a berth by

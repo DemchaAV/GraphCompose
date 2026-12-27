@@ -80,7 +80,7 @@ final class SheetOrPages {
      * @param top      composes the page flow down to where the columns begin, its gaps included
      * @param pages    adds the CV to the session over several pages
      * @throws AtomicNodeTooLargeException from {@code pages}, when it finds a block that no page
-     *                                     holds and no page holds the sheet's row either; the
+     *                                     holds and no page holds the sheet's columns either; the
      *                                     session is then as it was before the call. A sheet that
      *                                     was laid out, over two pages, stays instead
      */

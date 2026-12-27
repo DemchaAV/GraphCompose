@@ -71,7 +71,7 @@ final class ColumnPages {
     }
 
     /**
-     * One column of the row: where it sits, how much of a page its blocks may fill, and the blocks.
+     * One column of the page: where it sits, how much of a page its blocks may fill, and the blocks.
      *
      * @param insetLeft  the width taken by the columns to its left
      * @param insetRight the width taken by the columns to its right

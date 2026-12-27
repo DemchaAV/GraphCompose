@@ -83,15 +83,50 @@ final class OrangeOpsAside {
      */
     static void compose(SectionBuilder side, SkillsSection skills, EntriesSection achievements,
                         EntriesSection education, EntriesSection certifications) {
+        OrangeOpsWidgets.stack(side, blocks(skills, achievements, education, certifications),
+                ASIDE_JOIN_INK);
+    }
+
+    /**
+     * The column in pieces that move to another page whole, for a CV longer than
+     * the page: the skill list, each achievement card, the degree and the
+     * certification list.
+     *
+     * @param skills         the skill list, or {@code null}
+     * @param achievements   the achievement cards, or {@code null}
+     * @param education      the degree, or {@code null}
+     * @param certifications the certification list, or {@code null}
+     * @return the pieces, in order
+     */
+    static List<ColumnPages.Block> pieces(SkillsSection skills, EntriesSection achievements,
+                                          EntriesSection education,
+                                          EntriesSection certifications) {
+        return OrangeOpsWidgets.pieces(blocks(skills, achievements, education, certifications),
+                ASIDE_JOIN_INK);
+    }
+
+    private static List<OrangeOpsWidgets.Block> blocks(SkillsSection skills,
+                                                       EntriesSection achievements,
+                                                       EntriesSection education,
+                                                       EntriesSection certifications) {
         List<OrangeOpsWidgets.Block> blocks = new ArrayList<>();
         if (SectionLookup.hasContent(skills)) {
             blocks.add(new OrangeOpsWidgets.Block("Skills",
                     column -> renderSkills(column, skills), LATO, BODY_SIZE, false));
         }
         if (SectionLookup.hasContent(achievements)) {
+            int last = achievements.entries().size() - 1;
+            List<ColumnPages.Block> cards = new ArrayList<>();
+            cards.add(ColumnPages.Block.of("Achievement_0",
+                    column -> renderAchievements(column, achievements, 0, 0)));
+            for (int i = 1; i <= last; i++) {
+                int index = i;
+                cards.add(OrangeOpsWidgets.entry("Achievement_" + index, ACHIEVEMENT_GAP,
+                        column -> renderAchievements(column, achievements, index, index)));
+            }
             blocks.add(new OrangeOpsWidgets.Block("Achievements",
-                    column -> renderAchievements(column, achievements),
-                    LATO, ACHIEVEMENT_BODY_SIZE, false));
+                    column -> renderAchievements(column, achievements, 0, last),
+                    LATO, ACHIEVEMENT_BODY_SIZE, false, cards));
         }
         if (SectionLookup.hasContent(education)) {
             blocks.add(new OrangeOpsWidgets.Block("Education",
@@ -103,7 +138,7 @@ final class OrangeOpsAside {
                     column -> renderCertifications(column, certifications),
                     LATO, CERT_ISSUER_SIZE, false));
         }
-        OrangeOpsWidgets.stack(side, blocks, ASIDE_JOIN_INK);
+        return blocks;
     }
 
     /**
@@ -153,17 +188,24 @@ final class OrangeOpsAside {
         });
     }
 
-    /** The achievements — an accent disc beside a display-face title over its body. */
-    private static void renderAchievements(SectionBuilder side, EntriesSection achievements) {
-        side.addSection("Achievements", block -> {
+    /**
+     * The achievements from {@code from} to {@code to} — an accent disc beside a
+     * display-face title over its body — under the heading when the first is the
+     * first achievement. The last of the run has no gap below it.
+     */
+    private static void renderAchievements(SectionBuilder side, EntriesSection achievements,
+                                           int from, int to) {
+        side.addSection(from == 0 ? "Achievements" : "Achievements_" + from, block -> {
             block.spacing(0);
-            OrangeOpsWidgets.asideHeading(block, "Achievements", achievements.title());
+            if (from == 0) {
+                OrangeOpsWidgets.asideHeading(block, "Achievements", achievements.title());
+            }
             List<CvEntry> entries = achievements.entries();
-            for (int i = 0; i < entries.size(); i++) {
+            for (int i = from; i <= to; i++) {
                 CvEntry entry = entries.get(i);
                 int index = i;
                 boolean first = i == 0;
-                boolean last = i == entries.size() - 1;
+                boolean last = i == to;
 
                 SectionBuilder text = new SectionBuilder();
                 text.name("AchievementText" + index);

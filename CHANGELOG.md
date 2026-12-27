@@ -59,19 +59,45 @@ follow semantic versioning; release dates are ISO 8601.
   26 CV templates leave out a section titled in Russian or Ukrainian, a PPTX does not read the
   fallback, and the running footers of `CobaltRota`, `ConsultingInvoice`, `EditorialProposal` and
   `NorthlineProposal` do not in a PDF. No template changes.
+- **The `OrangeOps` CV template goes on to a second page.** A CV a little longer than its page left
+  page 1 empty below the name and put everything on page 2, and one job more stopped the render with
+  an `AtomicNodeTooLargeException`. Page 1 is filled now, and what does not fit goes on to the next
+  page, a whole job, achievement or list at a time. A CV that fits its page is as before. A single
+  job or list taller than a page with its top margin is still refused with that exception, unless
+  everything below the name fits one page. `compose` throws it now and not the render, and the
+  message names the block. Such a CV cannot be saved as DOCX any more, which it could before. The
+  pages are fixed in `compose`, for A4: a larger page size set after it no longer puts a longer CV
+  on one page, and a smaller one, Letter for example, can leave a page empty. Register the fonts and
+  set `pageMargins`, headers and footers before it. The template lays the CV out in `compose`, so the
+  log of a longer CV, or of one composed before its font is registered, can hold a
+  `document.layout.failed` warning although the document comes out whole.
+- **`ProfessionalSidebar` takes more contact lines.** When they fit a page but not the space under
+  the initials on page 1, they open page 2 now. The template stopped with an
+  `AtomicNodeTooLargeException` before.
+- **`ProfessionalSidebar` and `TerracottaRail` with a `pageMargins` rule for later pages only.** A
+  rule with side margins from page 2 on stopped `compose` with an exception, for a CV of one page
+  too. A CV of one page is drawn now, and most longer `ProfessionalSidebar` CVs are. The jobs and
+  degrees of `TerracottaRail` are tables of a fixed width, so a longer CV still fails when one of
+  them goes on to a page with side margins. This has a cost. Behind a page with side margins of its
+  own, a letter for example, or with side margins on the CV's first page only, nearly all CVs of both
+  were refused before and still are. The few that were drawn, about 1 in 100 at margins of 36 to 40
+  points, can be refused now.
 
 No public API changes. You have code to change if you open a PDF that now asks for its password, to
 stamp or merge it for example, if the backend's protection is weaker than the session's, if the
 first protected section of a document is weaker than another section or the backend, if you give
-`SidebarPortrait` a photograph that is no picture or a PNG that is cut off, or if you print
-`ObsidianInvoice` with lines that have no `vatRate` and totals that do not match their taxes, or
-with a `vatRate` that has no `%` or does not fit the line's amount. If you compare PDFs byte for
-byte, renew the stored ones: the default Producer names the version, so every PDF that keeps it
-differs from the one 2.6.1 wrote. With a Producer of your own, these still differ: PDFs with tables,
-with one font file for several styles or families, or with a soft hyphen or a no-break space in a
-header or footer; `SidebarPortrait` with a photograph; `CenteredHeadline`; `MonogramSidebar`,
-`SidebarPortrait` and `EngineeringResume` without a job title; and `ObsidianInvoice` where a line's
-tax cell has changed.
+`SidebarPortrait` a photograph that is no picture or a PNG that is cut off, if you catch the
+`AtomicNodeTooLargeException` of an `OrangeOps` CV at the render, save one as DOCX with a job or a
+list too tall for a page, or give that CV a page of another size after `compose`, if you draw
+`ProfessionalSidebar` or `TerracottaRail` behind a page with side margins of its own, or with side
+margins on the CV's first page only, or if you print `ObsidianInvoice` with lines that have no
+`vatRate` and totals that do not match their taxes, or with a `vatRate` that has no `%` or does not
+fit the line's amount. If you compare PDFs byte for byte, renew the stored ones: the default Producer
+names the version, so every PDF that keeps it differs from the one 2.6.1 wrote. With a Producer of
+your own, these still differ: PDFs with tables, with one font file for several styles or families, or
+with a soft hyphen or a no-break space in a header or footer; `SidebarPortrait` with a photograph;
+`CenteredHeadline`; `OrangeOps` longer than a page; `MonogramSidebar`, `SidebarPortrait` and
+`EngineeringResume` without a job title; and `ObsidianInvoice` where a line's tax cell has changed.
 
 ### If you protect PDFs with a backend you build
 

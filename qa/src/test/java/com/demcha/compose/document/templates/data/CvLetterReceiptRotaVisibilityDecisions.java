@@ -226,22 +226,13 @@ final class CvLetterReceiptRotaVisibilityDecisions {
                     in("ADDITIONAL INFORMATION", "rows[] [10 rows]", "rows[] [20 rows]"),
                     in("PROJECTS", "rows[] [20 rows]")),
 
-            shortened("OrangeOps", HIGHER_THAN_A_PAGE, "42 of 72 words", in("WORK EXPERIENCE", "entries[].body")),
             refused("OrangeOps", LONG, ROW,
                     fields("identity.contact.address", "identity.contact.email", "identity.contact.phone",
                             "identity.links[] [10 rows]", "identity.links[] [20 rows]", "identity.links[].label")),
             refused("OrangeOps", LONG, HIGHER_THAN_A_PAGE,
-                    in("ACHIEVEMENTS", "entries[] [10 rows]", "entries[] [20 rows]", "entries[].title", "title"),
-                    in("ADDITIONAL INFORMATION", "entries[] [10 rows]", "entries[] [20 rows]", "entries[].body",
-                            "entries[].title", "title"),
-                    in("CERTIFICATIONS", "entries[] [10 rows]", "entries[] [20 rows]", "entries[].title", "title"),
-                    in("KEY KPI SNAPSHOT (RECENT 12 MONTHS)", "entries[] [10 rows]", "entries[] [20 rows]",
-                            "entries[].body", "entries[].title", "title"),
-                    in("WORK EXPERIENCE", "entries[] [10 rows]", "entries[] [20 rows]", "entries[].body",
-                            "entries[].date", "entries[].place"),
-                    in("EDUCATION", "entries[].body", "entries[].title"),
-                    in("SKILLS", "groups[] [10 rows]", "groups[] [20 rows]", "groups[].entries[] [20 rows]",
-                            "groups[].entries[].name")),
+                    in("CERTIFICATIONS", "entries[] [20 rows]"),
+                    in("KEY KPI SNAPSHOT (RECENT 12 MONTHS)", "entries[] [10 rows]", "entries[] [20 rows]"),
+                    in("SKILLS", "groups[] [10 rows]", "groups[] [20 rows]")),
 
             refused("Panel", LONG, HIGHER_THAN_A_PAGE,
                     in("EDUCATION", "entries[] [10 rows]", "entries[] [20 rows]", "entries[].date", "entries[].title"),
@@ -253,8 +244,7 @@ final class CvLetterReceiptRotaVisibilityDecisions {
                     in("PROJECTS", "rows[] [10 rows]", "rows[] [20 rows]")),
 
             refused("ProfessionalSidebar", LONG, HIGHER_THAN_A_PAGE,
-                    fields("identity.links[] [10 rows]", "identity.links[] [20 rows]", "identity.name.last",
-                            "identity.name.middle"),
+                    fields("identity.links[] [20 rows]", "identity.name.last", "identity.name.middle"),
                     in("EDUCATION", "entries[] [10 rows]", "entries[] [20 rows]"),
                     in("LANGUAGES", "groups[] [20 rows]", "groups[].entries[] [10 rows]", "groups[].entries[] [20 rows]"),
                     in("SKILLS", "groups[] [10 rows]", "groups[] [20 rows]")),
@@ -379,7 +369,6 @@ final class CvLetterReceiptRotaVisibilityDecisions {
                     "placements[].section.entries[].date [in CERTIFICATIONS]", "placements[].section.title [in CERTIFICATIONS]"),
             "MidnightNavy", List.of("identity.name.first", "placements[].section.entries[].date [in CERTIFICATIONS]"),
             "NavySidebar", List.of("identity.name.last", "identity.name.middle"),
-            "OrangeOps", List.of("placements[].section.entries[].title [in KEY KPI SNAPSHOT (RECENT 12 MONTHS)]"),
             "ProfessionalSidebar", List.of("identity.name.last"),
             "CobaltRota", List.of("groups[].staff[].name", "venue.wordmark"));
 

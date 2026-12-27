@@ -60,11 +60,16 @@ follow semantic versioning; release dates are ISO 8601.
   message names the block. Such a CV cannot be saved as DOCX any more, which it could before. The
   pages are fixed in `compose`, for A4: a larger page size set after it no longer puts a longer CV
   on one page. Register the fonts and set `pageMargins`, headers and footers before it. The template
-  tries one page first, so the log of a longer CV can hold a `document.layout.failed` warning
-  although the document comes out whole.
+  lays the CV out in `compose`, so the log of a longer CV, or of one composed before its font is
+  registered, can hold a `document.layout.failed` warning although the document comes out whole.
 - **`ProfessionalSidebar` takes more contact lines.** When they fit a page but not the space under
   the initials on page 1, they open page 2 now. The template stopped with an
   `AtomicNodeTooLargeException` before.
+- **`ProfessionalSidebar` and `TerracottaRail` with a `pageMargins` rule for later pages only.** A
+  rule with side margins from page 2 on stopped `compose` with an exception, for a CV of one page
+  too. A CV of one page is drawn now, and most longer `ProfessionalSidebar` CVs are. The jobs and
+  degrees of `TerracottaRail` are tables of a fixed width, so a longer CV still fails when one of
+  them goes on to a page with side margins.
 
 No public API changes. You have code to change if you open a PDF that now asks for its password, to
 stamp or merge it for example, if the backend's protection is weaker than the session's, if the

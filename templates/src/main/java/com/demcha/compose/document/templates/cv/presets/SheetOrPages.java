@@ -26,14 +26,20 @@ import java.util.function.Consumer;
  *
  * <p>Whatever else is wrong with a document is not reported from here. A layout that fails for
  * another reason than a block too tall for its page, or fails over something the CV shares its
- * session with, leaves the sheet where it is, and the render that lays it out again throws.</p>
+ * session with, leaves the sheet where it is. So do pages that fail for another reason, and pages
+ * that cannot be laid out: the sheet takes their place again, and the render draws it or throws
+ * what it has always thrown. A sheet that can be drawn also comes back when the pages turn out
+ * another number than they were composed for. An {@link Error} is not held back, and can leave the
+ * session without the CV or with a part of it.</p>
  *
- * <p>A layout that is refused leaves a {@code document.layout.failed} warning in the lifecycle log,
- * also when the CV is then composed over pages and renders.</p>
+ * <p>A layout that fails here leaves a {@code document.layout.failed} warning in the lifecycle log,
+ * also when the document then renders: a CV composed over pages, or one whose font is registered
+ * after it is composed.</p>
  */
 final class SheetOrPages {
 
     private static final String REST_OF_THE_PAGE = "RestOfThePage";
+    private static final int NOT_LAID_OUT = -1;
 
     private SheetOrPages() {
     }
@@ -44,15 +50,23 @@ final class SheetOrPages {
         /**
          * Adds it.
          *
-         * @param firstPage the height the first page has left under the CV's top
-         * @param nextPage  the height of the page after it, between its own margins; the heights
-         *                  of the pages after that one are not given
+         * @param room what there is to compose on
+         * @return the number of pages it was composed for, the one with the top among them
          */
-        void compose(double firstPage, double nextPage);
+        int compose(Room room);
     }
 
-    /** What there is to compose on, under the top and on the page after it. */
-    private record Room(double firstPage, double nextPage) {
+    /**
+     * What there is to compose on, under the CV's top and on the page after it. The pages after
+     * that one are not given.
+     *
+     * @param page      the page the top ends on, from zero, which is not the session's first when
+     *                  the caller has put something before the CV
+     * @param width     that page's width, between its own margins
+     * @param firstPage the height that page has left under the top
+     * @param nextPage  the height of the page after it, between its own margins
+     */
+    record Room(int page, double width, double firstPage, double nextPage) {
     }
 
     /**
@@ -98,8 +112,9 @@ final class SheetOrPages {
             return;
         }
         put(document, before);
+        int planned;
         try {
-            pages.compose(room.firstPage(), room.nextPage());
+            planned = room.page() + pages.compose(room);
         } catch (AtomicNodeTooLargeException tooTall) {
             if (!renders) {
                 put(document, before);
@@ -108,6 +123,25 @@ final class SheetOrPages {
             // A CV can keep a margin at the top of a later page that a row moved there
             // whole does not have, and a block then be too tall for the pages only.
             put(document, asOneSheet);
+            return;
+        } catch (RuntimeException other) {
+            put(document, asOneSheet);
+            return;
+        }
+        // A later page can be narrower or shorter than the CV was planned for. Its row is then
+        // refused, or goes on to one page more and leaves its own page empty.
+        int laidOut = pagesOf(document);
+        if (laidOut == NOT_LAID_OUT || renders && laidOut != planned) {
+            put(document, asOneSheet);
+        }
+    }
+
+    /** The pages the session is laid out on. A render takes the same layout. */
+    private static int pagesOf(DocumentSession document) {
+        try {
+            return document.layoutGraph().totalPages();
+        } catch (RuntimeException notLaidOut) {
+            return NOT_LAID_OUT;
         }
     }
 
@@ -131,7 +165,7 @@ final class SheetOrPages {
         return fragment.path().equals(root) || fragment.path().startsWith(root + "/");
     }
 
-    /** The height left on the page under the session's roots and the CV's top, and the next page's. */
+    /** What the page has left under the session's roots and the CV's top, and the next page's height. */
     private static Room roomUnder(DocumentSession document, Consumer<PageFlowBuilder> top) {
         // An empty box that no page holds stays under the top and is recorded down to the foot of
         // its page's content area, so its height is what the page has left, by that page's own
@@ -148,8 +182,9 @@ final class SheetOrPages {
                 .filter(node -> REST_OF_THE_PAGE.equals(node.semanticName()))
                 .findFirst()
                 .orElseThrow(() -> new IllegalStateException("The layout has no box under the top"));
-        return new Room(rest.placementHeight(),
-                layout.pageGeometry().innerHeightForPage(rest.startPage() + 1));
+        int page = rest.startPage();
+        return new Room(page, layout.pageGeometry().innerWidthForPage(page), rest.placementHeight(),
+                layout.pageGeometry().innerHeightForPage(page + 1));
     }
 
     private static void put(DocumentSession document, List<DocumentNode> roots) {

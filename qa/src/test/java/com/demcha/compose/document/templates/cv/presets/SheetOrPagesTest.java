@@ -23,6 +23,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.ToIntFunction;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -60,7 +61,7 @@ class SheetOrPagesTest {
     @Test
     void aSheetThatFitsStaysWithItsLayout() {
         try (DocumentSession session = session()) {
-            SheetOrPages.compose(session, () -> sheet(session, FITS), SheetOrPagesTest::top, (room, next) -> {
+            SheetOrPages.compose(session, () -> sheet(session, FITS), SheetOrPagesTest::top, room -> {
                 throw new AssertionError("the sheet fits, and nobody asks for pages");
             });
 
@@ -84,7 +85,7 @@ class SheetOrPagesTest {
     void contentOnAPageOfItsOwnTakesNothingFromTheSheet() {
         try (DocumentSession session = session()) {
             session.pageFlow(flow -> flow.addShape(shape -> shape.name("Cover").size(40, 280)));
-            SheetOrPages.compose(session, () -> sheet(session, FITS), SheetOrPagesTest::top, (room, next) -> {
+            SheetOrPages.compose(session, () -> sheet(session, FITS), SheetOrPagesTest::top, room -> {
                 throw new AssertionError("the sheet fits the page after the cover");
             });
 
@@ -106,9 +107,9 @@ class SheetOrPagesTest {
                 held.put.accept(session);
                 List<DocumentNode> before = session.roots();
                 List<List<DocumentNode>> given = new ArrayList<>();
-                SheetOrPages.compose(session, () -> sheet(session, height), SheetOrPagesTest::top, (room, next) -> {
+                SheetOrPages.compose(session, () -> sheet(session, height), SheetOrPagesTest::top, room -> {
                     given.add(session.roots());
-                    pages(session, 150);
+                    return pages(session, 150);
                 });
 
                 assertThat(given).describedAs("the roots the pages were added to").containsExactly(before);
@@ -130,7 +131,7 @@ class SheetOrPagesTest {
             held.put.accept(session);
             List<DocumentNode> before = session.roots();
             assertThatThrownBy(() -> SheetOrPages.compose(session, () -> sheet(session, REFUSED), SheetOrPagesTest::top,
-                    (room, next) -> refuse(session)))
+                    room -> refuse(session)))
                     .isInstanceOf(AtomicNodeTooLargeException.class).hasMessageContaining("Role_1");
 
             assertThat(session.roots()).isEqualTo(before);
@@ -150,7 +151,7 @@ class SheetOrPagesTest {
         }
         try (DocumentSession session = session()) {
             held.put.accept(session);
-            SheetOrPages.compose(session, () -> sheet(session, TOO_LONG), SheetOrPagesTest::top, (room, next) -> refuse(session));
+            SheetOrPages.compose(session, () -> sheet(session, TOO_LONG), SheetOrPagesTest::top, room -> refuse(session));
 
             assertThat(names(session)).endsWith("Sheet");
             assertThat(pdf(session)).isEqualTo(sheetAlone);
@@ -158,7 +159,7 @@ class SheetOrPagesTest {
     }
 
     /** Pages that find the block no page holds when some of the CV is in the session already. */
-    private static void refuse(DocumentSession session) {
+    private static int refuse(DocumentSession session) {
         sheet(session, 10);
         throw new AtomicNodeTooLargeException("Block 'Role_1' is too tall");
     }
@@ -191,17 +192,101 @@ class SheetOrPagesTest {
     }
 
     @Test
+    void thePagesAreGivenThePageTheTopEndsOnAndItsWidth() {
+        assertThat(given(session -> { }, TOO_LONG)).satisfies(room -> {
+            assertThat(room.page()).isZero();
+            assertThat(room.width()).isEqualTo(180);
+        });
+        assertThat(given(session -> {
+            // 20 at the left and 30 at the right of page 1, none on page 2 and 50 on page 3.
+            session.pageMargins(List.of(PageMarginRule.page(1, new DocumentInsets(10, 30, 10, 20)),
+                    PageMarginRule.page(2, new DocumentInsets(10, 0, 10, 0)),
+                    PageMarginRule.page(3, new DocumentInsets(10, 50, 10, 50))));
+            session.pageFlow(flow -> flow.addShape(shape -> shape.name("Cover").size(40, 280)));
+        }, TOO_LONG)).satisfies(room -> {
+            assertThat(room.page()).isEqualTo(1);
+            assertThat(room.width()).isEqualTo(200);
+        });
+    }
+
+    @ParameterizedTest
+    @EnumSource(Held.class)
+    void pagesThatFailForAnotherReasonLeaveTheSheet(Held held) throws Exception {
+        byte[] sheetAlone;
+        try (DocumentSession session = session()) {
+            held.put.accept(session);
+            sheet(session, TOO_LONG);
+            sheetAlone = pdf(session);
+        }
+        ToIntFunction<DocumentSession> fail = session -> {
+            pages(session, 10);
+            throw new IllegalStateException("a table is wider than its column");
+        };
+        // These fail only when they are laid out.
+        ToIntFunction<DocumentSession> tooWide = session -> {
+            session.pageFlow(SheetOrPagesTest::tooWide);
+            return pages(session, 10);
+        };
+        ToIntFunction<DocumentSession> tooTall = session -> pages(session, REFUSED);
+        for (ToIntFunction<DocumentSession> failing : List.of(fail, tooWide, tooTall)) {
+            try (DocumentSession session = session()) {
+                held.put.accept(session);
+                List<DocumentNode> before = session.roots();
+                SheetOrPages.compose(session, () -> sheet(session, TOO_LONG), SheetOrPagesTest::top,
+                        room -> failing.applyAsInt(session));
+
+                assertOnlyTheSheetIsAdded(session, before);
+                assertThat(pdf(session)).isEqualTo(sheetAlone);
+            }
+            try (DocumentSession session = session()) {
+                held.put.accept(session);
+                List<DocumentNode> before = session.roots();
+                SheetOrPages.compose(session, () -> sheet(session, REFUSED), SheetOrPagesTest::top,
+                        room -> failing.applyAsInt(session));
+
+                assertOnlyTheSheetIsAdded(session, before);
+                assertThatThrownBy(session::layoutGraph).describedAs("the sheet's own refusal")
+                        .isInstanceOf(AtomicNodeTooLargeException.class).hasMessageContaining("Sheet");
+            }
+        }
+    }
+
+    private static void assertOnlyTheSheetIsAdded(DocumentSession session, List<DocumentNode> before) {
+        assertThat(session.roots()).hasSize(before.size() + 1);
+        assertThat(session.roots().subList(0, before.size())).isEqualTo(before);
+        assertThat(names(session)).endsWith("Sheet");
+    }
+
+    @Test
+    void pagesThatComeOutAsAnotherNumberGiveWayToASheetThatCanBeDrawn() {
+        // 230 points do not fit under the top: the block goes on to page 2, and page 1 has nothing under its top.
+        try (DocumentSession session = session()) {
+            SheetOrPages.compose(session, () -> sheet(session, TOO_LONG), SheetOrPagesTest::top, room -> pages(session, 230));
+            assertThat(names(session)).containsExactly("Sheet");
+            assertThat(session.layoutGraph().totalPages()).isEqualTo(2);
+        }
+        try (DocumentSession session = session()) {
+            SheetOrPages.compose(session, () -> sheet(session, REFUSED), SheetOrPagesTest::top, room -> pages(session, 230));
+            assertThat(names(session)).describedAs("no page holds the sheet").containsExactly("Pages");
+            assertThat(session.layoutGraph().totalPages()).isEqualTo(3);
+        }
+        // The pages before the CV's own count too.
+        try (DocumentSession session = session()) {
+            session.pageFlow(flow -> flow.name("Cover").addShape(shape -> shape.size(40, 280)));
+            SheetOrPages.compose(session, () -> sheet(session, TOO_LONG), SheetOrPagesTest::top, room -> pages(session, 150));
+            assertThat(names(session)).containsExactly("Cover", "Pages");
+        }
+    }
+
+    @Test
     void aFailureThatIsNotAboutPagesWaitsForTheRender() {
         for (double height : List.of(FITS, REFUSED)) {
             try (DocumentSession session = session()) {
                 SheetOrPages.compose(session, () -> session.pageFlow(flow -> {
                     top(flow);
-                    // A row whose fixed column is wider than the page.
-                    flow.addRow("TooWide", row -> row.columns(
-                                    DocumentRowColumn.fixed(900), DocumentRowColumn.weight(1))
-                            .addShape(shape -> shape.size(10, 10)).addShape(shape -> shape.size(10, 10)));
+                    tooWide(flow);
                     flow.addShape(shape -> shape.name("Body").size(40, height));
-                }), SheetOrPagesTest::top, (room, next) -> {
+                }), SheetOrPagesTest::top, room -> {
                     throw new AssertionError("no number of pages mends a row that is too wide");
                 });
 
@@ -222,7 +307,7 @@ class SheetOrPagesTest {
             try (DocumentSession session = session()) {
                 callers.accept(session);
                 int before = session.roots().size();
-                SheetOrPages.compose(session, () -> sheet(session, FITS), SheetOrPagesTest::top, (room, next) -> {
+                SheetOrPages.compose(session, () -> sheet(session, FITS), SheetOrPagesTest::top, room -> {
                     throw new AssertionError("pages do not help the caller's own block");
                 });
 
@@ -238,11 +323,18 @@ class SheetOrPagesTest {
 
     /** The height left on the page with the top, and the next page's. */
     private static double[] roomsGiven(Consumer<DocumentSession> before, double height) {
+        SheetOrPages.Room room = given(before, height);
+        return new double[] {room.firstPage(), room.nextPage()};
+    }
+
+    private static SheetOrPages.Room given(Consumer<DocumentSession> before, double height) {
         try (DocumentSession session = session()) {
             before.accept(session);
-            List<double[]> given = new ArrayList<>();
-            SheetOrPages.compose(session, () -> sheet(session, height), SheetOrPagesTest::top,
-                    (room, next) -> given.add(new double[] {room, next}));
+            List<SheetOrPages.Room> given = new ArrayList<>();
+            SheetOrPages.compose(session, () -> sheet(session, height), SheetOrPagesTest::top, room -> {
+                given.add(room);
+                return pages(session, 150);
+            });
             assertThat(given).hasSize(1);
             return given.get(0);
         }
@@ -256,7 +348,8 @@ class SheetOrPagesTest {
         });
     }
 
-    private static void pages(DocumentSession session, double height) {
+    /** Two pages, when the height fits under the top: the number they are composed for. */
+    private static int pages(DocumentSession session, double height) {
         session.pageFlow(flow -> {
             flow.name("Pages");
             top(flow);
@@ -264,11 +357,18 @@ class SheetOrPagesTest {
             flow.addPageBreak(pageBreak -> pageBreak.name("Break"));
             flow.addShape(shape -> shape.name("Body_1").size(40, height));
         });
+        return 2;
     }
 
     private static void top(PageFlowBuilder flow) {
         flow.spacing(0);
         flow.addShape(shape -> shape.name("Top").size(40, 60));
+    }
+
+    /** A row whose fixed column is wider than the page. */
+    private static void tooWide(PageFlowBuilder flow) {
+        flow.addRow("TooWide", row -> row.columns(DocumentRowColumn.fixed(900), DocumentRowColumn.weight(1))
+                .addShape(shape -> shape.size(10, 10)).addShape(shape -> shape.size(10, 10)));
     }
 
     private static List<String> names(DocumentSession session) {

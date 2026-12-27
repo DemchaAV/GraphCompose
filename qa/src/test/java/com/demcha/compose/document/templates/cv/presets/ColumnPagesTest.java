@@ -2,6 +2,7 @@ package com.demcha.compose.document.templates.cv.presets;
 
 import com.demcha.compose.GraphCompose;
 import com.demcha.compose.document.api.DocumentSession;
+import com.demcha.compose.document.api.PageMarginRule;
 import com.demcha.compose.document.exceptions.AtomicNodeTooLargeException;
 import com.demcha.compose.document.snapshot.LayoutNodeSnapshot;
 import com.demcha.compose.document.snapshot.LayoutSnapshot;
@@ -64,7 +65,51 @@ class ColumnPagesTest {
                 block("A", 0, 100), block("B", 0, 100)));
         try (DocumentSession session = session()) {
             assertThat(ColumnPages.plan(session, columns).pages()).isEqualTo(1);
-            assertThat(ColumnPages.split(session, columns).pages()).isEqualTo(2);
+            assertThat(ColumnPages.split(session, 0, columns).pages()).isEqualTo(2);
+        }
+    }
+
+    @Test
+    void measuresBlocksBetweenTheMarginsOfThePageTheColumnsBeginOn() {
+        // Page 2 is 200 points wide, and pages 1 and 3 are 80, where these words take more lines.
+        ColumnPages.Block text = new ColumnPages.Block("Text", null, section -> section.addParagraph(
+                "Kept the books of the harbour office and the store"));
+        double alone;
+        try (DocumentSession session = session()) {
+            session.pageFlow(flow -> flow.spacing(0).addSection("Alone", section -> {
+                section.spacing(0);
+                text.content().accept(section);
+            }));
+            alone = node(session.layoutSnapshot(), "Alone").placementHeight();
+        }
+        try (DocumentSession session = session()) {
+            session.pageMargins(List.of(
+                    PageMarginRule.page(1, new DocumentInsets(0, 60, 0, 60)),
+                    PageMarginRule.from(3, new DocumentInsets(0, 60, 0, 60))));
+            // The last of them is measured on page 4, which is narrow, and still as wide as page 2 is.
+            ColumnPages.Block again = new ColumnPages.Block("Again", null, text.content());
+            List<ColumnPages.Column> columns = List.of(column(2 * alone + 290.5, 300,
+                    text, block("A", 0, 290), again));
+
+            assertThat(ColumnPages.split(session, 1, columns).pages()).isEqualTo(1);
+            assertThat(ColumnPages.split(session, 0, columns).pages()).isGreaterThan(1);
+            assertThat(session.roots()).isEmpty();
+        }
+    }
+
+    @Test
+    void measuresThePaddingABlockEndsInAlsoAtTheFootOfAPage() {
+        // B is measured after 250 points of A, and its content ends 10 above the foot of that page.
+        ColumnPages.Block padded = new ColumnPages.Block("B", null, section -> section
+                .addSection("Padded", inner -> inner.spacing(0)
+                        .padding(new DocumentInsets(0, 0, 60, 0))
+                        .addSpacer(spacer -> spacer.name("BContent").height(40))));
+        try (DocumentSession session = session()) {
+            ColumnPages.Plan plan = ColumnPages.plan(session, List.of(column(340, 340,
+                    block("A", 0, 250), padded)));
+
+            assertThat(plan.blocks(0, 0)).describedAs("250 and 100 are more than 340").containsExactly(0);
+            assertThat(plan.blocks(0, 1)).containsExactly(1);
         }
     }
 

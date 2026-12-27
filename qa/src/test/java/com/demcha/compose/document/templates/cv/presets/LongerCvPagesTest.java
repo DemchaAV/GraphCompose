@@ -2,7 +2,9 @@ package com.demcha.compose.document.templates.cv.presets;
 
 import com.demcha.compose.GraphCompose;
 import com.demcha.compose.document.api.DocumentSession;
+import com.demcha.compose.document.api.PageMarginRule;
 import com.demcha.compose.document.layout.PlacedNode;
+import com.demcha.compose.document.style.DocumentInsets;
 import com.demcha.compose.document.templates.api.DocumentTemplate;
 import com.demcha.compose.document.templates.core.identity.Link;
 import com.demcha.compose.document.templates.cv.data.CvDocument;
@@ -148,6 +150,36 @@ class LongerCvPagesTest {
             saysEveryWordOnce(softly, cv, data, drawn);
             softly.assertThat(drawn.findings()).describedAs("the letters a reader does not see right").isEmpty();
         });
+    }
+
+    @Test
+    void sideMarginsOnLaterPagesOnlyDoNotStopACvWhosePartsAreMeasuredFirst() {
+        // Both are planned before anything is composed, and a part must not be measured by the margins of a page it only
+        // happens to be measured on.
+        List<PageMarginRule> narrowLater = List.of(PageMarginRule.from(2, new DocumentInsets(0, 20, 0, 20)));
+        CvDocument sidebar = ProfessionalSidebarFixtures.canonicalCv();
+        CvDocument rail = TerracottaRailFixtures.canonicalCv();
+
+        assertThat(places(ProfessionalSidebar.create(), sidebar, narrowLater))
+                .isEqualTo(places(ProfessionalSidebar.create(), sidebar, List.of())).isNotEmpty();
+        assertThat(places(TerracottaRail.create(), rail, narrowLater))
+                .isEqualTo(places(TerracottaRail.create(), rail, List.of())).isNotEmpty();
+
+        Cv cv = CVS.stream().filter(each -> each.name().equals("ProfessionalSidebar")).findFirst().orElseThrow();
+        List<String> longer = places(ProfessionalSidebar.create(), changes(cv).get("one job more"), narrowLater);
+        assertThat(longer).describedAs("the pages of the CV with one job more").anyMatch(place -> place.startsWith("1 "))
+                .noneMatch(place -> place.startsWith("2 "));
+    }
+
+    /** The page and the place of everything that is drawn. */
+    private static List<String> places(DocumentTemplate<CvDocument> template, CvDocument data, List<PageMarginRule> rules) {
+        try (DocumentSession session = GraphCompose.document().create()) {
+            session.pageMargins(rules);
+            template.compose(session, data);
+            return session.layoutGraph().fragments().stream()
+                    .map(each -> String.format(Locale.ROOT, "%d %.2f %.2f %.2f %.2f", each.pageIndex(), each.x(), each.y(),
+                            each.width(), each.height())).toList();
+        }
     }
 
     private static void isWhole(Cv cv, CvDocument data) throws Exception {

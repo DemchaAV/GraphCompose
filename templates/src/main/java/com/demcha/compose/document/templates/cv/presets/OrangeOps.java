@@ -27,7 +27,6 @@ import static com.demcha.compose.document.templates.cv.presets.OrangeOpsStyles.M
 import static com.demcha.compose.document.templates.cv.presets.OrangeOpsStyles.MARGIN_TOP;
 import static com.demcha.compose.document.templates.cv.presets.OrangeOpsStyles.MARGIN_X;
 import static com.demcha.compose.document.templates.cv.presets.OrangeOpsStyles.PAGE;
-import static com.demcha.compose.document.templates.cv.presets.OrangeOpsStyles.PAGE_WIDTH;
 import static com.demcha.compose.document.templates.cv.presets.OrangeOpsStyles.RULE;
 
 /**
@@ -99,10 +98,13 @@ import static com.demcha.compose.document.templates.cv.presets.OrangeOpsStyles.R
  * <p>The pages are fixed in {@code compose}, for the A4 page and the margin the
  * preset sets there. A page size or a margin set on the session afterwards does
  * not change which blocks share a page: a larger page is not filled further, and
- * on a smaller one the columns of a page can go to the next one whole, or be
- * refused at the render. Set {@code pageMargins}, and any header or footer that
- * takes room from the page, before it. Every page after the first is planned by
- * the height of the second, so page 3 and later pages need as much room.</p>
+ * on a smaller one the columns of a page can go to the next one whole, with an
+ * empty page left behind, or be refused at the render. Set {@code pageMargins},
+ * and any header or footer that takes room from the page, before it. Every page
+ * after the first is planned by the height of the second and the width of the
+ * first. Where the columns of a page then do not fit it, the CV stays the one
+ * sheet if that can be drawn. If not, a page can stay empty, or the render
+ * refuses the CV.</p>
  *
  * <h2>How a document reaches its berth</h2>
  *
@@ -253,17 +255,18 @@ public final class OrangeOps {
                         main -> OrangeOpsMain.compose(main, profile, experience, metrics,
                                 additional)));
             });
-            SheetOrPages.compose(document, sheet, top, (room, nextPage) -> {
+            SheetOrPages.compose(document, sheet, top, room -> {
                 List<ColumnPages.Block> asidePieces =
                         OrangeOpsAside.pieces(skills, achievements, education, certifications);
                 List<ColumnPages.Block> mainPieces =
                         OrangeOpsMain.pieces(profile, experience, metrics, additional);
-                double laterPages = nextPage - LATER_PAGE_TOP;
-                ColumnPages.Plan plan = ColumnPages.split(document, List.of(
-                        new ColumnPages.Column(0, PAGE_WIDTH * MAIN_CELL_WEIGHT,
-                                MARGIN_X, GUTTER / 2, room, laterPages, asidePieces),
-                        new ColumnPages.Column(PAGE_WIDTH * ASIDE_CELL_WEIGHT, 0,
-                                GUTTER / 2, MARGIN_X, room, laterPages, mainPieces)));
+                double firstPage = room.firstPage();
+                double laterPages = room.nextPage() - LATER_PAGE_TOP;
+                ColumnPages.Plan plan = ColumnPages.split(document, room.page(), List.of(
+                        new ColumnPages.Column(0, room.width() * MAIN_CELL_WEIGHT,
+                                MARGIN_X, GUTTER / 2, firstPage, laterPages, asidePieces),
+                        new ColumnPages.Column(room.width() * ASIDE_CELL_WEIGHT, 0,
+                                GUTTER / 2, MARGIN_X, firstPage, laterPages, mainPieces)));
                 document.pageFlow(page -> {
                     top.accept(page);
                     // The top margin stands above the row and not in its columns: the divider
@@ -272,6 +275,7 @@ public final class OrangeOps {
                             side -> ColumnPages.compose(side, asidePieces, plan.blocks(0, index)),
                             main -> ColumnPages.compose(main, mainPieces, plan.blocks(1, index))));
                 });
+                return plan.pages();
             });
         }
 

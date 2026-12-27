@@ -11,6 +11,7 @@ import com.demcha.compose.document.dsl.SectionBuilder;
 import com.demcha.compose.document.exceptions.AtomicNodeTooLargeException;
 import com.demcha.compose.document.layout.LayoutGraph;
 import com.demcha.compose.document.layout.PlacedNode;
+import com.demcha.compose.document.layout.payloads.ShapeFragmentPayload;
 import com.demcha.compose.document.node.DocumentNode;
 import com.demcha.compose.document.snapshot.LayoutSnapshot;
 import com.demcha.compose.document.style.DocumentInsets;
@@ -36,6 +37,7 @@ import java.util.function.Consumer;
 import java.util.stream.IntStream;
 
 import static com.demcha.compose.document.templates.cv.presets.OrangeOpsStyles.ASIDE_CELL_WEIGHT;
+import static com.demcha.compose.document.templates.cv.presets.OrangeOpsStyles.COLUMN_RULE_THICKNESS;
 import static com.demcha.compose.document.templates.cv.presets.OrangeOpsStyles.GUTTER;
 import static com.demcha.compose.document.templates.cv.presets.OrangeOpsStyles.LATER_PAGE_TOP;
 import static com.demcha.compose.document.templates.cv.presets.OrangeOpsStyles.MAIN_CELL_WEIGHT;
@@ -44,6 +46,7 @@ import static com.demcha.compose.document.templates.cv.presets.OrangeOpsStyles.M
 import static com.demcha.compose.document.templates.cv.presets.OrangeOpsStyles.PAGE_WIDTH;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
 
 /**
  * Where {@link OrangeOps} stops being one page, and what it does with a block that no page can hold.
@@ -154,6 +157,98 @@ class OrangeOpsPagesTest {
             assertThat(layout.nodes()).filteredOn(node -> "Body_1".equals(node.semanticName())).extracting(PlacedNode::startPage)
                     .describedAs("the page of the second row, with jobs of %s lines and %s", lines, rules).containsExactly(1);
         }
+    }
+
+    @Test
+    void aLetterWithSideMarginsBeforeALongerCvChangesNothingInIt() {
+        // As one sheet the first of these leaves its page 1 empty under the masthead, and no page holds the second.
+        for (int[] bullets : List.of(new int[] {9, 7, 6}, new int[] {12, 10, 8})) {
+            CvDocument cv = cv(OrangeOpsFixtures.skills(), OrangeOpsFixtures.profile(), new EntriesSection("WORK EXPERIENCE",
+                            Arrays.stream(bullets).mapToObj(OrangeOpsPagesTest::job).toList()), OrangeOpsFixtures.metrics(),
+                    OrangeOpsFixtures.additional());
+            LayoutGraph narrow = behindALetter(cv, new DocumentInsets(20, 20, 20, 20));
+            assertThat(narrow.totalPages()).isEqualTo(3);
+            assertThat(named(narrow, "Body").startPage()).describedAs("the page of the first row").isEqualTo(1);
+            assertThat(cvNodes(narrow)).isEqualTo(cvNodes(behindALetter(cv, new DocumentInsets(20, 0, 20, 0))));
+        }
+    }
+
+    @Test
+    void aCvOnAPageWithSideMarginsBehindOneWithoutIsMeasuredByItsOwnPage() {
+        // The fixed columns of a job are too wide for these margins, on one page too, so this CV has none.
+        CvDocument cv = cv(OrangeOpsFixtures.skills(), prose(95), OrangeOpsFixtures.additional());
+        for (double side : List.of(30.0, 40.0)) {
+            DocumentInsets own = new DocumentInsets(MARGIN_TOP, side, 20, side);
+            LayoutGraph layout = behindALetter(cv, new DocumentInsets(20, 0, 20, 0), PageMarginRule.from(2, own));
+            assertThat(layout.totalPages()).isEqualTo(3);
+            assertThat(named(layout, "Body").startPage()).describedAs("the page of the first row").isEqualTo(1);
+            assertThat(cvNodes(layout)).isEqualTo(cvNodes(behindALetter(cv, own, PageMarginRule.from(2, own))));
+        }
+    }
+
+    @Test
+    void aCvWhoseLaterPagesAreNarrowerThanItsFirstLeavesNoPageEmpty() {
+        // The profile fits page 2 with its top margin at the width of page 1, and not at its own: the sheet is drawn instead.
+        CvDocument cv = cv(OrangeOpsFixtures.skills(), prose(125));
+        try (DocumentSession session = session()) {
+            session.pageMargins(List.of(PageMarginRule.from(2, new DocumentInsets(MARGIN_TOP, 20, 20, 20))));
+            OrangeOps.create().compose(session, cv);
+            LayoutGraph layout = session.layoutGraph();
+            assertThat(layout.totalPages()).isEqualTo(2);
+            assertThat(named(layout, "Profile").startPage()).isEqualTo(1);
+            assertThat(layout.nodes()).extracting(PlacedNode::semanticName).contains("Body").doesNotContain("Body_1");
+        }
+    }
+
+    /** A profile of this many sentences, in lines as long as its column is wide. */
+    private static ParagraphSection prose(int sentences) {
+        return new ParagraphSection("PROFILE", "Kept the store of the harbour office in order. ".repeat(sentences).strip());
+    }
+
+    /** The CV behind a page with one line on it and these margins. */
+    private static LayoutGraph behindALetter(CvDocument cv, DocumentInsets letter, PageMarginRule... others) {
+        try (DocumentSession session = session()) {
+            List<PageMarginRule> rules = new ArrayList<>(List.of(PageMarginRule.page(1, letter)));
+            rules.addAll(Arrays.asList(others));
+            session.pageMargins(rules);
+            session.pageFlow(page -> page.name("Letter").addParagraph("A line before.").addPageBreak(pageBreak -> { }));
+            OrangeOps.create().compose(session, cv);
+            return session.layoutGraph();
+        }
+    }
+
+    /** Where every node of the CV stands. */
+    private static List<String> cvNodes(LayoutGraph layout) {
+        return layout.nodes().stream().filter(node -> node.path().contains("OrangeOpsCv"))
+                .map(node -> String.format(Locale.ROOT, "%s %d %.2f %.2f %.2f %.2f", node.semanticName(), node.startPage(),
+                        node.placementX(), node.placementY(), node.placementWidth(), node.placementHeight())).toList();
+    }
+
+    @Test
+    void theDividerStandsBesideTheMainColumnOnEveryPage() {
+        LayoutGraph layout = layout(longCv());
+        assertThat(layout.totalPages()).isEqualTo(2);
+        for (int page = 0; page < layout.totalPages(); page++) {
+            int here = page;
+            PlacedNode main = layout.nodes().stream().filter(node -> "Main".equals(node.semanticName()) && node.startPage() == here)
+                    .findFirst().orElseThrow();
+            assertThat(layout.fragments()).describedAs("the divider of page %s, from the top of the column to its foot", page + 1)
+                    .filteredOn(fragment -> fragment.pageIndex() == here && fragment.path().equals(main.path())
+                            && fragment.payload() instanceof ShapeFragmentPayload shape && shape.sideBorders() != null
+                            && shape.sideBorders().left() != null)
+                    .singleElement().satisfies(divider -> {
+                        assertThat(((ShapeFragmentPayload) divider.payload()).sideBorders().left().width())
+                                .isEqualTo(COLUMN_RULE_THICKNESS);
+                        assertThat(divider.x()).isEqualTo(main.placementX());
+                        assertThat(divider.y()).isEqualTo(main.placementY());
+                        assertThat(divider.height()).isEqualTo(main.placementHeight()).isGreaterThan(50);
+                    });
+        }
+        PlacedNode second = layout.nodes().stream().filter(node -> "Main".equals(node.semanticName()) && node.startPage() == 1)
+                .findFirst().orElseThrow();
+        assertThat(layout.canvas().height() - second.placementY() - second.placementHeight())
+                .describedAs("how far under the top edge of page 2 the divider begins")
+                .isCloseTo(layout.canvas().margin().top() + LATER_PAGE_TOP, within(0.01));
     }
 
     @Test

@@ -145,7 +145,7 @@ final class ColumnPages {
      * @throws IllegalArgumentException    if two blocks share a name
      */
     static Plan plan(DocumentSession document, List<Column> columns) {
-        Map<String, ReadingOrderColumns.Box> sizes = measure(document, columns);
+        Map<String, ReadingOrderColumns.Box> sizes = measure(document, 0, columns);
         for (Column column : columns) {
             if (height(column, sizes) > column.firstPage() + OVERRUN - SLACK) {
                 return pack(columns, sizes);
@@ -158,20 +158,28 @@ final class ColumnPages {
      * The same for columns already known not to fit the first page together with what stands above
      * them: they are cut by what the page has left, to the point. {@link #plan} would keep on it a
      * column that runs a rounding error past its foot, which the paginator grants only to a row
-     * that has the page to itself.
+     * that has the page to itself. The blocks are measured between the margins of the page the
+     * columns begin on, where {@link #plan} takes those of the session's first page.
      *
-     * @param document the session the preset composes into, with its page already set
-     * @param columns  the row's columns, left to right
+     * @param document  the session the preset composes into, with its page already set
+     * @param startPage the page the columns begin on, from zero
+     * @param columns   the row's columns, left to right
      * @return the pages each column's blocks land on
      * @throws AtomicNodeTooLargeException as {@link #plan} does
      * @throws IllegalArgumentException    if two blocks share a name
      */
-    static Plan split(DocumentSession document, List<Column> columns) {
-        return pack(columns, measure(document, columns));
+    static Plan split(DocumentSession document, int startPage, List<Column> columns) {
+        return pack(columns, measure(document, startPage, columns));
     }
 
-    /** Lays every block and every lead out on its own, at its column's width. */
+    /**
+     * Lays every block and every lead out on its own, at its column's width.
+     *
+     * <p>All of them stand in one section that begins on the start page: what is inside a section
+     * keeps the width of the page it begins on, on the pages after it too.</p>
+     */
     private static Map<String, ReadingOrderColumns.Box> measure(DocumentSession document,
+                                                                int startPage,
                                                                 List<Column> columns) {
         List<String> names = new ArrayList<>();
         Set<String> blocks = new HashSet<>();
@@ -188,16 +196,34 @@ final class ColumnPages {
             }
         }
         return ReadingOrderColumns.measure(document, page -> {
+            if (startPage > 0) {
+                document.pageFlow(before -> blankPages(before, startPage));
+            }
             page.spacing(0);
-            for (Column column : columns) {
-                for (Block block : column.blocks()) {
-                    page.add(probe(column, contentName(block), block.content()));
-                    if (block.lead() != null) {
-                        page.add(probe(column, leadName(block), block.lead()));
+            page.addSection("Measured", all -> {
+                all.spacing(0);
+                for (Column column : columns) {
+                    for (Block block : column.blocks()) {
+                        all.add(probe(column, contentName(block), block.content()));
+                        if (block.lead() != null) {
+                            all.add(probe(column, leadName(block), block.lead()));
+                        }
                     }
                 }
-            }
+            });
         }, names.toArray(String[]::new));
+    }
+
+    /**
+     * The pages before the one that is measured on. They are a page flow of their own, added while
+     * the measured one is being built and so before it: a page flow is first laid out as wide as
+     * the page it begins on, and a table could be too wide for page 1 alone.
+     */
+    private static void blankPages(PageFlowBuilder flow, int count) {
+        flow.spacing(0);
+        for (int page = 0; page < count; page++) {
+            flow.addPageBreak(pageBreak -> { });
+        }
     }
 
     private static Plan pack(List<Column> columns, Map<String, ReadingOrderColumns.Box> sizes) {
@@ -324,11 +350,15 @@ final class ColumnPages {
         return List.copyOf(pages);
     }
 
-    /** A block on its own, at its column's width, in a section of its own name to be measured. */
+    /**
+     * A block on its own, at its column's width, in a section of its own name to be measured. It is
+     * kept on one page: the foot of a page would cut the padding a block ends in off its height.
+     */
     private static DocumentNode probe(Column column, String name, Consumer<SectionBuilder> content) {
         return ReadingOrderColumns.column(name + "Band", column.insetLeft(), column.insetRight(),
                 name, section -> {
                     section.spacing(0)
+                            .keepTogether()
                             .padding(new DocumentInsets(0, column.padRight(), 0, column.padLeft()));
                     content.accept(section);
                 });

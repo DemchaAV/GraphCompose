@@ -2,6 +2,10 @@ package com.demcha.compose.document.templates.cv.presets;
 
 import com.demcha.compose.document.api.DocumentSession;
 import com.demcha.compose.document.api.PageBackgroundFill;
+import com.demcha.compose.document.dsl.LayerStackBuilder;
+import com.demcha.compose.document.dsl.PageFlowBuilder;
+import com.demcha.compose.document.dsl.SectionBuilder;
+import com.demcha.compose.document.exceptions.AtomicNodeTooLargeException;
 import com.demcha.compose.document.node.DocumentNode;
 import com.demcha.compose.document.node.LayerAlign;
 import com.demcha.compose.document.style.DocumentInsets;
@@ -17,15 +21,22 @@ import com.demcha.compose.document.templates.cv.data.SkillsSection;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Consumer;
 
+import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles.LATER_PAGE_TOP;
+import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles.MAIN_PAD_TOP;
 import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles.MAIN_WIDTH;
 import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles.NAVY;
 import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles.PAGE;
+import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles.PAGE_MARGIN;
+import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles.SIDEBAR_PAD_TOP;
+import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles.SIDEBAR_PAD_X;
 import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles.SIDEBAR_WEIGHT;
 import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles.SIDEBAR_WIDTH;
+import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles.TROUGH;
 
 /**
- * Navy Sidebar — a one-page A4 CV in two columns: a navy plate carrying a
+ * Navy Sidebar — an A4 CV in two columns: a navy plate carrying a
  * ringed portrait, the contact channels, the degrees, the skills and the
  * languages, beside a white column carrying the name, the summary, the roles
  * held on a timeline rail, the achievements and the certifications.
@@ -36,14 +47,42 @@ import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles
  *
  * <h2>One page, and what happens past it</h2>
  *
- * <p>This sheet holds one page of content. The two columns are a single layer
- * stack, and a stack is atomic — it cannot be split — so a CV longer than the
- * sheet does not flow onto a second page: composing it raises
- * {@code AtomicNodeTooLargeException}, naming the node and the height it
- * needed. It draws no cap of its own, because a CV that quietly loses a job
- * is worse than one that refuses to compose. {@link TimelineMinimal},
- * {@link ProfessionalSidebar} and {@link TerracottaRail} carry a longer CV
- * onto more pages.</p>
+ * <p>A CV that fits the sheet is drawn as designed. A longer one goes on to as
+ * many pages as it needs: each column fills the first page and continues on the
+ * next one, under a margin at its top, and the navy plate runs down every page.
+ * The portrait, the contact channels, a degree, the skills, the languages, the
+ * summary, a role, the achievements and the certifications each move to another
+ * page whole. A heading stays with the first entry under it and is not repeated.
+ * The hairline above a block is left behind when the block opens a page, and the
+ * rail beside the roles runs from the first marker on a page to the last one
+ * there. The portrait and the name are drawn once, on the first page, the name
+ * before everything else.</p>
+ *
+ * <p>Any of those blocks that is taller than a page between its margins raises
+ * {@link com.demcha.compose.document.exceptions.AtomicNodeTooLargeException
+ * AtomicNodeTooLargeException}, whose message names it, from {@code compose} and
+ * not from the render.</p>
+ *
+ * <p>The pages are fixed in {@code compose}, for the A4 page without margins the
+ * preset sets there. A page size or a margin set on the session afterwards does
+ * not change which blocks share a page: a larger page is not filled further, and
+ * a block that only the larger page would hold is refused. On a smaller one the
+ * columns of a page can go to the next one whole, with an empty page left behind,
+ * or be refused at the render. Set {@code pageMargins}, and any header or footer
+ * that takes room from the page, before it. Every page after the CV's first is
+ * planned by the width of that first page and the height of the one after it.
+ * Where a text above the CV sends it to a new page, the height is that of the
+ * first page too. Where a {@code pageMargins} rule leaves a later page less room
+ * than that, a page can stay empty, or the render refuses the CV.</p>
+ *
+ * <p>The place of the name is measured in {@code compose}, on the session's first
+ * page. On a page with other side margins the name can break into another number of
+ * lines. It then stands over the role, or leaves a gap above it, which can take the
+ * CV to one page more. That can happen where the CV's page has other side margins
+ * than the session's first page, behind a letter for example, where a session of
+ * its own for the letter helps, and with a margin set after {@code compose}. Where
+ * the first page is too low for the name, a long name can stand over the role as
+ * well.</p>
  *
  * <h2>How a document reaches its berth</h2>
  *
@@ -94,9 +133,9 @@ import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles
  *
  * <h2>Fonts</h2>
  *
- * <p>The sheet is set in Lato. The templates artifact does not carry it —
- * register it on the session, or the engine substitutes and the measured
- * geometry here no longer matches the type sitting in it.</p>
+ * <p>The sheet is set in Lato. The templates artifact does not carry it: add
+ * {@code graph-compose-fonts}, or register the family on the session before
+ * {@code compose}, which measures the text and fails without it.</p>
  *
  * <p>Usage:</p>
  * <pre>{@code
@@ -132,6 +171,13 @@ public final class NavySidebar {
             List.of("skills", "expertise", "competencies");
     private static final List<String> LANGUAGE_KEYS =
             List.of("languages", "language");
+
+    /** The stack that holds the columns of a page; a later page's name adds its index. */
+    private static final String GRID = "PageGrid";
+
+    // The columns of a longer CV's plan, in the order they are drawn.
+    private static final int ASIDE = 0;
+    private static final int MAIN = 1;
 
     private NavySidebar() {
     }
@@ -186,29 +232,128 @@ public final class NavySidebar {
             // column last, under a stand-in as tall as the name: a reader that
             // follows the content stream meets the name, then the contact
             // lines. See ReadingOrderColumns.
-            ReadingOrderColumns.Box name = ReadingOrderColumns.measure(document,
-                    page -> page.add(nameLayer(doc.identity())), NavySidebarMain.NAME)
-                    .get(NavySidebarMain.NAME);
+            ReadingOrderColumns.Box name = sizeOfName(document, doc.identity());
 
-            document.pageFlow(page -> page
+            Consumer<PageFlowBuilder> top = page -> page
                     .name("NavySidebarCv")
                     .padding(DocumentInsets.zero())
                     // spacing(0): every gap in this design is authored on the
                     // node that owns it, so a flow gap would add to all of
                     // them.
-                    .spacing(0)
-                    .addLayerStack(grid -> grid
-                            .name("PageGrid")
-                            .layer(nameLayer(doc.identity()), LayerAlign.TOP_LEFT)
-                            .layer(ReadingOrderColumns.column("SidebarLayer", 0, MAIN_WIDTH,
-                                    "Sidebar", aside -> NavySidebarAside.compose(aside,
-                                            doc.identity(), education, skills, languages)),
-                                    LayerAlign.TOP_LEFT)
-                            .layer(ReadingOrderColumns.column("MainLayer", SIDEBAR_WIDTH, 0,
-                                    "Main", main -> NavySidebarMain.compose(main, doc.identity(),
-                                            name, summary, experience, achievements,
-                                            certifications)),
-                                    LayerAlign.TOP_LEFT)));
+                    .spacing(0);
+            Runnable sheet = () -> document.pageFlow(page -> {
+                top.accept(page);
+                page.addLayerStack(grid -> columns(grid.name(GRID)
+                                .layer(nameLayer(doc.identity()), LayerAlign.TOP_LEFT),
+                        aside -> NavySidebarAside.compose(aside, doc.identity(), education,
+                                skills, languages),
+                        main -> NavySidebarMain.compose(main, doc.identity(), name, summary,
+                                experience, achievements, certifications)));
+            });
+            SheetOrPages.compose(document, sheet, top, room -> {
+                List<ColumnPages.Block> asideBlocks =
+                        NavySidebarAside.blocks(doc.identity(), education, skills, languages);
+                List<NavySidebarMain.Piece> mainPieces = NavySidebarMain.pieces(doc.identity(),
+                        name, summary, experience, achievements, certifications);
+                List<ColumnPages.Block> mainBlocks =
+                        mainPieces.stream().map(NavySidebarMain.Piece::block).toList();
+                ColumnPages.Plan here =
+                        split(document, room, room.firstPage(), 0, asideBlocks, mainBlocks);
+                // Under a text the caller put above it the page can have no room for the portrait
+                // or for the name: the CV then begins on the next page, as the sheet would.
+                boolean onTheNextPage =
+                        here.blocks(ASIDE, 0).isEmpty() || here.blocks(MAIN, 0).isEmpty();
+                ColumnPages.Plan plan = onTheNextPage
+                        ? split(document, room, room.nextPage(), 1, asideBlocks, mainBlocks)
+                        : here;
+                document.pageFlow(page -> {
+                    top.accept(page);
+                    if (onTheNextPage) {
+                        page.addPageBreak(pageBreak -> pageBreak.name("BreakBefore" + GRID));
+                    }
+                    ColumnPages.addPages(page, plan, GRID, LATER_PAGE_TOP, (gridName, index) ->
+                            page.addLayerStack(grid -> {
+                                grid.name(gridName);
+                                if (index == 0) {
+                                    grid.layer(nameLayer(doc.identity()), LayerAlign.TOP_LEFT);
+                                }
+                                columns(grid,
+                                        aside -> NavySidebarAside.composePage(aside, asideBlocks,
+                                                plan.blocks(ASIDE, index), index == 0),
+                                        main -> NavySidebarMain.composePage(main, mainPieces,
+                                                experience, plan.blocks(MAIN, index), index == 0));
+                            }));
+                });
+                return plan.pages() + (onTheNextPage ? 1 : 0);
+            });
+        }
+
+        /**
+         * The size of the name. It is measured in a stack because it is drawn in
+         * one: a stack can break a long name into another number of lines than the
+         * page flow does. A stack is not cut, so where the session's first page has
+         * no room for it the name is measured in the page flow, which goes on to the
+         * next page.
+         */
+        private static ReadingOrderColumns.Box sizeOfName(DocumentSession document,
+                                                          CvIdentity identity) {
+            DocumentNode layer = nameLayer(identity);
+            try {
+                return ReadingOrderColumns.measure(document,
+                        page -> page.addLayerStack(stack -> stack.layer(layer, LayerAlign.TOP_LEFT)),
+                        NavySidebarMain.NAME).get(NavySidebarMain.NAME);
+            } catch (AtomicNodeTooLargeException noRoomForAStack) {
+                return ReadingOrderColumns.measure(document, page -> page.add(layer),
+                        NavySidebarMain.NAME).get(NavySidebarMain.NAME);
+            }
+        }
+
+        /**
+         * Cuts both columns into pages, the first of them {@code firstPage}
+         * high and {@code pagesDown} pages below the one the CV's top ends on.
+         */
+        private static ColumnPages.Plan split(DocumentSession document, SheetOrPages.Room room,
+                                              double firstPage, int pagesDown,
+                                              List<ColumnPages.Block> aside,
+                                              List<ColumnPages.Block> main) {
+            double laterPages = room.nextPage() - LATER_PAGE_TOP - PAGE_MARGIN;
+            return ColumnPages.split(document, room.page() + pagesDown, List.of(
+                    new ColumnPages.Column(0, MAIN_WIDTH, SIDEBAR_PAD_X, SIDEBAR_PAD_X,
+                            firstPage - SIDEBAR_PAD_TOP - PAGE_MARGIN, laterPages, inStacks(aside)),
+                    new ColumnPages.Column(SIDEBAR_WIDTH, 0, TROUGH, PAGE_MARGIN,
+                            firstPage - MAIN_PAD_TOP - PAGE_MARGIN, laterPages, inStacks(main))));
+        }
+
+        /**
+         * The blocks as they are measured: each in a layer stack, as it is on
+         * the page. Some of the design is wider than its column — the portrait's
+         * ring, and on a page with side margins the hairlines — which the layout
+         * allows in a stack and refuses in a section.
+         */
+        private static List<ColumnPages.Block> inStacks(List<ColumnPages.Block> blocks) {
+            return blocks.stream()
+                    .map(block -> new ColumnPages.Block(block.name(),
+                            block.lead() == null ? null : inStack(block.lead()),
+                            inStack(block.content())))
+                    .toList();
+        }
+
+        private static Consumer<SectionBuilder> inStack(Consumer<SectionBuilder> content) {
+            return column -> {
+                SectionBuilder layer = new SectionBuilder();
+                layer.spacing(0);
+                content.accept(layer);
+                column.addLayerStack(stack -> stack.layer(layer.build(), LayerAlign.TOP_LEFT));
+            };
+        }
+
+        /** The layers of the two columns, the sidebar drawn before the main column. */
+        private static void columns(LayerStackBuilder grid, Consumer<SectionBuilder> aside,
+                                    Consumer<SectionBuilder> main) {
+            grid.layer(ReadingOrderColumns.column("SidebarLayer", 0, MAIN_WIDTH, "Sidebar", aside),
+                            LayerAlign.TOP_LEFT)
+                    .layer(ReadingOrderColumns.column("MainLayer", SIDEBAR_WIDTH, 0, "Main", main),
+                            LayerAlign.TOP_LEFT);
         }
 
         /** The layer that draws the name alone, inset to the main column. */

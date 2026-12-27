@@ -113,6 +113,14 @@ final class NavySidebarStyles {
     static final double LANGUAGE_ROW_GAP = 6.0;
 
     static final double MAIN_PAD_TOP = 30.0;
+
+    /**
+     * The gap above both columns on a page after the first: as deep as the
+     * margin at the page's foot, which sets the first line there about as far
+     * down as the letters of the name stand on page 1.
+     */
+    static final double LATER_PAGE_TOP = PAGE_MARGIN;
+
     static final double NAME_TO_ROLE = 6.0;
     static final double ROLE_TO_SUMMARY = 16.0;
     static final double RULE_GAP_ABOVE = 16.0;

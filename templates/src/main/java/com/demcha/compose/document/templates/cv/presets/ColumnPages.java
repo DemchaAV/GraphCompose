@@ -17,7 +17,9 @@ import java.util.Set;
 import java.util.function.Consumer;
 
 /**
- * Carries a CV whose columns are one row onto as many pages as it needs, one row per page.
+ * Carries a CV whose columns are one row onto as many pages as it needs, one row per page. A preset
+ * whose columns are another node that moves whole, a stack of layers, does the same with
+ * {@link #addPages}.
  *
  * <p>A row is atomic, so a CV taller than the page raises {@code AtomicNodeTooLargeException}
  * rather than flowing on. This lets a preset keep its row for a CV that fits and pick its own page
@@ -69,7 +71,7 @@ final class ColumnPages {
     }
 
     /**
-     * One column of the row: where it sits, how much of a page its blocks may fill, and the blocks.
+     * One column of the page: where it sits, how much of a page its blocks may fill, and the blocks.
      *
      * @param insetLeft  the width taken by the columns to its left
      * @param insetRight the width taken by the columns to its right
@@ -129,6 +131,19 @@ final class ColumnPages {
         void compose(RowBuilder row, int page);
     }
 
+    /** Adds the columns of one page of a plan to the page flow. */
+    @FunctionalInterface
+    interface PageColumns {
+
+        /**
+         * Adds them, as one node.
+         *
+         * @param name the node's name
+         * @param page the page's index, from zero
+         */
+        void add(String name, int page);
+    }
+
     /**
      * Measures every block and cuts each column into pages.
      *
@@ -138,7 +153,7 @@ final class ColumnPages {
      * the column's first page empty.</p>
      *
      * @param document the session the preset composes into, with its page already set
-     * @param columns  the row's columns, left to right
+     * @param columns  the page's columns, left to right
      * @return the pages each column's blocks land on
      * @throws AtomicNodeTooLargeException if a block is taller than the page it opens — raised while
      *                                     measuring when the block cannot be split even there
@@ -163,7 +178,7 @@ final class ColumnPages {
      *
      * @param document  the session the preset composes into, with its page already set
      * @param startPage the page the columns begin on, from zero
-     * @param columns   the row's columns, left to right
+     * @param columns   the page's columns, left to right
      * @return the pages each column's blocks land on
      * @throws AtomicNodeTooLargeException as {@link #plan} does
      * @throws IllegalArgumentException    if two blocks share a name
@@ -262,6 +277,24 @@ final class ColumnPages {
      */
     static void addRows(PageFlowBuilder flow, Plan plan, String name, double laterPageTop,
                         PageRow row) {
+        addPages(flow, plan, name, laterPageTop, (pageName, page) ->
+                flow.addRow(pageName, builder -> row.compose(builder, page)));
+    }
+
+    /**
+     * The same for a preset whose columns on a page are not a row: the page breaks and the gaps are
+     * added here, and what stands on a page by the preset. That has to be one node that moves whole,
+     * as a row does.
+     *
+     * @param flow         the page flow, which must add no spacing of its own
+     * @param plan         the plan the pages follow
+     * @param name         the first page's name; a later page's name adds its index
+     * @param laterPageTop the gap above every page after the first, which the plan's later pages
+     *                     have already been made shorter by; zero for none
+     * @param columns      adds each page's columns to the flow
+     */
+    static void addPages(PageFlowBuilder flow, Plan plan, String name, double laterPageTop,
+                         PageColumns columns) {
         for (int index = 0; index < plan.pages(); index++) {
             int page = index;
             if (page > 0) {
@@ -270,7 +303,7 @@ final class ColumnPages {
                     flow.addSpacer(gap -> gap.name(name + "Top_" + page).height(laterPageTop));
                 }
             }
-            flow.addRow(page == 0 ? name : name + "_" + page, builder -> row.compose(builder, page));
+            columns.add(page == 0 ? name : name + "_" + page, page);
         }
     }
 

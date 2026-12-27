@@ -26,7 +26,6 @@ import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles
 import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles.PLAIN_ITEM_GAP;
 import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles.RULE_TO_BODY;
 import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles.SECTION_INDENT;
-import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles.SIDEBAR_BLOCK_GAP;
 import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles.SIDEBAR_INNER_WIDTH;
 import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles.SIDEBAR_RULE;
 import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles.SIDEBAR_RULE_THICKNESS;
@@ -50,19 +49,19 @@ final class NavySidebarWidgets {
      * A sidebar heading: tracked white capitals over a translucent rule the
      * width of the sidebar's text column.
      *
-     * @param section the sidebar column
-     * @param title   the heading text, drawn in capitals
-     * @param first   true for the block directly under the portrait, which
-     *                takes no gap above
+     * @param section  the sidebar column
+     * @param title    the heading text, drawn in capitals
+     * @param gapAbove the gap to the block above; zero where the heading opens a
+     *                 page, or where the gap is not the heading's own
      */
-    static void sidebarHeading(SectionBuilder section, String title, boolean first) {
+    static void sidebarHeading(SectionBuilder section, String title, double gapAbove) {
         DocumentTextStyle headingStyle =
                 style(HEADING_SIZE, SIDEBAR_STRONG, DocumentTextDecoration.BOLD);
         section.addParagraph(p -> {
             p.name("SidebarHeading_" + compact(title));
             p.textStyle(headingStyle);
             tracked(p, title.toUpperCase(Locale.ROOT), headingStyle);
-            p.margin(new DocumentInsets(first ? 0 : SIDEBAR_BLOCK_GAP, 0, HEADING_TO_RULE, 0));
+            p.margin(new DocumentInsets(gapAbove, 0, HEADING_TO_RULE, 0));
         });
         section.addLine(line -> line
                 .name("SidebarRule_" + compact(title))

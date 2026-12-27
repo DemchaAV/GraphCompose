@@ -202,21 +202,9 @@ final class CvLetterReceiptRotaVisibilityDecisions {
                     in("TECHNICAL SKILLS", "groups[].entries[].name"),
                     in("ADDITIONAL INFORMATION", "rows[].body", "rows[].label", "title")),
 
-            shortened("NavySidebar", HIGHER_THAN_A_PAGE, "0 of 1 words", "identity.name.last", "identity.name.middle"),
-            shortened("NavySidebar", HIGHER_THAN_A_PAGE, "18 of 22 words", in("ACHIEVEMENTS", "body")),
-            shortened("NavySidebar", HIGHER_THAN_A_PAGE, "20 of 28 words", in("SUMMARY", "body")),
-            shortened("NavySidebar", HIGHER_THAN_A_PAGE, "18 of 31 words", in("EXPERIENCE", "entries[].body")),
             refused("NavySidebar", LONG, HIGHER_THAN_A_PAGE,
-                    fields("identity.contact.address", "identity.contact.email", "identity.contact.phone",
-                            "identity.links[] [10 rows]", "identity.links[] [20 rows]", "identity.links[].label",
-                            "identity.name.first", "identity.name.last", "identity.name.middle"),
-                    in("EDUCATION", "entries[] [10 rows]", "entries[] [20 rows]", "entries[].date", "entries[].place",
-                            "entries[].subtitle", "entries[].title", "title"),
-                    in("EXPERIENCE", "entries[] [10 rows]", "entries[] [20 rows]", "entries[].body",
-                            "entries[].subtitle"),
-                    in("SKILLS", "groups[] [10 rows]", "groups[] [20 rows]", "groups[].entries[] [10 rows]",
-                            "groups[].entries[] [20 rows]", "groups[].entries[].name", "title"),
-                    in("LANGUAGES", "rows[] [10 rows]", "rows[] [20 rows]", "title")),
+                    fields("identity.links[] [20 rows]", "identity.name.last"),
+                    in("SKILLS", "groups[] [10 rows]", "groups[] [20 rows]", "groups[].entries[] [20 rows]")),
 
             refused("NordicClean", LONG, HIGHER_THAN_A_PAGE,
                     in("EDUCATION", "entries[] [10 rows]", "entries[] [20 rows]"),
@@ -359,7 +347,6 @@ final class CvLetterReceiptRotaVisibilityDecisions {
                     "placements[].section.entries[].date [in ACHIEVEMENTS]",
                     "placements[].section.entries[].date [in CERTIFICATIONS]", "placements[].section.title [in CERTIFICATIONS]"),
             "MidnightNavy", List.of("identity.name.first", "placements[].section.entries[].date [in CERTIFICATIONS]"),
-            "NavySidebar", List.of("identity.name.last", "identity.name.middle"),
             "ProfessionalSidebar", List.of("identity.name.last"),
             "CobaltRota", List.of("groups[].staff[].name", "venue.wordmark"));
 
@@ -369,8 +356,7 @@ final class CvLetterReceiptRotaVisibilityDecisions {
      * SidebarPortrait drop rows after the first few as well, which {@link CvLetterReceiptRotaDecisions#LOSSES} says. What
      * these presets do at a page's end is not seen.
      */
-    static final Set<String> ON_ONE_PAGE = Set.of("CharcoalGold", "MidnightNavy", "MonogramSidebar", "NavySidebar",
-            "SidebarPortrait");
+    static final Set<String> ON_ONE_PAGE = Set.of("CharcoalGold", "MidnightNavy", "MonogramSidebar", "SidebarPortrait");
 
     /** The lists together, as a reading of the presets asks them. */
     static final Lists LISTS = new Lists("CvLetterReceiptRotaVisibilityDecisions", CvLetterReceiptRotaDecisions.LISTS,

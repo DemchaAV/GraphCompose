@@ -82,6 +82,15 @@ class ObsidianInvoiceTaxTest {
                 .containsExactly(dash);
     }
 
+    /** Alone in a column of money a number would read as an amount. */
+    @ParameterizedTest(name = "rate \"{0}\"")
+    @ValueSource(strings = {"20", "20.00", "0", "0.2", ".2", "30.", "1,234.50", "1 234,50", "1\u2009234,50",
+            "1\u2019234.50", "-20", "+20", "\u221220", "\u201320"})
+    void aNumberWithoutItsPercentSignIsNotPrinted(String number) {
+        assertThat(ObsidianTax.cells("GBP", "VAT", List.of(line("100.00", "120.00", number)), List.of()))
+                .containsExactly("");
+    }
+
     /** The code XXX is for no currency, and its number of decimal places is below zero. */
     @Test
     void aCurrencyWithoutASmallestUnitIsCountedInHundredths() {

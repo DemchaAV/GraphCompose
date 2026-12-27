@@ -23,13 +23,15 @@ import java.util.regex.Pattern;
  *   <li>the line has a rate, and its amount is the net with that tax: the difference;</li>
  *   <li>the line has a rate, and its amount is neither: nothing, for there is something else in it;</li>
  *   <li>the line has words for a rate: those words;</li>
+ *   <li>the line has a number for a rate and no percent sign: nothing, for it would read as an amount;</li>
  *   <li>the line has no rate, and the taxes of all lines come to the tax in the totals: the difference;</li>
  *   <li>the line has no rate, and nothing confirms the difference: nothing.</li>
  * </ul>
  * <p>The totals confirm all the lines without a rate or none: one line with a rate and something else in
- * its amount takes the confirmation from every line without one, whatever the taxes come to. A rate is a
- * number and a percent sign, with or without a space between them, and that space may be one that does not
- * break; anything else is words.</p>
+ * its amount takes the confirmation from every line without one, whatever the taxes come to. A line with
+ * words or a number alone counts for no tax there. A rate is a number and a percent sign, with or without
+ * a space between them, and that space may be one that does not break. A number alone is digits with their
+ * signs, separators and spaces; anything else is words.</p>
  * <p>The tax in the totals is every row whose label opens with the label of the tax column, or the other
  * way round. Amounts are the same where they are no more than the currency's smallest unit apart; the
  * taxes and their total, no more than that unit for each line.</p>
@@ -44,6 +46,9 @@ record LineTax(BigDecimal value, String words) {
     /** The spaces that keep a number and its sign on one line, as a French text has them. */
     private static final Pattern NO_BREAK_SPACE = Pattern.compile("[\\u00A0\\u202F]");
     private static final Pattern PERCENT = Pattern.compile("(\\d+(?:[.,]\\d+)?)\\s*%");
+
+    /** Signs, dashes, separators and spaces: what stands in a number beside its digits. */
+    private static final Pattern MARKS_OF_A_NUMBER = Pattern.compile("[+\\p{Pd}\\u2212.,'\\u2018\\u2019\\s\\p{Z}]+");
 
     /** The places money is written with where the currency does not say. */
     private static final int PLACES = 2;
@@ -65,6 +70,8 @@ record LineTax(BigDecimal value, String words) {
             } else if (rate != null) {
                 taxes.add(NOTHING);
                 explained = false;
+            } else if (isNumberAlone(line.vatRate())) {
+                taxes.add(NOTHING);
             } else if (!spaced(line.vatRate()).isBlank()) {
                 taxes.add(new LineTax(null, line.vatRate()));
             } else {
@@ -113,6 +120,10 @@ record LineTax(BigDecimal value, String words) {
     private static BigDecimal rate(String written) {
         Matcher percent = PERCENT.matcher(spaced(written).strip());
         return percent.matches() ? fraction(percent) : null;
+    }
+
+    private static boolean isNumberAlone(String written) {
+        return MARKS_OF_A_NUMBER.matcher(written).replaceAll("").matches("\\d+");
     }
 
     /** The text with ordinary spaces for those that do not break. */

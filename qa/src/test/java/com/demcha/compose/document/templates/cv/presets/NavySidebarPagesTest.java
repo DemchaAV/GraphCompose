@@ -251,11 +251,21 @@ class NavySidebarPagesTest {
                 IntStream.range(0, 80).mapToObj(index -> "Skill " + index).toArray(String[]::new)))));
     }
 
+    @Test
+    void aBlockAsTallAsAPageWithoutItsMarginsIsRefusedByItsName() {
+        // 773.8 points: less than the page, and more than it holds between its margins.
+        CvDocument cv = with(NavySidebarFixtures.canonicalCv(), new EntriesSection("Experience", List.of(job("Clerk0", 2), job("Clerk1", 44))));
+        try (DocumentSession session = GraphCompose.document().create()) {
+            assertThatThrownBy(() -> NavySidebar.create().compose(session, cv)).isInstanceOf(AtomicNodeTooLargeException.class)
+                    .hasMessageContaining("Block 'Experience_1'");
+        }
+    }
+
     private static void assertRefused(String block, CvDocument cv) {
         try (DocumentSession session = GraphCompose.document().create()) {
             session.pageFlow(page -> page.name("CallersOwn").addParagraph("A line before."));
-            assertThatThrownBy(() -> NavySidebar.create().compose(session, cv)).isInstanceOf(AtomicNodeTooLargeException.class)
-                    .hasMessageContaining(block + "Block").describedAs("the refusal of %s", block);
+            assertThatThrownBy(() -> NavySidebar.create().compose(session, cv)).describedAs("the refusal of %s", block)
+                    .isInstanceOf(AtomicNodeTooLargeException.class).hasMessageContaining(block + "Block");
             assertThat(session.roots()).extracting(DocumentNode::name).containsExactly("CallersOwn");
         }
     }
@@ -287,6 +297,21 @@ class NavySidebarPagesTest {
         assertThat(named(under, "Name").startPage()).isZero();
         assertThat(named(under, "AvatarRing").startPage()).isZero();
         assertThat(named(under, "Contact").startPage()).isEqualTo(1);
+    }
+
+    @Test
+    void aCvThatBeginsOnTheNextPageIsPlannedByThatPagesMargins() {
+        for (DocumentInsets margins : List.of(new DocumentInsets(0, 30, 0, 30), new DocumentInsets(60, 0, 60, 0))) {
+            LayoutGraph layout = layout(longSample(), session -> {
+                session.pageMargins(List.of(PageMarginRule.from(2, margins)));
+                session.pageFlow(page -> page.name("Above").addShape(shape -> shape.name("Before").size(40, PAGE.height() - 100)));
+            });
+            List<PlacedNode> pages = layout.nodes().stream()
+                    .filter(node -> String.valueOf(node.semanticName()).matches(GRID + "(_\\d+)?")).toList();
+            assertThat(pages).describedAs("the CV's pages with margins of %s from page 2 on", margins).hasSizeGreaterThan(2)
+                    .extracting(PlacedNode::startPage).isEqualTo(IntStream.rangeClosed(1, pages.size()).boxed().toList());
+            assertThat(layout.totalPages()).isEqualTo(pages.size() + 1);
+        }
     }
 
     @Test

@@ -86,13 +86,14 @@ follow semantic versioning; release dates are ISO 8601.
   last name of 13 letters for example, stopped the render with an `AtomicNodeTooLargeException`. Each
   column fills page 1 now and goes on to the next page, a whole job, degree or list at a time, and
   the navy column runs down every page. The name still comes first in the text a reader or a parser
-  takes from the PDF, then the contact lines. A CV that fits its page is as before. A single job or
-  list taller than a page is still refused with that exception, from `compose` now and by its name,
-  so such a CV cannot be saved as DOCX any more. The pages are fixed in `compose`, for A4: a larger
-  page size set after it no longer puts a longer CV on one page, and a smaller one can leave a page
-  empty or stop the render. Set `pageMargins`, headers and footers before it. As with `OrangeOps`,
-  the log of a longer CV can hold a `document.layout.failed` warning although the document comes out
-  whole.
+  takes from the PDF, then the contact lines where they fit page 1. A CV that fits its page is as
+  before. A single job or list taller than a page between its margins is still refused with that
+  exception, from `compose` now and by its name, so such a CV cannot be saved as DOCX any more. The
+  pages are fixed in `compose`, for A4. A larger page size set after it no longer puts a longer CV on
+  one page, and a job or list only the larger page would hold is refused. A smaller one can leave a
+  page empty or stop the render. Set `pageMargins`, headers and footers before it. As with
+  `OrangeOps`, the log of a longer CV can hold a `document.layout.failed` warning although the
+  document comes out whole.
 - **Known limit: the DOCX of a longer `OrangeOps`, `Panel` or `NavySidebar` CV can have a page more in
   Word.** Where a page has less than about 12 points free under its columns, Word can add a page, a
   blank one in most cases. No text is lost, and the PDF is not affected.

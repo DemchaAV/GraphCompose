@@ -17,7 +17,9 @@ import java.util.Set;
 import java.util.function.Consumer;
 
 /**
- * Carries a CV whose columns are one row onto as many pages as it needs, one row per page.
+ * Carries a CV whose columns are one row onto as many pages as it needs, one row per page. A preset
+ * whose columns are another node that moves whole, a stack of layers, does the same with
+ * {@link #addPages}.
  *
  * <p>A row is atomic, so a CV taller than the page raises {@code AtomicNodeTooLargeException}
  * rather than flowing on. This lets a preset keep its row for a CV that fits and pick its own page

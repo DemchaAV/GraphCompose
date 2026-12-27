@@ -57,7 +57,7 @@ import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles
  * there. The portrait and the name are drawn once, on the first page, the name
  * before everything else.</p>
  *
- * <p>Any of those blocks that is taller than a page raises
+ * <p>Any of those blocks that is taller than a page between its margins raises
  * {@link com.demcha.compose.document.exceptions.AtomicNodeTooLargeException
  * AtomicNodeTooLargeException}, whose message names it, from {@code compose} and
  * not from the render.</p>
@@ -65,11 +65,13 @@ import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles
  * <p>The pages are fixed in {@code compose}, for the A4 page without margins the
  * preset sets there. A page size or a margin set on the session afterwards does
  * not change which blocks share a page: a larger page is not filled further, and
- * on a smaller one the columns of a page can go to the next one whole, with an
- * empty page left behind, or be refused at the render. Set {@code pageMargins},
- * and any header or footer that takes room from the page, before it. Every page
- * after the first is planned by the height of the second and the width of the
- * first.</p>
+ * a block that only the larger page would hold is refused. On a smaller one the
+ * columns of a page can go to the next one whole, with an empty page left behind,
+ * or be refused at the render. Set {@code pageMargins}, and any header or footer
+ * that takes room from the page, before it. Every page after the CV's first is
+ * planned by the width of that first page and the height of the one after it.
+ * Where a text above the CV sends it to a new page, the height is that of the
+ * first page too.</p>
  *
  * <h2>How a document reaches its berth</h2>
  *

@@ -244,8 +244,7 @@ final class CvLetterReceiptRotaVisibilityDecisions {
                     in("PROJECTS", "rows[] [10 rows]", "rows[] [20 rows]")),
 
             refused("ProfessionalSidebar", LONG, HIGHER_THAN_A_PAGE,
-                    fields("identity.links[] [10 rows]", "identity.links[] [20 rows]", "identity.name.last",
-                            "identity.name.middle"),
+                    fields("identity.links[] [20 rows]", "identity.name.last", "identity.name.middle"),
                     in("EDUCATION", "entries[] [10 rows]", "entries[] [20 rows]"),
                     in("LANGUAGES", "groups[] [20 rows]", "groups[].entries[] [10 rows]", "groups[].entries[] [20 rows]"),
                     in("SKILLS", "groups[] [10 rows]", "groups[] [20 rows]")),

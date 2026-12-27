@@ -71,7 +71,7 @@ class ColumnPagesTest {
     @Test
     void leavesTheFirstPageEmptyForAFirstBlockThatOnlyALaterPageHolds() {
         try (DocumentSession session = session()) {
-            ColumnPages.Plan plan = ColumnPages.split(session, List.of(column(200, 300,
+            ColumnPages.Plan plan = ColumnPages.plan(session, List.of(column(200, 300,
                     block("A", 0, 250), block("B", 0, 100))));
 
             assertThat(plan.pages()).isEqualTo(3);

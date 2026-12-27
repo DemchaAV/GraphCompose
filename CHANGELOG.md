@@ -60,6 +60,9 @@ follow semantic versioning; release dates are ISO 8601.
   which it could before. Set page margins, headers and footers, and register the fonts, before
   `compose`: the pages are fixed there. The template tries one page first, so the log of a longer CV
   can hold a `document.layout.failed` warning although the document comes out whole.
+- **`ProfessionalSidebar` takes more contact lines.** When they fit a page but not the space under
+  the initials on page 1, they open page 2 now. The template stopped with an
+  `AtomicNodeTooLargeException` before.
 
 No public API changes. You have code to change if you open a PDF that now asks for its password, to
 stamp or merge it for example, if the backend's protection is weaker than the session's, if the

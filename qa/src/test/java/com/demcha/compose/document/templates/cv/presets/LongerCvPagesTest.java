@@ -21,6 +21,7 @@ import com.demcha.compose.document.templates.data.CvLetterReceiptRotaDrawnTexts;
 import com.demcha.compose.document.templates.data.CvLetterReceiptRotaDrawnTexts.Drawn;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.DynamicTest;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 
 import java.util.ArrayList;
@@ -33,6 +34,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -125,6 +127,27 @@ class LongerCvPagesTest {
             }
             assertThat(pages).describedAs("the pages of the sample with each of the changes").contains(2);
         }));
+    }
+
+    @Test
+    void contactLinesTooTallForTheFirstPageOfProfessionalSidebarOpenTheSecond() throws Exception {
+        // The plate with the initials takes the top of the first page's sidebar, and a page without it holds the block.
+        Cv cv = CVS.stream().filter(each -> each.name().equals("ProfessionalSidebar")).findFirst().orElseThrow();
+        CvDocument sample = cv.sample().get();
+        CvIdentity who = sample.identity();
+        CvDocument data = new CvDocument(new CvIdentity(who.name(), who.jobTitle(), who.contact(),
+                IntStream.rangeClosed(1, 18).mapToObj(part -> new Link("Portfolio of the harbour office, part " + part,
+                        "https://example.com/" + part)).toList(), who.portrait()), sample.placements());
+
+        CvLetterReceiptRotaDrawnTexts drawn = drawn(cv, data);
+
+        assertThat(drawn.layout().totalPages()).isEqualTo(3);
+        assertThat(saying(drawn.texts(), "CONTACT").page()).isEqualTo(1);
+        assertThat(saying(drawn.texts(), "PROFILE").page()).isZero();
+        SoftAssertions.assertSoftly(softly -> {
+            saysEveryWordOnce(softly, cv, data, drawn);
+            softly.assertThat(drawn.findings()).describedAs("the letters a reader does not see right").isEmpty();
+        });
     }
 
     private static void isWhole(Cv cv, CvDocument data) throws Exception {

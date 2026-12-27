@@ -133,7 +133,9 @@ final class ColumnPages {
      * Measures every block and cuts each column into pages.
      *
      * <p>Columns that fit the first page stay on it whole. Otherwise each column is packed page by
-     * page, a block moving on whole when it and its lead do not fit what the page has left.</p>
+     * page, a block moving on whole when it and its lead do not fit what the page has left. The
+     * column's first block does the same when only a later page is tall enough for it, and leaves
+     * the column's first page empty.</p>
      *
      * @param document the session the preset composes into, with its page already set
      * @param columns  the row's columns, left to right
@@ -146,7 +148,7 @@ final class ColumnPages {
         Map<String, ReadingOrderColumns.Box> sizes = measure(document, columns);
         for (Column column : columns) {
             if (height(column, sizes) > column.firstPage() + OVERRUN - SLACK) {
-                return pack(columns, sizes, false);
+                return pack(columns, sizes);
             }
         }
         return new Plan(columns.stream().map(column -> List.of(all(column))).toList());
@@ -156,8 +158,7 @@ final class ColumnPages {
      * The same for columns already known not to fit the first page together with what stands above
      * them: they are cut by what the page has left, to the point. {@link #plan} would keep on it a
      * column that runs a rounding error past its foot, which the paginator grants only to a row
-     * that has the page to itself. A column's first block that only a later page is tall enough for
-     * goes there, and leaves the column's first page empty.
+     * that has the page to itself.
      *
      * @param document the session the preset composes into, with its page already set
      * @param columns  the row's columns, left to right
@@ -166,7 +167,7 @@ final class ColumnPages {
      * @throws IllegalArgumentException    if two blocks share a name
      */
     static Plan split(DocumentSession document, List<Column> columns) {
-        return pack(columns, measure(document, columns), true);
+        return pack(columns, measure(document, columns));
     }
 
     /** Lays every block and every lead out on its own, at its column's width. */
@@ -199,11 +200,8 @@ final class ColumnPages {
         }, names.toArray(String[]::new));
     }
 
-    private static Plan pack(List<Column> columns, Map<String, ReadingOrderColumns.Box> sizes,
-                             boolean mayLeaveFirstPage) {
-        return new Plan(columns.stream()
-                .map(column -> pack(column, sizes, mayLeaveFirstPage))
-                .toList());
+    private static Plan pack(List<Column> columns, Map<String, ReadingOrderColumns.Box> sizes) {
+        return new Plan(columns.stream().map(column -> pack(column, sizes)).toList());
     }
 
     /**
@@ -268,8 +266,7 @@ final class ColumnPages {
 
     /** A column packed page by page, each page holding the blocks that fit it. */
     private static List<List<Integer>> pack(Column column,
-                                            Map<String, ReadingOrderColumns.Box> sizes,
-                                            boolean mayLeaveFirstPage) {
+                                            Map<String, ReadingOrderColumns.Box> sizes) {
         List<List<Integer>> pages = new ArrayList<>();
         List<Integer> page = new ArrayList<>();
         double room = column.firstPage() - SLACK;
@@ -284,8 +281,7 @@ final class ColumnPages {
                 used = 0;
                 room = column.laterPages() - SLACK;
             }
-            if (mayLeaveFirstPage && index == 0 && content > room
-                    && column.laterPages() > column.firstPage()) {
+            if (index == 0 && content > room && column.laterPages() > column.firstPage()) {
                 // What stands above the row takes a part of the first page only, so a block
                 // too tall for what is left there may still fit the next page.
                 pages.add(List.of());

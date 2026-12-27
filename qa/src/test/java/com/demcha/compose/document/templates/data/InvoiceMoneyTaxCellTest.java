@@ -69,8 +69,8 @@ class InvoiceMoneyTaxCellTest {
 
     /**
      * A loss that is still open: the author gives a line its rate, and the reader never gets the percentage, neither
-     * beside a figure nor where the cell is empty. This records the loss and approves nothing. It turns red on the day
-     * the percentage is printed, and goes then.
+     * beside a figure nor where the cell is empty. This records the loss and approves nothing. A case turns red on the
+     * day the percentage is printed there, and goes then.
      */
     @ParameterizedTest(name = "100.00 charged at {0}")
     @CsvSource({"120.00, £20.00", "110.00, ''"})
@@ -80,7 +80,7 @@ class InvoiceMoneyTaxCellTest {
 
         assertThat(page).describedAs("the page, which has to have the line on it").contains("£100.00", "£" + amount);
         assertThat(page).describedAs("the page. If the line's percentage is printed now, the loss this test records is "
-                + "mended: take the test out").doesNotContain("20%");
+                + "mended here: take this case out").doesNotContain("20%");
         assertThat(page).describedAs("the page, with \"%s\" between the price and the amount", tax)
                 .contains("£100.00" + tax + "£" + amount);
     }

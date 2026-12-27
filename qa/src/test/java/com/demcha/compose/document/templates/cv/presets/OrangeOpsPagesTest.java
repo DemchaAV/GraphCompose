@@ -33,6 +33,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.function.Consumer;
 import java.util.stream.IntStream;
 
@@ -187,6 +188,31 @@ class OrangeOpsPagesTest {
     }
 
     @Test
+    void aCvWhoseFirstPageAloneHasSideMarginsIsMeasuredByThatPage() {
+        // The profile fits page 1 at the width of page 2, and not at the width of page 1.
+        for (Map.Entry<Double, Integer> each : Map.of(40.0, 100, 30.0, 105).entrySet()) {
+            double side = each.getKey();
+            CvDocument cv = cv(OrangeOpsFixtures.skills(), prose(each.getValue()), OrangeOpsFixtures.additional());
+            DocumentInsets own = new DocumentInsets(MARGIN_TOP, side, 20, side);
+            LayoutGraph layout = withRule(cv, PageMarginRule.page(1, own));
+            assertThat(layout.nodes()).filteredOn(node -> List.of("Body", "Body_1", "Body_2").contains(String.valueOf(node.semanticName())))
+                    .describedAs("the pages of the rows, with side margins of %s on page 1", side)
+                    .extracting(PlacedNode::startPage).containsExactly(0, 1, 2);
+            assertThat(named(layout, "Profile").startPage()).isEqualTo(1);
+            assertThat(cvNodes(layout, "/Body[")).describedAs("the first row, as with these margins on every page")
+                    .isEqualTo(cvNodes(withRule(cv, PageMarginRule.from(1, own)), "/Body[")).isNotEmpty();
+        }
+    }
+
+    private static LayoutGraph withRule(CvDocument cv, PageMarginRule rule) {
+        try (DocumentSession session = session()) {
+            session.pageMargins(List.of(rule));
+            OrangeOps.create().compose(session, cv);
+            return session.layoutGraph();
+        }
+    }
+
+    @Test
     void aCvWhoseLaterPagesAreNarrowerThanItsFirstLeavesNoPageEmpty() {
         // The profile fits page 2 with its top margin at the width of page 1, and not at its own: the sheet is drawn instead.
         CvDocument cv = cv(OrangeOpsFixtures.skills(), prose(125));
@@ -219,7 +245,12 @@ class OrangeOpsPagesTest {
 
     /** Where every node of the CV stands. */
     private static List<String> cvNodes(LayoutGraph layout) {
-        return layout.nodes().stream().filter(node -> node.path().contains("OrangeOpsCv"))
+        return cvNodes(layout, "OrangeOpsCv");
+    }
+
+    /** The same for the nodes with this in their path. */
+    private static List<String> cvNodes(LayoutGraph layout, String part) {
+        return layout.nodes().stream().filter(node -> node.path().contains(part))
                 .map(node -> String.format(Locale.ROOT, "%s %d %.2f %.2f %.2f %.2f", node.semanticName(), node.startPage(),
                         node.placementX(), node.placementY(), node.placementWidth(), node.placementHeight())).toList();
     }

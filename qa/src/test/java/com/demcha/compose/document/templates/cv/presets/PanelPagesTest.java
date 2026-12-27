@@ -56,7 +56,7 @@ class PanelPagesTest {
     /** The theme of the preset, and one with no two distances alike, so that none can stand in for another. */
     private enum Theme {
         PANEL(Spacing.panel()),
-        AIRY(new Spacing(17, 7, DocumentInsets.zero(), DocumentInsets.zero(), DocumentInsets.zero(), 7, 13, DocumentInsets.zero(),
+        AIRY(new Spacing(17, 7, DocumentInsets.zero(), DocumentInsets.zero(), DocumentInsets.zero(), 5, 13, DocumentInsets.zero(),
                 2.2, 3, 8, 1, 0.45, 9));
 
         private final Spacing spacing;
@@ -100,7 +100,9 @@ class PanelPagesTest {
     @EnumSource(Theme.class)
     void everythingOnThePagesStandsAsOnTheSheet(Theme theme) {
         for (CvDocument cv : List.of(longCv(RowStyle.PLAIN, RowStyle.BULLETED_STACKED), longCv(RowStyle.BULLETED, RowStyle.PLAIN),
-                longCv(RowStyle.BULLETED_STACKED, RowStyle.BULLETED))) {
+                longCv(RowStyle.BULLETED_STACKED, RowStyle.BULLETED),
+                cv(profile(3), skills(16), paragraph("Education", 60), paragraph("Additional", 60), jobs("Experience", 5, 7, 3, 8, 4, 6),
+                        paragraph("Projects", 40)))) {
             LayoutGraph sheet = layout(theme, cv, session -> session.pageSize(DocumentPageSize.A4.width(), 5000));
             LayoutGraph pages = layout(theme, cv, session -> { });
             assertThat(sheet.totalPages()).isEqualTo(1);
@@ -202,6 +204,20 @@ class PanelPagesTest {
         }
         assertTheFirstPageIsFilled("Skills", usual, sizes -> new SkillsSection("Skills", Arrays.stream(sizes)
                 .mapToObj(size -> SkillGroup.ofNames("Group", Collections.nCopies(4 * size, "Typing"))).toList()));
+    }
+
+    @Test
+    void aParagraphUnderAnotherCardFillsTheFirstPageToTheLastPointOrGoesOnWhole() {
+        CvDocument filling = cv(profile(3), skills(4), paragraph("Education", 30));
+        CvDocument longer = cv(profile(3), skills(4), paragraph("Education", 30), paragraph("Additional", 30));
+        double needed = heightFor(layout(filling, session -> session.pageSize(DocumentPageSize.A4.width(), 5000)), "CvV2PanelStackedLeft");
+        for (double height : List.of(needed + 0.15, needed - 0.05)) {
+            LayoutGraph layout = layout(longer, session -> session.pageSize(DocumentPageSize.A4.width(), height));
+            assertThat(named(layout, "CvV2PanelSkillsCard").startPage()).describedAs("the card above it stays on page 1").isZero();
+            assertThat(named(layout, "CvV2PanelEducationCard").startPage()).describedAs("the paragraph's page, on pages %s high", height)
+                    .isEqualTo(height > needed ? 0 : 1);
+            assertThat(named(layout, "CvV2PanelAdditionalCard").startPage()).isPositive();
+        }
     }
 
     @Test
@@ -338,7 +354,7 @@ class PanelPagesTest {
         assertRefused("Experience", cv(profile(3), skills(2), jobs("Experience", 90, 2)));
         assertRefused("Experience_1", cv(profile(3), skills(2), jobs("Experience", 2, 90)));
         assertRefused("Skills_1", cv(skills(1, 700), jobs("Experience", 2)));
-        assertRefused("Additional", cv(skills(2), new ParagraphSection("Additional", sentences(130)), jobs("Experience", 2)));
+        assertRefused("Additional", cv(skills(2), paragraph("Additional", 130), jobs("Experience", 2)));
         assertRefused("Projects_2", cv(jobs("Experience", 2), rows("Projects", RowStyle.PLAIN, 2, 2, 130)));
     }
 
@@ -475,7 +491,11 @@ class PanelPagesTest {
     }
 
     private static ParagraphSection profile(int sentences) {
-        return new ParagraphSection("Profile", sentences(sentences));
+        return paragraph("Profile", sentences);
+    }
+
+    private static ParagraphSection paragraph(String title, int sentences) {
+        return new ParagraphSection(title, sentences(sentences));
     }
 
     private static SkillsSection skills(int... entries) {

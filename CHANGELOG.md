@@ -98,17 +98,17 @@ stamp or merge it for example, if the backend's protection is weaker than the se
 first protected section of a document is weaker than another section or the backend, if you give
 `SidebarPortrait` a photograph that is no picture or a PNG that is cut off, if you catch the
 `AtomicNodeTooLargeException` of an `OrangeOps` or `Panel` CV at the render, save one as DOCX with a
-job or a list too tall for a page, or give that CV a page of another size after `compose`, if you draw
-`ProfessionalSidebar` or `TerracottaRail` behind a page with side margins of its own, or with side
-margins on the CV's first page only, or if you print `ObsidianInvoice` with lines that have no
-`vatRate` and totals that do not match their taxes, or with a `vatRate` that has no `%` or does not
-fit the line's amount. If you compare PDFs byte for byte, renew the stored ones: the default Producer
-names the version, so every PDF that keeps it differs from the one 2.6.1 wrote. With a Producer of
-your own, these still differ: PDFs with tables, with one font file for several styles or families, or
-with a soft hyphen or a no-break space in a header or footer; `SidebarPortrait` with a photograph;
-`CenteredHeadline`; `OrangeOps` and `Panel` longer than a page; `MonogramSidebar`, `SidebarPortrait`
-and `EngineeringResume` without a job title; and `ObsidianInvoice` where a line's tax cell has
-changed.
+job, or in `OrangeOps` a list, too tall for a page, or give that CV a page of another size after
+`compose`, if you draw `ProfessionalSidebar` or `TerracottaRail` behind a page with side margins of
+its own, or with side margins on the CV's first page only, or if you print `ObsidianInvoice` with
+lines that have no `vatRate` and totals that do not match their taxes, or with a `vatRate` that has
+no `%` or does not fit the line's amount. If you compare PDFs byte for byte, renew the stored ones:
+the default Producer names the version, so every PDF that keeps it differs from the one 2.6.1 wrote.
+With a Producer of your own, these still differ: PDFs with tables, with one font file for several
+styles or families, or with a soft hyphen or a no-break space in a header or footer;
+`SidebarPortrait` with a photograph; `CenteredHeadline`; `OrangeOps` and `Panel` longer than a page;
+`MonogramSidebar`, `SidebarPortrait` and `EngineeringResume` without a job title; and
+`ObsidianInvoice` where a line's tax cell has changed.
 
 ### If you protect PDFs with a backend you build
 

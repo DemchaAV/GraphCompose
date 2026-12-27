@@ -132,13 +132,15 @@ final class SheetOrPages {
 
     /** The height left on the page under the session's roots and the CV's top, and the next page's. */
     private static Room roomUnder(DocumentSession document, Consumer<PageFlowBuilder> top) {
-        // An empty box as tall as the sheet of paper is recorded down to the foot of its page's
-        // content area and no further, so its height is what the page has left, by that page's
-        // own margins.
-        float paper = (float) document.canvas().height();
+        // An empty box that no page holds stays under the top and is recorded down to the foot of
+        // its page's content area, so its height is what the page has left, by that page's own
+        // margins. One that the next page holds would move there, and a page can be without
+        // margins, so the box is taller than the paper.
+        float tallerThanAnyPage = (float) (2 * document.canvas().height());
         document.pageFlow(flow -> {
             top.accept(flow);
-            flow.addSection(REST_OF_THE_PAGE, rest -> rest.spacing(0).padding(0f, 0f, paper, 0f));
+            flow.addSection(REST_OF_THE_PAGE,
+                    rest -> rest.spacing(0).padding(0f, 0f, tallerThanAnyPage, 0f));
         });
         LayoutGraph layout = document.layoutGraph();
         PlacedNode rest = layout.nodes().stream()

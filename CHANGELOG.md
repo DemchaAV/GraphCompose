@@ -55,12 +55,12 @@ follow semantic versioning; release dates are ISO 8601.
   page 1 empty below the name and put everything on page 2, and one job more stopped the render with
   an `AtomicNodeTooLargeException`. Page 1 is filled now, and what does not fit goes on to the next
   page, a whole job, achievement or list at a time. A CV that fits its page is as before. A single
-  job or list taller than a page is still refused with that exception, but `compose` throws it now
-  and not the render, and the message names the block. Such a CV cannot be saved as DOCX any more,
-  which it could before. The pages are fixed in `compose`, for A4: a larger page size set after it
-  no longer puts a longer CV on one page. Register the fonts and set `pageMargins`, headers and
-  footers before it. The template tries one page first, so the log of a longer CV can hold a
-  `document.layout.failed` warning although the document comes out whole.
+  job or list taller than a page with its top margin is still refused with that exception, but
+  `compose` throws it now and not the render, and the message names the block. Such a CV cannot be
+  saved as DOCX any more, which it could before. The pages are fixed in `compose`, for A4: a larger
+  page size set after it no longer puts a longer CV on one page. Register the fonts and set
+  `pageMargins`, headers and footers before it. The template tries one page first, so the log of a
+  longer CV can hold a `document.layout.failed` warning although the document comes out whole.
 - **`ProfessionalSidebar` takes more contact lines.** When they fit a page but not the space under
   the initials on page 1, they open page 2 now. The template stopped with an
   `AtomicNodeTooLargeException` before.

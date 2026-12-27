@@ -131,20 +131,28 @@ class OrangeOpsPagesTest {
 
     @Test
     void pagesWithMarginsOfTheirOwnAreFilledByThem() {
-        CvDocument cv = cv(OrangeOpsFixtures.skills(), profile(2), new EntriesSection("WORK EXPERIENCE",
-                List.of(job(12), job(12), job(12), job(12), job(12), job(12), job(12), job(12))));
-        for (List<PageMarginRule> rules : List.of(
-                List.of(PageMarginRule.page(1, new DocumentInsets(MARGIN_TOP, 0, 50, 0))),
-                List.of(PageMarginRule.from(1, new DocumentInsets(MARGIN_TOP, 0, 40, 0))),
-                List.of(PageMarginRule.from(2, new DocumentInsets(36, 0, 36, 0))))) {
-            try (DocumentSession session = session()) {
-                session.pageMargins(rules);
-                OrangeOps.create().compose(session, cv);
-                LayoutGraph layout = session.layoutGraph();
-                assertThat(named(layout, "Body").startPage()).describedAs("the page of the first row, with %s", rules).isZero();
-                assertThat(layout.nodes()).filteredOn(node -> "Body_1".equals(node.semanticName())).extracting(PlacedNode::startPage)
-                        .describedAs("the page of the second row, with %s", rules).containsExactly(1);
+        for (int lines : List.of(12, 14)) {
+            CvDocument cv = cv(OrangeOpsFixtures.skills(), profile(2),
+                    new EntriesSection("WORK EXPERIENCE", Collections.nCopies(8, job(lines))));
+            for (List<PageMarginRule> rules : List.of(
+                    List.of(PageMarginRule.page(1, new DocumentInsets(MARGIN_TOP, 0, 50, 0))),
+                    List.of(PageMarginRule.from(1, new DocumentInsets(MARGIN_TOP, 0, 40, 0))),
+                    List.of(PageMarginRule.from(2, DocumentInsets.zero())),
+                    List.of(PageMarginRule.from(2, new DocumentInsets(36, 0, 36, 0))))) {
+                assertTheFirstTwoRowsAreOnTheFirstTwoPages(cv, rules, lines);
             }
+        }
+    }
+
+    private static void assertTheFirstTwoRowsAreOnTheFirstTwoPages(CvDocument cv, List<PageMarginRule> rules, int lines) {
+        try (DocumentSession session = session()) {
+            session.pageMargins(rules);
+            OrangeOps.create().compose(session, cv);
+            LayoutGraph layout = session.layoutGraph();
+            assertThat(named(layout, "Body").startPage())
+                    .describedAs("the page of the first row, with jobs of %s lines and %s", lines, rules).isZero();
+            assertThat(layout.nodes()).filteredOn(node -> "Body_1".equals(node.semanticName())).extracting(PlacedNode::startPage)
+                    .describedAs("the page of the second row, with jobs of %s lines and %s", lines, rules).containsExactly(1);
         }
     }
 
@@ -162,6 +170,8 @@ class OrangeOpsPagesTest {
     void aFirstBlockTallerThanAPageIsRefusedByItsName() {
         assertRefused(cv(skills(70), OrangeOpsFixtures.certifications(), OrangeOpsFixtures.experience()), "Skills");
         assertRefused(cv(OrangeOpsFixtures.skills(), profile(80), OrangeOpsFixtures.experience()), "Profile");
+        // This one would fit a page without its top margin, but its column does not.
+        assertRefused(cv(OrangeOpsFixtures.skills(), profile(68), OrangeOpsFixtures.experience()), "Profile");
     }
 
     @Test

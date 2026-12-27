@@ -173,6 +173,15 @@ class SheetOrPagesTest {
     }
 
     @Test
+    void theRoomUnderTheTopIsThatOfItsOwnPageWhenPagesHaveNoMargins() {
+        // A page without margins is as tall as the paper, 300.
+        assertThat(roomsGiven(session -> session.pageMargins(List.of(
+                PageMarginRule.from(1, DocumentInsets.zero()))), 241)).containsExactly(240, 300);
+        assertThat(roomsGiven(session -> session.pageMargins(List.of(
+                PageMarginRule.page(2, DocumentInsets.zero()))), TOO_LONG)).containsExactly(220, 300);
+    }
+
+    @Test
     void theNextPageIsTheOneAfterTheTop() {
         assertThat(roomsGiven(session -> {
             session.pageMargins(List.of(PageMarginRule.page(2, new DocumentInsets(10, 10, 40, 10)),

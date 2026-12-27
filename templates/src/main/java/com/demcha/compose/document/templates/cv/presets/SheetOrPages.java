@@ -80,7 +80,7 @@ final class SheetOrPages {
      * @param top      composes the page flow down to where the columns begin, its gaps included
      * @param pages    adds the CV to the session over several pages
      * @throws AtomicNodeTooLargeException from {@code pages}, when it finds a block that no page
-     *                                     holds and no page holds the sheet's row either; the
+     *                                     holds and no page holds the sheet's columns either; the
      *                                     session is then as it was before the call. A sheet that
      *                                     was laid out, over two pages, stays instead
      */
@@ -120,16 +120,16 @@ final class SheetOrPages {
                 put(document, before);
                 throw tooTall;
             }
-            // A CV can keep a margin at the top of a later page that a row moved there
-            // whole does not have, and a block then be too tall for the pages only.
+            // A CV can keep a margin at the top of a later page that columns moved there
+            // whole do not have, and a block then be too tall for the pages only.
             put(document, asOneSheet);
             return;
         } catch (RuntimeException other) {
             put(document, asOneSheet);
             return;
         }
-        // A later page can be narrower or shorter than the CV was planned for. Its row is then
-        // refused, or goes on to one page more and leaves its own page empty.
+        // A later page can be narrower or shorter than the CV was planned for. Its columns are then
+        // refused, or go on to one page more and leave their own page empty.
         int laidOut = pagesOf(document);
         if (laidOut == NOT_LAID_OUT || renders && laidOut != planned) {
             put(document, asOneSheet);

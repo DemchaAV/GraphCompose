@@ -314,6 +314,16 @@ class DocumentationSnippetCompileTest {
 
     /** Compiles the given examples in-memory and returns one string per compiler error, attributed to its example. */
     private static List<String> compile(List<Example> examples) throws IOException {
+        Path classOutput = Files.createTempDirectory("doc-snippets-classes");
+        try {
+            return compile(examples, classOutput);
+        } finally {
+            deleteRecursively(classOutput);
+        }
+    }
+
+    /** Compiles the examples as the guard does and leaves their classes in {@code classOutput}, for a test that runs one. */
+    static List<String> compile(List<Example> examples, Path classOutput) throws IOException {
         JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
         assertThat(compiler)
                 .describedAs("A JDK compiler is required to compile doc snippets; run the build on a JDK, not a JRE")
@@ -331,9 +341,7 @@ class DocumentationSnippetCompileTest {
             units.add(source);
         }
 
-        Path classOutput = null;
         try {
-            classOutput = Files.createTempDirectory("doc-snippets-classes");
             fileManager.setLocation(StandardLocation.CLASS_OUTPUT, List.of(classOutput.toFile()));
             List<String> options = List.of(
                     "-proc:none",
@@ -341,9 +349,6 @@ class DocumentationSnippetCompileTest {
             compiler.getTask(null, fileManager, diagnostics, options, null, units).call();
         } finally {
             fileManager.close();
-            if (classOutput != null) {
-                deleteRecursively(classOutput);
-            }
         }
 
         List<String> errors = new ArrayList<>();
@@ -360,7 +365,8 @@ class DocumentationSnippetCompileTest {
         return errors;
     }
 
-    private List<Example> collectExamples() throws IOException {
+    /** Every marked snippet of the published pages, as it stands on its page. */
+    static List<Example> collectExamples() throws IOException {
         List<Example> examples = new ArrayList<>();
         for (Path doc : markdownFiles()) {
             List<String> lines = Files.readAllLines(doc, StandardCharsets.UTF_8);
@@ -385,7 +391,7 @@ class DocumentationSnippetCompileTest {
     }
 
     /** Every page a reader lands on: the docs tree plus the root and module READMEs. */
-    private List<Path> markdownFiles() throws IOException {
+    private static List<Path> markdownFiles() throws IOException {
         return PublishedDocs.all(PROJECT_ROOT);
     }
 
@@ -474,7 +480,7 @@ class DocumentationSnippetCompileTest {
         }
     }
 
-    private record Example(String id, String mode, String fence, Path file, List<String> hiddenImports) {
+    record Example(String id, String mode, String fence, Path file, List<String> hiddenImports) {
 
         Example(String id, String mode, String fence, Path file) {
             this(id, mode, fence, file, List.of());

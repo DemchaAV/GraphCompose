@@ -5,6 +5,7 @@ import com.demcha.compose.document.api.PageBackgroundFill;
 import com.demcha.compose.document.dsl.LayerStackBuilder;
 import com.demcha.compose.document.dsl.PageFlowBuilder;
 import com.demcha.compose.document.dsl.SectionBuilder;
+import com.demcha.compose.document.exceptions.AtomicNodeTooLargeException;
 import com.demcha.compose.document.node.DocumentNode;
 import com.demcha.compose.document.node.LayerAlign;
 import com.demcha.compose.document.style.DocumentInsets;
@@ -79,7 +80,9 @@ import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles
  * lines. It then stands over the role, or leaves a gap above it, which can take the
  * CV to one page more. That can happen where the CV's page has other side margins
  * than the session's first page, behind a letter for example, where a session of
- * its own for the letter helps, and with a margin set after {@code compose}.</p>
+ * its own for the letter helps, and with a margin set after {@code compose}. Where
+ * the first page is too low for the name, a long name can stand over the role as
+ * well.</p>
  *
  * <h2>How a document reaches its berth</h2>
  *
@@ -228,13 +231,8 @@ public final class NavySidebar {
             // The name is drawn first, the sidebar next and the rest of the main
             // column last, under a stand-in as tall as the name: a reader that
             // follows the content stream meets the name, then the contact
-            // lines. See ReadingOrderColumns. It is measured in a stack because it is
-            // drawn in one: a stack can break a long name into another number of
-            // lines than the page flow does.
-            ReadingOrderColumns.Box name = ReadingOrderColumns.measure(document,
-                    page -> page.addLayerStack(stack -> stack
-                            .layer(nameLayer(doc.identity()), LayerAlign.TOP_LEFT)),
-                    NavySidebarMain.NAME).get(NavySidebarMain.NAME);
+            // lines. See ReadingOrderColumns.
+            ReadingOrderColumns.Box name = sizeOfName(document, doc.identity());
 
             Consumer<PageFlowBuilder> top = page -> page
                     .name("NavySidebarCv")
@@ -288,6 +286,26 @@ public final class NavySidebar {
                 });
                 return plan.pages() + (onTheNextPage ? 1 : 0);
             });
+        }
+
+        /**
+         * The size of the name. It is measured in a stack because it is drawn in
+         * one: a stack can break a long name into another number of lines than the
+         * page flow does. A stack is not cut, so where the session's first page has
+         * no room for it the name is measured in the page flow, which goes on to the
+         * next page.
+         */
+        private static ReadingOrderColumns.Box sizeOfName(DocumentSession document,
+                                                          CvIdentity identity) {
+            DocumentNode layer = nameLayer(identity);
+            try {
+                return ReadingOrderColumns.measure(document,
+                        page -> page.addLayerStack(stack -> stack.layer(layer, LayerAlign.TOP_LEFT)),
+                        NavySidebarMain.NAME).get(NavySidebarMain.NAME);
+            } catch (AtomicNodeTooLargeException noRoomForAStack) {
+                return ReadingOrderColumns.measure(document, page -> page.add(layer),
+                        NavySidebarMain.NAME).get(NavySidebarMain.NAME);
+            }
         }
 
         /**

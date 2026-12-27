@@ -15,6 +15,7 @@ import com.demcha.compose.document.layout.PlacedNode;
 import com.demcha.compose.document.layout.payloads.ParagraphFragmentPayload;
 import com.demcha.compose.document.node.DocumentNode;
 import com.demcha.compose.document.node.LayerAlign;
+import com.demcha.compose.document.node.ParagraphNode;
 import com.demcha.compose.document.style.DocumentInsets;
 import com.demcha.compose.document.templates.core.identity.Link;
 import com.demcha.compose.document.templates.cv.data.CvDocument;
@@ -250,6 +251,7 @@ class NavySidebarPagesTest {
         assertRefused("Achievements", with(sample, new ParagraphSection("Achievements", lines(70))));
         assertRefused("Skills", with(sample, SkillsSection.of("Skills", SkillGroup.of("Core",
                 IntStream.range(0, 80).mapToObj(index -> "Skill " + index).toArray(String[]::new)))));
+        assertRefused("Identity", called(sample, CvName.of("Olivia", "Montgomery ".repeat(24))));
     }
 
     @Test
@@ -289,7 +291,58 @@ class NavySidebarPagesTest {
                 .map(node -> node.semanticName() + " on " + node.startPage()).toList();
     }
 
-    /** A layer stack, in which the name is drawn, breaks these two into a line more than the page flow does. */
+    @Test
+    void whiteSpaceAtTheEndOfTheNameChangesNothingThatIsDrawn() {
+        CvDocument sample = NavySidebarFixtures.canonicalCv();
+        CvName name = sample.identity().name();
+        List<String> sheet = drawn(layout(sample, session -> { }));
+        // The last ones end in a mark that is not drawn: a soft hyphen, a zero-width space.
+        for (String end : List.of(" ", "  ", "\u2009", "\n", " \u00AD", " \u200B")) {
+            LayoutGraph layout = layout(called(sample, CvName.of(name.first(), name.last() + end)), session -> { });
+            assertThat(layout.totalPages()).describedAs("the pages with %s after the name", codes(end)).isEqualTo(1);
+            assertThat(drawn(layout)).describedAs("the CV with %s after the name", codes(end)).isEqualTo(sheet);
+        }
+    }
+
+    /** A soft hyphen, and the mark that says which way a Hebrew name runs, with no white space before them. */
+    @Test
+    void aMarkRightAfterTheLastLetterOfTheNameStays() {
+        CvDocument sample = NavySidebarFixtures.canonicalCv();
+        for (CvName name : List.of(CvName.of("Olivia", "Martinez\u00AD"), CvName.of("\u05D3\u05D5\u05D3", "\u05DB\u05D4\u05DF\u200F"))) {
+            CvDocument cv = called(sample, name);
+            SectionBuilder column = new SectionBuilder();
+            NavySidebarMain.composeName(column, cv.identity());
+            assertThat(column.build().children().get(0).children()).singleElement().isInstanceOfSatisfying(ParagraphNode.class,
+                    paragraph -> assertThat(paragraph.text()).isEqualTo(name.full().toUpperCase(Locale.ROOT)));
+            LayoutGraph layout = layout(cv, session -> { });
+            assertThat(layout.totalPages()).describedAs("the pages with %s", codes(name.last())).isEqualTo(1);
+            assertThat(named(layout, "NamePlace").placementHeight()).describedAs("the place kept for %s", codes(name.last()))
+                    .isCloseTo(named(layout, "Name").placementHeight(), within(0.01));
+        }
+    }
+
+    private static List<String> codes(String text) {
+        return text.chars().mapToObj(character -> String.format("U+%04X", character)).toList();
+    }
+
+    @Test
+    void aCvBehindAPageTooLowForItsNameIsDrawnAsAlone() {
+        // A stack with the name needs 108.5 points with the column's padding.
+        CvDocument sample = NavySidebarFixtures.canonicalCv();
+        List<String> alone = placed(layout(sample, session -> { }), 0);
+        for (double room : new double[] {60, 107, 110}) {
+            LayoutGraph layout = layout(sample, session -> {
+                session.pageMargins(List.of(PageMarginRule.page(1, new DocumentInsets(PAGE.height() - room, 0, 0, 0))));
+                session.pageFlow(page -> page.name("Letter").addParagraph("A line before.").addPageBreak(pageBreak -> { }));
+            });
+            assertThat(placed(layout, 1)).describedAs("the CV behind a page with room for %s points", room).isEqualTo(alone);
+        }
+    }
+
+    /**
+     * A layer stack, in which the name is drawn, breaks these two into a line more than the page flow does, as it does some
+     * other last names that are wider than the column.
+     */
     @Test
     void aLongNameWithAHyphenHasThePlaceItIsDrawnInAndDoesNotStandOverTheRole() {
         CvDocument sample = NavySidebarFixtures.canonicalCv();
@@ -306,6 +359,9 @@ class NavySidebarPagesTest {
         PlacedFragment drawn = texts(layout, "Name").get(0);
         assertThat(((ParagraphFragmentPayload) drawn.payload()).lines()).describedAs("the lines of %s", name.full())
                 .filteredOn(line -> !line.text().isBlank()).hasSizeGreaterThan(1);
+        assertThat(((ParagraphFragmentPayload) drawn.payload()).lines())
+                .describedAs("%s has the empty line only a stack adds, or this test no longer tells a stack from the page flow", name.full())
+                .anyMatch(line -> line.text().isBlank());
         assertThat(named(layout, "NamePlace").placementHeight()).describedAs("the place kept for %s, on %d pages", name.full(), pages)
                 .isCloseTo(named(layout, "Name").placementHeight(), within(0.01));
         PlacedFragment role = texts(layout, "Role").get(0);

@@ -86,19 +86,22 @@ follow semantic versioning; release dates are ISO 8601.
   last name of 13 letters for example, stopped the render with an `AtomicNodeTooLargeException`. Each
   column fills page 1 now and goes on to the next page, a whole job, degree or list at a time, and
   the navy column runs down every page. The name still comes first in the text a reader or a parser
-  takes from the PDF, then the contact lines where they fit page 1. Some long names with a hyphen,
-  "Anna Maria Sophia Schmidt-Rottenberger" for example, stood over the role. They no longer do, in a
-  CV of one page too. Any other CV that fits its page is as before. A single job or list taller than a
-  page between its margins is still refused with that exception, from `compose` now and by its name,
-  so such a CV cannot be saved as DOCX any more. The pages are fixed in `compose`, for A4. A larger
-  page size set after it no longer puts a longer CV on one page, and a job or list only the larger
-  page would hold is refused. A smaller one can leave a page empty or stop the render, and so can a
-  `pageMargins` rule that leaves later pages less room. Set `pageMargins`, headers and footers before
-  it. The name is measured on the first page of the session, as before: where the CV's own page has
-  other side margins, or a margin is set after `compose`, the name can still stand over the role, or
-  the gap under it be a line too large, and the CV can then take a page more. As with `OrangeOps`, the
-  log of a longer CV can hold a `document.layout.failed` warning although the document comes out
-  whole.
+  takes from the PDF, then the contact lines where they fit page 1. With some long last names, most of
+  them with a hyphen, the name stood over the role, "Anna Maria Sophia Schmidt-Rottenberger" for
+  example. A line break before the last name could do the same. A line break at the end of the name,
+  or a space there after a name that just fits its line, left an empty line above the role. All of
+  this is mended, for a CV of one page too. Any other CV that fits its page looks as before. A single
+  job or list taller than a page between its margins is still refused with that exception, from
+  `compose` now and by its name, so such a CV cannot be saved as DOCX any more. The pages are fixed in
+  `compose`, for A4. A larger page size set after it no longer puts a longer CV on one page, and a job
+  or list only the larger page would hold is refused. A smaller one can leave a page empty or stop the
+  render, and so can a `pageMargins` rule that leaves later pages less room. Set `pageMargins`,
+  headers and footers before it. The name is measured on the first page of the session, as before:
+  where the CV's own page has other side margins, or a margin is set after `compose`, the name can
+  still stand over the role, or the gap under it be a line too large, and the CV can then take a page
+  more. A long name can stand over the role too where that first page is too low for it. As with
+  `OrangeOps`, the log can hold a `document.layout.failed` warning although the document comes out
+  whole: for a longer CV, and for one behind a page too low for its name.
 - **Known limit: the DOCX of a longer `OrangeOps`, `Panel` or `NavySidebar` CV can have a page more in
   Word.** Where a page has less than about 12 points free under its columns, Word can add a page, a
   blank one in most cases. No text is lost, and the PDF is not affected.
@@ -128,9 +131,10 @@ compare PDFs byte for byte, renew the stored ones: the default Producer names th
 PDF that keeps it differs from the one 2.6.1 wrote. With a Producer of your own, these still differ:
 PDFs with tables, with one font file for several styles or families, or with a soft hyphen or a
 no-break space in a header or footer; `SidebarPortrait` with a photograph; `CenteredHeadline`;
-`OrangeOps` and `Panel` longer than a page; `NavySidebar` with a long hyphenated name that stood over
-the role, or longer than A4 on a larger page set after `compose`; `MonogramSidebar`, `SidebarPortrait`
-and `EngineeringResume` without a job title; and `ObsidianInvoice` where a line's tax cell has changed.
+`OrangeOps` and `Panel` longer than a page; `NavySidebar` with a long last name that stood over the
+role, with a line break in the name, a line break or a space after it, or longer than A4 on a larger
+page set after `compose`; `MonogramSidebar`, `SidebarPortrait` and `EngineeringResume` without a job
+title; and `ObsidianInvoice` where a line's tax cell has changed.
 
 ### If you protect PDFs with a backend you build
 

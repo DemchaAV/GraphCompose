@@ -22,6 +22,7 @@ import com.demcha.compose.document.templates.cv.data.ParagraphSection;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles.ACCENT;
 import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles.BODY;
@@ -77,6 +78,10 @@ final class NavySidebarMain {
     static final String NAME = "Name";
 
     private static final DocumentInsets NAME_MARGIN = new DocumentInsets(0, 0, NAME_TO_ROLE, 0);
+
+    /** White space at the end of a name, with the soft hyphens and zero-width marks after it that are not drawn. */
+    private static final Pattern BLANK_END =
+            Pattern.compile("\\p{javaWhitespace}[\\p{javaWhitespace}\\u00AD\\u200B\\u2060\\uFEFF]*\\z");
 
     private NavySidebarMain() {
     }
@@ -256,9 +261,12 @@ final class NavySidebarMain {
 
     private static void renderName(SectionBuilder section, CvIdentity identity) {
         DocumentTextStyle nameStyle = style(NAME_SIZE, INK, DocumentTextDecoration.DEFAULT);
+        // A stack puts white space at the end of a name on an empty line of its own,
+        // and the role would then stand a line too low.
+        String name = BLANK_END.matcher(identity.name().full()).replaceFirst("");
         section.addParagraph(p -> p
                 .name(NAME)
-                .text(identity.name().full().toUpperCase(Locale.ROOT))
+                .text(name.toUpperCase(Locale.ROOT))
                 .textStyle(nameStyle)
                 .align(TextAlign.LEFT)
                 .margin(NAME_MARGIN));

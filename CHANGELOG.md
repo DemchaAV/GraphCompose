@@ -110,8 +110,11 @@ follow semantic versioning; release dates are ISO 8601.
   "Page Break" on it.
   - A page too many is still possible where a card is cut at the break and less than its bottom padding
     is free, under some tables and under Arabic text with less than a point free, and at a break that is
-    the first or the last thing in a block with an anchor. A longer `OrangeOps` CV still has one in
-    LibreOffice on Windows, for another reason.
+    the first or the last thing in a block with an anchor.
+  - A longer `Panel` CV can still have one with less than half a point free under its columns, and a
+    longer `NavySidebar` with less than 3 points in LibreOffice on Windows, which sets the columns that
+    much lower. A longer `OrangeOps` still has one in LibreOffice on Windows, for another reason. No
+    text is lost.
   - Breaks at the end of a document or a section are written as before. What stands between such a break
     and an earlier one is now on its own page, as in the PDF. The PDF's empty last page is missing in
     the DOCX, and a section after it starts one page earlier. Before, that was so only with about a line

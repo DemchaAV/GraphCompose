@@ -292,7 +292,9 @@ pick a preset that paginates. `TimelineMinimal` splits its own columns
 and carries every entry it is given onto as many pages as it needs.
 `ProfessionalSidebar`, `TerracottaRail` and `OrangeOps` keep the sheet
 they were drawn as for a CV that fits it, and carry a longer one onto more
-pages a whole role, project or sidebar list at a time.
+pages a whole role, project or sidebar list at a time. `Panel` does the
+same, but cuts each card, a list too, between its entries: both parts have
+a whole frame.
 
 `NordicClean` also exposes preset-specific options because its
 signature has a structural rail and three editable colour surfaces:

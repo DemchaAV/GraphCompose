@@ -39,7 +39,7 @@ import java.util.Set;
  *       where the band of the masthead is drawn again. A small text is one too: {@link #TOO_SMALL} is no size to aim
  *       at;</li>
  *   <li>a page that is empty, or a body that has moved to the next page as a whole and left the first with a masthead and
- *       nothing under it, as in SlateOrange and OrangeOps with a little more text than their samples have;</li>
+ *       nothing under it, as in SlateOrange with a little more text than its sample has;</li>
  *   <li>a text under a shape that lets a little of it through. The two pictures differ there, and it is only asked whether
  *       a pixel is another one and not by how much, so a white panel that covers 97 parts of a hundred hides
  *       nothing;</li>

@@ -329,6 +329,16 @@ final class OrangeOpsStyles {
             boxGap(13, LATO, JOB_META_SIZE, true, LATO, BODY_SIZE);
     static final double JOB_GAP = boxGap(27, LATO, BODY_SIZE, true, LATO, JOB_TITLE_SIZE);
 
+    /**
+     * What a page after the first keeps clear above its columns.
+     *
+     * <p>The design is one page and has no measurement for this. A later page
+     * has no masthead over it, so its first line stands as far from the top edge
+     * as the columns stand from the sides, 41 px, measured to the cap of a job
+     * title.</p>
+     */
+    static final double LATER_PAGE_TOP = boxGap(41, null, 0, LATO, JOB_TITLE_SIZE);
+
     static final double METRIC_ICON_TO_VALUE = boxGap(11, null, 0, LATO, METRIC_VALUE_SIZE);
     static final double METRIC_VALUE_TO_CAPTION =
             boxGap(9, LATO, METRIC_VALUE_SIZE, LATO, METRIC_CAPTION_SIZE);

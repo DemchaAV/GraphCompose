@@ -51,16 +51,26 @@ follow semantic versioning; release dates are ISO 8601.
   26 CV templates leave out a section titled in Russian or Ukrainian, a PPTX does not read the
   fallback, and the running footers of `CobaltRota`, `ConsultingInvoice`, `EditorialProposal` and
   `NorthlineProposal` do not in a PDF. No template changes.
+- **The `OrangeOps` CV template goes on to a second page.** A CV a little longer than its page left
+  page 1 empty below the name and put everything on page 2, and one job more stopped the render with
+  an `AtomicNodeTooLargeException`. Page 1 is filled now, and what does not fit goes on to the next
+  page, a whole job, achievement or list at a time. A CV that fits its page is as before. A single
+  job or list taller than a page is still refused with that exception, but `compose` throws it now
+  and not the render, and the message names the block. Such a CV cannot be saved as DOCX any more,
+  which it could before. Set page margins, headers and footers, and register the fonts, before
+  `compose`: the pages are fixed there. The template tries one page first, so the log of a longer CV
+  can hold a `document.layout.failed` warning although the document comes out whole.
 
 No public API changes. You have code to change if you open a PDF that now asks for its password, to
 stamp or merge it for example, if the backend's protection is weaker than the session's, if the
-first protected section of a document is weaker than another section or the backend, or if you give
-`SidebarPortrait` a photograph that is no picture or a PNG that is cut off. If you compare PDFs
+first protected section of a document is weaker than another section or the backend, if you give
+`SidebarPortrait` a photograph that is no picture or a PNG that is cut off, or if you catch the
+`AtomicNodeTooLargeException` of an `OrangeOps` CV at the render. If you compare PDFs
 byte for byte, renew the stored ones: the default Producer names the version, so every PDF that keeps
 it differs from the one 2.6.1 wrote. With a Producer of your own, these still differ: PDFs with
 tables, with one font file for several styles or families, or with a soft hyphen or a no-break space
-in a header or footer; `SidebarPortrait` with a photograph; `CenteredHeadline`; and `MonogramSidebar`,
-`SidebarPortrait` and `EngineeringResume` without a job title.
+in a header or footer; `SidebarPortrait` with a photograph; `CenteredHeadline`; `OrangeOps` longer
+than a page; and `MonogramSidebar`, `SidebarPortrait` and `EngineeringResume` without a job title.
 
 ### If you protect PDFs with a backend you build
 

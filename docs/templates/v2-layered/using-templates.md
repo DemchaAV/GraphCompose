@@ -290,9 +290,9 @@ roles with three or four highlights each, alongside the other blocks.
 If the document's length is the author's rather than the template's,
 pick a preset that paginates. `TimelineMinimal` splits its own columns
 and carries every entry it is given onto as many pages as it needs.
-`ProfessionalSidebar` and `TerracottaRail` keep the sheet they were drawn
-as for a CV that fits it, and carry a longer one onto more pages a whole
-role, project or sidebar list at a time.
+`ProfessionalSidebar`, `TerracottaRail` and `OrangeOps` keep the sheet
+they were drawn as for a CV that fits it, and carry a longer one onto more
+pages a whole role, project or sidebar list at a time.
 
 `NordicClean` also exposes preset-specific options because its
 signature has a structural rail and three editable colour surfaces:

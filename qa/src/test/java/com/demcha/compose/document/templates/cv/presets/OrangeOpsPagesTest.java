@@ -1,0 +1,451 @@
+package com.demcha.compose.document.templates.cv.presets;
+
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import com.demcha.compose.GraphCompose;
+import com.demcha.compose.document.api.DocumentSession;
+import com.demcha.compose.document.api.PageMarginRule;
+import com.demcha.compose.document.dsl.SectionBuilder;
+import com.demcha.compose.document.exceptions.AtomicNodeTooLargeException;
+import com.demcha.compose.document.layout.LayoutGraph;
+import com.demcha.compose.document.layout.PlacedNode;
+import com.demcha.compose.document.node.DocumentNode;
+import com.demcha.compose.document.snapshot.LayoutSnapshot;
+import com.demcha.compose.document.style.DocumentInsets;
+import com.demcha.compose.document.templates.core.identity.Link;
+import com.demcha.compose.document.templates.cv.data.CvDocument;
+import com.demcha.compose.document.templates.cv.data.CvEntry;
+import com.demcha.compose.document.templates.cv.data.CvIdentity;
+import com.demcha.compose.document.templates.cv.data.CvSection;
+import com.demcha.compose.document.templates.cv.data.EntriesSection;
+import com.demcha.compose.document.templates.cv.data.ParagraphSection;
+import com.demcha.compose.document.templates.cv.data.SkillGroup;
+import com.demcha.compose.document.templates.cv.data.SkillsSection;
+import com.demcha.compose.document.templates.cv.data.Slot;
+import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.function.Consumer;
+import java.util.stream.IntStream;
+
+import static com.demcha.compose.document.templates.cv.presets.OrangeOpsStyles.ASIDE_CELL_WEIGHT;
+import static com.demcha.compose.document.templates.cv.presets.OrangeOpsStyles.GUTTER;
+import static com.demcha.compose.document.templates.cv.presets.OrangeOpsStyles.LATER_PAGE_TOP;
+import static com.demcha.compose.document.templates.cv.presets.OrangeOpsStyles.MAIN_CELL_WEIGHT;
+import static com.demcha.compose.document.templates.cv.presets.OrangeOpsStyles.MARGIN_TOP;
+import static com.demcha.compose.document.templates.cv.presets.OrangeOpsStyles.MARGIN_X;
+import static com.demcha.compose.document.templates.cv.presets.OrangeOpsStyles.PAGE_WIDTH;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/**
+ * Where {@link OrangeOps} stops being one page, and what it does with a block that no page can hold.
+ *
+ * <p>The numbers of lines below were chosen so that a column ends less than a point above the foot of the page, and less
+ * than a point under it. How tall the column is comes from drawing it alone on a page that is tall enough, and how much
+ * room the page has under the masthead from the CV on one page; so a limit that moves by a point fails here.</p>
+ */
+class OrangeOpsPagesTest {
+
+    @Test
+    void aMainColumnThatFillsThePageToTheLastPointStaysOnIt() {
+        CvDocument cv = mainOf(20, 11, 5);
+        LayoutGraph layout = layout(cv);
+        assertThat(room(layout) - mainHeight(cv)).describedAs("what the page has left under the column").isBetween(0.0, 1.0);
+        assertOnePage(layout);
+    }
+
+    @Test
+    void aMainColumnThatIsLessThanAPointTallerGoesOn() {
+        CvDocument cv = mainOf(15, 17, 3);
+        LayoutGraph layout = layout(cv);
+        // Less than half a point: a row alone on its page would still be placed there, and one under a masthead is not.
+        assertThat(mainHeight(cv) - room(layout)).describedAs("how far the column is over the page").isBetween(0.0, 0.4);
+        assertGoesOnWith(layout, "Main", "Additional");
+    }
+
+    @Test
+    void anAsideThatFillsThePageToTheLastPointStaysOnIt() {
+        CvDocument cv = asideOf(17, 14, 6);
+        LayoutGraph layout = layout(cv);
+        assertThat(room(layout) - asideHeight(cv)).describedAs("what the page has left under the column").isBetween(0.0, 1.0);
+        assertOnePage(layout);
+    }
+
+    @Test
+    void anAsideThatIsLessThanAPointTallerGoesOn() {
+        CvDocument cv = asideOf(18, 14, 5);
+        LayoutGraph layout = layout(cv);
+        assertThat(asideHeight(cv) - room(layout)).describedAs("how far the column is over the page").isBetween(0.0, 1.0);
+        assertGoesOnWith(layout, "Aside", "Certifications");
+    }
+
+    @Test
+    void aColumnThatFillsThePageToTheLastPointStaysOnItAlsoWhenTheOtherGoesOn() {
+        CvDocument cv = asideOf(16, 14, 7);
+        List<CvSection> sections = new ArrayList<>(cv.sections());
+        sections.add(profile(2));
+        sections.add(new EntriesSection("WORK EXPERIENCE", List.of(job(20), job(40))));
+        LayoutGraph layout = layout(cv(sections.toArray(CvSection[]::new)));
+        assertThat(room(layout) - asideHeight(cv)).describedAs("what the page has left under the column").isBetween(0.1, 1.0);
+        assertThat(named(layout, "Certifications").endPage()).isZero();
+        assertGoesOnWith(layout, "Main", "Experience_1");
+    }
+
+    @Test
+    void aLaterPageIsFilledToTheLastPointToo() {
+        CvDocument fits = laterPageOf(36, 4);
+        LayoutGraph layout = layout(fits);
+        assertThat(roomOfALaterPage(layout) - laterPageHeight(fits)).describedAs("what page 2 has left").isBetween(0.1, 1.0);
+        assertThat(layout.totalPages()).isEqualTo(2);
+        assertGoesOnWith(layout, "Main", "Experience");
+        assertThat(named(layout, "Additional").endPage()).isEqualTo(1);
+    }
+
+    @Test
+    void aColumnLessThanAPointTallerThanALaterPageOpensAnother() {
+        CvDocument over = laterPageOf(33, 8);
+        LayoutGraph layout = layout(over);
+        assertThat(laterPageHeight(over) - roomOfALaterPage(layout)).describedAs("how far it is over page 2").isBetween(0.0, 1.0);
+        assertThat(layout.totalPages()).isEqualTo(3);
+        assertThat(named(layout, "Metrics").startPage()).isEqualTo(1);
+        assertThat(named(layout, "Additional").startPage()).isEqualTo(2);
+    }
+
+    @Test
+    void aBlockThatOnlyTheTopMarginOfALaterPageMakesTooTallKeepsTheCvAsOneSheet() {
+        // The old sheet drew these on two pages, page 1 empty under the masthead, and it still does.
+        for (CvDocument cv : List.of(cv(OrangeOpsFixtures.skills(), profile(69)), cv(skills(64), profile(2), OrangeOpsFixtures.experience()))) {
+            LayoutGraph layout = layout(cv);
+            assertThat(layout.totalPages()).isEqualTo(2);
+            assertThat(named(layout, "Body").startPage()).isEqualTo(1);
+        }
+    }
+
+    @Test
+    void pagesWithMarginsOfTheirOwnAreFilledByThem() {
+        CvDocument cv = cv(OrangeOpsFixtures.skills(), profile(2), new EntriesSection("WORK EXPERIENCE",
+                List.of(job(12), job(12), job(12), job(12), job(12), job(12), job(12), job(12))));
+        for (List<PageMarginRule> rules : List.of(
+                List.of(PageMarginRule.page(1, new DocumentInsets(MARGIN_TOP, 0, 50, 0))),
+                List.of(PageMarginRule.from(1, new DocumentInsets(MARGIN_TOP, 0, 40, 0))),
+                List.of(PageMarginRule.from(2, new DocumentInsets(36, 0, 36, 0))))) {
+            try (DocumentSession session = session()) {
+                session.pageMargins(rules);
+                OrangeOps.create().compose(session, cv);
+                LayoutGraph layout = session.layoutGraph();
+                assertThat(named(layout, "Body").startPage()).describedAs("the page of the first row, with %s", rules).isZero();
+                assertThat(layout.nodes()).filteredOn(node -> "Body_1".equals(node.semanticName())).extracting(PlacedNode::startPage)
+                        .describedAs("the page of the second row, with %s", rules).containsExactly(1);
+            }
+        }
+    }
+
+    @Test
+    void aHeadingGoesToTheNextPageWithTheFirstJobThoughItWouldFitTheFootOfThisOne() {
+        LayoutGraph layout = layout(cv(OrangeOpsFixtures.skills(), profile(45), new EntriesSection("WORK EXPERIENCE", List.of(job(20)))));
+        PlacedNode profile = named(layout, "Profile");
+        assertThat(profile.placementY() - layout.canvas().margin().bottom()).describedAs("what the page has left").isGreaterThan(60);
+        assertGoesOnWith(layout, "Main", "Experience");
+        assertThat(layout.nodes()).filteredOn(node -> node.path().contains("Experience")).extracting(PlacedNode::startPage)
+                .containsOnly(1);
+    }
+
+    @Test
+    void aFirstBlockTallerThanAPageIsRefusedByItsName() {
+        assertRefused(cv(skills(70), OrangeOpsFixtures.certifications(), OrangeOpsFixtures.experience()), "Skills");
+        assertRefused(cv(OrangeOpsFixtures.skills(), profile(80), OrangeOpsFixtures.experience()), "Profile");
+    }
+
+    @Test
+    void aLaterBlockTallerThanAPageIsRefusedByItsName() {
+        EntriesSection cards = new EntriesSection("ACHIEVEMENTS", List.of(card(2), card(79)));
+        EntriesSection jobs = new EntriesSection("WORK EXPERIENCE", List.of(job(2), job(70)));
+        assertRefused(cv(OrangeOpsFixtures.skills(), cards, OrangeOpsFixtures.experience()), "Achievement_1");
+        assertRefused(cv(OrangeOpsFixtures.skills(), profile(2), jobs), "Role_1");
+    }
+
+    @Test
+    void aCardTallerThanTheSheetIsRefusedByItsNameToo() {
+        // A card is one row, and one that no sheet holds is refused before the columns are planned.
+        EntriesSection cards = new EntriesSection("ACHIEVEMENTS", List.of(card(2), card(90)));
+        assertThatThrownBy(() -> layout(cv(OrangeOpsFixtures.skills(), cards, OrangeOpsFixtures.experience())))
+                .isInstanceOf(AtomicNodeTooLargeException.class).hasMessageContaining("AchievementCard1");
+    }
+
+    @Test
+    void aFirstBlockTooTallUnderTheMastheadGoesToAPageWithoutOne() {
+        LayoutGraph layout = layout(cv(skills(60), profile(2), OrangeOpsFixtures.experience()));
+        assertThat(named(layout, "Skills").startPage()).isEqualTo(1);
+        assertThat(named(layout, "Profile").startPage()).isZero();
+        assertThat(layout.totalPages()).isEqualTo(2);
+    }
+
+    @Test
+    void theHairlineAboveABlockHasTheSpacingOfItsPlaceInTheColumn() {
+        // The metric strip goes to the second page and takes the closing lines with it. The hairline between them is the
+        // column's third, and stands as the third does on one page, though it is the first of its page.
+        LayoutGraph onePage = layout(OrangeOpsFixtures.canonicalCv());
+        LayoutGraph twoPages = layout(cv(OrangeOpsFixtures.skills(), OrangeOpsFixtures.profile(),
+                new EntriesSection("WORK EXPERIENCE", List.of(job(12), job(12), job(9))),
+                OrangeOpsFixtures.metrics(), OrangeOpsFixtures.additional()));
+        assertThat(named(twoPages, "AfterMetricsRule").startPage()).isEqualTo(1);
+        assertThat(named(twoPages, "AfterMetricsRule").margin()).isEqualTo(named(onePage, "AfterMetricsRule").margin());
+        assertThat(twoPages.nodes()).noneMatch(node -> "AfterExperienceRule".equals(node.semanticName()));
+    }
+
+    @Test
+    void aCvOfOnePageIsLaidOutOnce() {
+        Logger lifecycle = (Logger) LoggerFactory.getLogger("com.demcha.compose.document.lifecycle");
+        Level level = lifecycle.getLevel();
+        ListAppender<ILoggingEvent> log = new ListAppender<>();
+        log.start();
+        lifecycle.setLevel(Level.DEBUG);
+        lifecycle.addAppender(log);
+        try {
+            layout(OrangeOpsFixtures.canonicalCv());
+        } finally {
+            lifecycle.detachAppender(log);
+            lifecycle.setLevel(level);
+        }
+        // The layout that says the CV fits is the one the render takes.
+        assertThat(log.list).filteredOn(event -> event.getMessage().startsWith("document.layout.start")).hasSize(1);
+    }
+
+    @Test
+    void aLongCvComposedBeforeItsFontIsRegisteredIsTheOneSheet() {
+        try (DocumentSession session = GraphCompose.document().create()) {
+            OrangeOps.create().compose(session, longCv());
+            OrangeOpsTestFont.register(session);
+            // Nobody could measure the columns when the CV was composed, so they are one row, and no page holds it.
+            assertThatThrownBy(session::layoutGraph).isInstanceOf(AtomicNodeTooLargeException.class)
+                    .hasMessageContaining("Body");
+        }
+    }
+
+    @Test
+    void theFontMayBeRegisteredAfterACvOfOnePageIsComposed() {
+        LayoutSnapshot before;
+        try (DocumentSession session = GraphCompose.document().create()) {
+            OrangeOpsTestFont.register(session);
+            OrangeOps.create().compose(session, OrangeOpsFixtures.canonicalCv());
+            before = session.layoutSnapshot();
+        }
+        try (DocumentSession session = GraphCompose.document().create()) {
+            OrangeOps.create().compose(session, OrangeOpsFixtures.canonicalCv());
+            OrangeOpsTestFont.register(session);
+            assertThat(session.layoutSnapshot()).isEqualTo(before);
+        }
+    }
+
+    @Test
+    void aMissingFontIsReportedByTheLayoutAndNotByCompose() {
+        for (CvDocument cv : List.of(OrangeOpsFixtures.canonicalCv(), longCv())) {
+            try (DocumentSession session = GraphCompose.document().create()) {
+                OrangeOps.create().compose(session, cv);
+                assertThat(session.roots()).hasSize(1);
+                assertThatThrownBy(session::layoutGraph).hasMessageContaining("Font not found").hasMessageContaining("Oswald");
+            }
+        }
+    }
+
+    @Test
+    void contactLinesTooWideForThePageAreReportedByTheLayoutAndNotByCompose() {
+        for (CvDocument cv : List.of(OrangeOpsFixtures.canonicalCv(), longCv())) {
+            CvIdentity who = cv.identity();
+            CvDocument tooWide = new CvDocument(new CvIdentity(who.name(), who.jobTitle(), who.contact(),
+                    IntStream.range(0, 12).mapToObj(index -> new Link("Portfolio, part " + index, "https://example.com/" + index))
+                            .toList(), who.portrait()), cv.placements());
+            try (DocumentSession session = session()) {
+                OrangeOps.create().compose(session, tooWide);
+                assertThat(session.roots()).hasSize(1);
+                assertThatThrownBy(session::layoutGraph).isInstanceOf(IllegalArgumentException.class)
+                        .hasMessageContaining("fixed and auto columns need");
+            }
+        }
+    }
+
+    @Test
+    void aBlockTallerThanAPageIsRefusedByComposeAndNothingOfTheCvIsLeft() {
+        try (DocumentSession session = session()) {
+            session.pageFlow(page -> page.name("CallersOwn").addParagraph("A line before."));
+            assertThatThrownBy(() -> OrangeOps.create().compose(session, cv(profile(80), OrangeOpsFixtures.experience())))
+                    .isInstanceOf(AtomicNodeTooLargeException.class).hasMessageContaining("'Profile'");
+            assertThat(session.roots()).extracting(DocumentNode::name).containsExactly("CallersOwn");
+        }
+    }
+
+    @Test
+    void aCvThatFitsUnderAndOverTheCallersContentIsDrawnAsOnePage() {
+        try (DocumentSession session = session()) {
+            session.pageFlow(page -> page.name("Above").addParagraph("A line before."));
+            OrangeOps.create().compose(session, cv(OrangeOpsFixtures.skills(), profile(3), OrangeOpsFixtures.experience()));
+            session.pageFlow(page -> page.name("Under").addParagraph("A line after."));
+
+            LayoutGraph layout = session.layoutGraph();
+            assertOnePage(layout);
+            assertThat(layout.nodes()).filteredOn(node -> node.parentPath() == null).extracting(PlacedNode::semanticName)
+                    .containsExactly("Above", "OrangeOpsCv", "Under");
+        }
+    }
+
+    @Test
+    void aCvThatFitsOnlyWithoutTheCallersContentFillsWhatThatLeaves() {
+        try (DocumentSession session = session()) {
+            session.pageFlow(page -> page.name("Above").addParagraph("A line before."));
+            OrangeOps.create().compose(session, OrangeOpsFixtures.canonicalCv());
+            session.pageFlow(page -> page.name("Under").addParagraph("A line after."));
+
+            LayoutGraph layout = session.layoutGraph();
+            assertGoesOnWith(layout, "Main", "Additional");
+            assertThat(named(layout, "Under").startPage()).isEqualTo(1);
+        }
+    }
+
+    private static CvDocument longCv() {
+        return cv(OrangeOpsFixtures.skills(), OrangeOpsFixtures.profile(),
+                new EntriesSection("WORK EXPERIENCE", List.of(job(12), job(12), job(12), job(12))));
+    }
+
+    private static void assertOnePage(LayoutGraph layout) {
+        assertThat(layout.totalPages()).isEqualTo(1);
+        assertThat(named(layout, "Body").startPage()).describedAs("the page of the body").isZero();
+    }
+
+    /** Page 1 has the masthead and the start of both columns, page 2 opens the column with this block. */
+    private static void assertGoesOnWith(LayoutGraph layout, String column, String block) {
+        assertThat(layout.totalPages()).isEqualTo(2);
+        assertThat(named(layout, "Body").startPage()).describedAs("the page of the first row").isZero();
+        assertThat(named(layout, block).startPage()).describedAs("the page of %s", block).isEqualTo(1);
+        assertThat(named(layout, block)).satisfies(node -> {
+            assertThat(node.childIndex()).isZero();
+            assertThat(node.parentPath()).contains("/" + column + "[");
+        });
+    }
+
+    private static void assertRefused(CvDocument cv, String block) {
+        assertThatThrownBy(() -> layout(cv)).isInstanceOf(AtomicNodeTooLargeException.class)
+                .hasMessageContaining("'" + block + "'").hasMessageContaining("a page of its column holds");
+    }
+
+    /** The room under the masthead: from the top of the first row to the foot of the page. */
+    private static double room(LayoutGraph layout) {
+        PlacedNode body = named(layout, "Body");
+        return body.placementY() + body.placementHeight() - layout.canvas().margin().bottom();
+    }
+
+    private static double mainHeight(CvDocument cv) {
+        return heightOf(PAGE_WIDTH * ASIDE_CELL_WEIGHT + GUTTER / 2, MARGIN_X,
+                column -> OrangeOpsMain.compose(column, section(cv, ParagraphSection.class, "PROFILE"),
+                        section(cv, EntriesSection.class, "WORK EXPERIENCE"), section(cv, EntriesSection.class, "KPI"),
+                        section(cv, EntriesSection.class, "ADDITIONAL INFORMATION")));
+    }
+
+    /** A profile that leaves no room for a job on page 1, and on page 2 two jobs, a metric and the closing lines. */
+    private static CvDocument laterPageOf(int bullets, int caption) {
+        return cv(profile(45), new EntriesSection("WORK EXPERIENCE", List.of(job(bullets), job(2))),
+                new EntriesSection("KPI", List.of(CvEntry.builder("9%").icon("kpi-accuracy").body(lines("Fewer", caption)).build())),
+                OrangeOpsFixtures.additional());
+    }
+
+    /** The height of all of that CV's main column but the profile. */
+    private static double laterPageHeight(CvDocument cv) {
+        List<ColumnPages.Block> pieces = OrangeOpsMain.pieces(section(cv, ParagraphSection.class, "PROFILE"),
+                section(cv, EntriesSection.class, "WORK EXPERIENCE"), section(cv, EntriesSection.class, "KPI"),
+                section(cv, EntriesSection.class, "ADDITIONAL INFORMATION"));
+        return heightOf(PAGE_WIDTH * ASIDE_CELL_WEIGHT + GUTTER / 2, MARGIN_X,
+                column -> ColumnPages.compose(column, pieces, List.of(1, 2, 3, 4)));
+    }
+
+    private static double roomOfALaterPage(LayoutGraph layout) {
+        return layout.canvas().innerHeight() - LATER_PAGE_TOP;
+    }
+
+    private static double asideHeight(CvDocument cv) {
+        return heightOf(MARGIN_X, PAGE_WIDTH * MAIN_CELL_WEIGHT + GUTTER / 2,
+                column -> OrangeOpsAside.compose(column, section(cv, SkillsSection.class, "SKILLS"),
+                        section(cv, EntriesSection.class, "ACHIEVEMENTS"), section(cv, EntriesSection.class, "EDUCATION"),
+                        section(cv, EntriesSection.class, "CERTIFICATIONS")));
+    }
+
+    /** A column's height, drawn alone on a page that is tall enough, between the edges it has in the CV. */
+    private static double heightOf(double left, double right, Consumer<SectionBuilder> column) {
+        try (DocumentSession session = session()) {
+            session.pageSize(PAGE_WIDTH, 5000).margin(DocumentInsets.zero());
+            session.pageFlow(page -> page.spacing(0).addSection("Column", section -> {
+                section.spacing(0).padding(new DocumentInsets(0, right, 0, left));
+                column.accept(section);
+            }));
+            return named(session.layoutGraph(), "Column").placementHeight();
+        }
+    }
+
+    /** A CV with this many lines in the profile, this many bullets and this many lines under a metric. */
+    private static CvDocument mainOf(int profile, int bullets, int caption) {
+        return cv(profile(profile), new EntriesSection("WORK EXPERIENCE", List.of(job(bullets))),
+                new EntriesSection("KPI", List.of(CvEntry.builder("9%").icon("kpi-accuracy").body(lines("Fewer", caption)).build())),
+                OrangeOpsFixtures.additional());
+    }
+
+    /** A CV with this many skills, this many lines in an achievement and this many under the degree. */
+    private static CvDocument asideOf(int skills, int card, int degree) {
+        return cv(skills(skills), new EntriesSection("ACHIEVEMENTS", List.of(card(card))),
+                new EntriesSection("EDUCATION", List.of(CvEntry.builder("BSc").icon("graduation").body(lines("Leeds", degree)).build())),
+                OrangeOpsFixtures.certifications());
+    }
+
+    private static SkillsSection skills(int count) {
+        return new SkillsSection("SKILLS", List.of(SkillGroup.ofNames("SKILLS",
+                IntStream.range(0, count).mapToObj(index -> "Skill " + index).toList())));
+    }
+
+    private static ParagraphSection profile(int lines) {
+        return new ParagraphSection("PROFILE", lines("Kept the store.", lines));
+    }
+
+    private static CvEntry card(int lines) {
+        return CvEntry.builder("AWARD").icon("achievement-safety").body(lines("Kept the store.", lines)).build();
+    }
+
+    private static CvEntry job(int bullets) {
+        return CvEntry.builder("Clerk").subtitle("Harbour Office").date("2020").body(lines("Kept the books.", bullets)).build();
+    }
+
+    private static String lines(String line, int count) {
+        return String.join("\n", Collections.nCopies(count, line));
+    }
+
+    /** A CV of the sample's person. The preset finds the column of a section by its title. */
+    private static CvDocument cv(CvSection... sections) {
+        return new CvDocument(OrangeOpsFixtures.identity(),
+                Arrays.stream(sections).map(section -> new CvDocument.Placement(Slot.MAIN, section)).toList());
+    }
+
+    private static <T extends CvSection> T section(CvDocument cv, Class<T> type, String title) {
+        return cv.sections().stream().filter(section -> section.title().equals(title)).map(type::cast).findFirst().orElseThrow();
+    }
+
+    private static LayoutGraph layout(CvDocument cv) {
+        try (DocumentSession session = session()) {
+            OrangeOps.create().compose(session, cv);
+            return session.layoutGraph();
+        }
+    }
+
+    private static DocumentSession session() {
+        DocumentSession session = GraphCompose.document().create();
+        OrangeOpsTestFont.register(session);
+        return session;
+    }
+
+    private static PlacedNode named(LayoutGraph layout, String name) {
+        return layout.nodes().stream().filter(node -> name.equals(node.semanticName())).findFirst()
+                .orElseThrow(() -> new AssertionError("no node named " + name));
+    }
+}

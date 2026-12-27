@@ -1,6 +1,9 @@
 package com.demcha.compose.document.templates.cv.presets;
 
 import com.demcha.compose.document.api.DocumentSession;
+import com.demcha.compose.document.dsl.PageFlowBuilder;
+import com.demcha.compose.document.dsl.RowBuilder;
+import com.demcha.compose.document.dsl.SectionBuilder;
 import com.demcha.compose.document.style.DocumentInsets;
 import com.demcha.compose.document.templates.api.DocumentTemplate;
 import com.demcha.compose.document.templates.cv.components.SectionLookup;
@@ -13,19 +16,22 @@ import com.demcha.compose.font.FontName;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Consumer;
 
 import static com.demcha.compose.document.templates.cv.presets.OrangeOpsStyles.ASIDE_CELL_WEIGHT;
 import static com.demcha.compose.document.templates.cv.presets.OrangeOpsStyles.COLUMN_RULE_THICKNESS;
 import static com.demcha.compose.document.templates.cv.presets.OrangeOpsStyles.GUTTER;
+import static com.demcha.compose.document.templates.cv.presets.OrangeOpsStyles.LATER_PAGE_TOP;
 import static com.demcha.compose.document.templates.cv.presets.OrangeOpsStyles.MAIN_CELL_WEIGHT;
 import static com.demcha.compose.document.templates.cv.presets.OrangeOpsStyles.MARGIN_BOTTOM;
 import static com.demcha.compose.document.templates.cv.presets.OrangeOpsStyles.MARGIN_TOP;
 import static com.demcha.compose.document.templates.cv.presets.OrangeOpsStyles.MARGIN_X;
 import static com.demcha.compose.document.templates.cv.presets.OrangeOpsStyles.PAGE;
+import static com.demcha.compose.document.templates.cv.presets.OrangeOpsStyles.PAGE_WIDTH;
 import static com.demcha.compose.document.templates.cv.presets.OrangeOpsStyles.RULE;
 
 /**
- * Orange Ops — a one-page operations CV: a two-tone name over a dark role bar
+ * Orange Ops — an operations CV: a two-tone name over a dark role bar
  * with accent slashes, a contact strip across the page, and a body split into a
  * narrow aside of skills, achievement discs, a degree and certifications
  * against a wide column of profile, roles, a metric strip and closing lines.
@@ -48,10 +54,12 @@ import static com.demcha.compose.document.templates.cv.presets.OrangeOpsStyles.R
  * template.compose(document, cv);
  * }</pre>
  *
- * <p>Without that registration the engine substitutes, and every length on the
- * sheet was measured against a condensed face — the name alone is set at the
- * size whose cap band matches the design's, so a wider face runs it off the
- * page.</p>
+ * <p>Without that registration the layout fails, naming the family. Register a
+ * condensed face under the name: every length on the sheet was measured against
+ * one, and the name alone is set at the size whose cap band matches the
+ * design's, so a wider face runs it off the page. Register it before
+ * {@code compose}, as above: whether the CV goes on to a second page is decided
+ * there, and without the family it is composed as one sheet.</p>
  *
  * <h2>Why the page margins are zero</h2>
  *
@@ -72,11 +80,24 @@ import static com.demcha.compose.document.templates.cv.presets.OrangeOpsStyles.R
  *
  * <h2>One page, and what happens past it</h2>
  *
- * <p>Each column is a stack of blocks, so a CV with more content than the
- * design holds runs onto a second page rather than losing anything — but the
- * sheet is drawn for one page, and a longer one will look like a one-page
- * design that ran over. {@link TimelineMinimal} is the preset in this package
- * built to paginate.</p>
+ * <p>A CV that fits the sheet is drawn as designed. A longer one goes on to as
+ * many pages as it needs: each column fills the page under the masthead and
+ * continues on the next one, which has no masthead and a margin at its top. The
+ * profile, a role, an achievement card, the degree and each of the lists — the
+ * skills, the certifications, the metric strip and the closing lines — move to
+ * another page whole. A heading stays with the first entry under it and is not
+ * repeated, and the hairline above a block is left behind when the block opens a
+ * page.</p>
+ *
+ * <p>Any of those that is taller than a page raises
+ * {@link com.demcha.compose.document.exceptions.AtomicNodeTooLargeException
+ * AtomicNodeTooLargeException}, whose message names it, from {@code compose} and
+ * not from the render. One that would fit a page but for the margin at its top
+ * leaves the CV as the one sheet, whose columns then go to page 2 whole, with
+ * nothing under the masthead.</p>
+ *
+ * <p>The pages are fixed in {@code compose}: set the session's page margins and
+ * any header or footer that takes room from the page before it.</p>
  *
  * <h2>How a document reaches its berth</h2>
  *
@@ -213,31 +234,67 @@ public final class OrangeOps {
             // the preset sets the page and its margins rather than following
             // what the caller configured.
             document.pageSize(PAGE).margin(new DocumentInsets(MARGIN_TOP, 0, MARGIN_BOTTOM, 0));
-            document.pageFlow(page -> {
+
+            Consumer<PageFlowBuilder> top = page -> {
                 page.name("OrangeOpsCv");
                 page.spacing(0);
                 OrangeOpsMasthead.render(page, doc.identity());
-                page.addRow("Body", row -> {
-                    row.spacing(0);
-                    row.weights(ASIDE_CELL_WEIGHT, MAIN_CELL_WEIGHT);
-                    row.addSection("Aside", side -> {
-                        side.spacing(0);
-                        side.padding(0f, (float) (GUTTER / 2), 0f, (float) MARGIN_X);
-                        OrangeOpsAside.compose(side, skills, achievements, education,
-                                certifications);
-                    });
-                    row.addSection("Main", main -> {
-                        main.spacing(0);
-                        main.padding(0f, (float) MARGIN_X, 0f, (float) (GUTTER / 2));
-                        // The divider is the main cell's own left accent: its x
-                        // is that cell's left edge, so it cannot drift from the
-                        // split, and its height is the column's. A page
-                        // background would fix both by ratio and drift the
-                        // moment the content changed.
-                        main.accentLeft(RULE, COLUMN_RULE_THICKNESS);
-                        OrangeOpsMain.compose(main, profile, experience, metrics, additional);
+            };
+            Runnable sheet = () -> document.pageFlow(page -> {
+                top.accept(page);
+                page.addRow("Body", row -> body(row,
+                        side -> OrangeOpsAside.compose(side, skills, achievements, education,
+                                certifications),
+                        main -> OrangeOpsMain.compose(main, profile, experience, metrics,
+                                additional)));
+            });
+            SheetOrPages.compose(document, sheet, top, (room, nextPage) -> {
+                List<ColumnPages.Block> asidePieces =
+                        OrangeOpsAside.pieces(skills, achievements, education, certifications);
+                List<ColumnPages.Block> mainPieces =
+                        OrangeOpsMain.pieces(profile, experience, metrics, additional);
+                double laterPages = nextPage - LATER_PAGE_TOP;
+                ColumnPages.Plan plan = ColumnPages.split(document, List.of(
+                        new ColumnPages.Column(0, PAGE_WIDTH * MAIN_CELL_WEIGHT,
+                                MARGIN_X, GUTTER / 2, room, laterPages, asidePieces),
+                        new ColumnPages.Column(PAGE_WIDTH * ASIDE_CELL_WEIGHT, 0,
+                                GUTTER / 2, MARGIN_X, room, laterPages, mainPieces)));
+                document.pageFlow(page -> {
+                    top.accept(page);
+                    ColumnPages.addRows(page, plan, "Body", (row, index) -> {
+                        if (index > 0) {
+                            // The row's padding and not the columns': the divider is
+                            // an edge of the main cell and would run up through its own.
+                            row.padding(new DocumentInsets(LATER_PAGE_TOP, 0, 0, 0));
+                        }
+                        body(row,
+                                side -> ColumnPages.compose(side, asidePieces, plan.blocks(0, index)),
+                                main -> ColumnPages.compose(main, mainPieces, plan.blocks(1, index)));
                     });
                 });
+            });
+        }
+
+        /** The two columns of one page, side by side, with the divider between them. */
+        private static void body(RowBuilder row, Consumer<SectionBuilder> aside,
+                                 Consumer<SectionBuilder> wide) {
+            row.spacing(0);
+            row.weights(ASIDE_CELL_WEIGHT, MAIN_CELL_WEIGHT);
+            row.addSection("Aside", side -> {
+                side.spacing(0);
+                side.padding(0f, (float) (GUTTER / 2), 0f, (float) MARGIN_X);
+                aside.accept(side);
+            });
+            row.addSection("Main", main -> {
+                main.spacing(0);
+                main.padding(0f, (float) MARGIN_X, 0f, (float) (GUTTER / 2));
+                // The divider is the main cell's own left accent: its x
+                // is that cell's left edge, so it cannot drift from the
+                // split, and its height is the column's. A page
+                // background would fix both by ratio and drift the
+                // moment the content changed.
+                main.accentLeft(RULE, COLUMN_RULE_THICKNESS);
+                wide.accept(main);
             });
         }
 

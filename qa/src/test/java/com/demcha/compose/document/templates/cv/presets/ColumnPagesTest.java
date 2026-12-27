@@ -57,6 +57,31 @@ class ColumnPagesTest {
     }
 
     @Test
+    void grantsTheOverrunOfARowAloneOnItsPageToAPlanAndNotToASplit() {
+        // Two blocks of 100 are 0.3 over the first page: noise for a row that has the page to
+        // itself, and a move to the next page for one that stands under something else.
+        List<ColumnPages.Column> columns = List.of(column(199.7, 300,
+                block("A", 0, 100), block("B", 0, 100)));
+        try (DocumentSession session = session()) {
+            assertThat(ColumnPages.plan(session, columns).pages()).isEqualTo(1);
+            assertThat(ColumnPages.split(session, columns).pages()).isEqualTo(2);
+        }
+    }
+
+    @Test
+    void leavesTheFirstPageEmptyForAFirstBlockThatOnlyALaterPageHolds() {
+        try (DocumentSession session = session()) {
+            ColumnPages.Plan plan = ColumnPages.split(session, List.of(column(200, 300,
+                    block("A", 0, 250), block("B", 0, 100))));
+
+            assertThat(plan.pages()).isEqualTo(3);
+            assertThat(plan.blocks(0, 0)).isEmpty();
+            assertThat(plan.blocks(0, 1)).containsExactly(0);
+            assertThat(plan.blocks(0, 2)).containsExactly(1);
+        }
+    }
+
+    @Test
     void startsEveryRowOnAPageOfItsOwnEvenWhenOnlyTheLeadDidNotFit() {
         // B and the hairline above it overrun the first page, so B opens the second without
         // that hairline — and its row, 10pt of padding and 20pt of block, is short enough to

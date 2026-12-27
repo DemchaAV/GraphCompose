@@ -87,12 +87,12 @@ class DocxRuleTest {
 
     @Test
     void aRuleRunningPastItsWidthIsHeldAtItsEdgeAndTakenInOnlyByWhatWordDrawsFurther() throws Exception {
-        // A 355pt rule set 6pt in, in 360pt: the page ends it a point past the right margin. Held
-        // at the margin, Word's 1.51pt reach would end it half a point further than the page, so
-        // only that half point is taken in.
+        // A 355pt rule set 6pt in, in 360pt, its right margin a point below zero: the page ends it a
+        // point past the page's right margin. Held at that margin, Word's 1.51pt reach would end it
+        // half a point further than the page, so only that half point is taken in.
         try (XWPFDocument document = export(page -> page
                 .addLine(l -> l.horizontal(355).stroke(DocumentStroke.of(ACCENT, 1))
-                        .margin(new DocumentInsets(0, 0, 0, 6))))) {
+                        .margin(new DocumentInsets(0, -1, 0, 6))))) {
             CTPPr properties = document.getParagraphs().get(0).getCTP().getPPr();
 
             assertThat(DocxTwips.of(properties.getInd().getLeft())).isEqualTo(6 * 20L + REACH_LEFT);

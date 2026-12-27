@@ -1,5 +1,6 @@
 package com.demcha.compose.document.backend.semantic.docx;
 
+import com.demcha.compose.document.dsl.RowBuilder;
 import com.demcha.compose.document.style.DocumentColor;
 import com.demcha.compose.document.style.DocumentInsets;
 import com.demcha.compose.document.style.DocumentRowColumn;
@@ -227,16 +228,19 @@ class DocxSpaceAboveTest {
 
     @Test
     void aRowOpeningAPaddedColumnKeepsThePaddingAboveIt() throws Exception {
+        // The page takes a row inside another's column in a stack of one layer, which lays nothing
+        // over anything: the row in it still opens the column.
         try (XWPFDocument document = DocxExports.withLayout(400, 600, 20, page -> page
                 .addRow("Split", row -> row
                         .columns(DocumentRowColumn.weight(1), DocumentRowColumn.weight(1))
                         .addParagraph(p -> p.text("Issuer").textStyle(BODY))
                         .addSection("Meta", cell -> cell
                                 .padding(new DocumentInsets(6, 0, 0, 0))
-                                .addRow("Grid", grid -> grid
+                                .addLayerStack(stack -> stack.layer(new RowBuilder().name("Grid")
                                         .columns(DocumentRowColumn.weight(1), DocumentRowColumn.weight(1))
                                         .addParagraph(p -> p.text("Label").textStyle(BODY))
-                                        .addParagraph(p -> p.text("Value").textStyle(BODY))))))) {
+                                        .addParagraph(p -> p.text("Value").textStyle(BODY))
+                                        .build())))))) {
             XWPFTableCell meta = document.getTables().get(0).getRow(0).getCell(1);
             List<IBodyElement> content = meta.getBodyElements();
             int grid = indexOfTheFirstTable(content);

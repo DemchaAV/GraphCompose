@@ -115,12 +115,17 @@ class DocxTableMarginsTest {
 
     @Test
     void aTableIndentedInACellStillEndsInsideIt() throws Exception {
+        // By the widths of its letters the page sets the two columns 209.3pt wide, in the 210pt the
+        // 20pt margin leaves of a 230pt cell. The editor's point for each does not fit there, and no
+        // padding holds it (withEditorSlack), so they get what room there is. The test holds that
+        // the table takes all of that room and no more, not how wide the page sets it.
         try (XWPFDocument document = DocxExports.withLayout(500, 600, 20, page -> page
                 .addRow(row -> row.name("Columns")
                         .addSection("Left", section -> section.add(new TableBuilder().name("Auto")
                                 .margin(new DocumentInsets(0, 0, 0, 20))
                                 .columns(DocumentTableColumn.auto(), DocumentTableColumn.auto())
-                                .row("A rather longer cell of text", "Another rather long cell")
+                                .defaultCellStyle(DocumentTableStyle.builder().padding(DocumentInsets.zero()).build())
+                                .row("A rather long cell", "Another long cell")
                                 .build()))
                         .addSection("Right", right -> right.addParagraph("Right"))))) {
             XWPFTableCell cell = document.getTables().get(0).getRow(0).getCell(0);
@@ -128,6 +133,8 @@ class DocxTableMarginsTest {
             long cellWidth = ((Number) cell.getCTTc().getTcPr().getTcW().getW()).longValue();
             long tableWidth = ((Number) nested.getCTTbl().getTblPr().getTblW().getW()).longValue();
             assertThat(indentOf(nested)).isEqualTo(400);
+            assertThat(indentOf(nested) + tableWidth).as("the premise: it takes all the room there is")
+                    .isGreaterThanOrEqualTo(cellWidth);
             assertThat(indentOf(nested) + tableWidth).as("its margin comes out of its width, not past the cell")
                     .isLessThanOrEqualTo(cellWidth);
         }

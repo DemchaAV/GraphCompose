@@ -85,7 +85,7 @@ class ShowcaseAtsEvidenceTest {
                         + "that file. Do not refresh a hash to turn this green: run the real ats-check on "
                         + "the renders this test wrote under %s, review the result, and only then record "
                         + "the new pdfSha256, textSha256 and validatedAt in ats-validated-samples.properties "
-                        + "and move ShowcaseMetadata.ATS_LAST_VALIDATED — or withdraw the badge",
+                        + "and the same day on the sample's card in ShowcaseMetadata — or withdraw the badge",
                         CERTIFICATION_RENDERS)
                 .isEmpty();
     }

@@ -71,13 +71,15 @@ import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles
  * that takes room from the page, before it. Every page after the CV's first is
  * planned by the width of that first page and the height of the one after it.
  * Where a text above the CV sends it to a new page, the height is that of the
- * first page too.</p>
+ * first page too. Where a {@code pageMargins} rule leaves a later page less room
+ * than that, a page can stay empty, or the render refuses the CV.</p>
  *
- * <p>The place of the name is measured on the session's first page. Behind a
- * letter whose page has other side margins than the CV's, a name that breaks into
- * another number of lines there leaves a gap above the role, which can take the CV
- * to one page more, or stands over it. Compose the letter in a session of its own
- * then.</p>
+ * <p>The place of the name is measured in {@code compose}, on the session's first
+ * page. On a page with other side margins the name can break into another number of
+ * lines. It then stands over the role, or leaves a gap above it, which can take the
+ * CV to one page more. That happens behind a letter whose page has other side
+ * margins than the CV's, where a session of its own for the letter helps, and with
+ * a margin set after {@code compose}.</p>
  *
  * <h2>How a document reaches its berth</h2>
  *

@@ -302,14 +302,8 @@ final class NavySidebarMain {
      * one: the jobs {@code from} to {@code to}, under the heading when the
      * first of them is among them.
      *
-     * <p>The rail stops at the last marker, which is what {@code MARKER_TO_MARKER} means. It
-     * used to be the section's left accent, and an accent runs the full height of what its
-     * section holds — so the last role's body was composed in a second section outside the
-     * rail to keep the line from running on to the foot of the block. The extent says it
-     * directly now, and that sibling section is gone.</p>
-     *
-     * <p>Wrapped in a layer because a row nested in a row cell is refused and this sheet's
-     * main column is one.</p>
+     * <p>The rail runs from the first of their markers to the last, not to the foot of the
+     * last role's text.</p>
      */
     private static void renderJobs(SectionBuilder section, EntriesSection experience,
                                    int from, int to) {
@@ -328,8 +322,7 @@ final class NavySidebarMain {
         holder.spacing(0);
         // The rail starts where the first marker's band does, which is half a title's
         // overhang below the heading or the top of the page; the axis column centres the
-        // rail on itself, so the timeline starts half a marker further left than the
-        // accent did.
+        // rail on itself, so the timeline starts half a marker to the left of the rail.
         holder.margin(new DocumentInsets(gapAbove + TITLE_OVERFLOW, 0, 0,
                 RAIL_MARGIN_LEFT - MARKER_DIAMETER / 2.0));
         holder.addTimeline(timeline -> {
@@ -347,8 +340,8 @@ final class NavySidebarMain {
         });
         DocumentNode node = holder.build();
         // The timeline goes in through a layer stack rather than straight into the
-        // section. A timeline publishes a row, a row cannot nest inside a row cell,
-        // and this section can sit in one — the stack is what insulates it.
+        // section. A timeline publishes a row, and a row cannot nest inside a row cell:
+        // with the stack between them this section could sit in one.
         // Unwinding the stacks that turn out not to need it buys no capability, so
         // they stay until that is done as its own deliberate cleanup.
         section.addLayerStack(stack -> stack

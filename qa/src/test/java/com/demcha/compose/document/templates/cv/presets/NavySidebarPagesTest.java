@@ -288,7 +288,7 @@ class NavySidebarPagesTest {
                 .map(node -> node.semanticName() + " on " + node.startPage()).toList();
     }
 
-    /** At side margins of 52 points and more the sample's name breaks into two lines on the letter's page, where it is measured. */
+    /** From side margins of about 50.5 points on the sample's name breaks into two lines on the letter's page, where it is measured. */
     @Test
     void aLetterBeforeALongerCvWhoseMarginsLeaveTheNameOnOneLineChangesNothingInIt() {
         List<String> alone = placed(layout(longSample(), session -> { }), 0);

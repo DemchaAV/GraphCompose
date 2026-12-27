@@ -17,6 +17,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -84,7 +85,7 @@ class CvLetterReceiptRotaJobTitleTest {
     }
 
     @Test
-    void theTitleIsPrintedByTheCvsThatReadIt() {
+    void theTitleIsPrintedByTheCvsThatReadIt() throws Refused {
         Set<String> neverRead = CvLetterReceiptRotaDecisions.LOSSES.stream().filter(loss -> loss.field().equals(JOB_TITLE))
                 .flatMap(loss -> loss.presets().stream()).collect(Collectors.toSet());
         Map<String, String> printed = new TreeMap<>();
@@ -96,19 +97,23 @@ class CvLetterReceiptRotaJobTitleTest {
 
         assertThat(printed).describedAs("what the page has with a job title and has not without one: the title once, and "
                 + "nothing in the CVs that CvLetterReceiptRotaDecisions.LOSSES lists for it").isEqualTo(expected);
+        // The mark is all capitals: given in small letters, it is found only where CenteredHeadline sets it in capitals.
+        titleOf(presets.get("CenteredHeadline").drawn(titled(presets.get("CenteredHeadline").data(), MARK.toLowerCase(Locale.ROOT))));
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"EngineeringResume", "MonogramSidebar", "SidebarPortrait"})
     void withoutATitleNothingMovesWhereTheLineStays(String cv) {
-        DrawnDocument with = DRAWN.get(cv).get(MARK);
-        String title = titleOf(with).path();
-        List<String> places = beside(title, with).map(fragment -> place(fragment) + " at " + fragment.y()).toList();
+        assertNothingMovesWithoutATitle(cv, DRAWN.get(cv));
+    }
 
-        for (String none : List.of(EMPTY, BLANK)) {
-            assertThat(beside(title, DRAWN.get(cv).get(none)).map(fragment -> place(fragment) + " at " + fragment.y()).toList())
-                    .describedAs("%s without a job title: where everything but the title stands", cv).isEqualTo(places);
-        }
+    /** The sample's contacts stand higher than its name and title, and would hide it if the title's line went. */
+    @Test
+    void withoutATitleNothingMovesInEngineeringResumeWithoutLinks() throws Refused {
+        PresetDocument cv = presets.get("EngineeringResume");
+        Object data = RecordFields.withList(cv.data(), RecordFields.list(cv.data(), "identity.links[]"), List.of());
+
+        assertNothingMovesWithoutATitle("EngineeringResume without links", withEachTitle(cv, data));
     }
 
     @ParameterizedTest(name = "[{index}]")
@@ -133,6 +138,17 @@ class CvLetterReceiptRotaJobTitleTest {
         for (int i = 0; i < before.size(); i++) {
             assertThat(after.get(i).y() - before.get(i).y()).describedAs("how far up %s moved", before.get(i).path())
                     .isCloseTo(i < above ? 0 : line, within(0.01));
+        }
+    }
+
+    private static void assertNothingMovesWithoutATitle(String about, Map<String, DrawnDocument> drawn) {
+        DrawnDocument with = drawn.get(MARK);
+        String title = titleOf(with).path();
+        List<String> places = beside(title, with).map(fragment -> place(fragment) + " at " + fragment.y()).toList();
+
+        for (String none : List.of(EMPTY, BLANK)) {
+            assertThat(beside(title, drawn.get(none)).map(fragment -> place(fragment) + " at " + fragment.y()).toList())
+                    .describedAs("%s without a job title: where everything but the title stands", about).isEqualTo(places);
         }
     }
 

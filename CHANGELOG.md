@@ -48,9 +48,12 @@ follow semantic versioning; release dates are ISO 8601.
 No public API changes. You have code to change if you open a PDF that now asks for its password, to
 stamp or merge it for example, if the backend's protection is weaker than the session's, if the
 first protected section of a document is weaker than another section or the backend, or if you give
-`SidebarPortrait` a photograph that is no picture or a PNG that is cut off. If you compare stored PDFs
-byte for byte, renew those with tables, those of the `CenteredHeadline` CV, and those of the
-`MonogramSidebar`, `SidebarPortrait` and `EngineeringResume` CVs without a job title.
+`SidebarPortrait` a photograph that is no picture or a PNG that is cut off. If you compare PDFs
+byte for byte, renew the stored ones: the default Producer names the version, so every PDF that keeps
+it differs from the one 2.6.1 wrote. With a Producer of your own, these still differ: PDFs with
+tables, with one font file for several styles or families, or with a soft hyphen or a no-break space
+in a header or footer; `SidebarPortrait` with a photograph; `CenteredHeadline`; and `MonogramSidebar`,
+`SidebarPortrait` and `EngineeringResume` without a job title.
 
 ### If you protect PDFs with a backend you build
 

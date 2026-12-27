@@ -78,9 +78,13 @@ follow semantic versioning; release dates are ISO 8601.
   that fits its page is as before. A single entry taller than a page is still refused with that
   exception, from `compose` now and by its name, so such a CV cannot be saved as DOCX any more. The
   pages are fixed in `compose`. A larger page size set after it no longer puts a longer CV on one
-  page, and a smaller one, Letter after A4 for example, can leave a page empty or stop the render.
-  Set the page size, the margins, headers and footers before it. As with `OrangeOps`, the log of a
-  longer CV can hold a `document.layout.failed` warning although the document comes out whole.
+  page, and an entry only the larger page would hold is refused. A smaller one, Letter after A4 for
+  example, can leave a page empty or stop the render. Set the page size, the margins, headers and
+  footers before it. As with `OrangeOps`, the log of a longer CV can hold a `document.layout.failed`
+  warning although the document comes out whole.
+- **Known limit: the DOCX of a longer `OrangeOps` or `Panel` CV can have a page more in Word.** Where a
+  page has less than about 12 points free under its columns, Word can add a page, a blank one in most
+  cases. No text is lost, and the PDF is not affected.
 - **`ProfessionalSidebar` takes more contact lines.** When they fit a page but not the space under
   the initials on page 1, they open page 2 now. The template stopped with an
   `AtomicNodeTooLargeException` before.
@@ -103,11 +107,11 @@ size after `compose`, if you draw `ProfessionalSidebar` or `TerracottaRail` behi
 margins of its own, or with side margins on the CV's first page only, or if you print
 `ObsidianInvoice` with lines that have no `vatRate` and totals that do not match their taxes, or with
 a `vatRate` that has no `%` or does not fit the line's amount. If you compare PDFs byte for byte,
-renew the stored ones: the default Producer names the version, so every PDF that keeps it differs from the one 2.6.1 wrote.
-With a Producer of your own, these still differ: PDFs with tables, with one font file for several
-styles or families, or with a soft hyphen or a no-break space in a header or footer;
-`SidebarPortrait` with a photograph; `CenteredHeadline`; `OrangeOps` and `Panel` longer than a page;
-`MonogramSidebar`, `SidebarPortrait` and `EngineeringResume` without a job title; and
+renew the stored ones: the default Producer names the version, so every PDF that keeps it differs
+from the one 2.6.1 wrote. With a Producer of your own, these still differ: PDFs with tables, with one
+font file for several styles or families, or with a soft hyphen or a no-break space in a header or
+footer; `SidebarPortrait` with a photograph; `CenteredHeadline`; `OrangeOps` and `Panel` longer than a
+page; `MonogramSidebar`, `SidebarPortrait` and `EngineeringResume` without a job title; and
 `ObsidianInvoice` where a line's tax cell has changed.
 
 ### If you protect PDFs with a backend you build

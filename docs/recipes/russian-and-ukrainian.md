@@ -103,8 +103,8 @@ StructuredInvoiceData invoice = StructuredInvoiceData.builder()
                 new InvoiceMasthead.Entry("Срок оплаты:", "31 июля 2026", false))))
         .billTo(new InvoiceRecipient("ПЛАТНИК / ПЛАТЕЛЬЩИК", "Книгарня «Країна ґав»", "",
                 List.of("вул. Лісова, 12", "Львів, Україна"), "", ""))
-        .shipTo(new InvoiceRecipient("АДРЕСА ДОСТАВКИ", "Книгарня «Країна ґав»", "",
-                List.of("вул. Лісова, 12", "Львів, Україна"), "", ""))
+        .shipTo(new InvoiceRecipient("АДРЕСА ДОСТАВКИ", "Склад «Синій ліс»", "",
+                List.of("вул. Польова, 3", "Полтава"), "", ""))
         .serviceLines(new InvoiceServiceLines(
                 new InvoiceServiceLines.Columns("", "ПОСЛУГА / УСЛУГА", "ПЕРІОД", "ОБСЯГ",
                         "ЦІНА", "СУМА", "", "МІСТО"),
@@ -155,8 +155,8 @@ Each fallback has the Russian and the Ukrainian alphabet and the hryvnia sign `�
 in regular, bold, italic and bold italic. The fonts on the left have none of them.
 
 You need not find out which fonts your template uses: register all seven. If a `?`
-is still there and your application logs warnings, the log names the font it is in,
-once for each letter:
+is still there and your application logs warnings, the log names the font it is in, once
+for each letter and font while the application runs:
 
 ```text
 glyph.missing font=Poppins-Bold codePoint=U+041E replaced='?'
@@ -165,11 +165,14 @@ glyph.missing font=Poppins-Bold codePoint=U+041E replaced='?'
 ## What this does not mend
 
 **PowerPoint.** A PPTX file does not use fallbacks. A letter the template's own font
-does not have stays a `?` there. A PDF and a Word file (DOCX) do use them. For PowerPoint,
-take a template whose own fonts have the letters: `BlueBanner`, `BoxedSections` or
-`MinimalUnderlined` for a CV, and `LumaStudioInvoice`, `MerchantInvoice`,
-`MeteredInvoice`, `ObsidianInvoice`, `PaymentsInvoice`, `SubscriptionInvoice` or
-`WorkspaceInvoice` for an invoice.
+does not have stays a `?` there. A PDF and a Word file (DOCX) do use them; a DOCX needs
+`graph-compose-render-docx` on the classpath too. For PowerPoint, take a template whose
+own fonts have the letters:
+
+- for a CV with section titles in Russian or Ukrainian: `BlueBanner`, `BoxedSections` or
+  `MinimalUnderlined`;
+- for an invoice: `LumaStudioInvoice`, `MerchantInvoice`, `MeteredInvoice`,
+  `ObsidianInvoice`, `PaymentsInvoice`, `SubscriptionInvoice` or `WorkspaceInvoice`.
 
 **The running footer of four templates.** A PDF draws the footer at the foot of
 each page in one font, without a fallback. These texts come out as `?` when they are
@@ -180,6 +183,8 @@ in Russian or Ukrainian:
 | `CobaltRota` | `footer.note`, `venue.footerName`, `week.rangeLabel` |
 | `ConsultingInvoice` | `supplier.legalName`, `registrationLabel` and `registrationNumber` |
 | `EditorialProposal`, `NorthlineProposal` | `brand.footerName`, `brand.website` |
+
+Write these in Latin letters, or take another template.
 
 **`OrangeOps`.** You bring the font files for its name and headings yourself. If they have
 no Cyrillic letters, name the fallback on that font. With Oswald files among your own
@@ -211,8 +216,8 @@ your data.
 not in your data. `EditorialBlue` ends every CV with `References available upon request.`
 `ClassicInvoice`, `ModernInvoice`, `ModernProposal` and `ModernReceipt` have headings of
 their own, such as `FROM` or `Notes`. `MeteredInvoice` writes `Phone`, `Email` and
-`Website`. Most invoices write `Page 1 of 1`, and `PlatformInvoice` writes amounts as
-`24,500.00`. Look at a first PDF of your template before you send one.
+`Website`. Most invoices write `Page 1 of 1`, and amounts as `24,500.00`. Look at a first
+PDF of your template before you send one.
 
 ## See also
 

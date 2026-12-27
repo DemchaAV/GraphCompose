@@ -45,9 +45,9 @@ follow semantic versioning; release dates are ISO 8601.
   [recipe for Russian and Ukrainian](docs/recipes/russian-and-ukrainian.md) shows; PPTX does not
   read the fallback yet.
 - **A recipe for CVs and invoices in Russian and Ukrainian.** Many templates use a font without
-  Cyrillic letters, and a name or a price in ₴ then prints as question marks. The
-  [new page](docs/recipes/russian-and-ukrainian.md) has an example to copy that mends the PDF and the
-  DOCX, and a table of the fallback to use for each template font. It also says what stays: 18 of the
+  Cyrillic letters, and a name or a price in ₴ then prints as question marks in the PDF. The
+  [new page](docs/recipes/russian-and-ukrainian.md) has an example to copy that mends it, and a table
+  of the fallback to use for each template font. It also says what stays: 18 of the
   26 CV templates leave out a section titled in Russian or Ukrainian, a PPTX does not read the
   fallback, and the running footers of `CobaltRota`, `ConsultingInvoice`, `EditorialProposal` and
   `NorthlineProposal` do not in a PDF. No template changes.

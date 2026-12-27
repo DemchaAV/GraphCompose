@@ -29,6 +29,10 @@ follow semantic versioning; release dates are ISO 8601.
 - **A soft hyphen (U+00AD) no longer shows in the header or footer of a PDF**: `co-op` typed with one
   now reads `coop`, and a centred or right text moves by the width it lost. Type an ordinary `-` where
   the hyphen should show.
+- **The `SidebarPortrait` CV template draws the photograph you give it** with `CvIdentity.portrait`,
+  cut to the circle and not squeezed. Until now it drew a face of its own there instead. Without a
+  photograph the page is as before. A picture that cannot be read stops the render now, as in the
+  other templates that draw one.
 
 No public API changes. You have code to change if you open a PDF that now asks for its password, to
 stamp or merge it for example, if the backend's protection is weaker than the session's, or if the

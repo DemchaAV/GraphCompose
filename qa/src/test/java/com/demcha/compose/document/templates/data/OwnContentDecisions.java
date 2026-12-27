@@ -276,8 +276,8 @@ final class OwnContentDecisions {
     /** A face, hearts, emblems, pictures that claim something, and those that stay when what they stand for is empty. */
     static final List<Defect> PICTURE_DEFECTS = List.of(
             // CVs
-            defect("portrait.svg", NOTHING, "a cartoon face stands where the author's photograph belongs, and it is drawn "
-                    + "also when the author gave one", "SidebarPortrait"),
+            defect("portrait.svg", NOTHING, "a cartoon face stands where the author's photograph belongs when the author "
+                    + "gave none", "SidebarPortrait"),
             defect("brand-heart.svg", NOTHING, MEDICAL_EMBLEM, "TealPulse"),
             defect("brand-pulse.svg", NOTHING, MEDICAL_EMBLEM, "TealPulse"),
             defect("heart.svg", "section TAGLINE", HEART, "TealPulse"),

@@ -53,8 +53,9 @@ import java.util.function.Consumer;
  * part on the next page is a card with the same frame on all four sides and
  * without the heading, which stays with the first entry. A job or a degree, a
  * group of skills, a row of a list and a section that is one paragraph each
- * move to another page whole. When only the profile runs over, and the columns
- * fit the page it ends on or the one after it, the CV stays the one sheet.</p>
+ * move to another page whole. When only the profile runs over, or leaves no
+ * room under it for an entry, and the columns fit the page it ends on or the
+ * one after it, the CV stays the one sheet.</p>
  *
  * <p>An entry too tall for a card of its own on one page raises
  * {@link com.demcha.compose.document.exceptions.AtomicNodeTooLargeException
@@ -67,9 +68,10 @@ import java.util.function.Consumer;
  * is not filled further, and on a smaller one the columns of a page can go to
  * the next one whole or be refused at the render. Every page after the one the
  * profile ends on is planned by the height of the page that follows it and by
- * the width of the page the columns begin on. Where the columns of a page then
+ * the width of the page the profile ends on. Where the columns of a page then
  * do not fit it, the CV stays the one sheet if that can be drawn. If not, a page
- * can stay empty, or the render refuses the CV.</p>
+ * can stay empty, or the render refuses the CV. On later pages with narrower
+ * side margins the cards of a column can differ in width.</p>
  *
  * <p>The preset stays a thin orchestrator. Every visual shell goes
  * through {@link CardWidget}; the module title + accent strip pair is

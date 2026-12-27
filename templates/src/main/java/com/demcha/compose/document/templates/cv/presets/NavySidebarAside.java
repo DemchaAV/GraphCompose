@@ -28,6 +28,7 @@ import com.demcha.compose.document.templates.cv.data.SkillsSection;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Consumer;
 
 import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles.AVATAR_DIAMETER;
 import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles.AVATAR_RING;
@@ -45,6 +46,7 @@ import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles
 import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles.NAVY;
 import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles.PAGE_MARGIN;
 import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles.SIDEBAR_BAND_HEIGHT;
+import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles.SIDEBAR_BLOCK_GAP;
 import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles.SIDEBAR_INNER_WIDTH;
 import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles.SIDEBAR_PAD_TOP;
 import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles.SIDEBAR_PAD_X;
@@ -77,23 +79,90 @@ final class NavySidebarAside {
                         EntriesSection education,
                         SkillsSection skills,
                         RowsSection languages) {
-        section.spacing(0)
-                .padding(new DocumentInsets(
-                        SIDEBAR_PAD_TOP, SIDEBAR_PAD_X, PAGE_MARGIN, SIDEBAR_PAD_X));
+        pad(section, SIDEBAR_PAD_TOP);
         section.addSection("Avatar", inner -> {
             inner.padding(new DocumentInsets(0, 0, AVATAR_TO_HEADING, 0));
             renderPortrait(inner, identity);
         });
-        section.addSection("Contact", inner -> renderContact(inner, identity));
+        section.addSection("Contact", inner -> renderContact(inner, identity, CONTACT_ROW_GAP));
         if (SectionLookup.hasContent(education)) {
             section.addSection("Education", inner -> renderEducation(inner, education));
         }
         if (SectionLookup.hasContent(skills)) {
-            section.addSection("Skills", inner -> renderSkills(inner, skills));
+            section.addSection("Skills", inner -> renderSkills(inner, skills, SIDEBAR_BLOCK_GAP));
         }
         if (SectionLookup.hasContent(languages)) {
-            section.addSection("Languages", inner -> renderLanguages(inner, languages));
+            section.addSection("Languages",
+                    inner -> renderLanguages(inner, languages, SIDEBAR_BLOCK_GAP));
         }
+    }
+
+    /**
+     * The column as blocks that move to another page whole, for a CV longer
+     * than the sheet: the portrait, the contact channels, each degree, the
+     * skills and the languages. The first degree carries the heading.
+     *
+     * <p>A block ends with its last line. The gap to the next one, which on
+     * the sheet is in part the margin of that line and in part the margin of
+     * the next heading, is the next block's lead: nothing of it is left at the
+     * foot of a page or at the top of one.</p>
+     */
+    static List<ColumnPages.Block> blocks(CvIdentity identity,
+                                          EntriesSection education,
+                                          SkillsSection skills,
+                                          RowsSection languages) {
+        List<ColumnPages.Block> blocks = new ArrayList<>();
+        blocks.add(ColumnPages.Block.of("Avatar",
+                column -> column.addSection("Avatar", inner -> renderPortrait(inner, identity))));
+        blocks.add(new ColumnPages.Block("Contact", gap("ContactGap", AVATAR_TO_HEADING),
+                column -> column.addSection("Contact", inner -> renderContact(inner, identity, 0))));
+        double above = CONTACT_ROW_GAP + SIDEBAR_BLOCK_GAP;
+        if (SectionLookup.hasContent(education)) {
+            for (int i = 0; i < education.entries().size(); i++) {
+                int index = i;
+                String name = index == 0 ? "Education" : "Education_" + index;
+                blocks.add(new ColumnPages.Block(name,
+                        gap(name + "Gap", index == 0 ? above : EDU_ENTRY_GAP),
+                        column -> column.addSection(name, inner -> {
+                            if (index == 0) {
+                                sidebarHeading(inner, education.title(), 0);
+                            }
+                            renderDegree(inner, education.entries().get(index), 0);
+                        })));
+            }
+            above = EDU_ENTRY_GAP + SIDEBAR_BLOCK_GAP;
+        }
+        if (SectionLookup.hasContent(skills)) {
+            blocks.add(new ColumnPages.Block("Skills", gap("SkillsGap", above),
+                    column -> column.addSection("Skills", inner -> renderSkills(inner, skills, 0))));
+            above = SIDEBAR_BLOCK_GAP;
+        }
+        if (SectionLookup.hasContent(languages)) {
+            blocks.add(new ColumnPages.Block("Languages", gap("LanguagesGap", above),
+                    column -> column.addSection("Languages",
+                            inner -> renderLanguages(inner, languages, 0))));
+        }
+        return blocks;
+    }
+
+    /**
+     * One page of the column in a longer CV: its padding, and the blocks the
+     * plan put there. The gap at the top of a page after the first stands
+     * above both columns and is not this one's.
+     */
+    static void composePage(SectionBuilder section, List<ColumnPages.Block> blocks,
+                            List<Integer> onPage, boolean firstPage) {
+        pad(section, firstPage ? SIDEBAR_PAD_TOP : 0);
+        ColumnPages.compose(section, blocks, onPage);
+    }
+
+    private static void pad(SectionBuilder section, double top) {
+        section.spacing(0)
+                .padding(new DocumentInsets(top, SIDEBAR_PAD_X, PAGE_MARGIN, SIDEBAR_PAD_X));
+    }
+
+    private static Consumer<SectionBuilder> gap(String name, double height) {
+        return column -> column.addSpacer(spacer -> spacer.name(name).height(height));
     }
 
     // -- portrait --------------------------------------------------------
@@ -154,15 +223,20 @@ final class NavySidebarAside {
      * not carry the same address twice. The annotations sit beside the
      * content stream and draw nothing, which is why a clickable channel is
      * the same ink as a plain one.</p>
+     *
+     * @param gapBelow the gap under the last channel
      */
-    private static void renderContact(SectionBuilder section, CvIdentity identity) {
-        sidebarHeading(section, CONTACT_HEADING, true);
-        for (Channel channel : channels(identity)) {
-            renderChannel(section, channel);
+    private static void renderContact(SectionBuilder section, CvIdentity identity,
+                                      double gapBelow) {
+        sidebarHeading(section, CONTACT_HEADING, 0);
+        List<Channel> channels = channels(identity);
+        for (int i = 0; i < channels.size(); i++) {
+            renderChannel(section, channels.get(i),
+                    i + 1 < channels.size() ? CONTACT_ROW_GAP : gapBelow);
         }
     }
 
-    private static void renderChannel(SectionBuilder section, Channel channel) {
+    private static void renderChannel(SectionBuilder section, Channel channel, double gapBelow) {
         double size = NavySidebarIcons.size(channel.token());
         DocumentLinkOptions link = channel.href() == null
                 ? null
@@ -180,7 +254,7 @@ final class NavySidebarAside {
         } else {
             row.inlineText("   " + channel.value(), sidebarBody(), link);
         }
-        section.add(row.margin(new DocumentInsets(0, 0, CONTACT_ROW_GAP, 0)).build());
+        section.add(row.margin(new DocumentInsets(0, 0, gapBelow, 0)).build());
     }
 
     private static List<Channel> channels(CvIdentity identity) {
@@ -206,26 +280,29 @@ final class NavySidebarAside {
 
     // -- education -------------------------------------------------------
 
+    private static void renderEducation(SectionBuilder section, EntriesSection education) {
+        sidebarHeading(section, education.title(), SIDEBAR_BLOCK_GAP);
+        for (CvEntry entry : education.entries()) {
+            renderDegree(section, entry, EDU_ENTRY_GAP);
+        }
+    }
+
     /**
-     * Each degree as four lines: the qualification in capitals, the
+     * A degree as four lines: the qualification in capitals, the
      * institution, where it was, and the years. The third line is the
      * entry's {@code place} — the field the model gives a location, rather
      * than the body, which this design has nowhere to put.
      */
-    private static void renderEducation(SectionBuilder section, EntriesSection education) {
-        sidebarHeading(section, education.title(), false);
-        for (CvEntry entry : education.entries()) {
-            section.addParagraph(p -> p
-                    .name("Degree_" + compact(entry.title()))
-                    .text(entry.title().toUpperCase(Locale.ROOT))
-                    .textStyle(style(BODY_SIZE, SIDEBAR_STRONG, DocumentTextDecoration.BOLD))
-                    .lineSpacing(BULLET_LEADING)
-                    .margin(new DocumentInsets(0, 0, EDU_DEGREE_GAP, 0)));
-            line(section, "Institution_" + compact(entry.title()), entry.subtitle(),
-                    EDU_LINE_GAP);
-            line(section, "Campus_" + compact(entry.title()), entry.place(), EDU_LINE_GAP);
-            line(section, "Years_" + compact(entry.title()), entry.date(), EDU_ENTRY_GAP);
-        }
+    private static void renderDegree(SectionBuilder section, CvEntry entry, double gapBelow) {
+        section.addParagraph(p -> p
+                .name("Degree_" + compact(entry.title()))
+                .text(entry.title().toUpperCase(Locale.ROOT))
+                .textStyle(style(BODY_SIZE, SIDEBAR_STRONG, DocumentTextDecoration.BOLD))
+                .lineSpacing(BULLET_LEADING)
+                .margin(new DocumentInsets(0, 0, EDU_DEGREE_GAP, 0)));
+        line(section, "Institution_" + compact(entry.title()), entry.subtitle(), EDU_LINE_GAP);
+        line(section, "Campus_" + compact(entry.title()), entry.place(), EDU_LINE_GAP);
+        line(section, "Years_" + compact(entry.title()), entry.date(), gapBelow);
     }
 
     private static void line(SectionBuilder section, String name, String text, double gapBelow) {
@@ -242,8 +319,9 @@ final class NavySidebarAside {
      * The skills as a plain bullet list. This design draws no meters, so a
      * level the document carries is not read here.
      */
-    private static void renderSkills(SectionBuilder section, SkillsSection skills) {
-        sidebarHeading(section, skills.title(), false);
+    private static void renderSkills(SectionBuilder section, SkillsSection skills,
+                                     double gapAbove) {
+        sidebarHeading(section, skills.title(), gapAbove);
         section.addList(list -> list
                 .name("SkillsList")
                 .bullet()
@@ -280,8 +358,9 @@ final class NavySidebarAside {
      * this design writes the proficiency out — "Native", "Advanced" — and a
      * number could not carry those words back.</p>
      */
-    private static void renderLanguages(SectionBuilder section, RowsSection languages) {
-        sidebarHeading(section, languages.title(), false);
+    private static void renderLanguages(SectionBuilder section, RowsSection languages,
+                                        double gapAbove) {
+        sidebarHeading(section, languages.title(), gapAbove);
         // The row gap is section spacing rather than a margin on each band:
         // the bands are shape containers, and a container's margin would sit
         // inside the clip rather than between the rows.

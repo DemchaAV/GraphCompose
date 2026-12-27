@@ -23,7 +23,6 @@ import static com.demcha.compose.document.templates.data.FieldDecisions.exempt;
 import static com.demcha.compose.document.templates.data.FieldDecisions.loss;
 import static com.demcha.compose.document.templates.data.FieldDecisions.refusal;
 import static com.demcha.compose.document.templates.data.PresetReading.ANY_MARK;
-import static com.demcha.compose.document.templates.data.PresetReading.WIDE_MARK;
 
 /**
  * What is decided about the fields and the sections that a CV, a cover letter, the receipt or the rota
@@ -296,16 +295,13 @@ final class CvLetterReceiptRotaDecisions {
             refusal(ENTRIES + ".icon" + ANY_MARK, UNKNOWN_ICON, List.of(WITH_MARKS_AT_ENTRIES)),
             refusal("groups[].icon" + ANY_MARK, UNKNOWN_ICON, List.of("CobaltRota")),
 
-            // The longer name makes the sample higher than its page.
-            refusal("identity.name.middle" + WIDE_MARK, BLOCK_TOO_HIGH, List.of("NavySidebar")),
-
             // The links stand in a block that may not break, and is higher than the page.
             refusal("identity.links[] [40 rows]", BLOCK_TOO_HIGH, and(but(PLACE_FOR_EACH_SECTION, "OrangeOps",
                     "SerifHeadline", "TealPulse"), List.of("MintEditorial", "MonogramSidebar", "SidebarPortrait"))),
             refusal("identity.links[] [12 rows]", BLOCK_TOO_HIGH, List.of("CharcoalGold", "MidnightNavy", "MintEditorial",
-                    "MonogramSidebar", "NavySidebar", "SidebarPortrait")),
+                    "MonogramSidebar", "SidebarPortrait")),
             refusal("identity.links[] [5 rows]", BLOCK_TOO_HIGH,
-                    List.of("CharcoalGold", "MonogramSidebar", "NavySidebar", "SidebarPortrait")),
+                    List.of("CharcoalGold", "MonogramSidebar", "SidebarPortrait")),
 
             // The list's elements stand side by side, and are wider than the page.
             refusal("identity.links[] [40 rows]", ROW_TOO_WIDE, List.of("OrangeOps")),
@@ -329,10 +325,7 @@ final class CvLetterReceiptRotaDecisions {
                     tooHigh("MidnightNavy", 12, SKILLS, "LANGUAGES"),
                     tooHigh("MidnightNavy", 40, SKILLS, "SKILLS"),
                     tooHigh("MintEditorial", 12, ENTRIES, "EDUCATION", "PROFESSIONAL EXPERIENCE"),
-                    tooHigh("NavySidebar", 5, ENTRIES, "EDUCATION", "EXPERIENCE"),
-                    tooHigh("NavySidebar", 5, GROUPS, "SKILLS"),
-                    tooHigh("NavySidebar", 12, ROWS, "LANGUAGES"),
-                    tooHigh("NavySidebar", 12, SKILLS, "SKILLS"),
+                    tooHigh("NavySidebar", 12, GROUPS, "SKILLS"),
                     tooHigh("NordicClean", 12, ENTRIES, "PROFESSIONAL EXPERIENCE"),
                     tooHigh("NordicClean", 40, ENTRIES, "EDUCATION"),
                     tooHigh("NordicClean", 40, GROUPS, "TECHNICAL SKILLS"),

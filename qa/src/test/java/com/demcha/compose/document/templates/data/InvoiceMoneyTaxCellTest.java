@@ -17,7 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The tax cell of ObsidianInvoice where it has no figure: the author's words are read in it, short and long ones, and
- * an empty cell leaves the others where they are.
+ * an empty cell leaves the price and the amount beside it where they are.
  *
  * <p>The column is found by what stands round it on the page. It begins where the price ends and ends where its own
  * heading does, for both are set to the right. Whether a letter is seen is asked by {@link VisibleText}.</p>
@@ -53,7 +53,7 @@ class InvoiceMoneyTaxCellTest {
     }
 
     @Test
-    void anEmptyTaxCellMovesNoOther() throws Exception {
+    void anEmptyTaxCellMovesNeitherThePriceNorTheAmount()throws Exception {
         Reading empty = drawn("");
         Reading filled = drawn("Exempt");
 

@@ -19,10 +19,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Which row of the totals confirms the taxes of lines without a rate: one whose label opens with the label of the
- * tax column, or the other way round.
+ * tax column, or the other way round. And what a rate and a currency code come to where they are written oddly.
  *
- * <p>Every invoice here has the same two lines, 100.00 charged at 120.00 and 50.00 at 60.00, and nothing else on the
- * page is 20.00 or 10.00. What the taxes have to be, whatever the labels, is asked by {@code InvoiceMoneyTest}. The
+ * <p>Every invoice drawn here has the same two lines, 100.00 charged at 120.00 and 50.00 at 60.00, and nothing else on
+ * the page is 20.00 or 10.00. What the taxes have to be, whatever the labels, is asked by {@code InvoiceMoneyTest}. The
  * labels there carry marks, so they cannot be shorter than the column's, nor empty.</p>
  */
 class ObsidianInvoiceTaxTest {
@@ -47,8 +47,8 @@ class ObsidianInvoiceTaxTest {
             "''|VAT",
             "VAT|''",
             "''|''",
-            " |VAT",
-            "VAT| ",
+            "' '|VAT",
+            "VAT|' '",
             "VAT|Sales tax",
             "VAT|Total VAT"})
     void anEmptyLabelAndAnotherOneConfirmNothing(String column, String row) throws Exception {
@@ -59,6 +59,29 @@ class ObsidianInvoiceTaxTest {
     @Test
     void anEmptyRowBesideTheTaxIsNotAddedToIt() throws Exception {
         assertThat(textOf("VAT", row("VAT", "30.00"), row("", "7.00"))).contains(FIRST_TAX).contains(SECOND_TAX);
+    }
+
+    @ParameterizedTest(name = "rate \"{0}\"")
+    @CsvSource(delimiter = '|', ignoreLeadingAndTrailingWhitespace = false, value = {
+            " 20% |£20.00",
+            "\u00A020%\u00A0|£20.00",
+            "'  '|''",
+            "\u00A0|''"})
+    void theSpacesRoundARateSayNothing(String rate, String cell) {
+        assertThat(ObsidianTax.cells("GBP", "VAT", List.of(line("100.00", "120.00", rate)), List.of()))
+                .containsExactly(cell);
+    }
+
+    /** The code XXX is for no currency, and its number of decimal places is below zero. */
+    @Test
+    void aCurrencyWithoutASmallestUnitIsCountedInHundredths() {
+        assertThat(ObsidianTax.cells("XXX", "VAT", List.of(line("10.00", "10.50", "5%")), List.of()))
+                .singleElement().asString().endsWith("0.50");
+    }
+
+    private static InvoiceServiceLines.Line line(String price, String amount, String rate) {
+        return new InvoiceServiceLines.Line(1, "Setup", "", "", BigDecimal.ONE, "", new BigDecimal(price),
+                new BigDecimal(amount), rate);
     }
 
     private static InvoiceTotalsBlock.Row row(String label, String amount) {

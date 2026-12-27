@@ -7,6 +7,7 @@ import com.demcha.compose.document.templates.data.VisibleText.Reading;
 import com.demcha.compose.document.templates.data.invoice.InvoiceServiceLines.Line;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.math.BigDecimal;
@@ -17,7 +18,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The tax cell of ObsidianInvoice where it has no figure: the author's words are read in it, short and long ones, and
- * an empty cell leaves the price and the amount beside it where they are.
+ * an empty cell leaves the price and the amount beside it where they are. And the percentage of a line, which is still
+ * not on the page.
  *
  * <p>The column is found by what stands round it on the page. It begins where the price ends and ends where its own
  * heading does, for both are set to the right. Whether a letter is seen is asked by {@link VisibleText}.</p>
@@ -65,11 +67,34 @@ class InvoiceMoneyTaxCellTest {
         }
     }
 
-    /** The preset's sample with one line, whose rate says this. No row of the totals is a tax. */
+    /**
+     * A loss that is still open: the author gives a line its rate, and the reader never gets the percentage, neither
+     * beside a figure nor where the cell is empty. This records the loss and approves nothing. It turns red on the day
+     * the percentage is printed, and goes then.
+     */
+    @ParameterizedTest(name = "100.00 charged at {0}")
+    @CsvSource({"120.00, £20.00", "110.00, ''"})
+    void thePercentageOfALineIsStillLost(String amount, String tax) throws Exception {
+        String page = drawn("1", "100.00", amount, "20%").letters().stream().map(each -> each.letter().text())
+                .collect(Collectors.joining());
+
+        assertThat(page).describedAs("the page, which has to have the line on it").contains("£100.00", "£" + amount);
+        assertThat(page).describedAs("the page. If the line's percentage is printed now, the loss this test records is "
+                + "mended: take the test out").doesNotContain("20%");
+        assertThat(page).describedAs("the page, with \"%s\" between the price and the amount", tax)
+                .contains("£100.00" + tax + "£" + amount);
+    }
+
+    /** Two of 61.50 at this rate. */
     private static Reading drawn(String rate) throws Exception {
+        return drawn("2", "61.50", "123.00", rate);
+    }
+
+    /** The preset's sample with one line. No row of the totals is a tax. */
+    private static Reading drawn(String quantity, String price, String amount, String rate) throws Exception {
         PresetDocument preset = PresetDocument.of(PRESET, InvoiceProposalDecisions.SAMPLES.get(PRESET));
         InvoiceMoneyCase invoice = new InvoiceMoneyCase("a line at \"" + rate + "\"", Asks.TAXES, InvoiceMoneyCase.POUNDS,
-                List.of(new Line(1, "", "", "", new BigDecimal("2"), "", new BigDecimal("61.50"), new BigDecimal("123.00"),
+                List.of(new Line(1, "", "", "", new BigDecimal(quantity), "", new BigDecimal(price), new BigDecimal(amount),
                         rate)), List.of(), BigDecimal.ZERO);
         return VisibleText.of(preset.drawn(invoice.in(preset.data())));
     }

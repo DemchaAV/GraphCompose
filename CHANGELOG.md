@@ -34,12 +34,22 @@ follow semantic versioning; release dates are ISO 8601.
   photograph the page is as before. A file that is not a picture stops the render now, as in the
   other templates that draw one. A PNG that is cut off stops the PDF and the PPTX; the DOCX is
   written and carries it as it is.
+- **`ObsidianInvoice` prints a line's tax only where the invoice confirms it**, and leaves the cell
+  empty otherwise. It used to print whatever the amount had over quantity times price, a delivery
+  charge too. **To get the figure, give the line its `vatRate`, as `20%`**, with an amount before
+  that tax or with it. The percentage itself is not printed, and a number without its `%` leaves the
+  cell empty. A line without a rate keeps its figure where the taxes of all lines come to the tax in
+  the totals: the rows whose label begins with the tax column's, or the other way round. `VAT` and
+  `VAT (20%)` match, `VAT rate` and `VAT (20%)` do not. Words such as `Exempt` are printed as
+  written, a refund's tax is below zero, and the tax in dinars keeps three decimal places.
 
 No public API changes. You have code to change if you open a PDF that now asks for its password, to
 stamp or merge it for example, if the backend's protection is weaker than the session's, if the
-first protected section of a document is weaker than another section or the backend, or if you give
-`SidebarPortrait` a photograph that is no picture or a PNG that is cut off. Stored PDFs with tables
-that you compare byte for byte have to be renewed.
+first protected section of a document is weaker than another section or the backend, if you give
+`SidebarPortrait` a photograph that is no picture or a PNG that is cut off, or if you print
+`ObsidianInvoice` with lines that have no `vatRate` and totals that do not match their taxes, or
+with a `vatRate` that has no `%` or does not fit the line's amount. Stored PDFs with tables that you
+compare byte for byte have to be renewed.
 
 ### If you protect PDFs with a backend you build
 

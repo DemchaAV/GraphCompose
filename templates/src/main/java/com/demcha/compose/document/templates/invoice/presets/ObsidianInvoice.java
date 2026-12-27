@@ -76,15 +76,21 @@ import static com.demcha.compose.document.templates.invoice.presets.ObsidianWidg
  *   <li>where it is neither, the cell is empty: there is something else than tax
  *       in the amount;</li>
  *   <li>a rate in words, such as {@code Exempt}, is printed as it stands. A
- *       number without the percent sign is not printed, since it would read as
- *       an amount.</li>
+ *       number without its percent sign, {@code 20} or {@code 1,234.50}, would
+ *       read as an amount, so it leaves the cell empty.</li>
  * </ul>
  *
+ * <p>The percentage itself is not printed.</p>
+ *
  * <p>A line without a rate has its difference printed where the totals confirm
- * it: the taxes of all lines come to the rows of the totals whose label opens
- * with the label of the tax column, or the other way round, as {@code VAT} and
- * {@code VAT (20%)}. Without such a row, with another sum in it, or beside a line
- * whose rate and amount do not agree, the cell is empty.</p>
+ * it: the taxes of all lines come to the tax in the totals. That is every row
+ * whose label opens with the label of the tax column, or the other way round,
+ * added up. {@code VAT} and {@code VAT (20%)} match, {@code VAT rate} and
+ * {@code VAT (20%)} do not. Without such a row, with another sum, or beside a
+ * line whose rate and amount do not agree, the cell is empty. What the amount of
+ * a line with words or a bare number has over its quantity times its price is not
+ * counted among the taxes, so lines without a rate may lose their confirmation by
+ * it.</p>
  *
  * <p>The tax is rounded half up to the currency's smallest unit. Two amounts agree
  * where they are no more than one such unit apart, and the taxes and their total

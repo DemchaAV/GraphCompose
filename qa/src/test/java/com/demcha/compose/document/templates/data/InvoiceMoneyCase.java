@@ -160,6 +160,16 @@ record InvoiceMoneyCase(String name, Asks asks, String code, List<Line> lines, L
             taxed("dinars, two lines, the total more than 0.001 a line off", "KWD", List.of(line("1", "10.000", "10.501", ""),
                     line("1", "10.000", "10.501", "")), List.of(row("VAT", "0.999")), "", ""),
 
+            // the net is asked first, a line with a rate counts for the tolerance too, and the taxes are added up rounded
+            taxed("pounds at 0%, a penny over the net", POUNDS, List.of(line("1", "10.00", "10.01", "0%")), List.of(), "0.00"),
+            taxed("a line with a rate and one without, the total a penny a line off", POUNDS,
+                    List.of(line("1", "100", "120", "20%"), line("1", "50", "60", "")), List.of(row("VAT", "29.98")),
+                    "20.00", "10.00"),
+            taxed("yen, two halves at 10% and a line without a rate, the total one a line off", "JPY",
+                    List.of(line("1", "5", "5", "10%"), line("1", "5", "5", "10%"), line("1", "10", "11", "")),
+                    List.of(row("VAT", "6")), "1", "1", "1"),
+            taxed("a net amount at 250%", POUNDS, List.of(line("1", "10.00", "10.00", "250%")), List.of(), "25.00"),
+
             // half a penny goes away from zero
             taxed("half a penny of tax at 5%", POUNDS, List.of(line("1", "10.50", "10.50", "5%")), List.of(), "0.53"),
             taxed("half a penny of tax of a refund at 5%", POUNDS, List.of(line("-1", "10.50", "-10.50", "5%")), List.of(),

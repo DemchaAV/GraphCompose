@@ -11,6 +11,7 @@ import org.apache.pdfbox.text.PDFTextStripper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -49,6 +50,7 @@ class ObsidianInvoiceTaxTest {
             "''|''",
             "' '|VAT",
             "VAT|' '",
+            "VAT rate|VAT (20%)",
             "VAT|Sales tax",
             "VAT|Total VAT"})
     void anEmptyLabelAndAnotherOneConfirmNothing(String column, String row) throws Exception {
@@ -70,6 +72,14 @@ class ObsidianInvoiceTaxTest {
     void theSpacesRoundARateSayNothing(String rate, String cell) {
         assertThat(ObsidianTax.cells("GBP", "VAT", List.of(line("100.00", "120.00", rate)), List.of()))
                 .containsExactly(cell);
+    }
+
+    /** Many write a dash where there is no tax. It has no digit, so it is no number that could pass for an amount. */
+    @ParameterizedTest(name = "rate \"{0}\"")
+    @ValueSource(strings = {"-", "\u2014"})
+    void aDashAloneIsPrintedAsItStands(String dash) {
+        assertThat(ObsidianTax.cells("GBP", "VAT", List.of(line("100.00", "100.00", dash)), List.of()))
+                .containsExactly(dash);
     }
 
     /** The code XXX is for no currency, and its number of decimal places is below zero. */

@@ -26,9 +26,18 @@ import java.util.regex.Pattern;
  *       no line without a rate either, since it is not known what else is in
  *       them;</li>
  *   <li>a rate in words, {@code Exempt} for one: the words;</li>
+ *   <li>a number without its percent sign: nothing, since alone in a column of
+ *       money it would read as an amount;</li>
  *   <li>no rate: the difference, where the taxes of all lines come to the tax in
  *       the totals.</li>
  * </ul>
+ *
+ * <p>What the amount of a line with words or a bare number has over its net is not
+ * counted among the taxes, so the totals may confirm no line without a rate
+ * because of it.</p>
+ *
+ * <p>The tax in the totals is every row whose label opens with the column's, or
+ * the other way round, added up.</p>
  *
  * <p>Two amounts are the same where they are no more than the currency's smallest
  * unit apart, and the taxes and their total no more than that unit for each
@@ -37,7 +46,13 @@ import java.util.regex.Pattern;
 final class ObsidianTax {
 
     private static final Pattern PERCENT = Pattern.compile("(\\d+(?:[.,]\\d+)?)\\s*%");
-    private static final Pattern BARE_NUMBER = Pattern.compile("\\d+(?:[.,]\\d+)?");
+
+    /** What a number has beside its digits: signs and dashes, points, commas and apostrophes, spaces of any width. */
+    private static final String BESIDE_DIGITS = "+\\p{Pd}\\u2212.,'\\u2018\\u2019\\p{Z}\\s";
+
+    /** Nothing but those and at least one digit. A dash alone is no number. */
+    private static final Pattern BARE_NUMBER =
+            Pattern.compile("[" + BESIDE_DIGITS + "]*+\\d[\\d" + BESIDE_DIGITS + "]*+");
 
     /** The spaces that keep a number and its sign on one line, as a French text has them. */
     private static final Pattern NO_BREAK_SPACE = Pattern.compile("[\\u00A0\\u202F]");
@@ -83,8 +98,6 @@ final class ObsidianTax {
                     explained = false;
                 }
             } else if (!BARE_NUMBER.matcher(written).matches()) {
-                // A number without its percent sign stays out: alone in a column
-                // of money it would read as an amount.
                 words = line.vatRate();
             }
             if (tax == null) {

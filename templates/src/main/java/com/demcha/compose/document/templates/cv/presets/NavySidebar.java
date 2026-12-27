@@ -77,9 +77,9 @@ import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles
  * <p>The place of the name is measured in {@code compose}, on the session's first
  * page. On a page with other side margins the name can break into another number of
  * lines. It then stands over the role, or leaves a gap above it, which can take the
- * CV to one page more. That happens behind a letter whose page has other side
- * margins than the CV's, where a session of its own for the letter helps, and with
- * a margin set after {@code compose}.</p>
+ * CV to one page more. That can happen where the CV's page has other side margins
+ * than the session's first page, behind a letter for example, where a session of
+ * its own for the letter helps, and with a margin set after {@code compose}.</p>
  *
  * <h2>How a document reaches its berth</h2>
  *
@@ -228,10 +228,13 @@ public final class NavySidebar {
             // The name is drawn first, the sidebar next and the rest of the main
             // column last, under a stand-in as tall as the name: a reader that
             // follows the content stream meets the name, then the contact
-            // lines. See ReadingOrderColumns.
+            // lines. See ReadingOrderColumns. It is measured in a stack because it is
+            // drawn in one: a stack can break a long name into another number of
+            // lines than the page flow does.
             ReadingOrderColumns.Box name = ReadingOrderColumns.measure(document,
-                    page -> page.add(nameLayer(doc.identity())), NavySidebarMain.NAME)
-                    .get(NavySidebarMain.NAME);
+                    page -> page.addLayerStack(stack -> stack
+                            .layer(nameLayer(doc.identity()), LayerAlign.TOP_LEFT)),
+                    NavySidebarMain.NAME).get(NavySidebarMain.NAME);
 
             Consumer<PageFlowBuilder> top = page -> page
                     .name("NavySidebarCv")

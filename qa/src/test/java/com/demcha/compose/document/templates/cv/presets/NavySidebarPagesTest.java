@@ -20,6 +20,7 @@ import com.demcha.compose.document.templates.core.identity.Link;
 import com.demcha.compose.document.templates.cv.data.CvDocument;
 import com.demcha.compose.document.templates.cv.data.CvEntry;
 import com.demcha.compose.document.templates.cv.data.CvIdentity;
+import com.demcha.compose.document.templates.cv.data.CvName;
 import com.demcha.compose.document.templates.cv.data.CvSection;
 import com.demcha.compose.document.templates.cv.data.EntriesSection;
 import com.demcha.compose.document.templates.cv.data.ParagraphSection;
@@ -286,6 +287,35 @@ class NavySidebarPagesTest {
     private static List<String> blocksByPage(LayoutGraph layout) {
         return layout.nodes().stream().filter(node -> node.semanticName() != null)
                 .map(node -> node.semanticName() + " on " + node.startPage()).toList();
+    }
+
+    /** A layer stack, in which the name is drawn, breaks these two into a line more than the page flow does. */
+    @Test
+    void aLongNameWithAHyphenHasThePlaceItIsDrawnInAndDoesNotStandOverTheRole() {
+        CvDocument sample = NavySidebarFixtures.canonicalCv();
+        CvDocument shorter = new CvDocument(sample.identity(), sample.placements().stream()
+                .filter(placement -> !placement.section().title().equals("Achievements")).toList());
+        for (CvName name : List.of(CvName.of("Anna Maria Sophia", "Schmidt-Rottenberger"), CvName.of("Olivia Van Der", "Montgomery-Feather"))) {
+            assertNameHasItsPlace(layout(called(shorter, name), session -> { }), 1, name);
+            assertNameHasItsPlace(layout(called(longSample(), name), session -> { }), 3, name);
+        }
+    }
+
+    private static void assertNameHasItsPlace(LayoutGraph layout, int pages, CvName name) {
+        assertThat(layout.totalPages()).isEqualTo(pages);
+        PlacedFragment drawn = texts(layout, "Name").get(0);
+        assertThat(((ParagraphFragmentPayload) drawn.payload()).lines()).describedAs("the lines of %s", name.full())
+                .filteredOn(line -> !line.text().isBlank()).hasSizeGreaterThan(1);
+        assertThat(named(layout, "NamePlace").placementHeight()).describedAs("the place kept for %s, on %d pages", name.full(), pages)
+                .isCloseTo(named(layout, "Name").placementHeight(), within(0.01));
+        PlacedFragment role = texts(layout, "Role").get(0);
+        assertThat(drawn.y()).describedAs("the foot of %s over the top of the role, on %d pages", name.full(), pages)
+                .isGreaterThan(role.y() + role.height());
+    }
+
+    private static CvDocument called(CvDocument cv, CvName name) {
+        CvIdentity who = cv.identity();
+        return new CvDocument(new CvIdentity(name, who.jobTitle(), who.contact(), who.links(), who.portrait()), cv.placements());
     }
 
     /** From side margins of about 50.5 points on the sample's name breaks into two lines on the letter's page, where it is measured. */

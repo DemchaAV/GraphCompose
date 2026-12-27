@@ -45,7 +45,8 @@ final class SheetOrPages {
          * Adds it.
          *
          * @param firstPage the height the first page has left under the CV's top
-         * @param nextPage  the height of the page after it, between its own margins
+         * @param nextPage  the height of the page after it, between its own margins; the heights
+         *                  of the pages after that one are not given
          */
         void compose(double firstPage, double nextPage);
     }

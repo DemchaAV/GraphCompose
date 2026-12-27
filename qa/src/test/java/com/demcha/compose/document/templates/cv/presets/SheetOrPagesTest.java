@@ -185,9 +185,9 @@ class SheetOrPagesTest {
     void theNextPageIsTheOneAfterTheTop() {
         assertThat(roomsGiven(session -> {
             session.pageMargins(List.of(PageMarginRule.page(2, new DocumentInsets(10, 10, 40, 10)),
-                    PageMarginRule.page(3, new DocumentInsets(30, 10, 20, 10))));
+                    PageMarginRule.page(3, new DocumentInsets(30, 10, 30, 10))));
             session.pageFlow(flow -> flow.addShape(shape -> shape.name("Cover").size(40, 280)));
-        }, TOO_LONG)).containsExactly(190, 250);
+        }, TOO_LONG)).containsExactly(190, 240);
     }
 
     @Test

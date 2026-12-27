@@ -99,9 +99,10 @@ import static com.demcha.compose.document.templates.cv.presets.OrangeOpsStyles.R
  * <p>The pages are fixed in {@code compose}, for the A4 page and the margin the
  * preset sets there. A page size or a margin set on the session afterwards does
  * not change which blocks share a page: a larger page is not filled further, and
- * on a smaller one the columns of page 1 can go to page 2 whole. Set
- * {@code pageMargins}, and any header or footer that takes room from the page,
- * before it.</p>
+ * on a smaller one the columns of a page can go to the next one whole, or be
+ * refused at the render. Set {@code pageMargins}, and any header or footer that
+ * takes room from the page, before it. Every page after the first is planned by
+ * the height of the second, so page 3 and later pages need as much room.</p>
  *
  * <h2>How a document reaches its berth</h2>
  *

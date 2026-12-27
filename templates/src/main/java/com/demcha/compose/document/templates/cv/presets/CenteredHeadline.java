@@ -27,7 +27,7 @@ import java.util.Objects;
  * <ul>
  *   <li>Centred letter-spaced uppercase name in Poppins 24pt as the
  *       page's loudest element.</li>
- *   <li>A small centred {@code P R O F E S S I O N A L   T I T L E}
+ *   <li>The author's job title as a small centred spaced-caps
  *       subheadline beneath the name.</li>
  *   <li>Thin full-width rules above and below the centred contact
  *       line.</li>
@@ -50,13 +50,9 @@ import java.util.Objects;
  * caller to round-trip through a {@link com.demcha.compose.document.dsl.SectionBuilder},
  * which is the wrong granularity for a single-line ornament.</p>
  *
- * <p><strong>Why the subline says "PROFESSIONAL TITLE" verbatim:</strong>
- * the v2 {@link com.demcha.compose.document.templates.cv.data.CvIdentity}
- * model does not carry a {@code jobTitle} field today — the v1 preset
- * hard-coded the same string for visual signature purposes and we
- * preserve that exactly to keep the baseline matching. When a
- * {@code jobTitle} field is introduced, swap the hard-coded string
- * for {@code doc.identity().jobTitle()} (with a sensible fallback).</p>
+ * <p>The subheadline is {@link CvIdentity#jobTitle()}. Without a job
+ * title its line is left out, and everything below the name stands
+ * higher by that line's height.</p>
  */
 public final class CenteredHeadline {
 
@@ -74,12 +70,6 @@ public final class CenteredHeadline {
      * Recommended page margin (in points) — matches the legacy v1 preset.
      */
     public static final double RECOMMENDED_MARGIN = 28.0;
-
-    /**
-     * Fixed subheadline text. Matches the v1 preset's hard-coded
-     * caption verbatim — see class Javadoc for rationale.
-     */
-    private static final String SUBHEADLINE_CAPTION = "Professional Title";
 
     private CenteredHeadline() {
         // utility class — not instantiable
@@ -135,8 +125,10 @@ public final class CenteredHeadline {
                         .spacing(theme.spacing().pageFlowSpacing())
                         .addSection("Headline", section -> {
                             Headline.spacedCentered(section, doc.identity().name().full(), theme);
-                            Subheadline.centeredSpacedCaps(section, SUBHEADLINE_CAPTION,
-                                    subheadlineStyle());
+                            if (!doc.identity().jobTitle().isBlank()) {
+                                Subheadline.centeredSpacedCaps(section,
+                                        doc.identity().jobTitle(), subheadlineStyle());
+                            }
                         })
                         .addLine(line -> rule(line, "HeadlineRule", ruleWidth, 7, 0))
                         .addSection("Contact",

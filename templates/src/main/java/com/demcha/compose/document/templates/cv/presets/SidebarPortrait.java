@@ -691,8 +691,10 @@ public final class SidebarPortrait {
                     ? ""
                     : identity.name().full();
             String jobTitle = identity == null ? "" : identity.jobTitle();
+            // Without a title the subtitle stays, empty: it holds the line's
+            // place, so the strip keeps its height and nothing moves.
             String subline = jobTitle == null || jobTitle.isBlank()
-                    ? "Your Professional Title Goes Here"
+                    ? ""
                     : jobTitle;
             section.addSection("CvV2SidebarPortraitHero", hero -> {
                 hero.padding(new DocumentInsets(HERO_PADDING_TOP, 34,

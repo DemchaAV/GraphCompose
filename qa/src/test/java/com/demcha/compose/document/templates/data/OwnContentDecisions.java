@@ -154,8 +154,6 @@ final class OwnContentDecisions {
     /** Words that claim something, and labels that stay when their value is empty. */
     static final List<Defect> WORD_DEFECTS = List.of(
             // CVs
-            defect("PROFESSIONAL TITLE", NOTHING, "a placeholder: it stands under every author's name, and the job title "
-                    + "the author gave is not printed", "CenteredHeadline"),
             defect("References available upon request.", NOTHING, "a promise in the author's name at the end of every CV. The "
                     + "author did not make it and has no field to take it off", "EditorialBlue"),
             defect("PROFESSIONAL PROFILE", SUMMARY, "the profile is called professional whatever title the author gave the "
@@ -321,7 +319,6 @@ final class OwnContentDecisions {
 
     // ---------------------------------------------------------------- empty fields
 
-    private static final String ASKS = "a placeholder: it asks the author for a job title, and the reader gets the request";
     private static final String DASH = "a dash stands where there is no value";
     private static final String ZERO = "the data makes a zero of a missing number, and the page says the zero as if the "
             + "author had given it";
@@ -332,10 +329,6 @@ final class OwnContentDecisions {
 
     /** What comes when a field is empty. */
     static final List<InPlace> IN_PLACE_OF_A_VALUE = List.of(
-            in("identity.jobTitle", "YOUR PROFESSIONAL TITLE", ASKS, "MonogramSidebar"),
-            in("identity.jobTitle", "YOUR PROFESSIONAL TITLE GOES HERE", ASKS, "SidebarPortrait"),
-            in("identity.jobTitle", "SECURE BACKEND SYSTEMS / DELIVERY LEADERSHIP", "it reads as the author's own claim "
-                    + "of what they do and lead, and the author did not make it", "EngineeringResume"),
             in("placements[].section.entries[].icon", "achievement.svg", "an achievement gets a trophy where the author named "
                     + "no icon", "SlateOrange"),
             in("identity.portrait", "empty disc", "the disc is drawn without the photograph it is the ground of", "NavySidebar"),

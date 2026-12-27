@@ -34,6 +34,16 @@ follow semantic versioning; release dates are ISO 8601.
   photograph the page is as before. A file that is not a picture stops the render now, as in the
   other templates that draw one. A PNG that is cut off stops the PDF and the PPTX; the DOCX is
   written and carries it as it is.
+- **Four CV templates print your job title, or nothing.** `CenteredHeadline` printed
+  `PROFESSIONAL TITLE` under every name and never the title you gave. It prints yours there now;
+  without one the line goes, and everything below the name moves up by its height, about 15 pt.
+  `MonogramSidebar`, `SidebarPortrait` and `EngineeringResume` printed words of their own when you
+  gave no title. They leave the line empty now, and nothing on the page moves.
+  A title in Cyrillic comes out as question marks in the PDF and the PPTX of `CenteredHeadline`, as
+  the name does: its font, Poppins, has no such letters. A DOCX keeps the letters, and the editor
+  picks a font for them. For PDF and DOCX you can put Fira Sans behind Poppins, as the
+  [font fallback recipe](docs/recipes/font-fallback.md#give-a-bundled-or-standard-family-a-chain)
+  shows for a bundled family; PPTX does not read the fallback yet.
 - **`ObsidianInvoice` prints a line's tax only where the invoice confirms it**, and leaves the cell
   empty otherwise. It used to print whatever the amount had over quantity times price, a delivery
   charge too. **To get the figure, give the line its `vatRate`, as `20%`**, with an amount before
@@ -48,8 +58,13 @@ stamp or merge it for example, if the backend's protection is weaker than the se
 first protected section of a document is weaker than another section or the backend, if you give
 `SidebarPortrait` a photograph that is no picture or a PNG that is cut off, or if you print
 `ObsidianInvoice` with lines that have no `vatRate` and totals that do not match their taxes, or
-with a `vatRate` that has no `%` or does not fit the line's amount. Stored PDFs with tables that you
-compare byte for byte have to be renewed.
+with a `vatRate` that has no `%` or does not fit the line's amount. If you compare PDFs byte for
+byte, renew the stored ones: the default Producer names the version, so every PDF that keeps it
+differs from the one 2.6.1 wrote. With a Producer of your own, these still differ: PDFs with tables,
+with one font file for several styles or families, or with a soft hyphen or a no-break space in a
+header or footer; `SidebarPortrait` with a photograph; `CenteredHeadline`; `MonogramSidebar`,
+`SidebarPortrait` and `EngineeringResume` without a job title; and `ObsidianInvoice` where a line's
+tax cell has changed.
 
 ### If you protect PDFs with a backend you build
 

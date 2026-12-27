@@ -4,12 +4,17 @@ import com.demcha.compose.document.templates.core.identity.Link;
 
 import com.demcha.compose.document.api.DocumentSession;
 import com.demcha.compose.document.api.PageBackgroundFill;
+import com.demcha.compose.document.dsl.ImageBuilder;
 import com.demcha.compose.document.dsl.SectionBuilder;
+import com.demcha.compose.document.dsl.ShapeContainerBuilder;
+import com.demcha.compose.document.image.DocumentImageData;
+import com.demcha.compose.document.image.DocumentImageFitMode;
 import com.demcha.compose.document.node.DocumentLinkOptions;
 import com.demcha.compose.document.node.DocumentNode;
 import com.demcha.compose.document.node.InlineImageAlignment;
 import com.demcha.compose.document.node.LayerAlign;
 import com.demcha.compose.document.node.TextAlign;
+import com.demcha.compose.document.style.ClipPolicy;
 import com.demcha.compose.document.style.DocumentColor;
 import com.demcha.compose.document.style.DocumentInsets;
 import com.demcha.compose.document.style.DocumentTextDecoration;
@@ -45,6 +50,11 @@ import java.util.concurrent.ConcurrentHashMap;
  * signature ported from the v1
  * {@code SidebarPortraitCvTemplateComposer}: Crimson Text serif for
  * the hero name, Lato body, restrained grey palette.</p>
+ *
+ * <p>The photograph is the author's own, {@link CvIdentity#portrait()}. It
+ * fills the circle in its own proportions, and what does not fit is cut
+ * evenly at both ends. When the author gave none, a drawn face stands
+ * there.</p>
  *
  * <p>The two-column page chrome is painted by
  * {@link com.demcha.compose.document.api.DocumentSession#pageBackgrounds},
@@ -467,7 +477,7 @@ public final class SidebarPortrait {
             section.spacing(9)
                     .padding(new DocumentInsets(54, 20, 45.45, 26));
 
-            addPhotoBlock(section);
+            addPhotoBlock(section, doc.identity());
             addContactBlock(section, doc.identity());
 
             CvSection education = SectionLookup.firstMatching(sections,
@@ -491,19 +501,17 @@ public final class SidebarPortrait {
             }
         }
 
-        private void addPhotoBlock(SectionBuilder section) {
+        private void addPhotoBlock(SectionBuilder section, CvIdentity identity) {
             double sideInset = Math.max(0.0,
                     (SIDEBAR_INNER_WIDTH - PHOTO_DIAMETER) / 2.0);
-            // Default avatar is the bundled portrait.svg, whose outermost
-            // layer is a full-frame filled circle, so the illustration is
-            // already round at PHOTO_DIAMETER — no extra circular clip is
-            // needed. Wrapped in a layer stack so the photo keeps its
-            // centred side insets + 17pt bottom margin (addSvgIcon has no
-            // margin overload). A user-supplied override is a follow-up.
+            // Wrapped in a layer stack so the photograph, or the drawn face
+            // in its place, keeps its centred side insets + 17pt bottom
+            // margin (addSvgIcon has no margin overload). Both have the same
+            // height, so the column below stands the same under either.
             section.addLayerStack(photo -> photo
                     .name("CvV2SidebarPortraitPhoto")
                     .margin(new DocumentInsets(0, sideInset, 17, sideInset))
-                    .layer(portraitIcon().node(PHOTO_DIAMETER)));
+                    .layer(portrait(identity)));
         }
 
         /**
@@ -1063,6 +1071,36 @@ public final class SidebarPortrait {
 
     private static SvgGlyph glyph(String iconFile) {
         return SvgGlyph.fromResource(CONTACT_ICON_ROOT + iconFile);
+    }
+
+    /**
+     * The author's photograph, or the bundled drawing of a face when the
+     * author gave none. The drawing is round itself and needs no clip.
+     */
+    private static DocumentNode portrait(CvIdentity identity) {
+        if (identity == null || identity.portrait().isEmpty()) {
+            return portraitIcon().node(PHOTO_DIAMETER);
+        }
+        return photoDisc(identity.portrait().get());
+    }
+
+    /**
+     * The photograph, clipped to a disc. It is drawn with {@code COVER}, so a
+     * picture that is not square fills the disc and is cut rather than
+     * squeezed.
+     */
+    private static DocumentNode photoDisc(DocumentImageData photo) {
+        return new ShapeContainerBuilder()
+                .name("CvV2SidebarPortraitPhotoDisc")
+                .circle(PHOTO_DIAMETER)
+                .clipPolicy(ClipPolicy.CLIP_PATH)
+                .center(new ImageBuilder()
+                        .name("CvV2SidebarPortraitPhotoImage")
+                        .source(photo)
+                        .size(PHOTO_DIAMETER, PHOTO_DIAMETER)
+                        .fitMode(DocumentImageFitMode.COVER)
+                        .build())
+                .build();
     }
 
     private static SvgIcon portraitIcon() {

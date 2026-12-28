@@ -12,6 +12,7 @@ import com.demcha.compose.document.table.DocumentTableTextAnchor;
 import com.demcha.compose.document.templates.cv.data.CvEntry;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles.ACCENT;
 import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles.BODY_FONT;
@@ -61,6 +62,17 @@ final class SlateOrangeWidgets {
                 .fill()
                 .thickness(RULE_THICKNESS)
                 .color(ACCENT));
+    }
+
+    /**
+     * What stands between a block and the one above it on the same page, where
+     * a plan sets the blocks.
+     *
+     * @param block  the name of the block under the gap
+     * @param height the gap
+     */
+    static Consumer<SectionBuilder> gapAbove(String block, double height) {
+        return column -> column.addSpacer(spacer -> spacer.name(block + "Gap").height(height));
     }
 
     /** One line of text as a cell's single node. */

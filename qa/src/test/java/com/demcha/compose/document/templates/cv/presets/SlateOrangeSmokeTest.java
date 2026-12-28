@@ -2,6 +2,7 @@ package com.demcha.compose.document.templates.cv.presets;
 
 import com.demcha.compose.GraphCompose;
 import com.demcha.compose.document.api.DocumentSession;
+import com.demcha.compose.document.exceptions.AtomicNodeTooLargeException;
 import com.demcha.compose.document.templates.api.DocumentTemplate;
 import com.demcha.compose.document.templates.core.identity.Contact;
 import com.demcha.compose.document.templates.cv.data.CvDocument;
@@ -36,7 +37,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * {@link CvDocument} end-to-end with its packaged marks, draws the monogram
  * from the name and the specialism strip from its berth's body, reports an
  * unknown mark as a data error, draws both channels of a rated language,
- * refuses a CV taller than its sheet rather than losing a role, and carries
+ * goes on to more pages with every role of a longer CV, refuses a role that is
+ * taller than a page rather than cutting it, and carries
  * the channels and the titles as link annotations — which move no pixel and
  * no layout node, so neither gate would notice them going missing.
  */
@@ -257,9 +259,8 @@ class SlateOrangeSmokeTest {
     }
 
     @Test
-    void refusesACvTallerThanTheSheet() {
-        // The body's two columns are one row, and a row is atomic: a CV that
-        // outgrows the sheet raises rather than losing a role to a silent cap.
+    void aCvTallerThanTheSheetGoesOnToMorePagesWithEveryRole() throws Exception {
+        // One sheet does not hold fourteen roles, and none of them may be lost.
         List<CvEntry> many = new ArrayList<>();
         for (int index = 0; index < 14; index++) {
             many.add(CvEntry.builder("Operations Coordinator " + index)
@@ -269,9 +270,33 @@ class SlateOrangeSmokeTest {
                     .build());
         }
 
-        assertThatThrownBy(() -> render(withSection(Slot.MAIN,
+        byte[] pdfBytes = render(withSection(Slot.MAIN,
                 new EntriesSection("PROFESSIONAL EXPERIENCE", many),
+                "PROFESSIONAL EXPERIENCE"));
+        try (PDDocument document = Loader.loadPDF(pdfBytes)) {
+            assertThat(document.getNumberOfPages()).isEqualTo(2);
+        }
+        List<String> lines = textOf(pdfBytes).lines().map(String::strip).toList();
+        for (CvEntry role : many) {
+            assertThat(lines).filteredOn(line -> line.equals(role.title())
+                    || line.startsWith(role.title() + " Jan")).hasSize(1);
+        }
+    }
+
+    @Test
+    void refusesARoleTallerThanAPageByItsName() {
+        // A role moves to another page whole, so one that no page holds raises
+        // rather than being cut.
+        CvEntry endless = CvEntry.builder("Operations Coordinator")
+                .subtitle("BrightStart Logistics, Austin, TX")
+                .date("Jan 2022")
+                .body("Coordinate daily operations.\n".repeat(80))
+                .build();
+
+        assertThatThrownBy(() -> render(withSection(Slot.MAIN,
+                new EntriesSection("PROFESSIONAL EXPERIENCE", List.of(endless)),
                 "PROFESSIONAL EXPERIENCE")))
-                .hasMessageContaining("Body");
+                .isInstanceOf(AtomicNodeTooLargeException.class)
+                .hasMessageContaining("Experience");
     }
 }

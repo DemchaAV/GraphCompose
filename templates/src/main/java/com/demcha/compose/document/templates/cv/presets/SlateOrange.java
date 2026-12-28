@@ -13,26 +13,39 @@ import com.demcha.compose.document.templates.cv.data.SkillsSection;
 import java.util.List;
 import java.util.Objects;
 
-import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles.MAIN_CELL_WEIGHT;
 import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles.PAGE;
-import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles.SIDEBAR_CELL_WEIGHT;
 
 /**
- * Slate Orange — a one-page CV built as a full-bleed slate band over a
+ * Slate Orange — a CV built as a full-bleed slate band over a
  * two-column body: an orange monogram tile beside the name, the role line and
  * the specialism strip, with the contact lines across an orange hairline;
  * then a narrow column of marked competencies, trophy-marked achievements,
  * rated languages and closing facts, beside a wide column carrying the
  * profile, the roles held on a rail, and a credentials footer.
  *
- * <h2>Why the fills are page backgrounds</h2>
+ * <h2>Where the fills come from</h2>
  *
  * <p>The slate band, the orange tile, the hairline between the two body
  * columns and the fainter one between the credential columns are page
- * backgrounds rather than section fills or line nodes. A fill on a section is
- * bounded by its content and would stop short of the paper edge; a page
- * background takes its geometry from the canvas and reaches all four edges
- * however much content happens to sit on it.</p>
+ * backgrounds on a CV that fits its page under a masthead of the usual
+ * height. A page background takes its geometry from the canvas and reaches
+ * the paper's edges however much content sits on it.</p>
+ *
+ * <p>A page background is also the session's: it is drawn on every page, at
+ * the same height. So a longer CV, and one whose masthead needs more room for
+ * its text, draws the four with its own blocks and takes the page backgrounds
+ * away. The band then grows with the name, the role, the specialisms and the
+ * contact lines, the tile and the orange hairline grow with it, and later
+ * pages have no band.</p>
+ *
+ * <p>A {@code pageMargins} rule with side margins does not suit this preset.
+ * The tables of both columns have fixed widths, and the render refuses them on
+ * a narrower page. A CV that has only a profile is drawn there, and fills of
+ * its own end at the margins, so its white initials can stand partly on the
+ * white paper.</p>
+ *
+ * <p>Page backgrounds of the caller's own are replaced either way, unless the
+ * CV is refused behind other content.</p>
  *
  * <h2>Why every horizontal pair inside a column is a table</h2>
  *
@@ -47,15 +60,28 @@ import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles
  * drawn line, so it stretches to whatever height the entry turns out to have
  * instead of being a length computed against today's text.</p>
  *
- * <h2>One page, and what happens past it</h2>
+ * <h2>A CV longer than its page</h2>
  *
- * <p>The experience block is held together, and the body's two columns are a
- * single row — a row is atomic, so a CV taller than the sheet raises
- * {@code AtomicNodeTooLargeException}, naming the node and the height it
- * needed. The preset draws no cap of its own, because a CV that quietly loses
- * a role is worse than one that refuses to compose. {@link TimelineMinimal},
- * {@link ProfessionalSidebar} and {@link TerracottaRail} carry a longer CV
- * onto more pages.</p>
+ * <p>The body's two columns are one row, which is atomic. A CV that fits its
+ * page is that row. A longer one fills page 1 in both columns and goes on to
+ * as many pages as it needs, a whole role or list at a time; the degrees and
+ * the certificates are one block. A heading stays with the first entry under
+ * it and is not repeated.</p>
+ *
+ * <p>A single block taller than a page between its margins is refused:
+ * {@code compose} throws an {@code AtomicNodeTooLargeException} that names the
+ * block. The preset draws no cap of its own, because a CV that quietly loses a
+ * role is worse than one that refuses to compose.</p>
+ *
+ * <p>The pages are fixed in {@code compose}, for A4 and the margins the
+ * session has then. Set {@code pageMargins}, headers and footers, and register
+ * the fonts, before it. {@code compose} sets A4 itself in an empty session. US
+ * Letter set after it stops the render of a CV of more than one page, and
+ * leaves page 1 of a CV with a higher masthead empty below it.</p>
+ *
+ * <p>Behind a SlateOrange CV that stands on the page backgrounds, a longer one
+ * in the same session stays the one row and can be refused at the render: give
+ * each CV a session of its own.</p>
  *
  * <h2>How a document reaches its berth</h2>
  *
@@ -198,21 +224,9 @@ public final class SlateOrange {
             // preset sets the page and takes the margin off: every column pads
             // itself, and a session margin would move the fills off the fills.
             document.pageSize(PAGE).margin(DocumentInsets.zero());
-            SlateOrangeMasthead.renderChrome(document);
-
-            document.pageFlow(page -> {
-                page.name("SlateOrangeCv");
-                page.spacing(0);
-                SlateOrangeMasthead.render(page, doc.identity(), specialisms);
-                page.addRow("Body", row -> {
-                    row.spacing(0);
-                    row.weights(SIDEBAR_CELL_WEIGHT, MAIN_CELL_WEIGHT);
-                    row.addSection("Sidebar", side -> SlateOrangeAside.compose(side,
-                            competencies, achievements, languages, facts));
-                    row.addSection("MainColumn", main -> SlateOrangeMain.compose(main,
-                            profile, experience, education, certifications));
-                });
-            });
+            SlateOrangePages.compose(document, new SlateOrangePages.Content(doc.identity(),
+                    specialisms, competencies, achievements, languages, facts,
+                    profile, experience, education, certifications));
         }
 
         /**

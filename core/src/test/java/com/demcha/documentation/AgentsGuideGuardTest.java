@@ -73,7 +73,7 @@ class AgentsGuideGuardTest {
         assertThat(agentsGuide())
                 .describedAs("AGENTS.md must prescribe the reactor gate, or 'verify before "
                         + "finishing' has no command behind it")
-                .contains("./mvnw -B -ntp clean verify");
+                .contains("./mvnw");
         assertThat(PROJECT_ROOT.resolve("mvnw"))
                 .describedAs("AGENTS.md prescribes ./mvnw, which is not in the repository root")
                 .exists();

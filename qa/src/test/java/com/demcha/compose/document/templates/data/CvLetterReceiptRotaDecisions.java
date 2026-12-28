@@ -298,10 +298,10 @@ final class CvLetterReceiptRotaDecisions {
             // The links stand in a block that may not break, and is higher than the page.
             refusal("identity.links[] [40 rows]", BLOCK_TOO_HIGH, and(but(PLACE_FOR_EACH_SECTION, "OrangeOps",
                     "SerifHeadline", "TealPulse"), List.of("MintEditorial", "MonogramSidebar", "SidebarPortrait"))),
-            refusal("identity.links[] [12 rows]", BLOCK_TOO_HIGH, List.of("CharcoalGold", "MidnightNavy", "MintEditorial",
-                    "MonogramSidebar", "SidebarPortrait")),
+            refusal("identity.links[] [12 rows]", BLOCK_TOO_HIGH, List.of("MidnightNavy", "MintEditorial", "MonogramSidebar",
+                    "SidebarPortrait")),
             refusal("identity.links[] [5 rows]", BLOCK_TOO_HIGH,
-                    List.of("CharcoalGold", "MonogramSidebar", "SidebarPortrait")),
+                    List.of("MonogramSidebar", "SidebarPortrait")),
 
             // The list's elements stand side by side, and are wider than the page.
             refusal("identity.links[] [40 rows]", ROW_TOO_WIDE, List.of("OrangeOps")),
@@ -311,10 +311,8 @@ final class CvLetterReceiptRotaDecisions {
 
             // The body of the CV, or the section in it, may not break, and is higher than the page.
             Stream.of(
-                    tooHigh("CharcoalGold", 5, ENTRIES, "ACHIEVEMENTS", "CERTIFICATIONS", "EDUCATION", "EXPERIENCE"),
                     tooHigh("CharcoalGold", 5, GROUPS, "SKILLS"),
-                    tooHigh("CharcoalGold", 12, ROWS, "LANGUAGES"),
-                    tooHigh("CharcoalGold", 40, SKILLS, "SKILLS"),
+                    tooHigh("CharcoalGold", 40, ENTRIES, "ACHIEVEMENTS", "CERTIFICATIONS"),
                     tooHigh("CompactMono", 12, ENTRIES, "PROFESSIONAL EXPERIENCE"),
                     tooHigh("CompactMono", 40, ENTRIES, "EDUCATION"),
                     tooHigh("CompactMono", 40, GROUPS, "TECHNICAL SKILLS"),

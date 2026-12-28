@@ -76,6 +76,10 @@ import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles
  * first page too. Where a {@code pageMargins} rule leaves a later page less room
  * than that, a page can stay empty, or the render refuses the CV.</p>
  *
+ * <p>The columns keep their widths, so a side margin on the CV's pages takes its
+ * width from the text. With about 65 points or more a side, text of the sidebar can
+ * be missing from the document, without an exception.</p>
+ *
  * <p>The place of the name is fixed in {@code compose} too, as high as the name is
  * drawn on the CV's own page. Behind a letter that can be a page with other side
  * margins than the session's first, so where the session holds something already,

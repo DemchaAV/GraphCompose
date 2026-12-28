@@ -13,7 +13,9 @@ import com.demcha.compose.document.templates.cv.data.CvIdentity;
 import com.demcha.compose.document.templates.cv.data.EntriesSection;
 import com.demcha.compose.document.templates.cv.data.ParagraphSection;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 import static com.demcha.compose.document.templates.cv.presets.CharcoalGoldStyles.ACCENT;
 import static com.demcha.compose.document.templates.cv.presets.CharcoalGoldStyles.BODY_SIZE;
@@ -81,7 +83,7 @@ final class CharcoalGoldMain {
      * @param familyName the family name to draw
      */
     static void composeName(SectionBuilder column, String givenName, String familyName) {
-        pad(column);
+        pad(column, MAIN_PAD_TOP);
         column.addSection("Masthead", block -> {
             block.spacing(0);
             renderName(block, givenName, familyName);
@@ -95,21 +97,109 @@ final class CharcoalGoldMain {
                         ParagraphSection summary,
                         EntriesSection experience) {
         main.name("MainColumn");
-        pad(main);
+        pad(main, MAIN_PAD_TOP);
         renderMasthead(main, identity, givenName, familyName);
         if (SectionLookup.hasContent(summary)) {
-            renderSummary(main, summary);
+            renderSummary(main, summary, RULE_TO_SUMMARY);
         }
         if (SectionLookup.hasContent(experience)) {
-            renderExperience(main, experience);
+            renderJobs(main, experience, 0, experience.entries().size() - 1,
+                    SUMMARY_TO_EXPERIENCE);
         }
+    }
+
+    /**
+     * One block of the column in a CV longer than the sheet.
+     *
+     * @param job   the job's index, or {@link #NO_JOB}: the jobs that share a
+     *              page are strung on one rail
+     * @param block the block as a plan measures it
+     */
+    record Piece(int job, ColumnPages.Block block) {
+
+        /** A block that is not a job. */
+        static Piece of(ColumnPages.Block block) {
+            return new Piece(NO_JOB, block);
+        }
+    }
+
+    /** The {@link Piece#job} of a block that is not a job. */
+    private static final int NO_JOB = -1;
+
+    /**
+     * The column down to the last job as blocks that move to another page
+     * whole, for a CV longer than the sheet: the masthead with the places of
+     * the name, the summary and each job. The first job carries the heading.
+     * The gap above a block is its lead, left out where the block opens a page.
+     * A later job's lead is the gap between two jobs, which only the plan
+     * counts: on the page the timeline sets it.
+     *
+     * @param givenName  the size of the given name, whose place the masthead holds
+     * @param familyName the size of the family name, whose place it holds too
+     */
+    static List<Piece> pieces(CvIdentity identity,
+                              ReadingOrderColumns.Box givenName,
+                              ReadingOrderColumns.Box familyName,
+                              ParagraphSection summary,
+                              EntriesSection experience) {
+        List<Piece> pieces = new ArrayList<>();
+        pieces.add(Piece.of(ColumnPages.Block.of("Masthead",
+                main -> renderMasthead(main, identity, givenName, familyName))));
+        if (SectionLookup.hasContent(summary)) {
+            pieces.add(Piece.of(new ColumnPages.Block("Summary",
+                    gap("SummaryGap", RULE_TO_SUMMARY),
+                    main -> renderSummary(main, summary, 0))));
+        }
+        if (SectionLookup.hasContent(experience)) {
+            for (int i = 0; i < experience.entries().size(); i++) {
+                int job = i;
+                pieces.add(new Piece(job, new ColumnPages.Block(jobsName(job),
+                        gap(jobsName(job) + "Gap", job == 0 ? SUMMARY_TO_EXPERIENCE : ENTRY_GAP),
+                        main -> renderJobs(main, experience, job, job, 0))));
+            }
+        }
+        return pieces;
+    }
+
+    /**
+     * One page of the column in a longer CV: its padding, and the blocks the
+     * plan put there, the jobs among them on one rail. The gap at the top of a
+     * page after the first stands above both columns and is not this one's.
+     */
+    static void composePage(SectionBuilder main, List<Piece> pieces, EntriesSection experience,
+                            List<Integer> onPage, boolean firstPage) {
+        pad(main, firstPage ? MAIN_PAD_TOP : 0);
+        int at = 0;
+        while (at < onPage.size()) {
+            Piece piece = pieces.get(onPage.get(at));
+            if (at > 0 && piece.block().lead() != null) {
+                piece.block().lead().accept(main);
+            }
+            if (piece.job() == NO_JOB) {
+                piece.block().content().accept(main);
+                at++;
+                continue;
+            }
+            int last = at;
+            while (last + 1 < onPage.size() && pieces.get(onPage.get(last + 1)).job() != NO_JOB) {
+                last++;
+            }
+            renderJobs(main, experience, piece.job(), pieces.get(onPage.get(last)).job(), 0);
+            at = last + 1;
+        }
+    }
+
+    private static Consumer<SectionBuilder> gap(String name, double height) {
+        return main -> main.addSpacer(spacer -> spacer.name(name).height(height));
     }
 
     // -- masthead --------------------------------------------------------
 
-    private static void pad(SectionBuilder column) {
+    private static void pad(SectionBuilder column, double top) {
         column.spacing(0);
-        column.padding((float) MAIN_PAD_TOP, (float) MAIN_PAD_RIGHT, 0f, (float) MAIN_PAD_LEFT);
+        // No bottom padding: the paper is a page background that reaches the
+        // foot of the sheet, and a longer CV's plan leaves PAGE_FOOT free there.
+        column.padding((float) top, (float) MAIN_PAD_RIGHT, 0f, (float) MAIN_PAD_LEFT);
     }
 
     /**
@@ -168,10 +258,11 @@ final class CharcoalGoldMain {
      * The opening block, one paragraph per line of the section's body. This
      * design gives it no heading, so the section's title is not drawn.
      */
-    private static void renderSummary(SectionBuilder main, ParagraphSection summary) {
+    private static void renderSummary(SectionBuilder main, ParagraphSection summary,
+                                      double gapAbove) {
         main.addSection("Summary", block -> {
             block.spacing(0);
-            block.margin((float) RULE_TO_SUMMARY, 0f, 0f, 0f);
+            block.margin((float) gapAbove, 0f, 0f, 0f);
             List<String> paragraphs = CharcoalGoldText.lines(summary.body());
             for (int i = 0; i < paragraphs.size(); i++) {
                 int index = i;
@@ -186,22 +277,36 @@ final class CharcoalGoldMain {
 
     // -- experience ------------------------------------------------------
 
+    /** The name of the section that begins with this job. */
+    private static String jobsName(int from) {
+        return from == 0 ? "Experience" : "Experience_" + from;
+    }
+
     /**
      * The roles held: the dates in gold at the left, and the entry itself
-     * behind a hairline rail with a ringed marker capping each role.
+     * behind a hairline rail with a ringed marker capping each role. Drawn are
+     * the jobs {@code from} to {@code to}, under the heading when the first of
+     * them is among them.
+     *
+     * <p>The rail runs from the first of them down to the foot of the last one's
+     * text, on every page of a longer CV as on the sheet.</p>
      */
-    private static void renderExperience(SectionBuilder main, EntriesSection experience) {
-        main.addSection("Experience", block -> {
+    private static void renderJobs(SectionBuilder main, EntriesSection experience,
+                                   int from, int to, double gapAbove) {
+        main.addSection(jobsName(from), block -> {
             block.spacing(0);
-            block.margin((float) SUMMARY_TO_EXPERIENCE, 0f, 0f, 0f);
+            block.margin((float) gapAbove, 0f, 0f, 0f);
             block.keepTogether();
-            mainHeading(block, experience.title());
-            renderExperienceTimeline(block, experience.entries());
+            if (from == 0) {
+                mainHeading(block, experience.title());
+            }
+            renderExperienceTimeline(block, experience.entries(), from, to);
         });
     }
 
     /**
-     * The roles, on one rail.
+     * The roles, on one rail. A role's nodes are named by its place among all
+     * the jobs, on whichever page it stands.
      *
      * <p>Three columns now, where the row had two: the marker has a column of its own and the
      * rail runs through its centre, so it can no longer be painted through. The leading column
@@ -211,11 +316,12 @@ final class CharcoalGoldMain {
      * <p>Wrapped in a layer because a row nested in a row cell is refused and this sheet's main
      * column is one — the same wrapper the entries already went through.</p>
      */
-    private static void renderExperienceTimeline(SectionBuilder block, List<CvEntry> entries) {
+    private static void renderExperienceTimeline(SectionBuilder block, List<CvEntry> entries,
+                                                 int from, int to) {
         SectionBuilder holder = new SectionBuilder();
         holder.name("ExperienceRailHolder");
         holder.spacing(0);
-        holder.margin(new DocumentInsets(EXPERIENCE_TO_ENTRIES, 0, 0, 0));
+        holder.margin(new DocumentInsets(from == 0 ? EXPERIENCE_TO_ENTRIES : 0, 0, 0, 0));
         holder.addTimeline(timeline -> {
             timeline.markerOnRail()
                     .connector(RULE, RULE_THICKNESS)
@@ -228,7 +334,7 @@ final class CharcoalGoldMain {
                     .markerGap(ENTRY_INDENT - MARKER_DIAMETER / 2.0)
                     .gutter(0)
                     .spacing(ENTRY_GAP);
-            for (int i = 0; i < entries.size(); i++) {
+            for (int i = from; i <= to; i++) {
                 CvEntry entry = entries.get(i);
                 int index = i;
                 timeline.entry(CharcoalGoldWidgets.ringMarker(index), e -> e

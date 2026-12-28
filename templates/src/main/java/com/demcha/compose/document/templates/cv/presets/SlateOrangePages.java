@@ -14,6 +14,7 @@ import com.demcha.compose.document.templates.cv.data.EntriesSection;
 import com.demcha.compose.document.templates.cv.data.ParagraphSection;
 import com.demcha.compose.document.templates.cv.data.SkillsSection;
 
+import java.util.IntSummaryStatistics;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -56,6 +57,10 @@ final class SlateOrangePages {
     private final DocumentSession document;
     private final Content cv;
     private SlateOrangeMasthead.Size masthead;
+    /** The height of the page the columns moved to whole, zero while none is known. */
+    private double columnsPage;
+    /** The root of the one sheet with fills of its own, once it is composed. */
+    private DocumentNode onePage;
 
     private SlateOrangePages(DocumentSession document, Content cv) {
         this.document = document;
@@ -134,37 +139,52 @@ final class SlateOrangePages {
             List<DocumentNode> sheet = document.roots();
             put(before);
             try {
-                composeWithOwnFills();
+                composeWithOwnFills(before);
                 document.layoutGraph();
             } catch (RuntimeException notWithItsOwn) {
                 put(sheet);
             }
             return;
         }
-        composeWithOwnFills();
+        composeWithOwnFills(before);
     }
 
     /**
      * Whether the page backgrounds do not suit the sheet that stands in the
      * session: a text of its masthead is under the foot of the band, or its
      * columns stand on the page after the masthead's, where the band would be
-     * behind them. They do where the pages were tried and one of their blocks
-     * was refused.
+     * behind them. They do where the pages were tried and the sheet was put
+     * back.
      */
     private boolean needsOwnFills(int firstRoot) {
         try {
             LayoutGraph layout = document.layoutGraph();
             masthead = SlateOrangeMasthead.sizeIn(layout, firstRoot);
-            // By the masthead and the columns: the root can begin on a page that both have left.
-            return masthead.grown() || layout.nodes().stream()
-                    .filter(node -> node.parentPath() == null && node.childIndex() >= firstRoot)
-                    .anyMatch(root -> layout.nodes().stream()
-                            .filter(node -> root.path().equals(node.parentPath()))
-                            .mapToInt(PlacedNode::startPage).distinct().count() > 1);
+            columnsPage = pageOfMovedColumns(layout, firstRoot);
+            return masthead.grown() || columnsPage > 0;
         } catch (RuntimeException notLaidOut) {
             // The render meets it again and throws it.
             return false;
         }
+    }
+
+    /**
+     * The height, between its margins, of the page the columns of a CV composed
+     * as one sheet moved to, or zero where they stand under the masthead.
+     */
+    private static double pageOfMovedColumns(LayoutGraph layout, int firstRoot) {
+        // By the masthead and the columns: the root can begin on a page that both have left.
+        for (PlacedNode root : layout.nodes()) {
+            if (root.parentPath() == null && root.childIndex() >= firstRoot) {
+                IntSummaryStatistics pages = layout.nodes().stream()
+                        .filter(node -> root.path().equals(node.parentPath()))
+                        .mapToInt(PlacedNode::startPage).summaryStatistics();
+                if (pages.getMax() > pages.getMin()) {
+                    return layout.pageGeometry().innerHeightForPage(pages.getMax());
+                }
+            }
+        }
+        return 0;
     }
 
     // -- the one sheet -----------------------------------------------------
@@ -188,16 +208,38 @@ final class SlateOrangePages {
 
     // -- with fills of its own ---------------------------------------------
 
-    private void composeWithOwnFills() {
+    private void composeWithOwnFills(List<DocumentNode> before) {
         SheetOrPages.compose(document, this::composeOnePageWithOwnFills, this::top,
                 this::composePages);
+        List<DocumentNode> composed = document.roots();
+        if (columnsPage > 0 || composed.get(composed.size() - 1) != onePage) {
+            return;
+        }
+        try {
+            columnsPage = pageOfMovedColumns(document.layoutGraph(), before.size());
+        } catch (RuntimeException notLaidOut) {
+            // The render meets it again and throws it.
+            return;
+        }
+        if (columnsPage > 0) {
+            put(before);
+            composeOnePageWithOwnFills();
+        }
     }
 
     /** The masthead and the gap under it. */
     private void top(PageFlowBuilder page) {
+        band(page);
+        gapAboveTheColumns(page);
+    }
+
+    private void band(PageFlowBuilder page) {
         page.name(CV);
         page.spacing(0);
         SlateOrangeMasthead.renderWithOwnFills(page, cv.identity(), cv.specialisms(), masthead());
+    }
+
+    private static void gapAboveTheColumns(PageFlowBuilder page) {
         page.addSpacer(gap -> gap.name("BodyTop").height(BODY_TOP));
     }
 
@@ -207,23 +249,39 @@ final class SlateOrangePages {
             try {
                 masthead = SlateOrangeMasthead.measure(document, cv.identity(), cv.specialisms());
             } catch (RuntimeException notLaidOut) {
-                // Nor can the CV be then, whatever its size: the render throws it.
+                // Nor can the CV be: the render throws it, unless the caller mends it before.
                 masthead = SlateOrangeMasthead.DESIGN;
             }
         }
         return masthead;
     }
 
+    /**
+     * The one sheet with fills of its own. The gap under the masthead is the
+     * margin of the columns, so they have to have room for it on another page
+     * too. Once they are known to move there it is a spacer behind a page break:
+     * Word leaves out a margin at the top of a page.
+     */
     private void composeOnePageWithOwnFills() {
-        double body = PAGE_HEIGHT - masthead().height() - BODY_TOP - PAGE_MARGIN;
+        double room = columnsPage > 0 ? columnsPage : PAGE_HEIGHT - masthead().height();
+        double body = room - BODY_TOP - PAGE_MARGIN;
         document.pageFlow(page -> {
-            top(page);
-            page.addRow("Body", row -> body(row, body, PAGE_MARGIN,
-                    side -> SlateOrangeAside.composeWhole(side, cv.competencies(),
-                            cv.achievements(), cv.languages(), cv.facts()),
-                    main -> SlateOrangeMain.composeWhole(main, cv.profile(), cv.experience(),
-                            cv.education(), cv.certifications(), true)));
+            band(page);
+            if (columnsPage > 0) {
+                page.addPageBreak(pageBreak -> pageBreak.name("BodyBreak"));
+                gapAboveTheColumns(page);
+            }
+            page.addRow("Body", row -> {
+                row.margin(new DocumentInsets(columnsPage > 0 ? 0 : BODY_TOP, 0, 0, 0));
+                body(row, body, PAGE_MARGIN,
+                        side -> SlateOrangeAside.composeWhole(side, cv.competencies(),
+                                cv.achievements(), cv.languages(), cv.facts()),
+                        main -> SlateOrangeMain.composeWhole(main, cv.profile(), cv.experience(),
+                                cv.education(), cv.certifications(), true));
+            });
         });
+        List<DocumentNode> composed = document.roots();
+        onePage = composed.get(composed.size() - 1);
     }
 
     /** The CV over as many pages as its blocks need. */

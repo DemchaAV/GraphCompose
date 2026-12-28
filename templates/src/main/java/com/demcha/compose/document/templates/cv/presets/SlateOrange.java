@@ -40,7 +40,7 @@ import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles
  *
  * <p>A {@code pageMargins} rule with side margins does not suit this preset.
  * The tables of both columns have fixed widths, and the render refuses them on
- * a narrower page. A CV without any list or role is drawn there, and fills of
+ * a narrower page. A CV that has only a profile is drawn there, and fills of
  * its own end at the margins.</p>
  *
  * <p>Page backgrounds of the caller's own are replaced either way, unless the

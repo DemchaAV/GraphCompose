@@ -467,11 +467,92 @@ class SlateOrangePagesTest {
                 assertThat(session.layoutGraph().totalPages()).isEqualTo(first + 2);
                 assertThat(named(session.layoutGraph(), GRID).startPage()).isEqualTo(first + 1);
                 assertThat(session.roots()).hasSize(first + 1);
+                assertColumnsBelowTheTopOfTheirPage(session.layoutGraph(), PAGE_MARGIN);
                 try (PDDocument pdf = Loader.loadPDF(session.toPdfBytes())) {
                     assertBandOfTheDesign(image(pdf, first));
                     assertThat(colours(image(pdf, first + 1))).describedAs("the columns' page").doesNotContain(rgb(SLATE), rgb(ACCENT));
                 }
             }
+        }
+    }
+
+    /** The foot of page 2 is higher by thirty points, and the line between the columns ends that much higher with it. */
+    @Test
+    void theLineBesideMovedColumnsEndsAtTheMarginOfTheirPage() {
+        // The first profile that page 2 holds whole and the pages, planned by the width of page 1, do not.
+        LayoutGraph layout = IntStream.range(90, 110).mapToObj(count -> layout(
+                        ofAProfile("Kept the store of the harbour office in order. ".repeat(count).strip()),
+                        session -> session.pageMargins(List.of(PageMarginRule.page(1, new DocumentInsets(0, 5, 0, 5)),
+                                PageMarginRule.page(2, new DocumentInsets(0, 0, 30, 0))))))
+                .filter(each -> named(each, GRID).startPage() == 1).findFirst().orElseThrow();
+        assertThat(named(layout, SlateOrangeMasthead.OWN_BAND).startPage()).isZero();
+        assertColumnsBelowTheTopOfTheirPage(layout, 30 + PAGE_MARGIN);
+    }
+
+    /** Behind a CV with fills of its own the one sheet is never tried on the page backgrounds, so the columns' move shows late. */
+    @Test
+    void movedColumnsBehindALongerCvKeepTheirGapToo() {
+        CvDocument cv = ofAProfile("Kept the store of the harbour office in order. ".repeat(105).strip());
+        try (DocumentSession session = GraphCompose.document().create()) {
+            SlateOrange.create().compose(session, longSample());
+            int pages = session.layoutGraph().totalPages();
+            session.pageMargins(List.of(PageMarginRule.page(pages + 1, new DocumentInsets(0, 5, 0, 5))));
+            session.pageFlow(page -> page.addPageBreak(pageBreak -> pageBreak.name("Next")));
+            SlateOrange.create().compose(session, cv);
+            assertColumnsBelowTheTopOfTheirPage(session.layoutGraph(), PAGE_MARGIN);
+        }
+    }
+
+    /** A profile that a page holds only without the gap above the columns is refused behind another CV as it is alone. */
+    @Test
+    void aProfileThatNeedsTheGapsRoomIsRefusedBehindALongerCvToo() {
+        IntFunction<CvDocument> profile = words -> ofAProfile("Kept the books. ".repeat(words).strip());
+        int tooLong = IntStream.range(200, 400).filter(words -> refused(profile.apply(words), false)).findFirst().orElseThrow();
+        assertThat(refused(profile.apply(tooLong), true)).isTrue();
+        assertThat(refused(profile.apply(tooLong - 1), true)).isFalse();
+    }
+
+    private static boolean refused(CvDocument cv, boolean behindALongerOne) {
+        try (DocumentSession session = GraphCompose.document().create()) {
+            if (behindALongerOne) {
+                SlateOrange.create().compose(session, longSample());
+            }
+            SlateOrange.create().compose(session, cv);
+            return false;
+        } catch (AtomicNodeTooLargeException tooTall) {
+            assertThat(tooTall).hasMessageContaining("Profile");
+            return true;
+        }
+    }
+
+    /** The columns of the last CV: the text and the line start under the gap, and the line ends at {@code foot}. */
+    private static void assertColumnsBelowTheTopOfTheirPage(LayoutGraph layout, double foot) {
+        List<PlacedNode> rows = layout.nodes().stream().filter(node -> GRID.equals(node.semanticName())).toList();
+        PlacedNode row = rows.get(rows.size() - 1);
+        assertThat(row.placementY() + row.placementHeight()).describedAs("the top of the columns")
+                .isCloseTo(PAGE.height() - BODY_TOP, within(0.01));
+        PlacedNode line = layout.nodes().stream()
+                .filter(node -> row.path().equals(node.parentPath()) && "ColumnLine".equals(node.semanticName()))
+                .findFirst().orElseThrow();
+        assertThat(line.placementY() + line.placementHeight()).describedAs("the top of the line")
+                .isCloseTo(PAGE.height() - BODY_TOP, within(0.01));
+        assertThat(line.placementY()).describedAs("the foot of the line").isCloseTo(foot, within(0.01));
+    }
+
+    /** With neither a profile nor skills each column opens with a block that has a gap above it on the sheet, and so here. */
+    @Test
+    void aFirstBlockKeepsTheGapOfTheSheetUnderAHigherMasthead() {
+        CvDocument sample = shortSample();
+        CvDocument cv = new CvDocument(sample.identity(), sample.placements().stream()
+                .filter(placement -> List.of(EXPERIENCE, "SELECTED ACHIEVEMENTS").contains(placement.section().title())).toList());
+        LayoutGraph sheet = layout(cv, session -> { });
+        LayoutGraph grown = layout(called(cv, CvName.of("Alexandrina", "Papadopoulos")), session -> { });
+        assertThat(sheet.nodes()).extracting(PlacedNode::semanticName).doesNotContain(SlateOrangeMasthead.OWN_BAND);
+        double band = named(grown, SlateOrangeMasthead.OWN_BAND).placementHeight();
+        assertThat(band).isGreaterThan(MASTHEAD_HEIGHT);
+        for (String column : List.of("MainColumn", "Sidebar")) {
+            assertThat(texts(grown, column).get(0).y()).describedAs("the first text of %s", column)
+                    .isCloseTo(texts(sheet, column).get(0).y() - (band - MASTHEAD_HEIGHT), within(0.01));
         }
     }
 
@@ -609,6 +690,19 @@ class SlateOrangePagesTest {
                 }
                 assertThat(session.roots()).hasSize(4);
                 assertThatThrownBy(session::layoutGraph).isInstanceOf(AtomicNodeTooLargeException.class).hasMessageContaining("TooTall");
+
+                // Mended by the caller: a CV composed before that has the design's band, and its tile is as high.
+                session.pageSize(PAGE.width(), 3 * PAGE.height());
+                LayoutGraph mended = session.layoutGraph();
+                List<PlacedNode> bands = mended.nodes().stream()
+                        .filter(node -> SlateOrangeMasthead.OWN_BAND.equals(node.semanticName())).toList();
+                assertThat(bands).hasSize(first.equals(SlateOrangeFixtures.canonicalCv()) ? 0 : 3);
+                for (PlacedNode band : bands) {
+                    String root = band.path().substring(0, band.path().indexOf('/') + 1);
+                    PlacedNode tile = mended.nodes().stream()
+                            .filter(node -> node.path().startsWith(root) && "Monogram".equals(node.semanticName())).findFirst().orElseThrow();
+                    assertThat(tile.placementY()).describedAs("the foot of the tile").isCloseTo(band.placementY(), within(0.1));
+                }
             }
         }
     }

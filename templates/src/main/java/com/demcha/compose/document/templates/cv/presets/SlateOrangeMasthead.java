@@ -52,6 +52,7 @@ import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles
 import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles.MASTHEAD_INK;
 import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles.MASTHEAD_MUTED;
 import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles.MASTHEAD_TOLERANCE;
+import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles.MONOGRAM_HEIGHT;
 import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles.MONOGRAM_RULE_THICKNESS;
 import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles.MONOGRAM_RULE_WIDTH;
 import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles.MONOGRAM_SIZE;
@@ -106,7 +107,7 @@ final class SlateOrangeMasthead {
     }
 
     /** The design's band, for a masthead that cannot be measured. */
-    static final Size DESIGN = new Size(MASTHEAD_HEIGHT, MASTHEAD_HEIGHT, false);
+    static final Size DESIGN = new Size(MASTHEAD_HEIGHT, MONOGRAM_HEIGHT, false);
 
     /** One line of the contact column: a mark, a value and where it points. */
     private record Channel(String token, String value, String href) {

@@ -177,6 +177,8 @@ final class SlateOrangeStyles {
     static final double MONOGRAM_TOP = 35.8;
     static final double MONOGRAM_RULE_WIDTH = 37.2;
     static final double INITIALS_TO_RULE = 1.7;
+    /** The tile's content and the padding above it, as the design's font sets the initials. */
+    static final double MONOGRAM_HEIGHT = 96.5;
     static final double IDENTITY_TOP = 27.4;
     static final double NAME_TO_ROLE = 1.5;
     static final double ROLE_TO_TAGLINE = 7.5;

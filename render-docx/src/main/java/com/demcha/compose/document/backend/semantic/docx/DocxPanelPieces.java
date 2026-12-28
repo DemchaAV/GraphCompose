@@ -85,6 +85,22 @@ final class DocxPanelPieces {
         return List.copyOf(written);
     }
 
+    /**
+     * The page breaks a container's children are cut at by {@link #of}, in order: the one at an
+     * index stands between the piece of that index and the next.
+     */
+    static List<PageBreakNode> breaksOf(DocumentNode container, Predicate<DocumentNode> writtenInItsCell) {
+        List<PageBreakNode> breaks = new ArrayList<>();
+        for (DocumentNode child : container.children()) {
+            if (child instanceof PageBreakNode pageBreak) {
+                breaks.add(pageBreak);
+            } else if (writtenInItsCell.test(child)) {
+                breaks.addAll(breaksOf(child, writtenInItsCell));
+            }
+        }
+        return breaks;
+    }
+
     /** The children a run of parts holds, whole or in part, in order. */
     static List<DocumentNode> nodesOf(List<Part> parts) {
         List<DocumentNode> nodes = new ArrayList<>(parts.size());

@@ -39,7 +39,10 @@ import com.demcha.compose.document.node.RowArrangement;
 import com.demcha.compose.document.node.RowNode;
 import com.demcha.compose.document.node.RowVerticalAlign;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTHyperlink;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTP;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTPPr;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTR;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.STBrType;
 import com.demcha.compose.document.node.SectionNode;
 import com.demcha.compose.document.node.ShapeContainerNode;
 import com.demcha.compose.document.node.SpacerNode;
@@ -758,6 +761,14 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
     private XWPFParagraph roomLineBeforeABreak;
     private long blocksAtTheRoomLine = -1;
     private int pageOfTheRoomLine = -1;
+
+    /**
+     * The page breaks written with too little room above them for a line of text
+     * ({@link #hasRoomForItsLine}), of every section: {@link #holdTheBreaksToAHairline} makes their
+     * lines low.
+     */
+    private final java.util.Set<XWPFParagraph> breaksShortOfRoom =
+            java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
 
     /** Space the last body paragraph holds below itself, not yet written — see {@link #owePendingSpacingAfter}. */
     private double pendingSpacingAfter;
@@ -1488,6 +1499,7 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         blocksAtTheLastBreak = -1;
         roomLineBeforeABreak = null;
         blocksAtTheRoomLine = -1;
+        breaksShortOfRoom.clear();
         topEdgeHeldAbove = null;
         topEdgeHeld = 0;
         topEdgeLine = null;
@@ -1680,6 +1692,7 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
             settleThePageReferences();
             cutThePanelsAtTheirPages(document);
             hideTheClosingMark(document);
+            holdTheBreaksToAHairline(document);
             hideTheCellClosingMarks(document.getTables());
             letTheOneRowTablesKeptWithTheNextBreak(document.getTables());
             nameTheDrawingsAPaintedPanelCovers();
@@ -2127,6 +2140,86 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
                && spacing.getLineRule() == STLineSpacingRule.EXACT
                && twipsOf(spacing.getLine()) == Math.round(points * POINT_TO_TWIP)
                && twipsOf(spacing.getBefore()) == 0 && twipsOf(spacing.getAfter()) == 0;
+    }
+
+    /**
+     * Makes a page break's line a hairline, where the layout leaves too little room above it for a
+     * line of text ({@link #breaksShortOfRoom}), the paragraph holds nothing but the break
+     * ({@link #holdsAPageBreakAlone}) and something other than a page break follows it in its section.
+     *
+     * <p>Written as tall as the document's text, the line went to the next page where less room was
+     * left, and broke that page too. Measured in Word 16 and LibreOffice 26.8 on Windows under a
+     * table, a row of columns and plain text of the default size: a page too many with up to 16pt
+     * free, none from 16.2pt; as a hairline none from 0.1pt, and no line of the next page moves.
+     * With room for it the line keeps its height: text typed on a hairline is set over the line
+     * above it, and Word shows no "Page Break" there.</p>
+     *
+     * <p>The breaks a document or a section ends with keep their height. The layout has an empty
+     * page after the last of them, and the document has it only where a break's line runs onto the
+     * next page: with the first of two at the document's end a hairline, that page was gone. The
+     * paragraph written only to end a section ({@link #onlyEndsASection}) is nothing that follows
+     * a break either: where the page margins change it stands in the place of a break, and with the
+     * break before it a hairline LibreOffice lost the empty page between the two.</p>
+     *
+     * <p>Runs once every section is written: a drawing is anchored in a break's paragraph only at
+     * its section's end ({@link #reportDrawingsLeftOver}).</p>
+     */
+    private void holdTheBreaksToAHairline(XWPFDocument document) {
+        List<IBodyElement> body = document.getBodyElements();
+        boolean followed = false;
+        for (int index = body.size() - 1; index >= 0; index--) {
+            if (body.get(index) instanceof XWPFParagraph mark && onlyEndsASection(mark)) {
+                followed = false;
+                continue;
+            }
+            if (!(body.get(index) instanceof XWPFParagraph paragraph) || !showsAPageBreakAlone(paragraph)) {
+                followed = true;
+                continue;
+            }
+            if (paragraph.getCTP().isSetPPr() && paragraph.getCTP().getPPr().isSetSectPr()) {
+                followed = false;
+            }
+            if (followed && breaksShortOfRoom.contains(paragraph) && holdsAPageBreakAlone(paragraph)) {
+                holdToHairline(paragraph);
+            }
+        }
+    }
+
+    /**
+     * Whether a paragraph is there only to end a section: it carries the section's properties, its
+     * runs hold nothing, and it draws no rule or band. One the author wrote is not, though it may
+     * show as little: an empty paragraph and a spacer hold an empty text.
+     */
+    private static boolean onlyEndsASection(XWPFParagraph paragraph) {
+        CTPPr properties = paragraph.getCTP().getPPr();
+        return properties != null && properties.isSetSectPr() && !properties.isSetPBdr() && !properties.isSetShd()
+               && paragraph.getRuns().stream().noneMatch(run -> run.getCTR().getDomNode().hasChildNodes());
+    }
+
+    /**
+     * Whether a paragraph breaks the page and shows nothing: it may still hold a bookmark, or carry
+     * its section's properties.
+     */
+    private static boolean showsAPageBreakAlone(XWPFParagraph paragraph) {
+        return paragraph.getRuns().stream().flatMap(run -> run.getCTR().getBrList().stream())
+                       .anyMatch(written -> written.getType() == STBrType.PAGE)
+               && !showsSomething(paragraph);
+    }
+
+    /**
+     * Whether a paragraph is one run holding one page break and nothing else: no text, drawing,
+     * bookmark, comment's or note's mark, and no properties, such as those of the line holding a
+     * canvas's room.
+     */
+    static boolean holdsAPageBreakAlone(XWPFParagraph paragraph) {
+        CTP written = paragraph.getCTP();
+        if (written.sizeOfRArray() != 1 || written.getRArray(0).sizeOfBrArray() != 1) {
+            return false;
+        }
+        CTR run = written.getRArray(0);
+        return run.getBrArray(0).getType() == STBrType.PAGE
+               && run.getDomNode().getChildNodes().getLength() == 1
+               && written.getDomNode().getChildNodes().getLength() == 1;
     }
 
     /**
@@ -5782,7 +5875,7 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         } else if (node instanceof PageBreakNode) {
             // Only where the page breaks: anywhere else it is a box of no height (breaksThePage).
             if (breaksThePage(node)) {
-                writePageBreak(document);
+                writePageBreak(document, node, null);
             }
         } else if (node instanceof RowNode row) {
             // Decided, and its paint named where it is not written, before anything of it is: what
@@ -9297,11 +9390,13 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         } else {
             pieces = List.of(node.children().stream().map(DocxPanelPieces.Part::whole).toList());
         }
+        List<PageBreakNode> breaks = pieces.size() < 2 ? List.of()
+                : DocxPanelPieces.breaksOf(node, DocxSemanticBackend::writtenInItsCell);
         int bodyTables = document.getTables().size();
         for (int index = 0; index < pieces.size(); index++) {
             boolean onANewPage = false;
             if (index > 0) {
-                writePageBreak(document);
+                writePageBreak(document, breaks.get(index - 1), node);
             } else if (currentCell == null && (bandOpensItsPage || startsAPageOfItsOwn(node))) {
                 // What the block above leaves below itself stays on its page, and the space above
                 // the panel is held on its own, with a gap the layout carries there, as at a table
@@ -12266,7 +12361,8 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
     }
 
     /**
-     * The room an ordinary closing paragraph needs below the last table, in points: a line of the
+     * The room an ordinary closing paragraph needs below the last table, in points, and a page
+     * break's line below what stands above it ({@link #hasRoomForItsLine}): a line of the
      * document's text, as tall as an editor sets one of its size, and as much again to spare for
      * where an editor sets the content above it lower than the page does.
      */
@@ -25494,10 +25590,74 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
                 + String.join("; ", because));
     }
 
-    private void writePageBreak(XWPFDocument document) {
+    /**
+     * Whether the layout leaves room for a line of text above a page break, on the page the break
+     * ends: {@link #roomForAClosingLine}, counted down to the page's bottom margin. A page holding
+     * nothing has it. Without a layout nothing says so, and there is none; so it is for a break the
+     * layout did not place, or placed twice, as one instance added at two places.
+     *
+     * <p>The page's content ends at its lowest box ({@link DocxLayoutMetrics#lowestBoxOn}), or at
+     * what a block begun on the page before paints lowest and the space written below the paragraph
+     * above, whichever is lower. Paint does not say where a spacer or a padding ends, nor a box
+     * where a paragraph or a table begun on the page before does. That space is taken off the paint
+     * of such a block only, and of text hanging out of a canvas, a layer stack or a circle: what the
+     * page draws beside that text is written as space under it
+     * ({@link DocxLayoutMetrics#endsWhereItPaints}). Any other block that stands whole on the page
+     * has a box, which holds the space already. So has a drawn shape: it writes no paragraph, and
+     * its height is part of that space. The spacing of the break's container does not count: none is
+     * written before a page break ({@link #writeChildren}). A panel the break cuts is painted down
+     * to the page's foot, but its table ends under what it holds and its bottom padding, so those
+     * count and its paint does not.</p>
+     *
+     * <p>Some spaces take more here than in the document, so a break under them is a hairline with
+     * that much more room. The own bottom padding of a paragraph or a list begun on the page before
+     * counts twice, and so does that of text hanging out of a block. The bottom margin of a painted
+     * section counts, the bottom margin and padding of a table, of a row and of a spacer, and those
+     * of an unpainted section that ends with a table, a row or a painted section, though nothing is
+     * written for them before a break. So does the padding of an unpainted section inside a cut
+     * panel, which the panel's cell does not hold. A break in an alignment opens no page in the
+     * layout, but the document writes it ({@link #breaksThePage}): for it the page before its own is
+     * read.</p>
+     *
+     * <p>One takes less: a paragraph under hanging text stands lower in the document than on the
+     * page, and its box does not say so.</p>
+     *
+     * @param pageBreak the break's node
+     * @param panel     the panel the break cuts, or {@code null} for a break in the flow
+     * @param below     the space written below the paragraph above it, in points
+     */
+    private boolean hasRoomForItsLine(DocumentNode pageBreak, DocumentNode panel, double below) {
+        com.demcha.compose.document.layout.PlacedNode placed = layout.placement(pageBreak);
+        if (placed == null || layout.placedMoreThanOnce(pageBreak)) {
+            return false;
+        }
+        // The layout places a break at the top of the page it opens.
+        int page = placed.startPage() - 1;
+        double boxes = layout.lowestBoxOn(page);
+        double painted = layout.lowestContentOn(page, path -> layout.endsWhereItPaints(page, path)
+                && !placed.path().startsWith(path + "/")) - below;
+        double foot = Double.isNaN(boxes) ? painted : Double.isNaN(painted) ? boxes : Math.min(boxes, painted);
+        DocumentNode cut = panel == null ? null : layout.parentOf(pageBreak);
+        while (cut != null) {
+            foot -= cut.padding().bottom();
+            cut = cut == panel ? null : layout.parentOf(cut);
+        }
+        return Double.isNaN(foot) || foot - layout.marginOf(page).bottom() >= roomForAClosingLine();
+    }
+
+    /**
+     * Writes a page break in a paragraph of its own.
+     *
+     * @param node  the break's node
+     * @param panel the panel the break cuts, or {@code null} for a break in the flow
+     */
+    private void writePageBreak(XWPFDocument document, DocumentNode node, DocumentNode panel) {
         // Nor here (leaveThePageAbove).
         settleTheLineAbove();
         flushSpacingAfter();
+        CTPPr above = lastBodyParagraph == null ? null : lastBodyParagraph.getCTP().getPPr();
+        double below = above == null || !above.isSetSpacing() ? 0
+                : twipsOf(above.getSpacing().getAfter()) / POINT_TO_TWIP;
         // Right after the line holding a canvas's room, the break goes in that line: a paragraph of
         // its own, under a line filling its page, stood on the next page and broke it again — a
         // blank page between two canvases each filling one, in Word 16 and LibreOffice 26.8.
@@ -25512,6 +25672,11 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         // was dropped, its note saying it was drawn.
         if (currentCell == null) {
             anchors.breakOn(lastEndPage, para);
+            // Read here, where the layout is its section's. How tall the line is, is settled once
+            // it is known whether it carries a drawing (holdTheBreaksToAHairline).
+            if (!hasRoomForItsLine(node, panel, below)) {
+                breaksShortOfRoom.add(para);
+            }
         }
         XWPFRun run = para.createRun();
         run.addBreak(BreakType.PAGE);

@@ -14,6 +14,7 @@ import com.demcha.compose.document.layout.payloads.ShapeFragmentPayload;
 import com.demcha.compose.document.node.DocumentNode;
 import com.demcha.compose.document.node.LayerAlign;
 import com.demcha.compose.document.style.DocumentInsets;
+import com.demcha.compose.document.templates.core.identity.Link;
 import com.demcha.compose.document.templates.cv.data.CvDocument;
 import com.demcha.compose.document.templates.cv.data.CvEntry;
 import com.demcha.compose.document.templates.cv.data.CvIdentity;
@@ -572,6 +573,19 @@ class CharcoalGoldPagesTest {
         assertThat(named(under, CharcoalGoldMain.FAMILY_NAME).startPage()).isZero();
         assertThat(named(under, "ProfilePhoto").startPage()).isZero();
         assertThat(named(under, "Contact").startPage()).isEqualTo(1);
+    }
+
+    /** Without a photograph the sidebar begins with the contact lines. Five of them need less room than the masthead, and seven need more. */
+    @Test
+    void aLongerCvUnderATextWithRoomForTheNameButNotForTheContactLinesBeginsOnTheNextPage() {
+        CvDocument fiveLines = withoutPhotograph(longSample());
+        assertThat(named(layout(fiveLines, textWithLeft(178)), GRID).startPage()).isZero();
+        CvIdentity who = fiveLines.identity();
+        List<Link> links = new ArrayList<>(who.links());
+        links.add(new Link("example.com/one", "https://example.com/one"));
+        links.add(new Link("example.com/two", "https://example.com/two"));
+        CvDocument sevenLines = new CvDocument(new CvIdentity(who.name(), who.jobTitle(), who.contact(), links), fiveLines.placements());
+        assertThat(placed(layout(sevenLines, textWithLeft(178)), 1)).isEqualTo(placed(layout(sevenLines, session -> { }), 0));
     }
 
     /** The skills are taller than a page between the margins of the first one, and the photograph is taller than the second. */

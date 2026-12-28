@@ -96,12 +96,30 @@ follow semantic versioning; release dates are ISO 8601.
   `compose`, for A4. A larger page size set after it no longer puts a longer CV on one page, and a job
   or list only the larger page would hold is refused. A smaller one can leave a page empty or stop the
   render, and so can a `pageMargins` rule that leaves later pages less room. Set `pageMargins`,
-  headers and footers before it. The name is measured on the first page of the session, as before:
-  where the CV's own page has other side margins, or a margin is set after `compose`, the name can
-  still stand over the role, or the gap under it be a line too large, and the CV can then take a page
-  more. A long name can stand over the role too where that first page is too low for it. As with
-  `OrangeOps`, the log can hold a `document.layout.failed` warning although the document comes out
-  whole: for a longer CV, and for one behind a page too low for its name.
+  headers and footers before it. With nothing before the CV, a long name can still stand over the role
+  where a `pageMargins` rule leaves the first page too low for it and the CV begins on the second. As
+  with `OrangeOps`, the log can hold a `document.layout.failed` warning although the document comes
+  out whole: for a longer CV, and for one behind a page too low for its name.
+- **`NavySidebar`, `CharcoalGold` and `SidebarPortrait` keep the right place for the name behind a
+  letter.** Where the letter's page had other side margins than the CV's, the name could stand over
+  the line under it or leave a gap a line too large, and some CVs that fit their page were refused.
+  The place is now as high as the name is drawn on the CV's own page. White space at the end of a name
+  leaves no empty line any more in `SidebarPortrait`, nor in `CharcoalGold` behind a letter. In a
+  `CharcoalGold` CV with nothing before it only the first name is mended: a space at its end could put
+  the last name over the job title.
+- **Known limits of that place.** In a `CharcoalGold` or `SidebarPortrait` CV behind a letter the name
+  can still stand over the job title where the right place would make the CV taller than its page. In
+  `NavySidebar` that can happen where the CV's own page has side margins of about 64 points or more. A
+  CV that only just does not fit under the letter can keep a gap under the name, and in rare cases is
+  refused although the next page would hold it. On A4, `CharcoalGold` is refused behind a letter with
+  side margins of about 177 points or more, and `SidebarPortrait` from about 163 points on. With
+  nothing before a `CharcoalGold` CV, a line break or two spaces after the last name can leave a line
+  too much, and a name with a hyphen, the first or the last, can stand over the job title. In all
+  three, a side margin set after `compose`, or something put before the CV after it, can put the name
+  over a text or leave a gap. Each `CharcoalGold` or `SidebarPortrait` CV after the first in a session
+  lays the whole session out once, so many CVs in one session take longer; a session for each CV avoids
+  that. The log can hold a `document.layout.failed` warning for a CV behind a letter although the
+  document comes out whole.
 - **A page break in a DOCX no longer adds a page where little room is left above it.** With less than a
   line of text free, about 16 points, Word and LibreOffice moved the break to the next page and the
   document got a page more than the PDF, a blank one in most cases. Where less than two lines of the
@@ -154,8 +172,13 @@ PDFs with tables, with one font file for several styles or families, or with a s
 no-break space in a header or footer; `SidebarPortrait` with a photograph; `CenteredHeadline`;
 `OrangeOps` and `Panel` longer than a page; `NavySidebar` with a long last name that stood over the
 role, with a line break in the name, a line break or a space after it, or longer than A4 on a larger
-page set after `compose`; `MonogramSidebar`, `SidebarPortrait` and `EngineeringResume` without a job
-title; and `ObsidianInvoice` where a line's tax cell has changed.
+page set after `compose`; `NavySidebar`, `CharcoalGold` and `SidebarPortrait` behind a letter, where
+the name had the wrong place; `SidebarPortrait` with white space at the end of a name; `CharcoalGold`
+with white space at the end of the first name, or of the last behind a letter; `MonogramSidebar`,
+`SidebarPortrait` and `EngineeringResume` without a job title; and `ObsidianInvoice` where a line's
+tax cell has changed. Behind such a letter `NavySidebar`, `CharcoalGold` and `SidebarPortrait` give
+other DOCX and PPTX files too. So do `CharcoalGold` and `SidebarPortrait` with that white space, in
+some cases where the PDF stays the same.
 
 ### If you protect PDFs with a backend you build
 

@@ -76,14 +76,15 @@ final class CharcoalGoldMain {
      * that follows the content stream meets the name before the contact
      * heading.
      *
-     * @param column   a layer inset to the main column
-     * @param identity whose name to draw
+     * @param column     a layer inset to the main column
+     * @param givenName  the given name to draw
+     * @param familyName the family name to draw
      */
-    static void composeName(SectionBuilder column, CvIdentity identity) {
+    static void composeName(SectionBuilder column, String givenName, String familyName) {
         pad(column);
         column.addSection("Masthead", block -> {
             block.spacing(0);
-            renderName(block, identity);
+            renderName(block, givenName, familyName);
         });
     }
 
@@ -119,15 +120,15 @@ final class CharcoalGoldMain {
      * wants a structured name rather than one string: nothing else could
      * tell it where to change colour.</p>
      */
-    private static void renderName(SectionBuilder block, CvIdentity identity) {
+    private static void renderName(SectionBuilder block, String givenName, String familyName) {
         block.addParagraph(p -> p
                 .name(GIVEN_NAME)
-                .text(identity.name().first())
+                .text(givenName)
                 .textStyle(textStyle(NAME_GIVEN_SIZE, INK, false))
                 .lineSpacing(1.0));
         block.addParagraph(p -> p
                 .name(FAMILY_NAME)
-                .text(identity.name().last())
+                .text(familyName)
                 .textStyle(textStyle(NAME_FAMILY_SIZE, ACCENT, false))
                 .lineSpacing(1.0)
                 .margin(0f, 0f, (float) MASTHEAD_TO_TITLE, 0f));

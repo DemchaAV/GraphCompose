@@ -142,7 +142,7 @@ follow semantic versioning; release dates are ISO 8601.
   are fixed in `compose`, for A4. A larger page size set after it no longer puts a longer CV on one
   page, and a smaller one, or a `pageMargins` rule that leaves later pages less room, can leave a page
   empty or stop the render. Side margins on the CV's pages stop the render as before, unless the CV has
-  neither lists nor jobs. Set `pageMargins`, headers and footers and register the fonts before
+  only a profile. Set `pageMargins`, headers and footers and register the fonts before
   `compose`. As with `OrangeOps`, the log of a longer CV can hold a `document.layout.failed` warning
   although the document comes out whole.
 - **The `MidnightNavy` CV template goes on to more pages.** A CV a little longer than its page, by one

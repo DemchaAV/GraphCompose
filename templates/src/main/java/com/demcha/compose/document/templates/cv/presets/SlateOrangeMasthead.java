@@ -2,10 +2,14 @@ package com.demcha.compose.document.templates.cv.presets;
 
 import com.demcha.compose.document.api.DocumentSession;
 import com.demcha.compose.document.api.PageBackgroundFill;
+import com.demcha.compose.document.dsl.LayerStackBuilder;
 import com.demcha.compose.document.dsl.LineBuilder;
 import com.demcha.compose.document.dsl.PageFlowBuilder;
 import com.demcha.compose.document.dsl.SectionBuilder;
+import com.demcha.compose.document.layout.LayoutGraph;
+import com.demcha.compose.document.layout.PlacedNode;
 import com.demcha.compose.document.node.DocumentLinkOptions;
+import com.demcha.compose.document.node.DocumentNode;
 import com.demcha.compose.document.node.HorizontalAlign;
 import com.demcha.compose.document.node.LayerAlign;
 import com.demcha.compose.document.node.TextAlign;
@@ -19,6 +23,9 @@ import com.demcha.compose.document.templates.cv.data.ParagraphSection;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles.ACCENT;
 import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles.BODY_FONT;
@@ -40,9 +47,11 @@ import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles
 import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles.IDENTITY_WIDTH;
 import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles.INITIALS_TO_RULE;
 import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles.LINE_FACTOR;
+import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles.MASTHEAD_FOOT;
 import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles.MASTHEAD_HEIGHT;
 import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles.MASTHEAD_INK;
 import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles.MASTHEAD_MUTED;
+import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles.MASTHEAD_TOLERANCE;
 import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles.MONOGRAM_RULE_THICKNESS;
 import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles.MONOGRAM_RULE_WIDTH;
 import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles.MONOGRAM_SIZE;
@@ -73,7 +82,27 @@ import static com.demcha.compose.document.templates.cv.presets.SlateOrangeWidget
  */
 final class SlateOrangeMasthead {
 
+    /** The name of the section that fills the band where it is not a page background. */
+    static final String OWN_BAND = "MastheadBand";
+
+    private static final String STACK = "Masthead";
+    private static final String TILE = "Monogram";
+    private static final String CONTACTS = "Contact";
+    private static final String ROLE = "RoleLine";
+    private static final String TAGLINE = "Tagline";
+
     private SlateOrangeMasthead() {
+    }
+
+    /**
+     * How high the band is.
+     *
+     * @param height   the band's height, its room at the foot included
+     * @param initials the height of the tile's content, the padding above it
+     *                 included and nothing under it
+     * @param grown    whether the text needs more than the design's band
+     */
+    record Size(double height, double initials, boolean grown) {
     }
 
     /** One line of the contact column: a mark, a value and where it points. */
@@ -81,16 +110,17 @@ final class SlateOrangeMasthead {
     }
 
     /**
-     * The four fills whose geometry is a fact about the page rather than about
-     * any content: the slate band, the orange tile over its left end, the
-     * hairline dividing the two body columns, and the fainter one dividing the
-     * two credential columns.
+     * The four fills of the one sheet, whose geometry is a fact about the page
+     * rather than about any content: the slate band, the orange tile over its
+     * left end, the hairline dividing the two body columns, and the fainter one
+     * dividing the two credential columns.
      *
-     * <p>They are page backgrounds rather than section fills or lines: a fill
-     * on a section is bounded by its content and would stop short of the paper
-     * edge, while a page background takes its geometry from the canvas and
-     * reaches all four. Order matters — the tile is listed after the band so
-     * it paints over it.</p>
+     * <p>They are page backgrounds rather than section fills or lines, so they
+     * take their geometry from the canvas and reach the paper's edges. A page
+     * background is drawn on every page of the session and has one height, so
+     * it serves a CV of one page with a masthead of the design's height and no
+     * other: {@link #renderWithOwnFills} is for the rest. Order matters — the
+     * tile is listed after the band so it paints over it.</p>
      */
     static void renderChrome(DocumentSession document) {
         document.pageBackgrounds(List.of(
@@ -120,34 +150,127 @@ final class SlateOrangeMasthead {
      * contact column takes whatever the other three leave, so the page is the
      * same either way.</p>
      *
-     * <p>The band's height is set by the hairline cell rather than by whichever
-     * text block happens to be tallest: that cell's padding and its line add
-     * up to the band's height exactly, so the body below starts where the
-     * slate fill ends however the type is later adjusted.</p>
+     * <p>The band's height is set by the hairline cell: that cell's padding and
+     * its line add up to the height of the slate fill exactly, so the body
+     * below starts where the fill ends. Where the text ends lower than the
+     * fill, the body starts under the text.</p>
      */
     static void render(PageFlowBuilder page, CvIdentity identity, ParagraphSection specialisms) {
+        page.addLayerStack(band -> layers(band, identity, specialisms, HAIRLINE_HEIGHT,
+                tile -> { }));
+    }
+
+    /**
+     * The same band with fills of its own instead of page backgrounds, as high
+     * as its text needs: the slate is the fill of a section around the stack
+     * and the orange that of the tile, which is padded down to the band's foot.
+     * The hairline is longer by what the band has grown.
+     *
+     * <p>The fills are as wide as the page's content area, which is the whole
+     * paper unless a page margin rule gives this page side margins.</p>
+     *
+     * @param size the band's height, by {@link #sizeIn} or {@link #measure}
+     */
+    static void renderWithOwnFills(PageFlowBuilder page, CvIdentity identity,
+                                   ParagraphSection specialisms, Size size) {
+        page.addSection(OWN_BAND, ground -> ground
+                .spacing(0)
+                .keepTogether()
+                .fillColor(SLATE)
+                .addLayerStack(band -> layers(band, identity, specialisms,
+                        size.height() - HAIRLINE_TOP - HAIRLINE_BOTTOM,
+                        tile -> tile.fillColor(ACCENT).padding((float) MONOGRAM_TOP, 0f,
+                                (float) (size.height() - size.initials()), 0f))));
+    }
+
+    private static void layers(LayerStackBuilder band, CvIdentity identity,
+                               ParagraphSection specialisms, double hairline,
+                               Consumer<SectionBuilder> tileFill) {
         double width = PAGE.width();
         double identityLeft = TILE_WIDTH;
         double hairlineLeft = identityLeft + IDENTITY_WIDTH;
         double contactLeft = hairlineLeft + HAIRLINE_THICKNESS;
-        page.addLayerStack(band -> band
-                .name("Masthead")
+        band.name(STACK)
                 .layer(ReadingOrderColumns.column("IdentityLayer",
                                 identityLeft, width - hairlineLeft, "Identity",
                                 block -> renderIdentity(block, identity, specialisms)),
                         LayerAlign.TOP_LEFT)
                 .layer(ReadingOrderColumns.column("MonogramLayer",
-                                0, width - identityLeft, "Monogram",
-                                tile -> renderTile(tile, identity)),
+                                0, width - identityLeft, TILE,
+                                tile -> {
+                                    renderTile(tile, identity);
+                                    tileFill.accept(tile);
+                                }),
                         LayerAlign.TOP_LEFT)
                 .layer(ReadingOrderColumns.column("MastheadHairlineLayer",
                                 hairlineLeft, width - contactLeft, "MastheadHairline",
-                                SlateOrangeMasthead::renderHairline),
+                                cell -> renderHairline(cell, hairline)),
                         LayerAlign.TOP_LEFT)
                 .layer(ReadingOrderColumns.column("ContactLayer",
-                                contactLeft, 0, "Contact",
+                                contactLeft, 0, CONTACTS,
                                 block -> renderContact(block, identity)),
-                        LayerAlign.TOP_LEFT));
+                        LayerAlign.TOP_LEFT);
+    }
+
+    // -- the band's height -------------------------------------------------
+
+    /**
+     * How high the band has to be for the text of the masthead in a layout, by
+     * the box of its last line.
+     *
+     * @param layout    the session's layout
+     * @param firstRoot the index of the CV's root among the session's: a CV
+     *                  before it has a masthead of the same names
+     * @throws IllegalStateException if the layout has no such masthead
+     */
+    static Size sizeIn(LayoutGraph layout, int firstRoot) {
+        Set<String> roots = layout.nodes().stream()
+                .filter(node -> node.parentPath() == null && node.childIndex() >= firstRoot)
+                .map(node -> node.path() + "/")
+                .collect(Collectors.toSet());
+        List<PlacedNode> nodes = layout.nodes().stream()
+                .filter(node -> roots.stream().anyMatch(node.path()::startsWith))
+                .toList();
+        PlacedNode stack = named(nodes, STACK);
+        double foot = nodes.stream()
+                .filter(node -> Set.of(ROLE, TAGLINE, CONTACTS)
+                        .contains(String.valueOf(node.semanticName())))
+                .mapToDouble(PlacedNode::placementY)
+                .min()
+                .orElse(stack.placementY());
+        double text = stack.placementY() + stack.placementHeight() - foot;
+        boolean grown = text > MASTHEAD_HEIGHT + MASTHEAD_TOLERANCE;
+        return new Size(grown ? text + MASTHEAD_FOOT : stack.placementHeight(),
+                named(nodes, TILE).placementHeight(), grown);
+    }
+
+    private static PlacedNode named(List<PlacedNode> nodes, String name) {
+        return nodes.stream()
+                .filter(node -> name.equals(node.semanticName()))
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException(
+                        "The layout has no node named " + name));
+    }
+
+    /**
+     * The same for a masthead that is in no layout yet: it is laid out under
+     * the session's roots, on the page it will stand on, and taken out again.
+     * That page can have side margins, and a name breaks into another number
+     * of lines there.
+     *
+     * @param document the session the preset composes into, with its page
+     *                 already set and without the CV
+     */
+    static Size measure(DocumentSession document, CvIdentity identity,
+                        ParagraphSection specialisms) {
+        List<DocumentNode> before = document.roots();
+        document.pageFlow(page -> render(page, identity, specialisms));
+        try {
+            return sizeIn(document.layoutGraph(), before.size());
+        } finally {
+            document.clear();
+            document.addAll(before);
+        }
     }
 
     // -- the tile ----------------------------------------------------------
@@ -205,7 +328,7 @@ final class SlateOrangeMasthead {
                 .textStyle(style(DISPLAY_FONT, NAME_SIZE, MASTHEAD_INK, true))
                 .margin(0f, 0f, (float) NAME_TO_ROLE, 0f));
         block.addParagraph(p -> p
-                .name("RoleLine")
+                .name(ROLE)
                 .text(identity.jobTitle().toUpperCase(Locale.ROOT))
                 .lineSpacing(0)
                 .textStyle(style(DISPLAY_FONT, ROLE_LINE_SIZE, ACCENT, true))
@@ -214,7 +337,7 @@ final class SlateOrangeMasthead {
             return;
         }
         block.addParagraph(p -> p
-                .name("Tagline")
+                .name(TAGLINE)
                 .text(String.join(TAGLINE_SEPARATOR, lines(specialisms.body())))
                 .lineSpacing(0)
                 .textStyle(style(DISPLAY_FONT, TAGLINE_SIZE, MASTHEAD_MUTED, false)));
@@ -236,15 +359,15 @@ final class SlateOrangeMasthead {
     /**
      * The vertical accent between the two halves of the band. It is a cell of
      * the band, so its horizontal position comes from the widths of the cells
-     * before it rather than from a measured x — and its padding is what gives
-     * the band its height.
+     * before it rather than from a measured x — and its padding and length are
+     * what gives the band its height.
      */
-    private static void renderHairline(SectionBuilder cell) {
+    private static void renderHairline(SectionBuilder cell, double length) {
         cell.spacing(0);
         cell.padding((float) HAIRLINE_TOP, 0f, (float) HAIRLINE_BOTTOM, 0f);
         cell.addLine(line -> line
                 .name("MastheadHairlineRule")
-                .vertical(HAIRLINE_HEIGHT)
+                .vertical(length)
                 .thickness(HAIRLINE_THICKNESS)
                 .color(ACCENT));
     }

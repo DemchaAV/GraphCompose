@@ -55,8 +55,6 @@ final class CvLetterReceiptRotaVisibilityDecisions {
             + "line on the name goes over the next row, and its end is under the dots or the bar";
     private static final String PLATE = "the text stands on a plate or a chip of a fixed size, which cuts off what does "
             + "not fit";
-    private static final String MASTHEAD = "the dark ground of the masthead is a fill of the page and has a fixed height, "
-            + "and the masthead grows with its texts: what is below the ground is white on white";
     private static final String CONTACTS = "the contacts stand side by side in one row and do not make room for each "
             + "other: what is wider than the page is off it";
     private static final String HEADING = "the heading begins some way into its column, after a badge, and is broken to a "
@@ -107,10 +105,6 @@ final class CvLetterReceiptRotaVisibilityDecisions {
             found("SerifHeadline", LONG, BESIDE_IT, Set.of(OVER_ANOTHER_TEXT), in("EXPERIENCE", "entries[].subtitle")),
             found("SerifHeadline", LONG, BESIDE_IT, Set.of(OVER_ANOTHER_TEXT), in("SKILLS", "groups[].category")),
             found("SerifHeadline", LONG, BESIDE_IT, Set.of(OVER_ANOTHER_TEXT), in("SOFT SKILLS", "title")),
-
-            found("SlateOrange", ORDINARY, MASTHEAD, Set.of(NOT_SEEN), "identity.name.last"),
-            found("SlateOrange", LONG, MASTHEAD, Set.of(NOT_SEEN), "identity.contact.address", "identity.links[].label",
-                    "identity.name.first", "identity.name.last", "identity.name.middle"),
 
             found("TealPulse", ORDINARY, HEADING, Set.of(OUT_OF_ITS_BLOCK), in("CERTIFICATIONS", "title")),
             found("TealPulse", ORDINARY, HEADING, Set.of(OUT_OF_ITS_BLOCK), in("EDUCATION", "title")),
@@ -224,21 +218,14 @@ final class CvLetterReceiptRotaVisibilityDecisions {
                     in("TECHNICAL SKILLS", "groups[].entries[].name"),
                     in("PROJECTS", "rows[].label")),
 
-            shortened("SlateOrange", HIGHER_THAN_A_PAGE, "28 of 31 words", in("PROFESSIONAL EXPERIENCE", "entries[].body")),
             refused("SlateOrange", LONG, HIGHER_THAN_A_PAGE,
                     fields("identity.links[] [20 rows]", "identity.name.last", "identity.name.middle"),
-                    in("ADDITIONAL INFORMATION", "entries[] [10 rows]", "entries[] [20 rows]", "entries[].title", "title"),
-                    in("CERTIFICATIONS & TRAINING", "entries[] [10 rows]", "entries[] [20 rows]", "entries[].title",
-                            "title"),
-                    in("EDUCATION", "entries[] [10 rows]", "entries[] [20 rows]", "entries[].date",
-                            "entries[].subtitle", "entries[].title", "title"),
-                    in("PROFESSIONAL EXPERIENCE", "entries[] [10 rows]", "entries[] [20 rows]", "entries[].body",
-                            "entries[].date"),
-                    in("SELECTED ACHIEVEMENTS", "entries[] [10 rows]", "entries[] [20 rows]", "entries[].title"),
-                    in("SKILLS", "entries[] [20 rows]", "entries[].title"),
+                    in("ADDITIONAL INFORMATION", "entries[] [20 rows]"),
+                    in("EDUCATION", "entries[] [10 rows]", "entries[] [20 rows]"),
+                    in("SELECTED ACHIEVEMENTS", "entries[] [10 rows]", "entries[] [20 rows]"),
+                    in("SKILLS", "entries[] [20 rows]"),
                     in("LANGUAGES", "groups[] [10 rows]", "groups[] [20 rows]", "groups[].entries[] [10 rows]",
-                            "groups[].entries[] [20 rows]", "groups[].entries[].name", "groups[].entries[].note",
-                            "title")),
+                            "groups[].entries[] [20 rows]")),
 
             refused("TealPulse", LONG, HIGHER_THAN_A_PAGE,
                     fields("identity.name.last", "identity.name.middle"),

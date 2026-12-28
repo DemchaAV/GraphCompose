@@ -63,8 +63,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  *   <li>approval switched on by test code through {@code System.setProperty}, as the tests of the
  *       approval itself do;</li>
  *   <li>a module with tests taken out of the build: the guard goes by the folders;</li>
- *   <li>Failsafe without its {@code verify} goal, or a test run moved to where nothing is compiled
- *       yet;</li>
+ *   <li>Failsafe without its {@code verify} goal;</li>
  *   <li>a second folder of test sources added by a plugin, and a pom under another file name.</li>
  * </ul>
  */
@@ -141,19 +140,9 @@ class TestProtectionGuardTest {
     private static final Set<String> SOURCE_SETTINGS = Set.of("testSourceDirectory", "testIncludes", "testExcludes");
 
     /**
-     * The phases {@code verify} goes through. An execution bound to anything else, {@code none} or a
-     * name Maven does not know, does not run, and Maven says nothing.
-     */
-    private static final Set<String> PHASES = Set.of("validate", "initialize", "generate-sources", "process-sources",
-            "generate-resources", "process-resources", "compile", "process-classes", "generate-test-sources",
-            "process-test-sources", "generate-test-resources", "process-test-resources", "test-compile",
-            "process-test-classes", "test", "prepare-package", "package", "pre-integration-test", "integration-test",
-            "post-integration-test", "verify");
-
-    /**
      * The properties Surefire, Failsafe and the compiler read for the same. Every
-     * {@code surefire.*} and {@code failsafe.*} but a version is reported, a harmless one too: what
-     * a new one does is not known here.
+     * {@code maven.test.*}, and every {@code surefire.*} and {@code failsafe.*} but a version, is
+     * reported, a harmless one too: what a new one does is not known here.
      */
     private static final Pattern TEST_PROPERTY = Pattern.compile("skipTests|skipITs|test|it\\.test|groups"
             + "|excludedGroups|failIfNoTests|maven\\.test\\..+|(?:surefire|failsafe)\\.(?!.*version$).+");
@@ -375,7 +364,11 @@ class TestProtectionGuardTest {
         return found;
     }
 
-    /** What in one pom leaves tests out, lets them fail, or skips another plugin. */
+    /**
+     * What in one pom leaves tests out, lets them fail, or skips another plugin. A phase given to an
+     * execution of a test plugin or the compiler is reported whatever it says: whether it is reached
+     * depends on the command, so one that is meant is listed with its reason.
+     */
     static List<String> pomSettings(String pom) throws Exception {
         DocumentBuilderFactory factory = DocumentBuilderFactory.newDefaultInstance();
         // Without a DOCTYPE there are no entities, so nothing outside the file is read.
@@ -397,8 +390,7 @@ class TestProtectionGuardTest {
                 }
                 continue;
             } else if (name.equals("phase") && parent.equals("execution")) {
-                reported = (testPlugin || plugin.equals(COMPILER))
-                        && !PHASES.contains(element.getTextContent().strip());
+                reported = testPlugin || plugin.equals(COMPILER);
             } else if (testPlugin) {
                 reported = parent.equals("configuration") && !HARMLESS_SETTINGS.contains(name);
             } else {

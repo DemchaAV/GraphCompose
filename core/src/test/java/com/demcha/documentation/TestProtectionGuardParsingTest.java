@@ -140,16 +140,13 @@ class TestProtectionGuardParsingTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"maven-surefire-plugin", "maven-failsafe-plugin", "maven-compiler-plugin"})
-    void anExecutionBoundToNoPhaseOfTheBuildIsFound(String plugin) throws Exception {
-        for (String phase : List.of("none", "", " none\n", "nome", "deploy", "${test.phase}")) {
+    void anExecutionWithAPhaseOfItsOwnIsFound(String plugin) throws Exception {
+        for (String phase : List.of("none", "", "integration-test", "package", "${test.phase}", "test")) {
             assertThat(pomSettings(boundTo(plugin, phase)))
                     .describedAs("phase '%s'", phase)
                     .containsExactly(plugin + " <phase>");
+            assertThat(pomSettings(boundTo("maven-jar-plugin", phase))).describedAs("phase '%s'", phase).isEmpty();
         }
-        for (String phase : List.of("test-compile", "test", "integration-test", " verify\n")) {
-            assertThat(pomSettings(boundTo(plugin, phase))).describedAs("phase '%s'", phase).isEmpty();
-        }
-        assertThat(pomSettings(boundTo("maven-jar-plugin", "none"))).isEmpty();
     }
 
     @Test

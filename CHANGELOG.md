@@ -122,6 +122,20 @@ follow semantic versioning; release dates are ISO 8601.
   rule leaves the first page too low for the CV and it begins on the second. As with `OrangeOps`, the
   log can hold a `document.layout.failed` warning although the document comes out whole: for a longer
   CV, and for one behind a page too low for its name.
+- **The `MidnightNavy` CV template goes on to more pages.** A CV a little longer than its page, by one
+  job for example, stopped the render with an `AtomicNodeTooLargeException`. Each column fills page 1
+  now and goes on to the next page, a whole job, degree or list at a time, and the navy column runs
+  down every page. A CV that fits its page is as before. A single job or list taller than a page
+  between its margins is still refused with that exception, from `compose` now and by its name, so
+  such a CV cannot be saved as DOCX any more. The pages are fixed in `compose`, for A4. A larger page
+  size set after it no longer puts a longer CV on one page, and a job or list only the larger page
+  would hold is refused. A smaller one can leave a page empty or stop the render, and so can a
+  `pageMargins` rule that leaves later pages less room. Set `pageMargins`, headers and footers before
+  `compose`, and register the font before it if you do not use `graph-compose-fonts`. From fourteen
+  certifications on, all but the first can lose the issuer and the year, without an exception, and
+  with many more, twenty-five for example, the name too. Side margins on the CV's pages bring that on
+  earlier, at 40 points from eleven. As with `OrangeOps`, the log of a longer CV can hold a
+  `document.layout.failed` warning although the document comes out whole.
 - **`NavySidebar`, `CharcoalGold` and `SidebarPortrait` keep the right place for the name behind a
   letter.** Where the letter's page had other side margins than the CV's, the name could stand over
   the line under it or leave a gap a line too large, and some CVs that fit their page were refused.
@@ -159,26 +173,28 @@ No public API changes. You have code to change if you open a PDF that now asks f
 stamp or merge it for example, if the backend's protection is weaker than the session's, if the
 first protected section of a document is weaker than another section or the backend, if you give
 `SidebarPortrait` a photograph that is no picture or a PNG that is cut off, if you catch the
-`AtomicNodeTooLargeException` of an `OrangeOps`, `Panel`, `NavySidebar` or `CharcoalGold` CV at the
-render, save one as DOCX with a job, a list of `OrangeOps`, `NavySidebar` or `CharcoalGold`, or a
-`Panel` entry too tall for a page, or give that CV a page of another size after `compose`, if you
-draw `ProfessionalSidebar` or `TerracottaRail` behind a page with side margins of its own, or with
-side margins on the CV's first page only, or if you print `ObsidianInvoice` with lines that have no
-`vatRate` and totals that do not match their taxes, or with a `vatRate` that has no `%` or does not
-fit the line's amount. If you compare PDFs byte for byte, renew the stored ones: the default Producer
-names the version, so every PDF that keeps it differs from the one 2.6.1 wrote. With a Producer of
-your own, these still differ: PDFs with tables, with one font file for several styles or families, or
-with a soft hyphen or a no-break space in a header or footer; `SidebarPortrait` with a photograph;
-`CenteredHeadline`; `OrangeOps` and `Panel` longer than a page; `NavySidebar` with a long last name
-that stood over the role, with a line break in the name, a line break or a space after it, or longer
-than A4 on a larger page set after `compose`; `NavySidebar`, `CharcoalGold` and `SidebarPortrait`
-behind a letter, where the name had the wrong place; `SidebarPortrait` and `CharcoalGold` with white
-space at the end of a name; `CharcoalGold` with a long name that stood over the job title, or longer
-than its page on a larger page set after `compose`; `MonogramSidebar`, `SidebarPortrait` and
-`EngineeringResume` without a job title; and `ObsidianInvoice` where a line's tax cell has changed.
-Behind such a letter `NavySidebar`, `CharcoalGold` and `SidebarPortrait` give other DOCX and PPTX
-files too. So do `CharcoalGold` and `SidebarPortrait` with that white space, in some cases where the
-PDF stays the same, and `CharcoalGold` with that long name or longer than its page.
+`AtomicNodeTooLargeException` of an `OrangeOps`, `Panel`, `NavySidebar`, `CharcoalGold` or
+`MidnightNavy` CV at the render, save one as DOCX with a job, a list of `OrangeOps`, `NavySidebar`,
+`CharcoalGold` or `MidnightNavy`, or a `Panel` entry too tall for a page, or give that CV a page of
+another size after `compose`, if you draw `ProfessionalSidebar` or `TerracottaRail` behind a page with
+side margins of its own, or with side margins on the CV's first page only, or if you print
+`ObsidianInvoice` with lines that have no `vatRate` and totals that do not match their taxes, or with
+a `vatRate` that has no `%` or does not fit the line's amount. If you compare PDFs byte for byte,
+renew the stored ones: the default Producer names the version, so every PDF that keeps it differs
+from the one 2.6.1 wrote. With a Producer of your own, these still differ: PDFs with tables, with one
+font file for several styles or families, or with a soft hyphen or a no-break space in a header or
+footer; `SidebarPortrait` with a photograph; `CenteredHeadline`; `OrangeOps` and `Panel` longer than
+a page; `NavySidebar` with a long last name that stood over the role, with a line break in the name,
+a line break or a space after it, or longer than A4 on a larger page set after `compose`;
+`NavySidebar`, `CharcoalGold` and `SidebarPortrait` behind a letter, where the name had the wrong
+place; `SidebarPortrait` and `CharcoalGold` with white space at the end of a name; `CharcoalGold`
+with a long name that stood over the job title, or longer than its page on a larger page set after
+`compose`; `MidnightNavy` longer than A4 on a larger page set after `compose`; `MonogramSidebar`,
+`SidebarPortrait` and `EngineeringResume` without a job title; and `ObsidianInvoice` where a line's
+tax cell has changed. Behind such a letter `NavySidebar`, `CharcoalGold` and `SidebarPortrait` give
+other DOCX and PPTX files too. So do `CharcoalGold` and `SidebarPortrait` with that white space, in
+some cases where the PDF stays the same, `CharcoalGold` with that long name, and `CharcoalGold` and
+`MidnightNavy` longer than the page.
 
 ### If you protect PDFs with a backend you build
 

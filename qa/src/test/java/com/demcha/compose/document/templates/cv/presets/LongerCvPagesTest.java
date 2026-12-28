@@ -109,7 +109,12 @@ class LongerCvPagesTest {
                     List.of("Sidebar", "MainColumn"), "EXPERIENCE",
                     // The summary has no heading here either, nor has the skills' group.
                     // 46.5 points between two blocks, 25.7 at the foot of a page, and 2 from a text's ink to its line's foot.
-                    List.of("Summary", "Core"), name -> List.of("CONTACT"), 74.5, 25));
+                    List.of("Summary", "Core"), name -> List.of("CONTACT"), 74.5, 25),
+            new Cv("MidnightNavy", MidnightNavyFixtures::canonicalCv, MidnightNavy.create(), () -> GraphCompose.document().create(),
+                    List.of("Aside", "Main"), "EXPERIENCE",
+                    // The groups of the skills and of the languages have the names of their sections, and are not drawn.
+                    // 35.6 points between two blocks, 30.5 at the foot of a page, and 2 from a text's ink to its line's foot.
+                    List.of("SKILLS", "LANGUAGES"), name -> List.of("CONTACT", initial(name.first()), initial(name.last())), 68.5, 30));
 
     /** What a job's last sentence goes on with: whole words of it, as many as are needed. */
     private static final String MORE = "and trained four new colleagues, kept the records of the harbour office in order, "
@@ -439,7 +444,11 @@ class LongerCvPagesTest {
     }
 
     private static String initials(CvName name) {
-        return name.first().substring(0, 1) + name.last().charAt(0);
+        return initial(name.first()) + initial(name.last());
+    }
+
+    private static String initial(String name) {
+        return name.substring(0, 1);
     }
 
     private static DocumentSession with(DocumentSession session, Consumer<DocumentSession> fonts) {

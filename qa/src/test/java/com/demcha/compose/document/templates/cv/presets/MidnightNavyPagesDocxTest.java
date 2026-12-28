@@ -1,0 +1,101 @@
+package com.demcha.compose.document.templates.cv.presets;
+
+import com.demcha.compose.GraphCompose;
+import com.demcha.compose.document.api.DocumentSession;
+import com.demcha.compose.document.templates.cv.data.CvDocument;
+import com.demcha.compose.document.templates.cv.data.EntriesSection;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.poi.xwpf.usermodel.IBodyElement;
+import org.apache.poi.xwpf.usermodel.XWPFDocument;
+import org.apache.poi.xwpf.usermodel.XWPFParagraph;
+import org.apache.poi.xwpf.usermodel.XWPFTable;
+import org.junit.jupiter.api.Test;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTSpacing;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.STLineSpacingRule;
+
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import java.util.stream.IntStream;
+
+import static com.demcha.compose.document.templates.cv.presets.LongerCvReading.breaksThePage;
+import static com.demcha.compose.document.templates.cv.presets.LongerCvReading.docx;
+import static com.demcha.compose.document.templates.cv.presets.LongerCvReading.job;
+import static com.demcha.compose.document.templates.cv.presets.LongerCvReading.letters;
+import static com.demcha.compose.document.templates.cv.presets.LongerCvReading.pptx;
+import static com.demcha.compose.document.templates.cv.presets.LongerCvReading.says;
+import static com.demcha.compose.document.templates.cv.presets.LongerCvReading.text;
+import static com.demcha.compose.document.templates.cv.presets.LongerCvReading.twips;
+import static com.demcha.compose.document.templates.cv.presets.LongerCvReading.with;
+import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyles.LATER_PAGE_TOP;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
+
+/** The DOCX and the PPTX of a {@link MidnightNavy} CV that goes on to more pages. */
+class MidnightNavyPagesDocxTest {
+
+    @Test
+    void aLaterPageKeepsItsTopMarginItsTwoColumnsAndThePlateBehindThem() throws Exception {
+        try (DocumentSession session = GraphCompose.document().create()) {
+            MidnightNavy.create().compose(session, longCv());
+            int pages = session.layoutGraph().totalPages();
+            assertThat(pages).describedAs("the premise: more than two pages").isEqualTo(3);
+
+            try (XWPFDocument document = docx(session)) {
+                List<IBodyElement> body = document.getBodyElements();
+                List<Integer> breaks = IntStream.range(0, body.size())
+                        .filter(index -> body.get(index) instanceof XWPFParagraph paragraph && breaksThePage(paragraph)).boxed().toList();
+                assertThat(breaks).describedAs("a page break for every page after the first").hasSize(pages - 1);
+                for (int at : breaks) {
+                    assertThat(body.get(at + 1)).describedAs("what opens the page").isInstanceOf(XWPFParagraph.class);
+                    XWPFParagraph first = (XWPFParagraph) body.get(at + 1);
+                    CTSpacing spacing = first.getCTP().getPPr().getSpacing();
+                    assertThat(first.getText()).isEmpty();
+                    assertThat(twips(spacing.isSetBefore() ? spacing.getBefore() : null)).describedAs("the space before it").isZero();
+                    assertThat(spacing.getLineRule()).isEqualTo(STLineSpacingRule.EXACT);
+                    assertThat(twips(spacing.getLine()) + twips(spacing.isSetAfter() ? spacing.getAfter() : null))
+                            .describedAs("the line and the space after it, in twentieths of a point")
+                            .isCloseTo(Math.round(LATER_PAGE_TOP * 20), within(2L));
+                    assertThat(body.get(at + 2)).describedAs("what stands under the margin").isInstanceOf(XWPFTable.class);
+                    XWPFTable columns = (XWPFTable) body.get(at + 2);
+                    // The sidebar ends on page 1. Its column stays on the later pages, so the jobs keep their place.
+                    assertThat(columns.getRow(0).getTableCells()).describedAs("the two columns").hasSize(2);
+                    assertThat(text(columns.getRow(0).getCell(0))).describedAs("the sidebar").isEmpty();
+                    assertThat(text(columns.getRow(0).getCell(1))).describedAs("the main column").contains("harbouroffice");
+                }
+                // The sidebar's text is white, and the plate behind it is drawn by the header, which every page has.
+                String navy = String.format(Locale.ROOT, "%06X", MidnightNavyStyles.NAVY.color().getRGB() & 0xFFFFFF);
+                assertThat(document.getHeaderList()).describedAs("the header that draws the plate behind every page")
+                        .singleElement().satisfies(header ->
+                                assertThat(header._getHdrFtr().xmlText()).contains("Page background").containsIgnoringCase(navy));
+                assertThat(document.getDocument().getBody().getSectPr().isSetTitlePg()).describedAs("a first page of its own").isFalse();
+            }
+        }
+    }
+
+    @Test
+    void theDocxAndThePptxHoldAllTheTextOfThePdfOnce() throws Exception {
+        try (DocumentSession session = GraphCompose.document().create()) {
+            MidnightNavy.create().compose(session, longCv());
+            StringBuilder said = new StringBuilder();
+            try (PDDocument document = Loader.loadPDF(session.toPdfBytes())) {
+                for (int page = 1; page <= document.getNumberOfPages(); page++) {
+                    said.append(says(document, page));
+                }
+            }
+            String pdf = letters(said.toString());
+            assertThat(pdf).startsWith("amalexmorganmarketingmanagercontact");
+            // The ring with the two initials is a picture there, in a CV of one page too.
+            assertThat(pptx(session)).describedAs("the PPTX").isEqualTo(pdf.substring("am".length()));
+            try (XWPFDocument document = docx(session)) {
+                assertThat(text(document)).describedAs("the DOCX").isEqualTo(pdf);
+            }
+        }
+    }
+
+    /** Three pages: seven jobs of twelve lines in place of the sample's three. */
+    private static CvDocument longCv() {
+        return with(MidnightNavyFixtures.canonicalCv(), new EntriesSection("EXPERIENCE", Collections.nCopies(7, job("Clerk", 12))));
+    }
+}

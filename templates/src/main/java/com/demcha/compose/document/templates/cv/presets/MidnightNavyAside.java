@@ -31,7 +31,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.OptionalDouble;
+import java.util.function.Consumer;
 
+import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyles.ABOVE_CONTACT;
+import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyles.ABOVE_EDUCATION;
+import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyles.ABOVE_LANGUAGES;
+import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyles.ABOVE_SKILLS;
 import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyles.ASIDE_CONTENT_PAD;
 import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyles.ASIDE_DIM;
 import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyles.ASIDE_INNER_WIDTH;
@@ -42,6 +47,7 @@ import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyle
 import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyles.CONTACT_ICON_SIZE;
 import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyles.CONTACT_ROW_GAP;
 import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyles.CONTACT_RULE_WIDTH;
+import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyles.DEGREE_GAP;
 import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyles.EDUCATION_TITLE_SIZE;
 import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyles.EDUCATION_YEARS_SIZE;
 import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyles.FACE_SPACE_ADVANCE;
@@ -108,18 +114,78 @@ final class MidnightNavyAside {
         // the plate's full width, not on the text column, so the horizontal
         // inset is owned by the blocks under it instead.
         column.spacing(0).padding(new DocumentInsets(ASIDE_PAD_TOP, 0, 0, 0));
-        renderMonogram(column, identity);
-        renderNamePlate(column, identity);
-        renderContact(column, identity);
+        renderIdentity(column, identity);
+        renderContact(column, identity, ABOVE_CONTACT);
         if (SectionLookup.hasContent(education)) {
-            renderEducation(column, education);
+            renderEducation(column, education, 0, education.entries().size() - 1, ABOVE_EDUCATION);
         }
         if (SectionLookup.hasContent(skills)) {
-            renderSkills(column, skills);
+            renderSkills(column, skills, ABOVE_SKILLS);
         }
         if (SectionLookup.hasContent(languages)) {
-            renderLanguages(column, languages);
+            renderLanguages(column, languages, ABOVE_LANGUAGES);
         }
+    }
+
+    /**
+     * The column as blocks that move to another page whole, for a CV longer than the sheet: the
+     * monogram with the name plate, the contact lines, each degree, the skills and the languages.
+     * The first degree carries the heading. The gap above a block is its lead and not its margin,
+     * so that it stays behind where the block opens a page.
+     *
+     * @param identity  whose CV this is
+     * @param education the degrees, or {@code null}
+     * @param skills    the rated skills, or {@code null}
+     * @param languages the rated languages, or {@code null}
+     * @return the blocks, in order
+     */
+    static List<ColumnPages.Block> blocks(CvIdentity identity, EntriesSection education,
+                                          SkillsSection skills, SkillsSection languages) {
+        List<ColumnPages.Block> blocks = new ArrayList<>();
+        blocks.add(ColumnPages.Block.of("Identity", column -> renderIdentity(column, identity)));
+        blocks.add(block("Contact", ABOVE_CONTACT, column -> renderContact(column, identity, 0)));
+        if (SectionLookup.hasContent(education)) {
+            for (int i = 0; i < education.entries().size(); i++) {
+                int degree = i;
+                blocks.add(block(MidnightNavyWidgets.entryName("Education", degree),
+                        degree == 0 ? ABOVE_EDUCATION : DEGREE_GAP,
+                        column -> renderEducation(column, education, degree, degree, 0)));
+            }
+        }
+        if (SectionLookup.hasContent(skills)) {
+            blocks.add(block("Skills", ABOVE_SKILLS, column -> renderSkills(column, skills, 0)));
+        }
+        if (SectionLookup.hasContent(languages)) {
+            blocks.add(block("Languages", ABOVE_LANGUAGES,
+                    column -> renderLanguages(column, languages, 0)));
+        }
+        return blocks;
+    }
+
+    private static ColumnPages.Block block(String name, double gapAbove,
+                                           Consumer<SectionBuilder> content) {
+        return new ColumnPages.Block(name, MidnightNavyWidgets.gapAbove(name, gapAbove), content);
+    }
+
+    /**
+     * Draws one page of the column in a longer CV: the blocks the plan put there.
+     *
+     * @param column    the aside cell of that page
+     * @param blocks    all blocks of the column
+     * @param onPage    the indices of the blocks on this page
+     * @param firstPage whether the column begins here. The gap at the top of a later page stands
+     *                  above both columns and is not this one's
+     */
+    static void composePage(SectionBuilder column, List<ColumnPages.Block> blocks,
+                            List<Integer> onPage, boolean firstPage) {
+        column.spacing(0).padding(new DocumentInsets(firstPage ? ASIDE_PAD_TOP : 0, 0, 0, 0));
+        ColumnPages.compose(column, blocks, onPage);
+    }
+
+    /** The monogram over the name plate. */
+    private static void renderIdentity(SectionBuilder column, CvIdentity identity) {
+        renderMonogram(column, identity);
+        renderNamePlate(column, identity);
     }
 
     /** The outlined circle, carrying one initial per line of the name. */
@@ -179,7 +245,8 @@ final class MidnightNavyAside {
      * own label with the address behind it, so the column's width does not
      * depend on how long an address happens to be.</p>
      */
-    private static void renderContact(SectionBuilder column, CvIdentity identity) {
+    private static void renderContact(SectionBuilder column, CvIdentity identity,
+                                      double gapAbove) {
         Contact contact = identity.contact();
         List<Channel> channels = new ArrayList<>();
         channels.add(new Channel(MidnightNavyIcons.PHONE, contact.phone(),
@@ -193,7 +260,7 @@ final class MidnightNavyAside {
 
         column.addSection("Contact", block -> {
             block.spacing(0).padding(ASIDE_CONTENT_PAD)
-                    .margin(new DocumentInsets(px(37.2), 0, 0, 0));
+                    .margin(new DocumentInsets(gapAbove, 0, 0, 0));
             MidnightNavyWidgets.asideHeading(block, CONTACT_HEADING, CONTACT_RULE_WIDTH, px(23.6));
             block.addSection("ContactRows", rows -> {
                 rows.spacing(CONTACT_ROW_GAP);
@@ -217,15 +284,22 @@ final class MidnightNavyAside {
         });
     }
 
-    /** The degrees — the qualification, its institution and its years. */
-    private static void renderEducation(SectionBuilder column, EntriesSection education) {
-        column.addSection("Education", block -> {
+    /**
+     * The degrees from {@code first} to {@code last} — the qualification, its institution and its
+     * years — under the heading where the first degree of all is among them.
+     */
+    private static void renderEducation(SectionBuilder column, EntriesSection education,
+                                        int first, int last, double gapAbove) {
+        column.addSection(MidnightNavyWidgets.entryName("Education", first), block -> {
             block.spacing(0).padding(ASIDE_CONTENT_PAD)
-                    .margin(new DocumentInsets(px(55.4), 0, 0, 0));
-            MidnightNavyWidgets.asideHeading(block, education.title(), ASIDE_INNER_WIDTH, px(20.4));
+                    .margin(new DocumentInsets(gapAbove, 0, 0, 0));
+            if (first == 0) {
+                MidnightNavyWidgets.asideHeading(block, education.title(), ASIDE_INNER_WIDTH,
+                        px(20.4));
+            }
             block.addSection("EducationEntries", rows -> {
-                rows.spacing(px(29.8));
-                for (CvEntry entry : education.entries()) {
+                rows.spacing(DEGREE_GAP);
+                for (CvEntry entry : education.entries().subList(first, last + 1)) {
                     rows.addSection("EducationEntry", item -> {
                         item.spacing(0).keepTogether();
                         item.addParagraph(p -> {
@@ -266,11 +340,12 @@ final class MidnightNavyAside {
     }
 
     /** The skills — a label beside a meter, one row each. */
-    private static void renderSkills(SectionBuilder column, SkillsSection skills) {
+    private static void renderSkills(SectionBuilder column, SkillsSection skills,
+                                     double gapAbove) {
         List<CvSkill> entries = flatten(skills);
         column.addSection("Skills", block -> {
             block.spacing(0).padding(ASIDE_CONTENT_PAD)
-                    .margin(new DocumentInsets(px(37.4), 0, 0, 0));
+                    .margin(new DocumentInsets(gapAbove, 0, 0, 0));
             MidnightNavyWidgets.asideHeading(block, skills.title(), ASIDE_INNER_WIDTH, px(21));
             block.addSection("SkillRows", rows -> {
                 rows.spacing(SKILL_ROW_GAP);
@@ -327,11 +402,12 @@ final class MidnightNavyAside {
      * <p>The rating is a fraction like every other level in the model, and the
      * design shows it in fifths, so it is rounded to the nearest dot.</p>
      */
-    private static void renderLanguages(SectionBuilder column, SkillsSection languages) {
+    private static void renderLanguages(SectionBuilder column, SkillsSection languages,
+                                        double gapAbove) {
         List<CvSkill> entries = flatten(languages);
         column.addSection("Languages", block -> {
             block.spacing(0).padding(ASIDE_CONTENT_PAD)
-                    .margin(new DocumentInsets(px(52.7), 0, 0, 0));
+                    .margin(new DocumentInsets(gapAbove, 0, 0, 0));
             MidnightNavyWidgets.asideHeading(block, languages.title(), ASIDE_INNER_WIDTH, px(26.6));
             block.addSection("LanguageRows", rows -> {
                 rows.spacing(LANGUAGE_ROW_GAP);

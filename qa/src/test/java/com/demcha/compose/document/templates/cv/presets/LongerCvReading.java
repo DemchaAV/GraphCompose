@@ -33,8 +33,8 @@ import java.util.Locale;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * What the tests of the presets that go on to more pages with a stack of columns on each, {@link NavySidebar} and
- * {@link CharcoalGold}, share: how they change a sample, and how they read its layout, its PDF, its DOCX and its PPTX.
+ * What the tests of the presets that go on to more pages with two columns on each, {@link NavySidebar}, {@link CharcoalGold}
+ * and {@link MidnightNavy}, share: how they change a sample, and how they read its layout, its PDF, its DOCX and its PPTX.
  */
 final class LongerCvReading {
 
@@ -110,7 +110,7 @@ final class LongerCvReading {
                 .map(node -> node.semanticName() + " on " + node.startPage()).toList();
     }
 
-    /** Where every node of the CV stands under the stacks of this name, on pages counted from this one. */
+    /** Where every node of the CV stands under the stacks or rows of this name, on pages counted from this one. */
     static List<String> placed(LayoutGraph layout, String grid, int from) {
         return layout.nodes().stream().filter(node -> node.path().contains("/" + grid))
                 .map(node -> String.format(Locale.ROOT, "%s %d %.2f %.2f %.2f %.2f", node.semanticName(), node.startPage() - from,

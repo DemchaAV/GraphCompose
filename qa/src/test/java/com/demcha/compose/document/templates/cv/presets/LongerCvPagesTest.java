@@ -110,6 +110,13 @@ class LongerCvPagesTest {
                     // The summary has no heading here either, nor has the skills' group.
                     // 46.5 points between two blocks, 25.7 at the foot of a page, and 2 from a text's ink to its line's foot.
                     List.of("Summary", "Core"), name -> List.of("CONTACT"), 74.5, 25),
+            new Cv("SlateOrange", SlateOrangeFixtures::canonicalCv, SlateOrange.create(), () -> GraphCompose.document().create(),
+                    List.of("Sidebar", "MainColumn"), "PROFESSIONAL EXPERIENCE",
+                    // The specialisms have no heading, and the languages' group has the name of its section.
+                    // 23.9 points between two blocks, 22 at the foot of a page, and 2 from a text's ink to its line's foot.
+                    List.of("SPECIALISMS", "LANGUAGES"),
+                    // The word for each language's level is in the data too, and this test does not collect it.
+                    name -> List.of(initials(name), "Native", "Professional Working", "Basic"), 48, 19),
             new Cv("MidnightNavy", MidnightNavyFixtures::canonicalCv, MidnightNavy.create(), () -> GraphCompose.document().create(),
                     List.of("Aside", "Main"), "EXPERIENCE",
                     // The groups of the skills and of the languages have the names of their sections, and are not drawn.

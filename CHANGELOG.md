@@ -127,22 +127,24 @@ follow semantic versioning; release dates are ISO 8601.
   everything on page 2, with the dark band behind it a second time and dark text on it. A longer one
   still stopped the render with an `AtomicNodeTooLargeException`. Each column fills page 1 now and
   goes on to the next page, a whole job or list at a time, the degrees and certificates as one block,
-  and later pages have no band. With a long name, a long job title or more than two links the text of
-  the masthead ran out of the band, and its white letters could not be seen on the white paper. The
-  band, the orange tile and the line beside the contacts grow with that text now. **A CV of one page
-  with such a masthead looks different for it: the text below stands lower, and a full CV takes a
-  second page.** Any other CV that fits its page is as before. A single job or list taller than a page
-  between its margins is still refused with that exception, from `compose` now and by its name, so
-  such a CV cannot be saved as DOCX any more. A longer CV, or one with a higher masthead, takes away
-  the page backgrounds of the session, also those you set, and draws its band and lines itself. With
-  side margins from a `pageMargins` rule they end at the margins. Behind an ordinary `SlateOrange` CV
-  in the same session such a CV stays as it was, the refusal too: give each CV a session of its own. In
-  one session a longer CV can begin under the end of another longer one, so that
-  a page holds two people; add a page break between them. The pages are fixed in `compose`, for A4. A
-  larger page size set after it no longer puts a longer CV on one page, and a smaller one, or a
-  `pageMargins` rule that leaves later pages less room, can leave a page empty or stop the render. Set
-  `pageMargins`, headers and footers and register the fonts before `compose`. As with `OrangeOps`, the
-  log of a longer CV can hold a `document.layout.failed` warning although the document comes out whole.
+  and later pages have no band. With a long name, a long job title, many specialisms or more than two
+  links the text of the masthead ran out of the band, and its white letters could not be seen on the
+  white paper. The band, the orange tile and the line beside the contacts grow with that text now. **A
+  CV of one page with such a masthead looks different for it: the text below stands lower, and a full
+  CV takes a second page.** Any other CV that fits its page is as before. A single job or list, a
+  profile, or the block of degrees and certificates, taller than a page between its margins is still
+  refused with that exception, from `compose` now and by its name, so such a CV cannot be saved as DOCX
+  any more. A longer CV, or one with a higher masthead, draws its band and lines itself and takes away
+  the page backgrounds of the session, also those you set. Behind an ordinary `SlateOrange` CV in the
+  same session it stays as it was, the refusal too. In one session a longer CV can begin under the end
+  of another longer one, so that a page holds two people, and each CV behind such a one lays the whole
+  session out again, so many of them take longer. A session for each CV avoids all of that. The pages
+  are fixed in `compose`, for A4. A larger page size set after it no longer puts a longer CV on one
+  page, and a smaller one, or a `pageMargins` rule that leaves later pages less room, can leave a page
+  empty or stop the render. Side margins on the CV's pages stop the render as before, unless the CV has
+  neither lists nor jobs. Set `pageMargins`, headers and footers and register the fonts before
+  `compose`. As with `OrangeOps`, the log of a longer CV can hold a `document.layout.failed` warning
+  although the document comes out whole.
 - **The `MidnightNavy` CV template goes on to more pages.** A CV a little longer than its page, by one
   job for example, stopped the render with an `AtomicNodeTooLargeException`. Each column fills page 1
   now and goes on to the next page, a whole job, degree or list at a time, and the navy column runs

@@ -97,6 +97,17 @@ final class SlateOrangeMain {
         main.spacing(0);
         main.padding((float) BODY_TOP, (float) PAGE_MARGIN, (float) PAGE_MARGIN,
                 (float) HALF_GAP);
+        composeWhole(main, profile, experience, education, certifications, false);
+    }
+
+    /**
+     * The column in one piece, in a section that is padded already.
+     *
+     * @param divided whether the credentials draw the line between them
+     */
+    static void composeWhole(SectionBuilder main, ParagraphSection profile,
+                             EntriesSection experience, EntriesSection education,
+                             EntriesSection certifications, boolean divided) {
         if (profile != null && !profile.body().isBlank()) {
             renderProfile(main, profile);
         }
@@ -110,7 +121,7 @@ final class SlateOrangeMain {
         if (hasEntries(education) || hasEntries(certifications)) {
             main.addSection("Credentials", block -> {
                 block.margin((float) EXPERIENCE_TO_RULE, 0f, 0f, 0f);
-                renderCredentials(block, education, certifications, false);
+                renderCredentials(block, education, certifications, divided);
             });
         }
     }

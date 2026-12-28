@@ -5,6 +5,8 @@ import com.demcha.compose.document.dsl.PageFlowBuilder;
 import com.demcha.compose.document.dsl.RowBuilder;
 import com.demcha.compose.document.dsl.SectionBuilder;
 import com.demcha.compose.document.exceptions.AtomicNodeTooLargeException;
+import com.demcha.compose.document.layout.LayoutGraph;
+import com.demcha.compose.document.layout.PlacedNode;
 import com.demcha.compose.document.node.DocumentNode;
 import com.demcha.compose.document.style.DocumentInsets;
 import com.demcha.compose.document.templates.cv.data.CvIdentity;
@@ -14,7 +16,6 @@ import com.demcha.compose.document.templates.cv.data.SkillsSection;
 
 import java.util.List;
 import java.util.function.Consumer;
-import java.util.stream.IntStream;
 
 import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles.BODY_TOP;
 import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles.HALF_GAP;
@@ -81,8 +82,10 @@ final class SlateOrangePages {
      * @param cv       what the CV has
      * @throws AtomicNodeTooLargeException if a block of a longer CV is taller
      *                                     than a page. The session then has the
-     *                                     roots it had, and none of this CV's
-     *                                     page backgrounds
+     *                                     roots it had. With none it has no
+     *                                     page background either, not even one
+     *                                     of the caller's, which cannot be
+     *                                     read to be put back
      */
     static void compose(DocumentSession document, Content cv) {
         SlateOrangePages pages = new SlateOrangePages(document, cv);
@@ -99,11 +102,11 @@ final class SlateOrangePages {
         }
         try {
             pages.composeSheetOrOwnFills(before);
-        } catch (AtomicNodeTooLargeException tooTall) {
+        } catch (RuntimeException notComposed) {
             if (alone) {
                 document.pageBackgrounds(List.of());
             }
-            throw tooTall;
+            throw notComposed;
         }
         if (document.roots().stream().noneMatch(SlateOrangePages::standsOnPageBackgrounds)) {
             document.pageBackgrounds(List.of());
@@ -125,7 +128,7 @@ final class SlateOrangePages {
         if (before.stream().noneMatch(SlateOrangePages::hasOwnFills)) {
             SheetOrPages.compose(document, this::composeSheet, this::top, this::composePages);
             if (document.roots().stream().noneMatch(SlateOrangePages::standsOnPageBackgrounds)
-                    || !isMastheadGrown(before.size())) {
+                    || !needsOwnFills(before.size())) {
                 return;
             }
             List<DocumentNode> sheet = document.roots();
@@ -133,7 +136,7 @@ final class SlateOrangePages {
             try {
                 composeWithOwnFills();
                 document.layoutGraph();
-            } catch (RuntimeException notWithTheHigherMasthead) {
+            } catch (RuntimeException notWithItsOwn) {
                 put(sheet);
             }
             return;
@@ -141,11 +144,23 @@ final class SlateOrangePages {
         composeWithOwnFills();
     }
 
-    /** Whether the sheet that stands in the session has a text under the foot of its band. */
-    private boolean isMastheadGrown(int firstRoot) {
+    /**
+     * Whether the page backgrounds do not suit the sheet that stands in the
+     * session: a text of its masthead is under the foot of the band, or its
+     * columns stand on the page after the masthead's, where the band would be
+     * behind them. They do where the pages were tried and one of their blocks
+     * was refused.
+     */
+    private boolean needsOwnFills(int firstRoot) {
         try {
-            masthead = SlateOrangeMasthead.sizeIn(document.layoutGraph(), firstRoot);
-            return masthead.grown();
+            LayoutGraph layout = document.layoutGraph();
+            masthead = SlateOrangeMasthead.sizeIn(layout, firstRoot);
+            // By the masthead and the columns: the root can begin on a page that both have left.
+            return masthead.grown() || layout.nodes().stream()
+                    .filter(node -> node.parentPath() == null && node.childIndex() >= firstRoot)
+                    .anyMatch(root -> layout.nodes().stream()
+                            .filter(node -> root.path().equals(node.parentPath()))
+                            .mapToInt(PlacedNode::startPage).distinct().count() > 1);
         } catch (RuntimeException notLaidOut) {
             // The render meets it again and throws it.
             return false;
@@ -189,27 +204,34 @@ final class SlateOrangePages {
     /** The masthead's size, measured under what stands before the CV when it is first needed. */
     private SlateOrangeMasthead.Size masthead() {
         if (masthead == null) {
-            masthead = SlateOrangeMasthead.measure(document, cv.identity(), cv.specialisms());
+            try {
+                masthead = SlateOrangeMasthead.measure(document, cv.identity(), cv.specialisms());
+            } catch (RuntimeException notLaidOut) {
+                // Nor can the CV be then, whatever its size: the render throws it.
+                masthead = SlateOrangeMasthead.DESIGN;
+            }
         }
         return masthead;
     }
 
     private void composeOnePageWithOwnFills() {
-        List<ColumnPages.Block> side = sidePieces();
-        SlateOrangeMain.Pieces main = mainPieces();
         double body = PAGE_HEIGHT - masthead().height() - BODY_TOP - PAGE_MARGIN;
         document.pageFlow(page -> {
             top(page);
             page.addRow("Body", row -> body(row, body, PAGE_MARGIN,
-                    column -> ColumnPages.compose(column, side, all(side)),
-                    column -> SlateOrangeMain.composePage(column, main, all(main.blocks()))));
+                    side -> SlateOrangeAside.composeWhole(side, cv.competencies(),
+                            cv.achievements(), cv.languages(), cv.facts()),
+                    main -> SlateOrangeMain.composeWhole(main, cv.profile(), cv.experience(),
+                            cv.education(), cv.certifications(), true)));
         });
     }
 
     /** The CV over as many pages as its blocks need. */
     private int composePages(SheetOrPages.Room room) {
-        List<ColumnPages.Block> side = sidePieces();
-        SlateOrangeMain.Pieces main = mainPieces();
+        List<ColumnPages.Block> side = SlateOrangeAside.pieces(cv.competencies(),
+                cv.achievements(), cv.languages(), cv.facts());
+        SlateOrangeMain.Pieces main = SlateOrangeMain.pieces(cv.profile(), cv.experience(),
+                cv.education(), cv.certifications());
         double firstPage = room.firstPage() - PAGE_MARGIN;
         double laterPages = room.nextPage() - BODY_TOP - PAGE_MARGIN;
         ColumnPages.Plan plan = ColumnPages.split(document, room.page(), List.of(
@@ -259,20 +281,6 @@ final class SlateOrangePages {
                     HALF_GAP - RULE_THICKNESS / 2 - LINE_CELL));
             main.accept(column);
         });
-    }
-
-    private List<ColumnPages.Block> sidePieces() {
-        return SlateOrangeAside.pieces(cv.competencies(), cv.achievements(), cv.languages(),
-                cv.facts());
-    }
-
-    private SlateOrangeMain.Pieces mainPieces() {
-        return SlateOrangeMain.pieces(cv.profile(), cv.experience(), cv.education(),
-                cv.certifications());
-    }
-
-    private static List<Integer> all(List<ColumnPages.Block> blocks) {
-        return IntStream.range(0, blocks.size()).boxed().toList();
     }
 
     private void put(List<DocumentNode> roots) {

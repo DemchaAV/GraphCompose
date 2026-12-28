@@ -78,6 +78,13 @@ final class SlateOrangeAside {
         side.spacing(0);
         side.padding((float) BODY_TOP, (float) HALF_GAP, (float) PAGE_MARGIN,
                 (float) PAGE_MARGIN);
+        composeWhole(side, competencies, achievements, languages, facts);
+    }
+
+    /** The column in one piece, in a section that is padded already. */
+    static void composeWhole(SectionBuilder side, EntriesSection competencies,
+                             EntriesSection achievements, SkillsSection languages,
+                             EntriesSection facts) {
         if (hasEntries(competencies)) {
             renderCompetencies(side, competencies);
         }

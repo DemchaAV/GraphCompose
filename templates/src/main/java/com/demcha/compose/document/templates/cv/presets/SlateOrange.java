@@ -36,8 +36,12 @@ import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles
  * its text, draws the four with its own blocks and takes the page backgrounds
  * away. The band then grows with the name, the role, the specialisms and the
  * contact lines, the tile and the orange hairline grow with it, and later
- * pages have no band. Where a {@code pageMargins} rule gives such a page side
- * margins, these fills end at the margins.</p>
+ * pages have no band.</p>
+ *
+ * <p>A {@code pageMargins} rule with side margins does not suit this preset.
+ * The tables of both columns have fixed widths, and the render refuses them on
+ * a narrower page. A CV without any list or role is drawn there, and fills of
+ * its own end at the margins.</p>
  *
  * <p>Page backgrounds of the caller's own are replaced either way, unless the
  * CV is refused behind other content.</p>
@@ -63,7 +67,7 @@ import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles
  * the certificates are one block. A heading stays with the first entry under
  * it and is not repeated.</p>
  *
- * <p>A single role or list taller than a page between its margins is refused:
+ * <p>A single block taller than a page between its margins is refused:
  * {@code compose} throws an {@code AtomicNodeTooLargeException} that names the
  * block. The preset draws no cap of its own, because a CV that quietly loses a
  * role is worse than one that refuses to compose.</p>

@@ -105,6 +105,9 @@ final class SlateOrangeMasthead {
     record Size(double height, double initials, boolean grown) {
     }
 
+    /** The design's band, for a masthead that cannot be measured. */
+    static final Size DESIGN = new Size(MASTHEAD_HEIGHT, MASTHEAD_HEIGHT, false);
+
     /** One line of the contact column: a mark, a value and where it points. */
     private record Channel(String token, String value, String href) {
     }

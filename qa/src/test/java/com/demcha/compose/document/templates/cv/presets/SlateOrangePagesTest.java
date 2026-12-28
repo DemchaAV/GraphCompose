@@ -450,22 +450,47 @@ class SlateOrangePagesTest {
     // -- the sheet put back ------------------------------------------------
 
     /**
-     * Page 1 is narrower by ten points, so the profile is a line higher there than any page holds. The sheet moves to page 2
-     * with it and can be drawn, and its masthead stands on page 1.
+     * Page 1 is narrower by ten points, so the profile is a line higher there than any page holds. The two columns move to page 2
+     * whole and can be drawn, and the masthead stands on page 1. A band of the page's would be behind the columns too.
      */
     @Test
-    void aSheetPutBackBecauseABlockWasRefusedHasItsBand() throws Exception {
+    void columnsOnThePageAfterTheMastheadHaveNoBandBehindThem() throws Exception {
         CvDocument cv = ofAProfile("Kept the store of the harbour office in order. ".repeat(105).strip());
-        try (DocumentSession session = GraphCompose.document().create()) {
-            session.pageMargins(List.of(PageMarginRule.page(1, new DocumentInsets(0, 5, 0, 5))));
-            SlateOrange.create().compose(session, cv);
-            assertThat(session.layoutGraph().totalPages()).isEqualTo(2);
-            assertThat(session.layoutGraph().nodes()).extracting(PlacedNode::semanticName).doesNotContain(SlateOrangeMasthead.OWN_BAND);
-            assertThat(session.roots()).hasSize(1);
-            try (PDDocument pdf = Loader.loadPDF(session.toPdfBytes())) {
-                assertBandOfTheDesign(image(pdf, 0));
+        for (boolean behindALetter : List.of(false, true)) {
+            int first = behindALetter ? 1 : 0;
+            try (DocumentSession session = GraphCompose.document().create()) {
+                session.pageMargins(List.of(PageMarginRule.page(first + 1, new DocumentInsets(0, 5, 0, 5))));
+                if (behindALetter) {
+                    letter(session);
+                }
+                SlateOrange.create().compose(session, cv);
+                assertThat(session.layoutGraph().totalPages()).isEqualTo(first + 2);
+                assertThat(named(session.layoutGraph(), GRID).startPage()).isEqualTo(first + 1);
+                assertThat(session.roots()).hasSize(first + 1);
+                try (PDDocument pdf = Loader.loadPDF(session.toPdfBytes())) {
+                    assertBandOfTheDesign(image(pdf, first));
+                    assertThat(colours(image(pdf, first + 1))).describedAs("the columns' page").doesNotContain(rgb(SLATE), rgb(ACCENT));
+                }
             }
         }
+    }
+
+    /**
+     * The sheet fits its page to a few points, and with a band of its own height it needs a second one, which has no room for it
+     * here. What was drawn before is drawn still.
+     */
+    @Test
+    void aGrownCvThatNeedsAPageItCannotHaveStaysAsTheSheet() {
+        CvDocument grown = called(shortSample(), CvName.of("Alexandrina", "Papadopoulos"));
+        IntFunction<CvDocument> longer = words -> with(grown, new ParagraphSection("PROFESSIONAL PROFILE", "Kept the books. ".repeat(words)));
+        int words = IntStream.range(1, 200).filter(count -> layout(longer.apply(count), session -> { }).totalPages() > 1)
+                .findFirst().orElseThrow();
+        assertThat(words).isGreaterThan(1);
+        LayoutGraph layout = layout(longer.apply(words), session -> session.pageMargins(
+                List.of(PageMarginRule.from(2, new DocumentInsets(PAGE.height() - 10, 0, 0, 0)))));
+        assertThat(layout.totalPages()).isEqualTo(1);
+        assertThat(layout.nodes()).extracting(PlacedNode::semanticName).contains("MainColumn").doesNotContain(SlateOrangeMasthead.OWN_BAND);
+        assertThat(layout.fragments()).filteredOn(fragment -> fragment.path().startsWith("@page-background")).hasSize(4);
     }
 
     /** The tables of the third page are wider than it is, so neither way can be drawn there. What the caller mends is drawn whole. */
@@ -541,6 +566,49 @@ class SlateOrangePagesTest {
             session.pageFlow(page -> page.name("CallersOwn").addParagraph("A line."));
             try (PDDocument pdf = Loader.loadPDF(session.toPdfBytes())) {
                 assertThat(colours(image(pdf, 0))).doesNotContain(rgb(SLATE), rgb(ACCENT));
+            }
+        }
+    }
+
+    /** A mark the preset does not know stops the CV before a root of it is in the session. */
+    @Test
+    void aCvThatCannotBeComposedLeavesNoFillBehind() throws Exception {
+        CvDocument unknown = with(SlateOrangeFixtures.canonicalCv(), new EntriesSection("SKILLS",
+                List.of(CvEntry.builder("Bookkeeping").icon("no-such-mark").build())));
+        try (DocumentSession session = GraphCompose.document().create()) {
+            assertThatThrownBy(() -> SlateOrange.create().compose(session, unknown)).hasMessageContaining("no-such-mark");
+            session.pageFlow(page -> page.name("CallersOwn").addParagraph("A line."));
+            try (PDDocument pdf = Loader.loadPDF(session.toPdfBytes())) {
+                assertThat(colours(image(pdf, 0))).doesNotContain(rgb(SLATE), rgb(ACCENT));
+            }
+        }
+    }
+
+    @Test
+    void aRefusedCvBehindALongerOneLeavesThatOneAsItWas() throws Exception {
+        CvDocument tall = with(SlateOrangeFixtures.canonicalCv(), new EntriesSection(EXPERIENCE, List.of(job("Clerk", 70))));
+        try (DocumentSession session = GraphCompose.document().create()) {
+            SlateOrange.create().compose(session, longSample());
+            List<DocumentNode> before = session.roots();
+            assertThatThrownBy(() -> SlateOrange.create().compose(session, tall)).isInstanceOf(AtomicNodeTooLargeException.class)
+                    .hasMessageContaining("Experience");
+            assertThat(session.roots()).isEqualTo(before);
+            assertThat(pixels(session.toPdfBytes())).isEqualTo(pages(longSample(), nothing -> { }));
+        }
+    }
+
+    /** What is wrong with the caller's own content is thrown by the render, as it always was, and not by the CV behind it. */
+    @Test
+    void aBlockOfTheCallersThatNoPageHoldsIsLeftToTheRender() {
+        for (CvDocument first : List.of(longSample(), SlateOrangeFixtures.canonicalCv())) {
+            try (DocumentSession session = GraphCompose.document().create()) {
+                SlateOrange.create().compose(session, first);
+                session.pageFlow(page -> page.name("CallersOwn").addShape(shape -> shape.name("TooTall").size(40, 900)));
+                for (CvDocument second : List.of(SlateOrangeFixtures.canonicalCv(), longSample())) {
+                    SlateOrange.create().compose(session, second);
+                }
+                assertThat(session.roots()).hasSize(4);
+                assertThatThrownBy(session::layoutGraph).isInstanceOf(AtomicNodeTooLargeException.class).hasMessageContaining("TooTall");
             }
         }
     }

@@ -134,7 +134,9 @@ follow semantic versioning; release dates are ISO 8601.
   CV takes a second page.** Any other CV that fits its page is as before. A single job or list, a
   profile, or the block of degrees and certificates, taller than a page between its margins is still
   refused with that exception, from `compose` now and by its name, so such a CV cannot be saved as DOCX
-  any more. A longer CV, or one with a higher masthead, draws its band and lines itself and takes away
+  any more. A masthead taller than the page, with 36 links for example, is still refused too, and now
+  also behind another CV with a higher masthead, where its name and links could not be seen before. A
+  longer CV, or one with a higher masthead, draws its band and lines itself and takes away
   the page backgrounds of the session, also those you set. Behind an ordinary `SlateOrange` CV in the
   same session it stays as it was, the refusal too. In one session a longer CV can begin under the end
   of another longer one, so that a page holds two people, and each CV behind such a one lays the whole

@@ -22,7 +22,6 @@ import com.demcha.compose.document.templates.cv.data.CvDocument;
 import com.demcha.compose.document.templates.cv.data.CvEntry;
 import com.demcha.compose.document.templates.cv.data.CvIdentity;
 import com.demcha.compose.document.templates.cv.data.CvName;
-import com.demcha.compose.document.templates.cv.data.CvSection;
 import com.demcha.compose.document.templates.cv.data.EntriesSection;
 import com.demcha.compose.document.templates.cv.data.ParagraphSection;
 import com.demcha.compose.document.templates.cv.data.RowsSection;
@@ -31,18 +30,28 @@ import com.demcha.compose.document.templates.cv.data.SkillsSection;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.rendering.PDFRenderer;
-import org.apache.pdfbox.text.PDFTextStripper;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.stream.IntStream;
 
+import static com.demcha.compose.document.templates.cv.presets.LongerCvReading.blocksByPage;
+import static com.demcha.compose.document.templates.cv.presets.LongerCvReading.called;
+import static com.demcha.compose.document.templates.cv.presets.LongerCvReading.codes;
+import static com.demcha.compose.document.templates.cv.presets.LongerCvReading.drawn;
+import static com.demcha.compose.document.templates.cv.presets.LongerCvReading.job;
+import static com.demcha.compose.document.templates.cv.presets.LongerCvReading.lines;
+import static com.demcha.compose.document.templates.cv.presets.LongerCvReading.middle;
+import static com.demcha.compose.document.templates.cv.presets.LongerCvReading.named;
+import static com.demcha.compose.document.templates.cv.presets.LongerCvReading.says;
+import static com.demcha.compose.document.templates.cv.presets.LongerCvReading.section;
+import static com.demcha.compose.document.templates.cv.presets.LongerCvReading.texts;
+import static com.demcha.compose.document.templates.cv.presets.LongerCvReading.with;
 import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles.LATER_PAGE_TOP;
 import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles.MAIN_WIDTH;
 import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles.PAGE;
@@ -102,8 +111,8 @@ class NavySidebarPagesTest {
         for (boolean main : List.of(true, false)) {
             List<PlacedFragment> sheet = texts(alone(main, main ? Main.of(cv)::sheet : Aside.of(cv)::sheet), "Column");
             List<PlacedFragment> pages = texts(layout, main ? "Main" : "Sidebar");
-            assertThat(pages).extracting(NavySidebarPagesTest::widthAndPlace)
-                    .isEqualTo(sheet.stream().map(NavySidebarPagesTest::widthAndPlace).toList());
+            assertThat(pages).extracting(LongerCvReading::widthAndPlace)
+                    .isEqualTo(sheet.stream().map(LongerCvReading::widthAndPlace).toList());
             for (int i = 1; i < pages.size(); i++) {
                 if (pages.get(i).pageIndex() == pages.get(i - 1).pageIndex()) {
                     assertThat(pages.get(i - 1).y() - pages.get(i).y())
@@ -286,11 +295,6 @@ class NavySidebarPagesTest {
         }
     }
 
-    private static List<String> blocksByPage(LayoutGraph layout) {
-        return layout.nodes().stream().filter(node -> node.semanticName() != null)
-                .map(node -> node.semanticName() + " on " + node.startPage()).toList();
-    }
-
     @Test
     void whiteSpaceAtTheEndOfTheNameChangesNothingThatIsDrawn() {
         CvDocument sample = NavySidebarFixtures.canonicalCv();
@@ -323,10 +327,6 @@ class NavySidebarPagesTest {
             assertThat(named(layout, "NamePlace").placementHeight()).describedAs("the place kept for %s", codes(name.full()))
                     .isCloseTo(named(layout, "Name").placementHeight(), within(0.01));
         }
-    }
-
-    private static List<String> codes(String text) {
-        return text.chars().mapToObj(character -> String.format("U+%04X", character)).toList();
     }
 
     @Test
@@ -371,11 +371,6 @@ class NavySidebarPagesTest {
         PlacedFragment role = texts(layout, "Role").get(0);
         assertThat(drawn.y()).describedAs("the foot of %s over the top of the role, on %d pages", name.full(), pages)
                 .isGreaterThan(role.y() + role.height());
-    }
-
-    private static CvDocument called(CvDocument cv, CvName name) {
-        CvIdentity who = cv.identity();
-        return new CvDocument(new CvIdentity(name, who.jobTitle(), who.contact(), who.links(), who.portrait()), cv.placements());
     }
 
     /** From side margins of about 50.5 points on the sample's name breaks into two lines on the letter's page, where it is measured. */
@@ -542,37 +537,12 @@ class NavySidebarPagesTest {
         return named(alone(main, column), "Column").placementHeight();
     }
 
-    /** What is drawn and where, to a hundredth of a point; not the boxes the layout keeps for itself. */
-    private static List<String> drawn(LayoutGraph layout) {
-        return layout.fragments().stream().filter(fragment -> !fragment.payload().getClass().getSimpleName().equals("LayoutAnchorPayload"))
-                .map(fragment -> String.format(Locale.ROOT, "%s %.2f %.2f %.2f %.2f", fragment.payload().getClass().getSimpleName(),
-                        fragment.x(), fragment.y(), fragment.width(), fragment.height())).toList();
-    }
-
-    private static List<PlacedFragment> texts(LayoutGraph layout, String column) {
-        return layout.fragments().stream().filter(fragment -> fragment.payload() instanceof ParagraphFragmentPayload
-                && fragment.path().contains("/" + column + "[")).toList();
-    }
-
-    private static String widthAndPlace(PlacedFragment fragment) {
-        return String.format(Locale.ROOT, "%s %.2f %.2f %.2f", fragment.path().replaceAll(".*/|\\[\\d+]$", ""), fragment.x(),
-                fragment.width(), fragment.height());
-    }
-
     private static List<PlacedFragment> rails(LayoutGraph layout, int page) {
-        return layout.fragments().stream().filter(fragment -> fragment.pageIndex() == page
-                && Math.abs(fragment.width() - RAIL_WIDTH) < 0.001 && fragment.height() > 1).toList();
+        return LongerCvReading.rails(layout, page, RAIL_WIDTH);
     }
 
-    private static double middle(PlacedNode node) {
-        return node.placementY() + node.placementHeight() / 2;
-    }
-
-    /** Where every node of the CV stands, on pages counted from this one. */
     private static List<String> placed(LayoutGraph layout, int from) {
-        return layout.nodes().stream().filter(node -> node.path().contains("/" + GRID))
-                .map(node -> String.format(Locale.ROOT, "%s %d %.2f %.2f %.2f %.2f", node.semanticName(), node.startPage() - from,
-                        node.placementX(), node.placementY(), node.placementWidth(), node.placementHeight())).toList();
+        return LongerCvReading.placed(layout, GRID, from);
     }
 
     private static PDDocument pdf(CvDocument cv) throws Exception {
@@ -580,15 +550,6 @@ class NavySidebarPagesTest {
             NavySidebar.create().compose(session, cv);
             return Loader.loadPDF(session.toPdfBytes());
         }
-    }
-
-    /** A page's text in the order of its content stream, without spaces. */
-    private static String says(PDDocument pdf, int page) throws Exception {
-        PDFTextStripper stripper = new PDFTextStripper();
-        stripper.setSortByPosition(false);
-        stripper.setStartPage(page);
-        stripper.setEndPage(page);
-        return stripper.getText(pdf).replaceAll("\\s+", "");
     }
 
     /** The sample with twelve jobs and ten degrees: three pages, with both columns on the first two. */
@@ -601,37 +562,12 @@ class NavySidebarPagesTest {
                 IntStream.range(0, 12).mapToObj(index -> job("Clerk" + index, 5)).toList()));
     }
 
-    private static CvEntry job(String title, int bullets) {
-        return CvEntry.builder(title).subtitle("Harbour Office").date("2020").body(lines(bullets)).build();
-    }
-
-    private static String lines(int count) {
-        return String.join("\n", Collections.nCopies(count, "Kept the books."));
-    }
-
-    /** The CV with this section in place of the one with its title. */
-    private static CvDocument with(CvDocument cv, CvSection section) {
-        assertThat(cv.sections()).extracting(CvSection::title).contains(section.title());
-        return new CvDocument(cv.identity(), cv.placements().stream()
-                .map(placement -> placement.section().title().equals(section.title())
-                        ? new CvDocument.Placement(placement.slot(), section) : placement).toList());
-    }
-
-    private static <T extends CvSection> T section(CvDocument cv, Class<T> type, String title) {
-        return cv.sections().stream().filter(section -> section.title().equals(title)).map(type::cast).findFirst().orElseThrow();
-    }
-
     private static LayoutGraph layout(CvDocument cv, Consumer<DocumentSession> before) {
         try (DocumentSession session = GraphCompose.document().create()) {
             before.accept(session);
             NavySidebar.create().compose(session, cv);
             return session.layoutGraph();
         }
-    }
-
-    private static PlacedNode named(LayoutGraph layout, String name) {
-        return layout.nodes().stream().filter(node -> name.equals(node.semanticName())).findFirst()
-                .orElseThrow(() -> new AssertionError("no node named " + name));
     }
 
     private static org.assertj.core.groups.Tuple tuple(Object... values) {

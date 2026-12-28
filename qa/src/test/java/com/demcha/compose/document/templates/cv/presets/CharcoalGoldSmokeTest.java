@@ -25,6 +25,7 @@ import org.apache.pdfbox.text.PDFTextStripper;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -36,7 +37,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * channels and titles as PDF links, and pins the contracts the class
  * documents: the credential marks are this preset's own vocabulary, an
  * entry without one is drawn plain, a skill without a level draws no
- * rating, and the sheet holds one page.
+ * rating, and a CV longer than the sheet goes on to more pages, unless one
+ * of its jobs is taller than a page.
  */
 class CharcoalGoldSmokeTest {
 
@@ -219,9 +221,7 @@ class CharcoalGoldSmokeTest {
     }
 
     @Test
-    void refusesACvLongerThanTheSheet() {
-        // The two columns are a single row, and a row is atomic. A CV past
-        // the sheet raises rather than flowing.
+    void goesOnToMorePagesWithACvLongerThanTheSheet() throws Exception {
         EntriesSection.Builder experience = EntriesSection.builder("Experience");
         for (int i = 0; i < 16; i++) {
             experience.entry(CvEntry.builder("Role " + i)
@@ -238,11 +238,31 @@ class CharcoalGoldSmokeTest {
                 .identity(identity())
                 .section(experience.build())
                 .build();
+        byte[] pdf = render(doc);
+        try (PDDocument document = Loader.loadPDF(pdf)) {
+            assertThat(document.getNumberOfPages()).isGreaterThan(1);
+        }
+        String text = textOf(pdf);
+        for (int i = 0; i < 16; i++) {
+            assertThat(text).containsOnlyOnce("Employer " + i + "   ·");
+        }
+        assertThat(text.lines().filter(line -> line.contains("And a third, so each role"))).hasSize(16);
+    }
+
+    @Test
+    void refusesAJobTallerThanAPageByItsName() {
+        EntriesSection experience = EntriesSection.builder("Experience")
+                .entry(CvEntry.builder("Role 0").subtitle("Employer 0").date("2010 - 2011")
+                        .body("Did a thing.").build())
+                .entry(CvEntry.builder("Role 1").subtitle("Employer 1").date("2010 - 2011")
+                        .body(Collections.nCopies(80, "Did a thing.")).build())
+                .build();
+        CvDocument doc = CvDocument.builder().identity(identity()).section(experience).build();
         try (DocumentSession session = open()) {
-            CharcoalGold.create().compose(session, doc);
-            assertThatThrownBy(session::toPdfBytes)
+            assertThatThrownBy(() -> CharcoalGold.create().compose(session, doc))
                     .isInstanceOf(AtomicNodeTooLargeException.class)
-                    .hasMessageContaining("Body");
+                    .hasMessageContaining("Experience_1");
+            assertThat(session.roots()).isEmpty();
         }
     }
 

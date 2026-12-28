@@ -37,6 +37,20 @@ final class CharcoalGoldStyles {
     static final double MAIN_CONTENT_WIDTH =
             PAGE_WIDTH * MAIN_WEIGHT - MAIN_PAD_LEFT - MAIN_PAD_RIGHT;
 
+    /**
+     * The gap above both columns on a page after the first: the main column
+     * begins there as far down as it does on page 1.
+     */
+    static final double LATER_PAGE_TOP = MAIN_PAD_TOP;
+
+    /**
+     * The room left free at the foot of every page of a CV longer than the
+     * sheet, as deep as the gap at a page's top. A CV on one page has none of
+     * its own: the design ends well above the foot, and a CV that fills the
+     * sheet down to the paper's edge is still that one sheet.
+     */
+    static final double PAGE_FOOT = MAIN_PAD_TOP;
+
     // -- type ------------------------------------------------------------
 
     static final FontName FONT = FontName.LATO;

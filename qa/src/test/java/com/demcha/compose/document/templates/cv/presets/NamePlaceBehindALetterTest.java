@@ -279,12 +279,9 @@ class NamePlaceBehindALetterTest {
             byte[] without = pdf(preset, preset.shortCv(name), before);
             for (String end : List.of(" ", "  ", "\u2009", "\n", " \u00AD", " \u0000")) {
                 List<CvName> ends = new ArrayList<>();
+                ends.add(CvName.of(name.first(), name.last() + end));
                 if (twoParagraphs) {
                     ends.add(CvName.of(name.first() + end, name.last()));
-                }
-                // With nothing before the CV that preset draws the family name as the CV has it.
-                if (!twoParagraphs || !alone) {
-                    ends.add(CvName.of(name.first(), name.last() + end));
                 }
                 for (CvName ending : ends) {
                     assertThat(Arrays.equals(pdf(preset, preset.shortCv(ending), before), without))
@@ -295,7 +292,7 @@ class NamePlaceBehindALetterTest {
         }
     }
 
-    /** The last line of this family name stands clear of the job title with nothing before the CV, by the empty line of the line break. */
+    /** The page flow breaks this family name into a line less than the stack does in which it is drawn. */
     @Test
     void aCharcoalGoldFamilyNameWithALineBreakAtItsEndStandsClearOfTheJobTitle() {
         CvDocument cv = Preset.CHARCOAL_GOLD.shortCv(CvName.of("Olivia", "Papadopoulos Schmidt-Rottenberger\n"));

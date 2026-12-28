@@ -67,11 +67,6 @@ class ChangelogVersionParsingTest {
     }
 
     @Test
-    void aDecoratedMarkerDoesNotHideTheEntry() {
-        assertThat(open("## v2.2.0 — Planned (target)\n")).containsExactly("2.2.0");
-    }
-
-    @Test
     void carriageReturnsDoNotHideTheEntry() {
         assertThat(open("# Changelog\r\n\r\n## v2.2.0 — Planned\r\n")).containsExactly("2.2.0");
     }

@@ -68,6 +68,21 @@ class DocxPanelPiecesTest {
     }
 
     @Test
+    void theBreaksStandInTheOrderOfThePiecesTheyPart() throws Exception {
+        DocumentNode card = card(page -> page.addSection(section -> section.fillColor(SURFACE)
+                .addSection(in -> in.addParagraph("One").addPageBreak(b -> b.name("in the first section"))
+                        .addParagraph("Two"))
+                .addPageBreak(b -> b.name("of the card"))
+                .addSection(in -> in.addParagraph("Three").addPageBreak(b -> b.name("in the last section")))));
+
+        assertThat(DocxPanelPieces.breaksOf(card, CONTAINERS)).extracting(DocumentNode::name)
+                .containsExactly("in the first section", "of the card", "in the last section");
+        assertThat(DocxPanelPieces.of(card, CONTAINERS)).hasSize(4);
+        assertThat(DocxPanelPieces.breaksOf(card, node -> false)).extracting(DocumentNode::name)
+                .containsExactly("of the card");
+    }
+
+    @Test
     void aBreakInANodeItsCellDoesNotWriteAsAContainerIsNotCut() throws Exception {
         DocumentNode card = card(page -> page.addSection(section -> section.fillColor(SURFACE)
                 .addSection(in -> in.addParagraph("One").addPageBreak(b -> { }).addParagraph("Two"))));

@@ -419,9 +419,8 @@ final class DocxDrawingAnchors {
 
     /**
      * Records the paragraph of a page break that ends a page: it stands on that page, and
-     * carries its shapes where nothing else written there does. Carrying one, its line stays as
-     * tall as the text's, and behind a table that fills its page Word would set it on the next, so
-     * a page's cell paragraph comes first.
+     * carries its shapes where nothing else written there does. Behind a table that fills its
+     * page Word would set it on the next, so a page's cell paragraph comes first.
      *
      * @param page      the page the break ends, counted within the section
      * @param paragraph the break's paragraph

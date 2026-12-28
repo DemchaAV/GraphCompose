@@ -16,6 +16,7 @@ import com.demcha.compose.document.node.InlineRun;
 import com.demcha.compose.document.node.InlineTextRun;
 import com.demcha.compose.document.node.ListItem;
 import com.demcha.compose.document.node.ListNode;
+import com.demcha.compose.document.node.PageBreakNode;
 import com.demcha.compose.document.node.ParagraphNode;
 import com.demcha.compose.document.node.TableNode;
 import com.demcha.compose.document.table.DocumentTableCell;
@@ -84,6 +85,8 @@ final class DocxLayoutMetrics {
     private Map<Integer, List<PlacedFragment>> textByPage;
     // Each page's fragments in paint order, indexed on first use — see clipsOf.
     private Map<Integer, List<PlacedFragment>> paintedByPage;
+    // Where each page's lowest box ends, filled on first use — see lowestBoxOn.
+    private Map<Integer, Double> lowestBoxes;
     // Each fragment's place in the paint order, indexed on first use — see paintIndexOf.
     private Map<PlacedFragment, Integer> paintIndex;
     // A table's first own row on each page, filled on first use — see colourUnderCell.
@@ -2180,6 +2183,35 @@ final class DocxLayoutMetrics {
             }
         }
         return lowest;
+    }
+
+    /**
+     * Where the lowest box that stands on one page alone ends there, its margin below it counted,
+     * in points up from the page's foot. It sees the room {@link #lowestContentOn(int)} does not,
+     * a spacer's or a section's padding, which paint nothing. The box of a section begun on a page
+     * before does not say where it ends, so its padding and margin count below what it holds. A
+     * page break is a box of no height at the top of the page it opens, and does not count.
+     *
+     * @param page the page, from 0
+     * @return the foot of the lowest box, or {@code NaN} where the page holds none
+     */
+    double lowestBoxOn(int page) {
+        if (lowestBoxes == null) {
+            lowestBoxes = new HashMap<>();
+            for (PlacedNode box : placed.values()) {
+                if (box.startPage() == box.endPage() && !box.path().startsWith("@")
+                    && !PageBreakNode.class.getSimpleName().equals(box.nodeKind())) {
+                    double foot = box.placementY() - Math.max(0, box.margin().bottom());
+                    PlacedNode around = placed.get(box.parentPath());
+                    while (around != null && around.startPage() < box.endPage() && around.endPage() == box.endPage()) {
+                        foot -= Math.max(0, around.padding().bottom()) + Math.max(0, around.margin().bottom());
+                        around = placed.get(around.parentPath());
+                    }
+                    lowestBoxes.merge(box.startPage(), foot, Math::min);
+                }
+            }
+        }
+        return lowestBoxes.getOrDefault(page, Double.NaN);
     }
 
     private List<PlacedFragment> paintedOn(int page) {

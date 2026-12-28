@@ -23,16 +23,13 @@ import java.util.TreeSet;
  *
  * <p>How far it moves a line is calculated from the file, and not measured in an editor. Most of
  * these paragraphs have lines of an exact height, which no size moves. Two do not: the empty
- * paragraph below a table that ends its section, and the line of a page break that ends its section
- * or the document. Their lines are as tall as the default text is, and grow or shrink with it. The
- * first is the last of its section, and the second the last of its page, so no text stands below
- * either on the same page.</p>
+ * paragraph below a table that ends its section, and the line of a page break. Their lines are as
+ * tall as the default text is, and grow or shrink with it. The first is the last of its section, and
+ * the second the last of its page, so no text stands below either on the same page.</p>
  *
  * <p>Seen in Word only, with 2pt and with 4pt of room on the page and 14pt text against 10pt: an
- * almost full page before a page break got a blank page after it when another section made the
- * default text larger, because the line of the break no longer fitted. A break with something after
- * it in its section has a line of an exact height now, and no size moves it. One whose paragraph
- * also holds a bookmark or a drawing keeps the tall line, and none of the kinds has one.</p>
+ * almost full page before a page break gets a blank page after it when another section makes the
+ * default text larger, because the line of the break no longer fits.</p>
  *
  * <p>The same default reaches two more places, as the exporter's source has it; none of the kinds comes
  * to them. Its size says how much room the last page needs below a closing table for an ordinary
@@ -124,7 +121,7 @@ final class DocxDefaultTextRecord {
         kinds.put("container", new Kind(Text.LITTLE, 1, 0, 0));
         kinds.put("row", new Kind(Text.MUCH, 1, 0, 0));
         // No text: a paragraph that carries the drawing, holds the gap or breaks the page.
-        // All but the page break, which ends its section here, are held to a line of an exact height.
+        // All but the page break are held to a line of an exact height.
         kinds.put("stack of shapes", new Kind(Text.NONE, 1, 1, 2));
         kinds.put("page break", new Kind(Text.NONE, 1, 1, 0));
         kinds.put("spacer", new Kind(Text.NONE, 1, 1, 2));
@@ -142,7 +139,7 @@ final class DocxDefaultTextRecord {
         kinds.put("canvas", new Kind(Text.MUCH, 0, 0, 0));
         kinds.put("kept block on the next page", new Kind(Text.MUCH, 1, 1, 2));
         kinds.put("stack on the next page", new Kind(Text.MUCH, 1, 1, 2));
-        kinds.put("canvas after a page break", new Kind(Text.MUCH, 1, 1, 2));
+        kinds.put("canvas after a page break", new Kind(Text.MUCH, 1, 1, 0));
         return kinds;
     }
 

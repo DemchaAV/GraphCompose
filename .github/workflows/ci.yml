@@ -124,7 +124,7 @@ jobs:
         # in qa) run in build-and-test below, which now also covers docs-only PRs.
         run: |
           ./mvnw -B -ntp clean \
-            "-Dtest=EnginePdfBoundaryTest,DocumentationCoverageTest,CanonicalSurfaceGuardTest,PackageMapGuardTest,VersionConsistencyGuardTest,ShowcaseSiteGuardTest,CiGuardListGuardTest,CiGateCoverageGuardTest,BinaryCompatibilityGateGuardTest,CodeQlScopeGuardTest,AgentsGuideGuardTest,BenchmarkDependencyInstallGuardTest,MavenCacheGuardTest" \
+            "-Dtest=EnginePdfBoundaryTest,DocumentationCoverageTest,CanonicalSurfaceGuardTest,PackageMapGuardTest,VersionConsistencyGuardTest,ShowcaseSiteGuardTest,CiGuardListGuardTest,CiGateCoverageGuardTest,BinaryCompatibilityGateGuardTest,CodeQlScopeGuardTest,AgentsGuideGuardTest,BenchmarkDependencyInstallGuardTest,MavenCacheGuardTest,TestProtectionGuardTest" \
             test -pl :graph-compose-core
 
       - &count-maven-downloads
@@ -324,6 +324,14 @@ jobs:
 
       - *restore-maven-cache
       - *drop-cached-own-artifacts
+
+      - name: Install graph-compose-fonts and graph-compose-emoji from this tree
+        # The build below makes both, but one Maven it starts looks outside the reactor:
+        # at `verify` the testing module generates its Javadoc with links into core's, and
+        # the plugin runs a second Maven on core alone for those. That one reads the two
+        # poms from the local repository, or from Maven Central when they are not there.
+        # "Generate Javadoc" further down is scoped to core as well and reads them too.
+        run: ./mvnw -B -ntp -DskipTests install -pl :graph-compose-fonts,:graph-compose-emoji
 
       - name: Build and run tests
         # Reactor slice: the engine, the render-docx semantic backend, the
@@ -734,6 +742,7 @@ jobs:
             qa/target/docx-fidelity/libreoffice.log
             qa/target/docx-fidelity/libreoffice-tampered.log
             qa/target/docx-fidelity/libreoffice-tampered/*.pdf
+            qa/target/docx-fidelity/page-breaks/libreoffice.log
           if-no-files-found: warn
           # What a reviewer compares against the baseline, or takes as the new one
           # when a change moves documents nearer the page: needed while the change

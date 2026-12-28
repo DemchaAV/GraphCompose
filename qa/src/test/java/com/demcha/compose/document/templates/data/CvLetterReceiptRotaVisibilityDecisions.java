@@ -157,23 +157,13 @@ final class CvLetterReceiptRotaVisibilityDecisions {
 
             refused("EngineeringResume", LONG, HIGHER_THAN_A_PAGE, in("TECHNICAL SKILLS", "groups[].entries[].name")),
 
-            shortened("MidnightNavy", HIGHER_THAN_A_PAGE, "24 of 46 words", in("EXPERIENCE", "entries[].body")),
             refused("MidnightNavy", LONG, ROW, in("ACHIEVEMENTS", "entries[] [10 rows]", "entries[] [20 rows]")),
             refused("MidnightNavy", LONG, HIGHER_THAN_A_PAGE,
-                    fields("identity.contact.address", "identity.contact.email", "identity.contact.phone",
-                            "identity.links[] [10 rows]", "identity.links[] [20 rows]", "identity.links[].label",
-                            "identity.name.first", "identity.name.last"),
-                    in("ACHIEVEMENTS", "entries[].title"),
-                    in("CERTIFICATIONS", "entries[] [10 rows]", "entries[] [20 rows]", "entries[].date",
-                            "entries[].subtitle", "entries[].title", "title"),
-                    in("EDUCATION", "entries[] [10 rows]", "entries[] [20 rows]", "entries[].date",
-                            "entries[].subtitle", "entries[].title", "title"),
-                    in("EXPERIENCE", "entries[] [10 rows]", "entries[] [20 rows]", "entries[].body", "entries[].date",
-                            "entries[].place", "entries[].title"),
+                    fields("identity.links[] [20 rows]"),
+                    in("CERTIFICATIONS", "entries[] [10 rows]", "entries[] [20 rows]"),
                     in("LANGUAGES", "groups[] [10 rows]", "groups[] [20 rows]", "groups[].entries[] [10 rows]",
-                            "groups[].entries[] [20 rows]", "groups[].entries[].name", "title"),
-                    in("SKILLS", "groups[] [10 rows]", "groups[] [20 rows]", "groups[].entries[] [20 rows]",
-                            "groups[].entries[].name", "title")),
+                            "groups[].entries[] [20 rows]"),
+                    in("SKILLS", "groups[] [10 rows]", "groups[] [20 rows]", "groups[].entries[].name")),
 
             refused("MintEditorial", LONG, HIGHER_THAN_A_PAGE,
                     fields("identity.links[] [10 rows]", "identity.links[] [20 rows]"),
@@ -330,7 +320,6 @@ final class CvLetterReceiptRotaVisibilityDecisions {
      * {@link InvoiceProposalVisibilityDecisions#FILLED_IN_NEITHER} says of its own.
      */
     static final Map<String, List<String>> FILLED_IN_NEITHER = Map.of(
-            "MidnightNavy", List.of("identity.name.first", "placements[].section.entries[].date [in CERTIFICATIONS]"),
             "ProfessionalSidebar", List.of("identity.name.last"),
             "CobaltRota", List.of("groups[].staff[].name", "venue.wordmark"));
 
@@ -340,7 +329,7 @@ final class CvLetterReceiptRotaVisibilityDecisions {
      * SidebarPortrait drop rows after the first few as well, which {@link CvLetterReceiptRotaDecisions#LOSSES} says. What
      * these presets do at a page's end is not seen.
      */
-    static final Set<String> ON_ONE_PAGE = Set.of("MidnightNavy", "MonogramSidebar", "SidebarPortrait");
+    static final Set<String> ON_ONE_PAGE = Set.of("MonogramSidebar", "SidebarPortrait");
 
     /** The lists together, as a reading of the presets asks them. */
     static final Lists LISTS = new Lists("CvLetterReceiptRotaVisibilityDecisions", CvLetterReceiptRotaDecisions.LISTS,

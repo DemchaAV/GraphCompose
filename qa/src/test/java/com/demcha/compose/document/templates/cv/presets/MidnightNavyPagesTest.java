@@ -97,7 +97,7 @@ class MidnightNavyPagesTest {
     @Test
     void theBlocksOfAColumnDrawnTogetherAreTheColumnOfTheSheet() {
         // With every set of sections: the gap above a block depends on which of the others stand before it.
-        for (int set = 0; set < 16; set++) {
+        for (int set = 1; set < 16; set++) {
             if (set == 8) {
                 // The certifications alone: the sheet lifts them into the margin above the column, and a page does not.
                 continue;
@@ -105,7 +105,8 @@ class MidnightNavyPagesTest {
             CvDocument cv = some(longSample(), (set & 1) > 0 ? "PROFESSIONAL SUMMARY" : "", (set & 2) > 0 ? "EXPERIENCE" : "",
                     (set & 4) > 0 ? "ACHIEVEMENTS" : "", (set & 8) > 0 ? "CERTIFICATIONS" : "");
             assertThat(drawn(alone("Main", column -> mainOfTheSheet(column, cv)))).describedAs("the main column, set %d", set)
-                    .isEqualTo(drawn(alone("Main", column -> mainOfAPage(column, cv, upTo(mainPieces(cv).size() - 1), true))));
+                    .isEqualTo(drawn(alone("Main", column -> mainOfAPage(column, cv, upTo(mainPieces(cv).size() - 1), true))))
+                    .hasSizeGreaterThan(2);
         }
         for (int set = 0; set < 8; set++) {
             CvDocument cv = some(longSample(), (set & 1) > 0 ? "EDUCATION" : "", (set & 2) > 0 ? "SKILLS" : "",
@@ -138,11 +139,12 @@ class MidnightNavyPagesTest {
 
     /** Its texts, the meters, the dots, the discs and the rules, each in its place; and the gap above it stays behind. */
     @Test
-    void aBlockOfEveryKindThatOpensAPageStandsAtItsTopAndIsDrawnAsOnTheSheet() {
+    void aBlockThatOpensAPageStandsAtItsTopAndIsDrawnAsOnTheSheet() {
         CvDocument sample = MidnightNavyFixtures.canonicalCv();
         LayoutGraph sheet = layout(sample, session -> { });
         EntriesSection jobs = section(sample, EntriesSection.class, "EXPERIENCE");
         Map<String, IntFunction<CvDocument>> longer = new LinkedHashMap<>();
+        longer.put("Education", count -> withLinks(sample, count));
         longer.put("Skills", count -> with(sample, degrees(count)));
         longer.put("Languages", count -> with(sample, degrees(count)));
         longer.put("Experience", count -> with(sample, new ParagraphSection("PROFESSIONAL SUMMARY", lines(5 * count))));
@@ -154,7 +156,8 @@ class MidnightNavyPagesTest {
                     .orElseThrow(() -> new AssertionError("no CV in which " + block + " opens page 2"));
             assertThat(PAGE.height() - topOf(named(pages, block))).describedAs("the top of %s on page 2", block)
                     .isCloseTo(LATER_PAGE_TOP, within(0.01));
-            if (!block.equals("Experience")) {
+            // The first jobs and degrees here are not all of the sheet's: a block holds one of them.
+            if (!block.equals("Experience") && !block.equals("Education")) {
                 assertThat(inside(pages, block)).describedAs("what is drawn in %s", block).isEqualTo(inside(sheet, block)).isNotEmpty();
             }
         });
@@ -412,6 +415,7 @@ class MidnightNavyPagesTest {
         LayoutGraph layout = layout(withLinks(MidnightNavyFixtures.canonicalCv(), 36), session -> { });
         assertThat(named(layout, "Monogram").startPage()).isZero();
         assertThat(named(layout, "Contact").startPage()).isEqualTo(1);
+        assertThat(PAGE.height() - topOf(named(layout, "Contact"))).isCloseTo(LATER_PAGE_TOP, within(0.01));
         assertThat(named(layout, "Summary").startPage()).isZero();
     }
 

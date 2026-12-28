@@ -42,7 +42,8 @@ import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyle
  *
  * <p>The navy reaches the top, left and bottom paper edges, and a section's
  * fill stops at its own box — so the plate is a page background sized by the
- * same ratio the body row splits on, and the two cannot drift apart.</p>
+ * same ratio the body row splits on. On a page without side margins the two
+ * meet.</p>
  *
  * <h2>Every horizontal pair goes through one wrapper</h2>
  *
@@ -83,10 +84,17 @@ import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyle
  * rule leaves a later page less room than that, a page can stay empty, or the
  * render refuses the CV. A longer CV begins on a new page where the page of the
  * text above it has no room for the monogram with the name or for the first block
- * of the main column.</p>
+ * of the main column, or where a block is taller than that page between its
+ * margins. With nothing above it, it does so where a rule leaves the first page too
+ * low for the monogram with the name or for the first block of the main column, and
+ * that page stays empty.</p>
  *
- * <p>The columns are shares of the page's width, so a side margin on the CV's
- * pages narrows them both. The certifications stand side by side, and text that has
+ * <p>The columns are shares of the page's width between its margins, so a side
+ * margin on the CV's pages narrows them both. It also moves the dark column's text to
+ * the right, and the plate stays where it is: the end of a long name or job title, and
+ * with a wider margin other text of that column, can stand white on the white paper,
+ * without an exception. A long name can pass the plate's edge from a few points on, a
+ * long job title from about 30. The certifications stand side by side, and text that has
  * no width left there is missing from the document without an exception. On A4, from
  * fourteen certifications on, all but the first can lose the issuer and the year,
  * and with many more, twenty-five for example, the name too. Side margins bring that
@@ -135,9 +143,7 @@ import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyle
  *
  * <p>The sheet is set in Barlow throughout. The templates artifact does not carry
  * it: add {@code graph-compose-fonts}, or register the family on the session
- * before {@code compose}, which measures the text of a longer CV. The role line's
- * tracking is real spaces, so its width depends on the face's space advance
- * specifically.</p>
+ * before {@code compose}, which measures the text of a longer CV.</p>
  *
  * <p>Usage:</p>
  * <pre>{@code
@@ -284,8 +290,9 @@ public final class MidnightNavy {
          * next page. Under a text the caller put above it, that page can have no room for the
          * monogram or for the first block of the main column, and a block can be taller than it: it
          * is lower, or narrower between a letter's side margins. A column without blocks does not
-         * count. With nothing in the session before the CV a block taller than the page is refused,
-         * since the page would stay blank.
+         * count. With nothing in the session before the CV, a block taller than every page of the first
+         * page's width is refused, also where a wider page after it would hold the block. A first page
+         * that is only too low for the monogram or for the main column's first block stays blank.
          */
         private static Start start(DocumentSession document, SheetOrPages.Room room,
                                    List<ColumnPages.Block> aside, List<ColumnPages.Block> main) {

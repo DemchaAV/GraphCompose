@@ -966,6 +966,75 @@ jobs:
       - *count-maven-downloads
       - *save-maven-cache
 
+  protected-tests:
+    name: Changed Snapshots and Tests
+    # A pull request that changes a snapshot or baseline, or takes a test or an assertion
+    # away, fails here until the owner of the repository has set the label
+    # `test-changes-approved`; docs/operations/layout-snapshot-testing.md says what is
+    # asked for and when the label counts. The label is read while the job runs, so after
+    # it is set "Re-run failed jobs" is enough: this job and CI Gate run again, no build.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+      actions: read
+
+    steps:
+      - name: Check out the pull request's last commit with the whole history
+        # Not the merge commit the other jobs build: what the pull request changes is
+        # read between its own last commit and the one it left the base branch at.
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '20'
+
+      - name: Ask for the owner's label where snapshots or tests were changed
+        # The script of the base branch judges, or a pull request could rewrite its own
+        # judge. Only the one that brings the script to a branch is judged by its own.
+        # This step comes before any that runs code of the pull request, which could
+        # change what the script reads.
+        env:
+          BASE: origin/${{ github.base_ref }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          PULL_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          script=scripts/protected-tests.mjs
+          judge="$RUNNER_TEMP/protected-tests.mjs"
+          in_base=$(git ls-tree --name-only "$BASE" -- "$script")
+          if [ -n "$in_base" ]; then
+            git show "$BASE:$script" > "$judge"
+            echo "Judged by $script of $BASE."
+          elif [ -f "$script" ]; then
+            cp "$script" "$judge"
+            echo "$BASE has no $script: judged by the one this pull request brings."
+          else
+            echo "Neither $BASE nor this pull request has $script." >&2
+            exit 1
+          fi
+          node "$judge"
+
+      - name: Tests of the script
+        # A branch cut before the script existed has neither. One that deletes them is
+        # stopped by the step above, which has the base branch's script.
+        if: ${{ !cancelled() }}
+        run: |
+          if [ -f scripts/protected-tests.test.mjs ]; then
+            node scripts/protected-tests.test.mjs
+          else
+            echo "This branch does not have them."
+          fi
+
   ci-gate:
     name: CI Gate
     # Single stable status check aggregating the selective jobs above. Green when
@@ -981,7 +1050,7 @@ jobs:
     # Every job that can run on a pull request belongs here; only the schedule-only
     # benchmark job is outside, and CiGateCoverageGuardTest holds that line.
     if: always() && github.event_name != 'schedule'
-    needs: [architecture-and-documentation-guards, changes, build-and-test, examples-generation, docx-fidelity, binary-compat, perf-smoke]
+    needs: [architecture-and-documentation-guards, changes, build-and-test, examples-generation, docx-fidelity, binary-compat, perf-smoke, protected-tests]
     runs-on: ubuntu-latest
     steps:
       - name: Fail if any required job failed

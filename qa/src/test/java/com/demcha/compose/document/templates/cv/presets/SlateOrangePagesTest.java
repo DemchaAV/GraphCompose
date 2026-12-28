@@ -17,6 +17,7 @@ import com.demcha.compose.document.layout.payloads.ParagraphFragmentPayload;
 import com.demcha.compose.document.node.DocumentNode;
 import com.demcha.compose.document.style.DocumentColor;
 import com.demcha.compose.document.style.DocumentInsets;
+import com.demcha.compose.document.templates.core.identity.Contact;
 import com.demcha.compose.document.templates.core.identity.Link;
 import com.demcha.compose.document.templates.cv.data.CvDocument;
 import com.demcha.compose.document.templates.cv.data.CvEntry;
@@ -328,7 +329,7 @@ class SlateOrangePagesTest {
         assertThat(band.placementWidth()).isCloseTo(PAGE.width(), within(0.01));
 
         double text = paper - layout.nodes().stream()
-                .filter(node -> List.of("RoleLine", "Tagline", "Contact").contains(String.valueOf(node.semanticName())))
+                .filter(node -> List.of("Name", "RoleLine", "Tagline", "Contact").contains(String.valueOf(node.semanticName())))
                 .mapToDouble(PlacedNode::placementY).min().orElseThrow();
         assertThat(bottom).describedAs("the band's height with %s", what)
                 .isCloseTo(grown ? text + MASTHEAD_FOOT : MASTHEAD_HEIGHT, within(0.01));
@@ -446,6 +447,64 @@ class SlateOrangePagesTest {
         assertThat(PAGE.height() - named(grown, "Tagline").placementY()).isGreaterThan(MASTHEAD_HEIGHT + 1.5);
         assertThat(grown.nodes()).extracting(PlacedNode::semanticName).contains(SlateOrangeMasthead.OWN_BAND);
         assertThat(findings(more)).isEmpty();
+    }
+
+    /** Mastheads whose last text stands on the design's band, with an empty line under it that does not. */
+    private static Map<String, CvDocument> emptyEnds(CvDocument cv) {
+        Map<String, CvDocument> all = new LinkedHashMap<>();
+        all.put("no job title under a name of two lines", untitled(cv, "Papadopoulos", ""));
+        all.put("a job title of a hard space", untitled(cv, "Papadopoulos", "\u00a0"));
+        all.put("line breaks at the end of the name", untitled(cv, "Papadopoulos \n\n", ""));
+        CvIdentity who = withLinks(cv, 2).identity();
+        all.put("a line break at the end of the address", new CvDocument(new CvIdentity(who.name(), who.jobTitle(),
+                new Contact(who.contact().phone(), who.contact().email(), "Austin, TX\r\n"), who.links()), cv.placements()));
+        return all;
+    }
+
+    /** With a first name that fills its line, and without specialisms. */
+    private static CvDocument untitled(CvDocument cv, String last, String jobTitle) {
+        CvIdentity who = cv.identity();
+        return new CvDocument(new CvIdentity(CvName.of("Alexandrina", last), jobTitle, who.contact(), who.links()),
+                cv.placements().stream().filter(placement -> !placement.section().title().equals("SPECIALISMS")).toList());
+    }
+
+    @Test
+    void anEmptyLineUnderTheLastTextOfTheMastheadKeepsTheSheet() throws Exception {
+        for (Map.Entry<String, CvDocument> each : emptyEnds(shortSample()).entrySet()) {
+            LayoutGraph layout = layout(each.getValue(), session -> { });
+            double lowest = layout.nodes().stream().filter(node -> List.of("RoleLine", "Contact").contains(String.valueOf(node.semanticName())))
+                    .mapToDouble(node -> PAGE.height() - node.placementY()).max().orElseThrow();
+            assertThat(lowest).describedAs("the empty line's foot with %s", each.getKey()).isGreaterThan(MASTHEAD_HEIGHT + 1.5);
+            assertThat(layout.totalPages()).describedAs("the pages with %s", each.getKey()).isEqualTo(1);
+            assertThat(layout.nodes()).describedAs(each.getKey()).extracting(PlacedNode::semanticName).doesNotContain(SlateOrangeMasthead.OWN_BAND);
+            assertThat(findings(each.getValue())).describedAs(each.getKey()).isEmpty();
+        }
+    }
+
+    @Test
+    void theSameNameOverAJobTitleHasAHigherBand() throws Exception {
+        for (String last : List.of("Papadopoulos", "Papadopoulos\n")) {
+            try (DocumentSession session = GraphCompose.document().create()) {
+                SlateOrange.create().compose(session, untitled(shortSample(), last, "Clerk"));
+                assertThat(session.layoutGraph().totalPages()).isEqualTo(1);
+                assertFills(session, "a job title", true);
+            }
+        }
+    }
+
+    /** The band of a longer CV, and one that has to grow, ends by the last text and not by the empty line. */
+    @Test
+    void aBandOfItsOwnIsNoHigherForAnEmptyLineUnderTheLastText() throws Exception {
+        for (Map.Entry<String, CvDocument> each : emptyEnds(longSample()).entrySet()) {
+            try (DocumentSession session = GraphCompose.document().create()) {
+                SlateOrange.create().compose(session, each.getValue());
+                assertFills(session, each.getKey(), false);
+            }
+        }
+        try (DocumentSession session = GraphCompose.document().create()) {
+            SlateOrange.create().compose(session, untitled(shortSample(), "Papadopoulos Schmidt-Rottenberger\n", ""));
+            assertFills(session, "a name of more lines with a line break at its end", true);
+        }
     }
 
     // -- the sheet put back ------------------------------------------------

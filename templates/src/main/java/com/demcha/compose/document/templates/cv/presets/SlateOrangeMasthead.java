@@ -7,7 +7,10 @@ import com.demcha.compose.document.dsl.LineBuilder;
 import com.demcha.compose.document.dsl.PageFlowBuilder;
 import com.demcha.compose.document.dsl.SectionBuilder;
 import com.demcha.compose.document.layout.LayoutGraph;
+import com.demcha.compose.document.layout.PlacedFragment;
 import com.demcha.compose.document.layout.PlacedNode;
+import com.demcha.compose.document.layout.payloads.ParagraphFragmentPayload;
+import com.demcha.compose.document.layout.payloads.ParagraphLine;
 import com.demcha.compose.document.node.DocumentLinkOptions;
 import com.demcha.compose.document.node.DocumentNode;
 import com.demcha.compose.document.node.HorizontalAlign;
@@ -89,6 +92,7 @@ final class SlateOrangeMasthead {
     private static final String STACK = "Masthead";
     private static final String TILE = "Monogram";
     private static final String CONTACTS = "Contact";
+    private static final String NAME = "Name";
     private static final String ROLE = "RoleLine";
     private static final String TAGLINE = "Tagline";
 
@@ -160,7 +164,7 @@ final class SlateOrangeMasthead {
      * fill, the body starts under the text.</p>
      */
     static void render(PageFlowBuilder page, CvIdentity identity, ParagraphSection specialisms) {
-        page.addLayerStack(band -> layers(band, identity, specialisms, HAIRLINE_HEIGHT,
+        page.addLayerStack(band -> layers(band, identity, specialisms, false, HAIRLINE_HEIGHT,
                 tile -> { }));
     }
 
@@ -168,7 +172,8 @@ final class SlateOrangeMasthead {
      * The same band with fills of its own instead of page backgrounds, as high
      * as its text needs: the slate is the fill of a section around the stack
      * and the orange that of the tile, which is padded down to the band's foot.
-     * The hairline is longer by what the band has grown.
+     * The hairline is longer by what the band has grown. Empty lines under the
+     * last text are left out: they would push the band down with them.
      *
      * <p>The fills are as wide as the page's content area, which is the whole
      * paper unless a page margin rule gives this page side margins.</p>
@@ -181,15 +186,15 @@ final class SlateOrangeMasthead {
                 .spacing(0)
                 .keepTogether()
                 .fillColor(SLATE)
-                .addLayerStack(band -> layers(band, identity, specialisms,
+                .addLayerStack(band -> layers(band, identity, specialisms, true,
                         size.height() - HAIRLINE_TOP - HAIRLINE_BOTTOM,
                         tile -> tile.fillColor(ACCENT).padding((float) MONOGRAM_TOP, 0f,
                                 (float) (size.height() - size.initials()), 0f))));
     }
 
     private static void layers(LayerStackBuilder band, CvIdentity identity,
-                               ParagraphSection specialisms, double hairline,
-                               Consumer<SectionBuilder> tileFill) {
+                               ParagraphSection specialisms, boolean endsWithText,
+                               double hairline, Consumer<SectionBuilder> tileFill) {
         double width = PAGE.width();
         double identityLeft = TILE_WIDTH;
         double hairlineLeft = identityLeft + IDENTITY_WIDTH;
@@ -197,7 +202,8 @@ final class SlateOrangeMasthead {
         band.name(STACK)
                 .layer(ReadingOrderColumns.column("IdentityLayer",
                                 identityLeft, width - hairlineLeft, "Identity",
-                                block -> renderIdentity(block, identity, specialisms)),
+                                block -> renderIdentity(block, identity, specialisms,
+                                        endsWithText)),
                         LayerAlign.TOP_LEFT)
                 .layer(ReadingOrderColumns.column("MonogramLayer",
                                 0, width - identityLeft, TILE,
@@ -212,7 +218,7 @@ final class SlateOrangeMasthead {
                         LayerAlign.TOP_LEFT)
                 .layer(ReadingOrderColumns.column("ContactLayer",
                                 contactLeft, 0, CONTACTS,
-                                block -> renderContact(block, identity)),
+                                block -> renderContact(block, identity, endsWithText)),
                         LayerAlign.TOP_LEFT);
     }
 
@@ -220,14 +226,19 @@ final class SlateOrangeMasthead {
 
     /**
      * How high the band has to be for the text of the masthead in a layout, by
-     * the box of its last line.
+     * the box of its last line. A line with nothing in it is no text where it
+     * stands last: an empty job title with no specialisms under it, or a line
+     * break at the end of the name or the address.
      *
-     * @param layout    the session's layout
-     * @param firstRoot the index of the CV's root among the session's: a CV
-     *                  before it has a masthead of the same names
+     * @param layout      the session's layout
+     * @param firstRoot   the index of the CV's root among the session's: a CV
+     *                    before it has a masthead of the same names
+     * @param identity    the name, the job title and the contact lines in it
+     * @param specialisms the specialisms in it, or {@code null}
      * @throws IllegalStateException if the layout has no such masthead
      */
-    static Size sizeIn(LayoutGraph layout, int firstRoot) {
+    static Size sizeIn(LayoutGraph layout, int firstRoot, CvIdentity identity,
+                       ParagraphSection specialisms) {
         Set<String> roots = layout.nodes().stream()
                 .filter(node -> node.parentPath() == null && node.childIndex() >= firstRoot)
                 .map(node -> node.path() + "/")
@@ -236,16 +247,59 @@ final class SlateOrangeMasthead {
                 .filter(node -> roots.stream().anyMatch(node.path()::startsWith))
                 .toList();
         PlacedNode stack = named(nodes, STACK);
-        double foot = nodes.stream()
-                .filter(node -> Set.of(ROLE, TAGLINE, CONTACTS)
-                        .contains(String.valueOf(node.semanticName())))
-                .mapToDouble(PlacedNode::placementY)
-                .min()
-                .orElse(stack.placementY());
+        String last = lastOfIdentity(identity, specialisms);
+        double foot = Math.min(
+                named(nodes, last).placementY() + emptyAtEnd(layout, roots, last),
+                named(nodes, CONTACTS).placementY()
+                        + emptyAtEnd(layout, roots, addressLine(identity)));
         double text = stack.placementY() + stack.placementHeight() - foot;
         boolean grown = text > MASTHEAD_HEIGHT + MASTHEAD_TOLERANCE;
-        return new Size(grown ? text + MASTHEAD_FOOT : stack.placementHeight(),
+        return new Size(grown ? text + MASTHEAD_FOOT : Math.max(MASTHEAD_HEIGHT, text),
                 named(nodes, TILE).placementHeight(), grown);
+    }
+
+    /**
+     * The height of the empty lines at the end of a paragraph. They are read
+     * from its lines and not counted in its text: a space at the end of a full
+     * line is laid out as a line of its own.
+     */
+    private static double emptyAtEnd(LayoutGraph layout, Set<String> roots, String paragraph) {
+        List<ParagraphLine> lines = layout.fragments().stream()
+                .filter(fragment -> roots.stream().anyMatch(fragment.path()::startsWith)
+                        && fragment.path().contains("/" + paragraph + "["))
+                .map(PlacedFragment::payload)
+                .filter(ParagraphFragmentPayload.class::isInstance)
+                .flatMap(payload -> ((ParagraphFragmentPayload) payload).lines().stream())
+                .toList();
+        double height = 0;
+        for (int i = lines.size() - 1; i >= 0 && endOfText(lines.get(i).text()) == 0; i--) {
+            height += lines.get(i).lineHeight();
+        }
+        return height;
+    }
+
+    // -- where the text ends -----------------------------------------------
+
+    /** The node of the identity strip's last text: under it there are empty lines at most. */
+    private static String lastOfIdentity(CvIdentity identity, ParagraphSection specialisms) {
+        if (specialisms != null && endOfText(specialisms.body()) > 0) {
+            return TAGLINE;
+        }
+        return endOfText(identity.jobTitle()) > 0 ? ROLE : NAME;
+    }
+
+    /** Where the last character that is not a space or a line break ends, zero where there is none. */
+    private static int endOfText(String text) {
+        int end = text.length();
+        while (end > 0 && (Character.isWhitespace(text.charAt(end - 1))
+                || Character.isSpaceChar(text.charAt(end - 1)))) {
+            end--;
+        }
+        return end;
+    }
+
+    private static String toEndOfText(String text) {
+        return text.substring(0, endOfText(text));
     }
 
     private static PlacedNode named(List<PlacedNode> nodes, String name) {
@@ -270,7 +324,7 @@ final class SlateOrangeMasthead {
         List<DocumentNode> before = document.roots();
         document.pageFlow(page -> render(page, identity, specialisms));
         try {
-            return sizeIn(document.layoutGraph(), before.size());
+            return sizeIn(document.layoutGraph(), before.size(), identity, specialisms);
         } finally {
             document.clear();
             document.addAll(before);
@@ -320,24 +374,36 @@ final class SlateOrangeMasthead {
 
     // -- the identity strip ------------------------------------------------
 
-    /** Name, role line and specialism strip, stacked on one left edge. */
+    /**
+     * Name, role line and specialism strip, stacked on one left edge.
+     *
+     * @param endsWithText whether the strip ends with its last text, without
+     *                     the empty lines and the gap under it
+     */
     private static void renderIdentity(SectionBuilder block, CvIdentity identity,
-                                       ParagraphSection specialisms) {
+                                       ParagraphSection specialisms, boolean endsWithText) {
+        String last = endsWithText ? lastOfIdentity(identity, specialisms) : TAGLINE;
+        String name = identity.name().full();
         block.spacing(0);
         block.padding((float) IDENTITY_TOP, 0f, 0f, (float) PAGE_MARGIN);
         block.addParagraph(p -> p
-                .name("Name")
-                .text(identity.name().full().toUpperCase(Locale.ROOT))
+                .name(NAME)
+                .text((NAME.equals(last) ? toEndOfText(name) : name)
+                        .toUpperCase(Locale.ROOT))
                 .lineSpacing(0)
                 .textStyle(style(DISPLAY_FONT, NAME_SIZE, MASTHEAD_INK, true))
-                .margin(0f, 0f, (float) NAME_TO_ROLE, 0f));
+                .margin(0f, 0f, NAME.equals(last) ? 0f : (float) NAME_TO_ROLE, 0f));
+        if (NAME.equals(last)) {
+            return;
+        }
         block.addParagraph(p -> p
                 .name(ROLE)
-                .text(identity.jobTitle().toUpperCase(Locale.ROOT))
+                .text((ROLE.equals(last) ? toEndOfText(identity.jobTitle()) : identity.jobTitle())
+                        .toUpperCase(Locale.ROOT))
                 .lineSpacing(0)
                 .textStyle(style(DISPLAY_FONT, ROLE_LINE_SIZE, ACCENT, true))
-                .margin(0f, 0f, (float) ROLE_TO_TAGLINE, 0f));
-        if (specialisms == null || specialisms.body().isBlank()) {
+                .margin(0f, 0f, ROLE.equals(last) ? 0f : (float) ROLE_TO_TAGLINE, 0f));
+        if (ROLE.equals(last) || specialisms == null || specialisms.body().isBlank()) {
             return;
         }
         block.addParagraph(p -> p
@@ -391,8 +457,12 @@ final class SlateOrangeMasthead {
      * <p>A link shows its own label and carries the address behind it, so the
      * column's width does not depend on how long a profile happens to be
      * called.</p>
+     *
+     * @param endsWithText whether the empty lines at the end of the address are
+     *                     left out
      */
-    private static void renderContact(SectionBuilder block, CvIdentity identity) {
+    private static void renderContact(SectionBuilder block, CvIdentity identity,
+                                      boolean endsWithText) {
         block.spacing(0);
         block.padding((float) CONTACT_TOP, 0f, 0f, (float) CONTACT_PAD_LEFT);
         DocumentTextStyle valueStyle = style(BODY_FONT, CONTACT_SIZE, MASTHEAD_INK, false);
@@ -400,14 +470,16 @@ final class SlateOrangeMasthead {
         for (int i = 0; i < channels.size(); i++) {
             Channel channel = channels.get(i);
             boolean last = i == channels.size() - 1;
-            int index = i;
+            String name = contactLine(i, channel);
             block.addParagraph(p -> {
-                p.name("Contact_" + index + "_" + channel.token());
+                p.name(name);
                 p.lineSpacing(0);
                 inlineIcon(p, channel.token());
                 p.inlineText("   ", valueStyle);
                 if (channel.href() == null || channel.href().isBlank()) {
-                    p.inlineText(channel.value(), valueStyle);
+                    p.inlineText(last && endsWithText
+                            ? toEndOfText(channel.value())
+                            : channel.value(), valueStyle);
                 } else {
                     p.inlineText(channel.value(), valueStyle,
                             new DocumentLinkOptions(channel.href()));
@@ -416,6 +488,17 @@ final class SlateOrangeMasthead {
                         last ? 0f : (float) gap(CONTACT_PITCH, CONTACT_SIZE * LINE_FACTOR), 0f);
             });
         }
+    }
+
+    private static String contactLine(int index, Channel channel) {
+        return "Contact_" + index + "_" + channel.token();
+    }
+
+    /** The node of the last contact line, which is always the address. */
+    private static String addressLine(CvIdentity identity) {
+        List<Channel> channels = channels(identity);
+        int last = channels.size() - 1;
+        return contactLine(last, channels.get(last));
     }
 
     /** The column's order: how to call, how to write, the links, then where. */

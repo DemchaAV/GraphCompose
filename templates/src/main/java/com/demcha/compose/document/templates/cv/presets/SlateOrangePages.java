@@ -166,7 +166,8 @@ final class SlateOrangePages {
     private boolean needsOwnFills(int firstRoot) {
         try {
             LayoutGraph layout = document.layoutGraph();
-            masthead = SlateOrangeMasthead.sizeIn(layout, firstRoot);
+            masthead = SlateOrangeMasthead.sizeIn(layout, firstRoot, cv.identity(),
+                    cv.specialisms());
             columnsPage = pageOfMovedColumns(layout, firstRoot);
             return masthead.grown() || columnsPage > 0;
         } catch (RuntimeException notLaidOut) {

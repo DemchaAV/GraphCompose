@@ -54,6 +54,13 @@ final class SlateOrangePages {
     /** The width of the cell whose left edge is that line. */
     private static final double LINE_CELL = 10.0;
 
+    /**
+     * How much taller than its page the layout lets a block be that has the page
+     * to itself. Behind a spacer it does not, and columns that were let onto the
+     * page would go on to the next one.
+     */
+    private static final double PAGE_OVERRUN = 0.5;
+
     private final DocumentSession document;
     private final Content cv;
     private SlateOrangeMasthead.Size masthead;
@@ -265,6 +272,7 @@ final class SlateOrangePages {
     private void composeOnePageWithOwnFills() {
         double room = columnsPage > 0 ? columnsPage : PAGE_HEIGHT - masthead().height();
         double body = room - BODY_TOP - PAGE_MARGIN;
+        double foot = columnsPage > 0 ? PAGE_MARGIN - PAGE_OVERRUN : PAGE_MARGIN;
         document.pageFlow(page -> {
             band(page);
             if (columnsPage > 0) {
@@ -273,7 +281,7 @@ final class SlateOrangePages {
             }
             page.addRow("Body", row -> {
                 row.margin(new DocumentInsets(columnsPage > 0 ? 0 : BODY_TOP, 0, 0, 0));
-                body(row, body, PAGE_MARGIN,
+                body(row, body, foot,
                         side -> SlateOrangeAside.composeWhole(side, cv.competencies(),
                                 cv.achievements(), cv.languages(), cv.facts()),
                         main -> SlateOrangeMain.composeWhole(main, cv.profile(), cv.experience(),

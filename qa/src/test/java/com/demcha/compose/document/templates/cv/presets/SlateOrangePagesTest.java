@@ -43,6 +43,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.DoubleFunction;
 import java.util.function.IntFunction;
 import java.util.stream.IntStream;
 
@@ -484,9 +485,45 @@ class SlateOrangePagesTest {
                         ofAProfile("Kept the store of the harbour office in order. ".repeat(count).strip()),
                         session -> session.pageMargins(List.of(PageMarginRule.page(1, new DocumentInsets(0, 5, 0, 5)),
                                 PageMarginRule.page(2, new DocumentInsets(0, 0, 30, 0))))))
-                .filter(each -> named(each, GRID).startPage() == 1).findFirst().orElseThrow();
+                .filter(SlateOrangePagesTest::haveColumnsMoved).findFirst().orElseThrow();
         assertThat(named(layout, SlateOrangeMasthead.OWN_BAND).startPage()).isZero();
+        assertThat(named(layout, GRID).startPage()).isEqualTo(1);
         assertColumnsBelowTheTopOfTheirPage(layout, 30 + PAGE_MARGIN);
+    }
+
+    /**
+     * The foot margin of page 2 grows by a fifth of a point at a time, past the height at which the columns only just have room
+     * there: the layout lets a block of its own page be half a point too tall, and the gap above the columns must not cost them that.
+     */
+    @Test
+    void movedColumnsStayOnTheNextPageToTheLastHalfPoint() {
+        CvDocument cv = ofAProfile("Kept the store of the harbour office in order. ".repeat(105).strip());
+        DoubleFunction<LayoutGraph> onAFootOf = foot -> layout(cv, session -> session.pageMargins(List.of(
+                PageMarginRule.page(1, new DocumentInsets(0, 5, 0, 5)), PageMarginRule.page(2, new DocumentInsets(0, 0, foot, 0)))));
+        PlacedNode text = named(onAFootOf.apply(0), "ProfileBody");
+        double free = text.placementY() - PAGE_MARGIN;
+        assertThat(free).isPositive();
+        int moved = 0;
+        int refused = 0;
+        for (int step = -5; step <= 5; step++) {
+            double foot = free + step / 5.0;
+            try {
+                LayoutGraph layout = onAFootOf.apply(foot);
+                assertThat(haveColumnsMoved(layout)).describedAs("a foot of %s", foot).isTrue();
+                assertThat(named(layout, GRID).startPage()).describedAs("the columns' page, a foot of %s", foot).isEqualTo(1);
+                assertThat(layout.totalPages()).describedAs("the pages, a foot of %s", foot).isEqualTo(2);
+                moved++;
+            } catch (AtomicNodeTooLargeException tooTall) {
+                refused++;
+            }
+        }
+        // Five steps with room, the edge itself, and the two within the half point.
+        assertThat(moved).describedAs("the steps with room").isEqualTo(8);
+        assertThat(refused).describedAs("the steps past the half point").isEqualTo(3);
+    }
+
+    private static boolean haveColumnsMoved(LayoutGraph layout) {
+        return layout.nodes().stream().anyMatch(node -> "BodyBreak".equals(node.semanticName()));
     }
 
     /** Behind a CV with fills of its own the one sheet is never tried on the page backgrounds, so the columns' move shows late. */

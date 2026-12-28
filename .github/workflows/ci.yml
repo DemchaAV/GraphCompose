@@ -992,9 +992,11 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node
+        # Without its cache, which the pull request's own package.json could turn on.
         uses: actions/setup-node@v7
         with:
           node-version: '20'
+          package-manager-cache: false
 
       - name: Ask for the owner's label where snapshots or tests were changed
         # The script of the base branch judges, or a pull request could rewrite its own
@@ -1002,7 +1004,8 @@ jobs:
         # This step comes before any that runs code of the pull request, which could
         # change what the script reads.
         env:
-          BASE: origin/${{ github.base_ref }}
+          # The full name: git would take a tag called origin/... before the branch.
+          BASE: refs/remotes/origin/${{ github.base_ref }}
           HEAD: ${{ github.event.pull_request.head.sha }}
           PULL_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
@@ -1014,12 +1017,12 @@ jobs:
           in_base=$(git ls-tree --name-only "$BASE" -- "$script")
           if [ -n "$in_base" ]; then
             git show "$BASE:$script" > "$judge"
-            echo "Judged by $script of $BASE."
+            echo "Judged by $script of $GITHUB_BASE_REF."
           elif [ -f "$script" ]; then
             cp "$script" "$judge"
-            echo "$BASE has no $script: judged by the one this pull request brings."
+            echo "$GITHUB_BASE_REF has no $script: judged by the one this pull request brings."
           else
-            echo "Neither $BASE nor this pull request has $script." >&2
+            echo "Neither $GITHUB_BASE_REF nor this pull request has $script." >&2
             exit 1
           fi
           node "$judge"

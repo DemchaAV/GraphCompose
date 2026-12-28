@@ -16,13 +16,10 @@
  *     statement from `assert…(` or `fail(` to its semicolon. Comments, line breaks and spaces
  *     outside of literals do not matter, nor where in the file it stands;
  *   - this script, its tests and the list of skipped tests, when they change.
- * New files, tests and assertions are never asked for.
+ * New files, tests and assertions are never asked for. For a file that is gone, the new files with
+ * its name belong to the finding: that is where it may have been moved to.
  *
- * Not seen: a test or an assertion that is still written down but no longer runs or no longer
- * fails (`@Disabled`, a `private` test, `@Nested` taken off, a return or a condition before it, a
- * catch around it, a helper nobody calls); an assertion taken away while an equal one is added in
- * the same file; a check that has another name (`verify(`) or is handed over as a method reference;
- * changed test data, tolerances, numbers of tries and rows of a parameterised test.
+ * docs/operations/layout-snapshot-testing.md lists what is not seen.
  */
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -127,7 +124,7 @@ function readJava(source) {
       const sign = text[at];
       if (sign === "\\") refuse("a backslash outside of a literal");
       if ("([{".includes(sign)) open.push(tokens.length);
-      if (sign in CLOSES) {
+      if (Object.hasOwn(CLOSES, sign)) {
         const start = open.pop();
         if (start === undefined || tokens[start].text !== CLOSES[sign]) refuse(`a "${sign}" that closes nothing`);
         tokens[start].end = tokens.length;
@@ -180,7 +177,7 @@ function assertions(tokens) {
     if (after === "{" || after === "throws") continue; // a helper's declaration; its body is read next
     let end = i;
     // To the semicolon, or to the bracket around the call when it is the body of a lambda.
-    while (end < tokens.length && tokens[end].text !== ";" && !(tokens[end].text in CLOSES)) {
+    while (end < tokens.length && tokens[end].text !== ";" && !Object.hasOwn(CLOSES, tokens[end].text)) {
       end = (tokens[end].end ?? end) + 1;
     }
     found.push(inOneLine(tokens.slice(i, end)));
@@ -233,7 +230,8 @@ function compareSources(repo, { path, before, after }) {
 /**
  * What between the merge base of two commits and the second one asks for the label.
  *
- * @returns {{kind: string, path: string, what?: string, times?: number, before: string, after: string}[]}
+ * @returns {{kind: string, path: string, what: string, times?: number, before: string, after: string,
+ *   added?: {path: string, blob: string}[]}[]}
  */
 export function findings(repo, baseName, headName) {
   const [base, head] = [baseName, headName].map((name) => {
@@ -246,13 +244,19 @@ export function findings(repo, baseName, headName) {
   const files = changedFiles(repo, from, head);
   if (files.length === 0) throw new Error(`git finds no changed file between ${from} and ${head}`);
 
+  const nameOf = (path) => path.slice(path.lastIndexOf("/") + 1);
+  const added = files.filter((file) => file.status === "A");
   return files.filter((file) => file.status !== "A").flatMap((file) => {
     const { path, before, after } = file;
-    const gone = file.status === "D";
-    if (GUARDS.includes(path)) return [{ kind: "guard", path, what: gone ? "gone" : "changed", before, after }];
-    if (BASELINE.test(path)) return [{ kind: "baseline", path, what: gone ? "gone" : "changed", before, after }];
+    const whole = file.status !== "D" ? { path, what: "changed", before, after } : {
+      path, what: "gone", before, after,
+      // With their content: after the label, a change of the moved file is a change of the list.
+      added: added.filter((other) => nameOf(other.path) === nameOf(path)).map((other) => ({ path: other.path, blob: other.after })),
+    };
+    if (GUARDS.includes(path)) return [{ kind: "guard", ...whole }];
+    if (BASELINE.test(path)) return [{ kind: "baseline", ...whole }];
     if (!TEST_SOURCE.test(path)) return [];
-    if (gone) return [{ kind: "source", path, what: "gone", before, after }];
+    if (whole.added) return [{ kind: "source", ...whole }];
     return compareSources(repo, file).map((found) => ({ ...found, path, before, after }));
   });
 }
@@ -277,6 +281,9 @@ export function describe(found) {
       const inside = kind === "test" || kind === "assertion";
       if (!inside) {
         lines.push(`- ${quoted(finding.path)}: ${finding.what}`);
+        for (const { path: place, blob } of finding.added ?? []) {
+          lines.push(`  - new file with that name, ${blob === finding.before ? "the same" : "other"} content: ${quoted(place)}`);
+        }
         continue;
       }
       if (finding.path !== path) lines.push(`- ${quoted((path = finding.path))}`);
@@ -337,9 +344,10 @@ function time(text) {
  * When CI first saw the findings as they are now: the oldest run in the unbroken row, back from
  * this one, whose commit has the same findings in files with the same content. The date of a
  * commit would not do: one made before the label can be pushed after it. A run from before the
- * base changed (`moved`) compared with another base, so it saw another list.
+ * base changed (`moved`) compared with another base, so it saw another list. A run from before the
+ * pull request was opened belongs to an earlier one from the same branch.
  */
-async function firstSeen(repo, base, found, moved, pull, github) {
+async function firstSeen(repo, base, found, opened, moved, pull, github) {
   const list = `/repos/${pull.repository}/actions/workflows/ci.yml/runs`
     + `?event=pull_request&branch=${encodeURIComponent(pull.headBranch)}`;
   const runs = (await everyPage(github, list, (body) => body.workflow_runs))
@@ -351,6 +359,7 @@ async function firstSeen(repo, base, found, moved, pull, github) {
   const now = JSON.stringify(found);
   let seen = runs[current].created_at;
   for (const run of runs.slice(current + 1)) {
+    if (time(run.created_at) < time(opened)) break;
     if (moved && time(run.created_at) <= time(moved.created_at)) break;
     if (findingsOfAnEarlierRun(repo, base, run.head_sha) !== now) break;
     seen = run.created_at;
@@ -368,7 +377,7 @@ function findingsOfAnEarlierRun(repo, base, head) {
 }
 
 /** Why the label does not count, or null when it does. */
-async function objection(repo, base, found, pull, github) {
+async function objection(repo, base, found, opened, pull, github) {
   const issue = `/repos/${pull.repository}/issues/${pull.number}`;
   const owner = pull.repository.split("/")[0];
   const labels = await everyPage(github, `${issue}/labels`);
@@ -384,7 +393,7 @@ async function objection(repo, base, found, pull, github) {
   }
   const moved = events
     .filter((event) => /^(base_ref_changed|base_ref_force_pushed|automatic_base_change_succeeded)$/.test(event.event)).at(-1);
-  const seen = await firstSeen(repo, base, found, moved, pull, github);
+  const seen = await firstSeen(repo, base, found, opened, moved, pull, github);
   if (time(set.created_at) <= time(seen)) {
     return `The label is there, but it is older than the list: it was set at ${set.created_at}, and CI first saw `
       + `these changes at ${seen}. ${again}`;
@@ -397,13 +406,17 @@ async function objection(repo, base, found, pull, github) {
   return null;
 }
 
-/** A run that is repeated keeps the base branch it was started with, whatever the pull request has now. */
-async function requireSameBase(pull, github) {
+/**
+ * When the pull request was opened. Throws when it has another base branch than this run: one that
+ * is repeated keeps the branch it was started with.
+ */
+async function openedWithSameBase(pull, github) {
   const { body } = await github(`/repos/${pull.repository}/pulls/${pull.number}`, 1);
   if (body.base?.ref !== pull.baseBranch) {
     throw new Error(`this run compares with ${pull.baseBranch}, but the base branch of the pull request is `
       + `${body.base?.ref} now. Push a commit, or close and reopen the pull request: that starts a new run`);
   }
+  return body.created_at;
 }
 
 /**
@@ -419,11 +432,12 @@ export async function check(repo, base, head, pull, github) {
   if (found.length === 0) {
     return { passed: true, text: "No snapshot, baseline, test or assertion was changed or taken away: no label is needed." };
   }
-  await requireSameBase(pull, github);
-  const reason = await objection(repo, base, found, pull, github);
+  const opened = await openedWithSameBase(pull, github);
+  const reason = await objection(repo, base, found, opened, pull, github);
   if (!reason) {
     return { passed: true, text: `${describe(found)}\nThe owner has looked at this list: the label \`${LABEL}\` counts.` };
   }
+  const owner = pull.repository.split("/")[0];
   return {
     passed: false,
     text: [
@@ -439,10 +453,11 @@ export async function check(repo, base, head, pull, github) {
       "What to do:",
       "",
       "1. Look at every entry of the list, in the tab \"Files changed\" of the pull request. Is each change meant?",
-      `2. If so, ${pull.repository.split("/")[0]} sets the label \`${LABEL}\` on the pull request.`,
-      "3. When this run has ended, open it and press \"Re-run failed jobs\".",
+      `2. If so, ${owner}, the owner, sets the label \`${LABEL}\` on the pull request.`,
+      `3. When this run has ended, ${owner} opens it and presses "Re-run failed jobs".`,
       "",
-      "A push that changes the list later, or a rebase, needs the label taken off and set again.",
+      "A push that changes the list later, or a rebase, needs the label taken off and set again. "
+        + "`docs/operations/layout-snapshot-testing.md` says more.",
     ].join("\n"),
   };
 }

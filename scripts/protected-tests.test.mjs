@@ -197,6 +197,22 @@ is("two equal assertions", askedBy(`assertSame(QUOTE, '"'); assertSame(QUOTE, '"
 is("a changed text block", askedBy('"b": 1}', '"b": 2}').length, 1);
 is("the assertion in a helper", askedBy("assertThat(text).isNotBlank();", ""),
   ["assertion assertThat(text).isNotBlank()"]);
+const NAMED_LIKE_A_MEMBER = "class BTest { void b() { assertInstanceOf(A.class, x).toString().concat(y()); } }\n";
+is("a changed end of a chain with toString() in it", asked(
+  { [B]: NAMED_LIKE_A_MEMBER.replace("y()", "z()") }, commit({ [B]: NAMED_LIKE_A_MEMBER }, base)),
+["assertion assertInstanceOf(A.class, x).toString().concat(y())"]);
+
+const ONLY = "class BTest { @Test void only() { assertTrue(ok()); } }\n";
+const [MOVED, COPIED] = ["qa/src/test/java/com/y/BTest.java", "qa/src/test/java/com/z/BTest.java"];
+/** Where the files are that are new under the name of one that is gone. */
+const places = (files, on = base) => findings(repo, on, commit(files, on)).map((f) => f.added.map((added) => added.path));
+is("a moved test source is told with its new place", places({ [B]: null, [MOVED]: ONLY }), [[MOVED]]);
+is("two new files with the name of one that is gone", places({ [B]: null, [MOVED]: ONLY, [COPIED]: "class BTest { }\n" }),
+  [[MOVED, COPIED]]);
+is("a renamed test source has no new place", places({ [B]: null, [MOVED.replace("BTest", "CTest")]: ONLY }), [[]]);
+is("nor has one whose name only ends another", places({ [B]: null, [MOVED.replace("BTest", "ABTest")]: ONLY }), [[]]);
+is("a file with that name that was there before is no new place",
+  places({ [B]: null, [MOVED]: ONLY }, commit({ [MOVED]: "class BTest { }\n" }, base)), [[]]);
 
 // ------------------------------------------------------------------------------------ what is not
 
@@ -260,10 +276,11 @@ const run = (id, minute, head, repository = pull.headRepository) =>
   ({ id, run_number: id, created_at: at(minute), head_sha: head, head_repository: { full_name: repository } });
 
 /** Answers from the lists, `size` entries a page; asking for `broken` fails. */
-function gitHub({ labels = [LABEL], events = [], runs = [], size = 100, broken, total = runs.length, baseNow = "develop" }) {
+function gitHub({ labels = [LABEL], events = [], runs = [], size = 100, broken, total = runs.length, baseNow = "develop",
+  opened = at(0) }) {
   return async (address, page) => {
     if (broken && address.includes(broken)) throw new Error("GitHub answered 502");
-    if (address.endsWith("/pulls/7")) return { body: { base: { ref: baseNow } }, more: false };
+    if (address.endsWith("/pulls/7")) return { body: { base: { ref: baseNow }, created_at: opened }, more: false };
     const list = address.endsWith("/labels") ? labels.map((name, id) => ({ id, name }))
       : address.endsWith("/events") ? events : runs;
     const body = list.slice((page - 1) * size, page * size);
@@ -359,6 +376,30 @@ const sameParts = commit({ [A]: edited(FIRST, "assertThat(true).isTrue()") }, ba
 is("the same assertion gone, but other content in its file", await verdict(sameParts, {
   events: [event("labeled", 11)], runs: [run(103, 30, sameParts), run(101, 10, parts)],
 }), older(11, 30));
+for (const [what, from, to, content] of [
+  ["test source", B, MOVED, ONLY],
+  ["baseline", SNAPSHOT, SNAPSHOT.replace("/cv/", "/letter/"), "recorded\n"],
+  ["guard", GUARDS[0], `elsewhere/${path.posix.basename(GUARDS[0])}`, "recorded\n"],
+]) {
+  const moved = commit({ [from]: null, [to]: content }, base);
+  const approved = [event("labeled", 11)];
+  const later = async (files) => {
+    const head = commit(files, moved);
+    return verdict(head, { events: approved, runs: [run(103, 30, head), run(101, 10, moved)] });
+  };
+  is(`a moved ${what}, changed after the label`, await later({ [to]: "class BTest { }\n" }), older(11, 30));
+  is(`a moved ${what}, deleted after the label`, await later({ [to]: null }), older(11, 30));
+  is(`a moved ${what}, and an unrelated push after the label`, await later({ "README.md": "more\n" }), "passes");
+}
+is("the row ends where the pull request was opened: an earlier one had the same branch", await verdict(unrelated, {
+  events: [event("labeled", 21)], runs: [run(103, 30, unrelated), run(101, 10, first)], opened: at(20),
+}), older(21, 30));
+is("a run in the second the pull request was opened belongs to it", await verdict(unrelated, {
+  events: [event("labeled", 21)], runs: [run(103, 30, unrelated), run(101, 20, first)], opened: at(20),
+}), "passes");
+is("a pull request without a time is an error", await verdict(unrelated, {
+  events: [event("labeled", 21)], runs: [run(103, 30, unrelated), run(101, 10, first)], opened: null,
+}), 'error: GitHub gave "null" where a time belongs');
 for (const name of ["base_ref_changed", "base_ref_force_pushed", "automatic_base_change_succeeded"]) {
   is(`another base after the label: ${name}`, (await verdict(first, {
     events: [event("labeled", 31), event(name, 32)], runs,
@@ -411,10 +452,17 @@ is("every kind of finding is told, by group", describe(everything).split("\n").f
   `- \`${A}\``,
   `  - \`assertSame(QUOTE, '"')\` (2 times)`,
 ]);
+is("a file that is gone is told with the new files of its name",
+  describe(findings(repo, base, commit({ [B]: null, [MOVED]: ONLY, [COPIED]: "class BTest { }\n" }, base))).split("\n").slice(2, 5), [
+    `- \`${B}\`: gone`,
+    `  - new file with that name, the same content: \`${MOVED}\``,
+    `  - new file with that name, other content: \`${COPIED}\``,
+  ]);
 const stopped = (await check(repo, base, first, pull, gitHub({ labels: [] }))).text;
-is("the text names the file, the label, the owner and the three steps",
-  [SNAPSHOT, LABEL, "1. Look at every entry", "2. If so, Owner sets the label", '3. When this run has ended, open it and press "Re-run failed jobs"']
-    .filter((part) => !stopped.includes(part)), []);
+is("the text names the file, the label, who does which step, and the guide", [
+  SNAPSHOT, LABEL, "1. Look at every entry", "2. If so, Owner, the owner, sets the label",
+  '3. When this run has ended, Owner opens it and presses "Re-run failed jobs"', "docs/operations/layout-snapshot-testing.md",
+].filter((part) => !stopped.includes(part)), []);
 
 // ------------------------------------------------------------------------------ the command line
 

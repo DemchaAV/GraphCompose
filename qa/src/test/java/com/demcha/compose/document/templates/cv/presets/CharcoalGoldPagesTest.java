@@ -473,6 +473,31 @@ class CharcoalGoldPagesTest {
     }
 
     /**
+     * The CV's page breaks the name into the lines it has on the letter's, so the sheet is too tall there. Without a place for
+     * the name that page holds it, and with the lower place it needs on the page after that, that one does. No sheet that was
+     * only tried may stay: the session gets one root from the CV.
+     */
+    @Test
+    void aSheetThatWasOnlyTriedBehindALetterDoesNotStayInTheSession() {
+        CvName name = CvName.of("Olivia", "Hammersmith");
+        for (int lines = 44; lines <= 52; lines++) {
+            CvDocument cv = called(ofAProfile(lines), name);
+            try (DocumentSession session = session()) {
+                session.pageMargins(List.of(PageMarginRule.page(1, new DocumentInsets(0, 60, 0, 60)),
+                        PageMarginRule.page(2, new DocumentInsets(0, 60, 0, 60))));
+                session.pageFlow(page -> page.name("Letter").addParagraph("A line before.").addPageBreak(pageBreak -> { }));
+                List<DocumentNode> before = session.roots();
+                CharcoalGold.create().compose(session, cv);
+                assertThat(session.roots()).describedAs("the letter and the CV with %d lines", lines).hasSize(before.size() + 1)
+                        .startsWith(before.toArray(DocumentNode[]::new));
+                LayoutGraph layout = session.layoutGraph();
+                assertThat(named(layout, GRID).startPage()).isEqualTo(1);
+                assertNameHasItsPlace(layout, name);
+            }
+        }
+    }
+
+    /**
      * Under this letter the name has a line less than on the next page, whose side margins are wider. The sheet stands on the
      * next page only with the places of the lower name, and with the right ones the CV begins under the letter. It keeps those
      * places there, as a gap, and the line break at the end of the last name adds no line to it.

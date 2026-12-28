@@ -318,8 +318,10 @@ class NamePlaceBehindALetterTest {
         for (Consumer<DocumentSession> before : List.<Consumer<DocumentSession>>of(session -> { }, letter(300, true))) {
             assertThat(layouts(() -> layout(preset, preset.shortCv(preset.names.get(0)), before))).isEqualTo(2);
         }
-        // Compose alone, without a render: only behind a letter is the session laid out there.
-        assertThat(layouts(() -> composed(preset, session -> { }))).isEqualTo(preset == Preset.NAVY_SIDEBAR ? 2 : 1);
+        // Compose alone, without a render: with nothing before the CV, only the two that can go on to more pages
+        // lay the session out there.
+        assertThat(layouts(() -> composed(preset, session -> { })))
+                .isEqualTo(preset == Preset.NAVY_SIDEBAR || preset == Preset.CHARCOAL_GOLD ? 2 : 1);
         assertThat(layouts(() -> composed(preset, letter(300, true)))).isEqualTo(2);
     }
 

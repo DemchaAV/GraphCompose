@@ -55,9 +55,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  *   <li>an extension that swallows the failure;</li>
  *   <li>a name written with Unicode escapes;</li>
  *   <li>a switch of JUnit's own, in {@code junit-platform.properties} or handed to the test JVM;</li>
- *   <li>what a workflow's command or {@code MAVEN_ARGS} leaves out or lets fail: {@code -DskipTests},
- *       a narrower {@code -Dtest=} or {@code -pl}, {@code -Dmaven.test.failure.ignore}, {@code -fn};
- *       and anything in a script a workflow runs;</li>
+ *   <li>what a workflow's command, or {@code MAVEN_ARGS}, {@code MAVEN_OPTS} or
+ *       {@code JAVA_TOOL_OPTIONS}, leaves out or lets fail: {@code -DskipTests}, a narrower
+ *       {@code -Dtest=} or {@code -pl}, {@code -Dmaven.test.failure.ignore}, {@code -fn}; and
+ *       anything in a script a workflow runs;</li>
  *   <li>a job or step of a workflow switched off by {@code if:} or allowed to fail by
  *       {@code continue-on-error};</li>
  *   <li>approval switched on by test code through {@code System.setProperty}, as the tests of the
@@ -156,7 +157,8 @@ class TestProtectionGuardTest {
         found.removeIf(project -> project.startsWith(RELEASE_SMOKE));
 
         assertThat(found)
-                .describedAs("the modules with sources in src/test/java, against the ones this guard names")
+                .describedAs("the modules with sources in src/test/java, against MODULES in %s. Add a new "
+                        + "module with tests to MODULES", TestProtectionGuardTest.class.getSimpleName())
                 .containsExactlyInAnyOrderElementsOf(MODULES);
     }
 
@@ -339,7 +341,7 @@ class TestProtectionGuardTest {
 
     /**
      * The files under a folder by their name, without build output, packages of Node and hidden
-     * folders other than {@code .mvn}.
+     * folders other than {@code .mvn}. A Maven project in a folder git ignores is read as well.
      */
     static List<Path> files(Path folder, Predicate<String> name) throws IOException {
         List<Path> found = new ArrayList<>();

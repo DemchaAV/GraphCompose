@@ -25597,19 +25597,24 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
      * layout did not place, or placed twice, as one instance added at two places.
      *
      * <p>The page's content ends at its lowest box ({@link DocxLayoutMetrics#lowestBoxOn}), or at
-     * what it paints lowest and the space written below the paragraph above, whichever is lower.
-     * Paint alone does not say where a spacer or a padding ends, nor boxes alone where a paragraph
-     * or a table begun on the page before does. The spacing of the break's container does not
-     * count: none is written before a page break ({@link #writeChildren}). A panel the break cuts
-     * is painted down to the page's foot, but its table ends under what it holds and its bottom
-     * padding, so those count and its paint does not.</p>
+     * what a block begun on the page before paints lowest and the space written below the paragraph
+     * above, whichever is lower. Paint does not say where a spacer or a padding ends, nor a box
+     * where a paragraph or a table begun on the page before does. That space is taken off the paint
+     * of such a block only. A block that stands whole on the page has a box, which holds it already.
+     * So has a drawn shape: it writes no paragraph, and its height is part of that space. The
+     * spacing of the break's container does not count: none is written before a page break
+     * ({@link #writeChildren}). A panel the break cuts is painted down to the page's foot, but its
+     * table ends under what it holds and its bottom padding, so those count and its paint does
+     * not.</p>
      *
-     * <p>Three spaces take more here than in the document, so a break under them is a hairline with
-     * that much more room: a paragraph's own bottom padding counts twice; the padding and margin of
-     * an unpainted section that ends with a table count, though nothing is written for them before a
-     * break; and so does the padding of an unpainted section inside a cut panel, which the panel's
-     * cell does not hold. A break in an alignment opens no page in the layout, but the document
-     * writes it ({@link #breaksThePage}): for it the page before its own is read.</p>
+     * <p>Some spaces take more here than in the document, so a break under them is a hairline with
+     * that much more room. The own bottom padding of a paragraph or a list begun on the page before
+     * counts twice. The bottom margin of a painted section counts, the bottom margin and padding of a
+     * table, of a row and of a spacer, and those of an unpainted section that ends with a table, a
+     * row or a painted section, though nothing is written for them before a break. So does the
+     * padding of an unpainted section inside a cut panel, which the panel's cell does not hold. A
+     * break in an alignment opens no page in the layout, but the document writes it
+     * ({@link #breaksThePage}): for it the page before its own is read.</p>
      *
      * @param pageBreak the break's node
      * @param panel     the panel the break cuts, or {@code null} for a break in the flow
@@ -25623,7 +25628,8 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         // The layout places a break at the top of the page it opens.
         int page = placed.startPage() - 1;
         double boxes = layout.lowestBoxOn(page);
-        double painted = layout.lowestContentOn(page, path -> !placed.path().startsWith(path + "/")) - below;
+        double painted = layout.lowestContentOn(page, path -> layout.beginsBefore(page, path)
+                && !placed.path().startsWith(path + "/")) - below;
         double foot = Double.isNaN(boxes) ? painted : Double.isNaN(painted) ? boxes : Math.min(boxes, painted);
         DocumentNode cut = panel == null ? null : layout.parentOf(pageBreak);
         while (cut != null) {

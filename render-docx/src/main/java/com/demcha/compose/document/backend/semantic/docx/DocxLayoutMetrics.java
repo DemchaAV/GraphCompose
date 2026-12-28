@@ -2214,6 +2214,18 @@ final class DocxLayoutMetrics {
         return lowestBoxes.getOrDefault(page, Double.NaN);
     }
 
+    /**
+     * Whether the node at a path begins on an earlier page than this one.
+     *
+     * @param page the page, from 0
+     * @param path the path of a node, as its fragments carry it
+     * @return true when the layout placed a node there that starts on an earlier page
+     */
+    boolean beginsBefore(int page, String path) {
+        PlacedNode box = placed.get(path);
+        return box != null && box.startPage() < page;
+    }
+
     private List<PlacedFragment> paintedOn(int page) {
         if (paintedByPage == null) {
             paintedByPage = new HashMap<>();

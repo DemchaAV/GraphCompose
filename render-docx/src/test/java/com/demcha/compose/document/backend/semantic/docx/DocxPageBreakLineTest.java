@@ -8,6 +8,7 @@ import com.demcha.compose.document.dsl.AbstractFlowBuilder;
 import com.demcha.compose.document.dsl.CanvasLayerBuilder;
 import com.demcha.compose.document.dsl.PageFlowBuilder;
 import com.demcha.compose.document.dsl.ParagraphBuilder;
+import com.demcha.compose.document.dsl.ShapeBuilder;
 import com.demcha.compose.document.layout.PlacedFragment;
 import com.demcha.compose.document.layout.PlacedNode;
 import com.demcha.compose.document.node.PageBreakNode;
@@ -193,6 +194,69 @@ class DocxPageBreakLineTest {
         for (Consumer<PageFlowBuilder> content : List.of(text, rule)) {
             theOnlyBreakIsAHairline(content, TWO_LINES - 0.5);
             theOnlyBreakKeepsItsLine(content, TWO_LINES + 0.5);
+        }
+    }
+
+    @Test
+    void aDrawnShapeAboveABreakTakesItsHeightOnce() throws Exception {
+        // It writes no paragraph: its height is the space written below the text above it.
+        Consumer<PageFlowBuilder> one = page -> breaks(page.addParagraph("Before").addShape(100, 150, SURFACE), 1)
+                .addParagraph("After");
+        Consumer<PageFlowBuilder> two = page -> breaks(page.addParagraph("Before").addShape(100, 60, SURFACE)
+                .addShape(100, 60, INK), 1).addParagraph("After");
+        Consumer<PageFlowBuilder> withText = page -> breaks(page.addParagraph("Before").addCircle(80, SURFACE,
+                circle -> circle.center(new ParagraphBuilder().text("In").build())), 1).addParagraph("After");
+        for (Consumer<PageFlowBuilder> content : List.of(one, two, withText)) {
+            theOnlyBreakIsAHairline(content, TWO_LINES - 0.5);
+            theOnlyBreakKeepsItsLine(content, TWO_LINES + 0.5);
+        }
+    }
+
+    @Test
+    void aParagraphsOwnPaddingAboveABreakTakesRoomOnce() throws Exception {
+        Consumer<PageFlowBuilder> content = page -> breaks(page.addParagraph(text -> text.text("Before")
+                .padding(DocumentInsets.bottom(40))), 1).addParagraph("After");
+        theOnlyBreakIsAHairline(content, TWO_LINES - 0.5);
+        theOnlyBreakKeepsItsLine(content, TWO_LINES + 0.5);
+    }
+
+    @Test
+    void aLayerStackOfAShapeAboveABreakTakesItsHeightOnce() throws Exception {
+        Consumer<PageFlowBuilder> content = page -> breaks(page.addParagraph("Before").addLayerStack(stack -> stack
+                .back(new ShapeBuilder().size(200, 100).fillColor(SURFACE).build())), 1).addParagraph("After");
+        theOnlyBreakIsAHairline(content, TWO_LINES - 0.5);
+        theOnlyBreakKeepsItsLine(content, TWO_LINES + 0.5);
+    }
+
+    @Test
+    void aBlockAloneOnItsPageTakesItsRoomAndThePaddingUnderIt() throws Exception {
+        List<Consumer<AbstractFlowBuilder<?, ?>>> blocks = List.of(
+                flow -> flow.addDivider(rule -> rule.width(200).thickness(12)),
+                flow -> flow.addBarcode(code -> code.qrCode().data("abc").size(100, 100)),
+                flow -> flow.addCanvas(360, 60, canvas -> canvas.position(new ParagraphBuilder().text("West").build(),
+                        0, 10)),
+                flow -> flow.spacer(10, 50),
+                flow -> flow.addParagraph(""));
+        for (Consumer<AbstractFlowBuilder<?, ?>> block : blocks) {
+            // Alone on its page.
+            Consumer<PageFlowBuilder> alone = page -> {
+                block.accept(page);
+                breaks(page, 1).addParagraph("After");
+            };
+            theOnlyBreakIsAHairline(alone, TWO_LINES - 0.5);
+            theOnlyBreakKeepsItsLine(alone, TWO_LINES + 0.5);
+            // Alone on the second page of a section with padding, whose first page a spacer fills.
+            double free;
+            try (DocumentSession session = session(300 + 2 * MARGIN, underASpacer(block, 0))) {
+                free = session.layoutGraph().nodes().stream()
+                        .filter(node -> node.startPage() == 1 && node.endPage() == 1 && node.placementHeight() > 0)
+                        .mapToDouble(PlacedNode::placementY).min().orElseThrow() - MARGIN;
+            }
+            try (XWPFDocument little = export(300 + 2 * MARGIN, underASpacer(block, free - TWO_LINES + 0.5));
+                 XWPFDocument enough = export(300 + 2 * MARGIN, underASpacer(block, free - TWO_LINES - 0.5))) {
+                assertThat(breaksOf(little)).singleElement().satisfies(DocxPageBreakLineTest::isAHairline);
+                assertThat(breaksOf(enough)).singleElement().satisfies(DocxPageBreakLineTest::hasNoProperties);
+            }
         }
     }
 
@@ -577,6 +641,14 @@ class DocxPageBreakLineTest {
             assertThat(breaksOf(document)).as("with %spt free", room).singleElement()
                     .satisfies(DocxPageBreakLineTest::hasNoProperties);
         }
+    }
+
+    /** A section on two pages, a spacer on the first and a block and the padding on the second; then a break. */
+    private static Consumer<PageFlowBuilder> underASpacer(Consumer<AbstractFlowBuilder<?, ?>> block, double padding) {
+        return page -> breaks(page.addSection(part -> {
+            part.padding(DocumentInsets.bottom(padding)).spacer(10, 295);
+            block.accept(part);
+        }), 1).addParagraph("After");
     }
 
     /** The content on pages as tall as leaves {@code room} points under the first one's. */

@@ -1,9 +1,6 @@
 package com.demcha.documentation;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
@@ -30,7 +27,6 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * No test is switched off, and no snapshot is approved by CI, without a line here that says why.
@@ -43,20 +39,33 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * properties that rewrite snapshots and baselines have no list: they may not occur in a workflow, a
  * pom or Maven's configuration at all.</p>
  *
- * <p>Not seen:</p>
+ * <p>{@link TestProtectionGuardParsingTest} holds the reading itself, on text of its own.</p>
+ *
+ * <p>Known not to be seen:</p>
  * <ul>
  *   <li>a test class whose name none of Surefire's patterns picks;</li>
- *   <li>what a workflow's command leaves out or lets fail: {@code -DskipTests}, a narrower
- *       {@code -Dtest=} or {@code -pl}, {@code -Dmaven.test.failure.ignore}, {@code -fn},
- *       {@code continue-on-error}; and anything in a script a workflow runs;</li>
- *   <li>a module with tests taken out of the build: the guard goes by the folders;</li>
- *   <li>a switch of JUnit's own, in {@code junit-platform.properties} or handed to the test JVM;</li>
+ *   <li>a test JUnit does not discover: in an abstract class, private or static, or in an inner class
+ *       without {@code @Nested};</li>
  *   <li>a test emptied by hand, without its {@code @Test}, with no rows to run on, or left with a
  *       plain {@code return};</li>
  *   <li>a listed skip whose condition changes, or whose helper method or annotation one more test
  *       uses;</li>
- *   <li>a skip made by a helper outside the test sources, or by AssertJ's {@code BDDAssumptions};</li>
- *   <li>a name written with Unicode escapes.</li>
+ *   <li>a skip made by a helper outside the test sources, or by an assumption with a plain name:
+ *       AssertJ's {@code BDDAssumptions}, jqwik's {@code that} imported statically;</li>
+ *   <li>an extension that swallows the failure;</li>
+ *   <li>a name written with Unicode escapes;</li>
+ *   <li>a switch of JUnit's own, in {@code junit-platform.properties} or handed to the test JVM;</li>
+ *   <li>what a workflow's command or {@code MAVEN_ARGS} leaves out or lets fail: {@code -DskipTests},
+ *       a narrower {@code -Dtest=} or {@code -pl}, {@code -Dmaven.test.failure.ignore}, {@code -fn};
+ *       and anything in a script a workflow runs;</li>
+ *   <li>a job or step of a workflow switched off by {@code if:} or allowed to fail by
+ *       {@code continue-on-error};</li>
+ *   <li>approval switched on by test code through {@code System.setProperty}, as the tests of the
+ *       approval itself do;</li>
+ *   <li>a module with tests taken out of the build: the guard goes by the folders;</li>
+ *   <li>Failsafe without its {@code verify} goal, or a test run moved to where nothing is compiled
+ *       yet;</li>
+ *   <li>a second folder of test sources added by a plugin, and a pom under another file name.</li>
  * </ul>
  */
 class TestProtectionGuardTest {
@@ -94,7 +103,7 @@ class TestProtectionGuardTest {
      * What makes a test run rewrite its snapshots or baselines, and a source that reads it. A new
      * one has to be added here.
      */
-    private static final Map<String, String> UPDATE_FLAGS = Map.of(
+    static final Map<String, String> UPDATE_FLAGS = Map.of(
             "graphcompose.updateSnapshots",
             "testing/src/main/java/com/demcha/compose/testing/layout/LayoutSnapshotAssertions.java",
             "graphcompose.visual.approve",
@@ -105,15 +114,17 @@ class TestProtectionGuardTest {
             "qa/src/test/java/com/demcha/compose/document/templates/fidelity/DocxFidelityCorpusTest.java");
 
     /**
-     * What skips a test: an annotation of JUnit, a condition written as an extension, a call or a
-     * method reference of JUnit's or AssertJ's assumptions, or the exception they throw. A bare
-     * {@code abort(} counts whoever declares it: the call alone does not say.
+     * What skips a test: an annotation of JUnit, a condition written as an extension of JUnit or
+     * jqwik, a call or a method reference of the assumptions of JUnit, AssertJ or jqwik, or the
+     * exception they throw. A bare {@code abort(} counts whoever declares it: the call alone does
+     * not say.
      */
     private static final Pattern SKIP = Pattern.compile(
             "@\\s*(?:\\w+\\s*\\.\\s*)*(?:(?:Disabled|Enabled)\\w*|Ignore\\b)"
-            + "|\\bExecutionCondition\\b"
+            + "|\\b(?:ExecutionCondition|SkipExecutionHook)\\b"
             + "|\\b(?:assumeTrue|assumeFalse|assumingThat|assumeThat\\w*)\\b"
             + "|\\bAssumptions\\s*(?:\\.|::)\\s*abort\\b|(?<![\\w.])abort(?=\\s*\\()"
+            + "|\\bAssume(?=\\s*(?:\\.|::)\\s*that\\b)"
             + "|\\b(?:new|extends)\\s+(?:\\w+\\s*\\.\\s*)*TestAbortedException\\b"
             + "|\\bTestAbortedException(?=\\s*::)");
 
@@ -121,13 +132,29 @@ class TestProtectionGuardTest {
 
     private static final Set<String> TEST_PLUGINS = Set.of("maven-surefire-plugin", "maven-failsafe-plugin");
 
+    private static final String COMPILER = "maven-compiler-plugin";
+
     /** The settings of the test plugins that by themselves neither leave a test out nor ignore its failure. */
     private static final Set<String> HARMLESS_SETTINGS = Set.of("argLine", "systemPropertyVariables");
 
     /** Settings outside the test plugins that keep test classes from being compiled. */
     private static final Set<String> SOURCE_SETTINGS = Set.of("testSourceDirectory", "testIncludes", "testExcludes");
 
-    /** The properties Surefire, Failsafe and the compiler read for the same. A version is no setting. */
+    /**
+     * The phases {@code verify} goes through. An execution bound to anything else, {@code none} or a
+     * name Maven does not know, does not run, and Maven says nothing.
+     */
+    private static final Set<String> PHASES = Set.of("validate", "initialize", "generate-sources", "process-sources",
+            "generate-resources", "process-resources", "compile", "process-classes", "generate-test-sources",
+            "process-test-sources", "generate-test-resources", "process-test-resources", "test-compile",
+            "process-test-classes", "test", "prepare-package", "package", "pre-integration-test", "integration-test",
+            "post-integration-test", "verify");
+
+    /**
+     * The properties Surefire, Failsafe and the compiler read for the same. Every
+     * {@code surefire.*} and {@code failsafe.*} but a version is reported, a harmless one too: what
+     * a new one does is not known here.
+     */
     private static final Pattern TEST_PROPERTY = Pattern.compile("skipTests|skipITs|test|it\\.test|groups"
             + "|excludedGroups|failIfNoTests|maven\\.test\\..+|(?:surefire|failsafe)\\.(?!.*version$).+");
 
@@ -169,7 +196,7 @@ class TestProtectionGuardTest {
         for (Path pom : poms()) {
             found.addAll(counted(relative(pom), pomSettings(Files.readString(pom))));
         }
-        for (Path config : mavenConfigs()) {
+        for (Path config : mavenConfigs(PROJECT_ROOT)) {
             found.addAll(counted(relative(config), mavenSwitches(Files.readString(config))));
         }
 
@@ -182,7 +209,7 @@ class TestProtectionGuardTest {
         assertThat(workflows).contains(PROJECT_ROOT.resolve(".github/workflows/ci.yml"));
 
         List<String> found = new ArrayList<>();
-        for (Path file : Stream.of(workflows, poms(), mavenConfigs()).flatMap(List::stream).toList()) {
+        for (Path file : Stream.of(workflows, poms(), mavenConfigs(PROJECT_ROOT)).flatMap(List::stream).toList()) {
             for (String flag : updateFlags(Files.readString(file))) {
                 found.add(relative(file) + ": " + flag);
             }
@@ -196,172 +223,15 @@ class TestProtectionGuardTest {
 
     /** A renamed property would leave the guard looking for a name nothing reads. */
     @Test
-    void everyUpdateFlagIsStillRead() throws IOException {
+    void everyUpdateFlagStandsInQuotesInItsSource() throws IOException {
         for (Map.Entry<String, String> flag : UPDATE_FLAGS.entrySet()) {
             assertThat(Files.readString(PROJECT_ROOT.resolve(flag.getValue())))
-                    .describedAs("%s reads %s", flag.getValue(), flag.getKey())
+                    .describedAs("%s, where %s is read", flag.getValue(), flag.getKey())
                     .contains('"' + flag.getKey() + '"');
         }
     }
 
-    // The tests below hold the reading itself, on text of their own.
-
-    @ParameterizedTest
-    @CsvSource(delimiter = '|', quoteCharacter = '`', textBlock = """
-            @Disabled class T {}                                                | @Disabled
-            @Disabled("later") @Test void t() {}                                | @Disabled
-            @org.junit.jupiter.api.Disabled class T {}                          | @Disabled
-            @ org . junit.jupiter.api /* why */ . Disabled class T {}           | @Disabled
-            @DisabledOnOs(OS.WINDOWS) void t() {}                               | @DisabledOnOs
-            @EnabledIfSystemProperty(named = "a", matches = "b") void t() {}    | @EnabledIfSystemProperty
-            @Ignore void t() {}                                                 | @Ignore
-            class Never implements ExecutionCondition {}                        | ExecutionCondition
-            assumeTrue(ready);                                                  | assumeTrue
-            Assumptions.assumeFalse(ready, "why");                              | assumeFalse
-            org.junit.jupiter.api.Assumptions.assumingThat(ready, this::check); | assumingThat
-            checks.forEach(Assumptions::assumeTrue);                            | assumeTrue
-            assumeThat(os).isEqualTo("linux");                                  | assumeThat
-            assumeThatCode(call).doesNotThrowAnyException();                    | assumeThatCode
-            Assumptions.abort("why");                                           | abort
-            abort();                                                            | abort
-            throw new TestAbortedException("why");                              | TestAbortedException
-            throw new org.opentest4j.TestAbortedException();                    | TestAbortedException
-            value.orElseThrow(TestAbortedException::new);                       | TestAbortedException
-            """)
-    void aSkipIsFoundHoweverItIsWritten(String code, String expected) {
-        assertThat(skips(code)).containsExactly(expected);
-        assertThat(skips("import static a.B.assumeTrue;\nimport org.junit.jupiter.api.Disabled;\n" + code))
-                .containsExactly(expected);
-        assertThat(skips(code + "\n" + code)).containsExactly(expected, expected);
-    }
-
-    /** The skip after each text has to be found, so a text that swallows what follows it fails. */
-    @ParameterizedTest
-    @ValueSource(strings = {
-            "// @Disabled",
-            "/* @Disabled */",
-            "/** {@code @Disabled}\n * assumeTrue(ready) \\*/",
-            "String url = \"https://example.org/*\"; // \"",
-            "String s = \"@Disabled \\\" @Disabled \\\\\";",
-            "char quote = '\"'; char other = '\\''; char slash = '\\\\'; // '",
-            "String block = \"\"\"\n  @Disabled \"quoted\" \\\"\"\" // /*\n  assumeTrue(ready)\n  \"\"\";",
-            "String empty = \"\" + \"\";",
-            "@Test void enabledAndDisabled() { connection.abort(); this.assumed = Disabled.class; }",
-            "@interface DisabledHere {}",
-            "assertThatThrownBy(call).isInstanceOf(TestAbortedException.class);"})
-    void whatIsNoSkipIsNotCounted(String text) {
-        String followed = text + "\n@Disabled class T {}\n";
-
-        assertThat(skips(followed)).containsExactly("@Disabled");
-        assertThat(skips(followed.replace("\n", "\r\n"))).containsExactly("@Disabled");
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"String s = \"open;\n@Disabled class T {}", "/* open @Disabled", "\"\"\" open @Disabled"})
-    void aSourceThatCannotBeReadIsReported(String source) {
-        assertThat(skips(source)).singleElement().asString().startsWith("cannot be read");
-    }
-
-    /** Each row is a plugin with its configuration, tried at every place a pom can hold it. */
-    @ParameterizedTest
-    @CsvSource(delimiter = '|', textBlock = """
-            maven-surefire-plugin | <excludes><exclude>**/A*</exclude></excludes>             | <excludes>
-            maven-surefire-plugin | <includes><include>**/A*</include></includes>             | <includes>
-            maven-surefire-plugin | <excludedGroups>slow</excludedGroups>                     | <excludedGroups>
-            maven-surefire-plugin | <skipTests>true</skipTests>                               | <skipTests>
-            maven-surefire-plugin | <skip>${quick}</skip>                                     | <skip>
-            maven-surefire-plugin | <testFailureIgnore>true</testFailureIgnore>               | <testFailureIgnore>
-            maven-surefire-plugin | <unheardOf>true</unheardOf>                               | <unheardOf>
-            maven-failsafe-plugin | <skipITs>true</skipITs>                                   | <skipITs>
-            maven-compiler-plugin | <testExcludes><testExclude>A</testExclude></testExcludes> | <testExcludes>
-            maven-compiler-plugin | <skip>true</skip>                                         | <skip>
-            """)
-    void aSettingIsFoundWhereverThePomHoldsIt(String plugin, String setting, String name) throws Exception {
-        String expected = plugin + " " + name;
-        String configuration = "<configuration>" + setting + "</configuration>";
-        String inPlugin = plugins(plugin, configuration);
-        String inExecution = plugins(plugin, "<executions><execution>" + configuration + "</execution></executions>");
-
-        for (String build : List.of(inPlugin, inExecution, "<pluginManagement>" + inPlugin + "</pluginManagement>")) {
-            assertThat(pomSettings(pom("<build>" + build + "</build>"))).containsExactly(expected);
-            assertThat(pomSettings(pom("<profiles><profile><build>" + build + "</build></profile></profiles>")))
-                    .containsExactly(expected);
-        }
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"skipTests", "skipITs", "test", "groups", "maven.test.skip", "maven.test.skip.exec",
-            "maven.test.failure.ignore", "surefire.excludes", "surefire.includesFile", "failsafe.excludes"})
-    void aPropertyThatSwitchesTestsOffIsFound(String name) throws Exception {
-        String properties = "<properties><" + name + ">true</" + name + "></properties>";
-
-        assertThat(pomSettings(pom(properties))).containsExactly("property " + name);
-        assertThat(pomSettings(pom("<profiles><profile>" + properties + "</profile></profiles>")))
-                .containsExactly("property " + name);
-        assertThat(mavenSwitches("-Dother=1\r\n-D" + name + "\r\n")).containsExactly(name);
-        assertThat(mavenSwitches("-T 1C -D" + name + "=true")).containsExactly(name);
-        assertThat(mavenSwitches("--define\n" + name + "=true")).containsExactly(name);
-    }
-
-    @Test
-    void aTestRunTakenOutOfTheBuildIsFound() throws Exception {
-        String unbound = "<executions><execution><phase>none</phase></execution></executions>";
-        for (String plugin : List.of("maven-surefire-plugin", "maven-failsafe-plugin", "maven-compiler-plugin")) {
-            assertThat(pomSettings(pom("<build>" + plugins(plugin, unbound) + "</build>")))
-                    .containsExactly(plugin + " <phase>");
-        }
-        assertThat(pomSettings(pom("<build>" + plugins("maven-jar-plugin", unbound) + "</build>"))).isEmpty();
-        assertThat(pomSettings(pom("<build><testSourceDirectory>src/other</testSourceDirectory></build>")))
-                .containsExactly("build <testSourceDirectory>");
-        assertThat(mavenSwitches("-B\n-fn\n")).containsExactly("-fn");
-        assertThat(mavenSwitches("--fail-never")).containsExactly("--fail-never");
-    }
-
-    @Test
-    void settingsThatAreNotAboutTestsAreNotCounted() throws Exception {
-        String shade = plugins("maven-shade-plugin", "<configuration><filters><filter><excludes><exclude>META-INF/*.SF"
-                + "</exclude></excludes></filter></filters><skipPomModules>true</skipPomModules></configuration>");
-        String surefire = plugins("maven-surefire-plugin", "<configuration><!-- <skip>true</skip> --><argLine>-Xmx1g"
-                + "</argLine><systemPropertyVariables><test>1</test></systemPropertyVariables></configuration>");
-
-        assertThat(pomSettings(pom("<properties><!-- <skipTests>true</skipTests> --><gpg.skip>true</gpg.skip>"
-                + "<surefire.version>3</surefire.version><failsafe.plugin.version>3</failsafe.plugin.version>"
-                + "<maven.surefire.plugin.version>3</maven.surefire.plugin.version></properties>"
-                + "<build>" + shade + "</build><build>" + surefire + "</build>"))).isEmpty();
-        assertThat(mavenSwitches("-Daether.installer.hardLink=false\n-Dsurefire.version=3\n")).isEmpty();
-    }
-
-    @Test
-    void aPomThatBringsInOtherFilesIsRefused() {
-        assertThatThrownBy(() -> pomSettings("<!DOCTYPE project [<!ENTITY e SYSTEM \"file:///other\">]>"
-                + "<project>&e;</project>")).hasMessageContaining("DOCTYPE");
-    }
-
-    @Test
-    void anUpdateFlagIsFoundInACommentToo() {
-        assertThat(updateFlags("run: ./mvnw verify -Dgraphcompose.docxFidelity=libreoffice")).isEmpty();
-        for (String flag : UPDATE_FLAGS.keySet()) {
-            assertThat(updateFlags("run: ./mvnw verify -D" + flag + "=true")).containsExactly(flag);
-            assertThat(updateFlags("# " + flag)).containsExactly(flag);
-        }
-    }
-
-    @Test
-    void theListSaysExactlyWhatIsThere() {
-        Map<String, String> listed = Map.of("core A: assumeTrue", "why");
-
-        assertListed(counted("core A", List.of("assumeTrue")), listed);
-        assertThatThrownBy(() -> assertListed(counted("core A", List.of("assumeTrue", "assumeTrue")), listed))
-                .isInstanceOf(AssertionError.class).hasMessageContaining("core A: assumeTrue x2");
-        assertThatThrownBy(() -> assertListed(counted("core A", List.of("@Disabled")), listed))
-                .isInstanceOf(AssertionError.class).hasMessageContaining("core A: @Disabled");
-        assertThatThrownBy(() -> assertListed(Set.of(), listed))
-                .isInstanceOf(AssertionError.class).hasMessageContaining("nothing matches any more");
-        assertThatThrownBy(() -> assertListed(Set.of("core A: assumeTrue"), Map.of("core A: assumeTrue", " ")))
-                .isInstanceOf(AssertionError.class).hasMessageContaining("without a reason");
-    }
-
-    private static void assertListed(Set<String> found, Map<String, String> listed) {
+    static void assertListed(Set<String> found, Map<String, String> listed) {
         Set<String> unlisted = new TreeSet<>(found);
         unlisted.removeAll(listed.keySet());
         assertThat(unlisted)
@@ -380,7 +250,7 @@ class TestProtectionGuardTest {
     }
 
     /** One line per different finding, with the number when it is more than one. */
-    private static Set<String> counted(String where, List<String> findings) {
+    static Set<String> counted(String where, List<String> findings) {
         Map<String, Integer> counts = new TreeMap<>();
         findings.forEach(finding -> counts.merge(finding, 1, Integer::sum));
         return counts.entrySet().stream()
@@ -389,7 +259,7 @@ class TestProtectionGuardTest {
     }
 
     /** What skips a test in one source, by its simple name and in the order it stands. */
-    private static List<String> skips(String source) {
+    static List<String> skips(String source) {
         String code;
         try {
             code = IMPORT.matcher(code(source)).replaceAll(" ");
@@ -468,19 +338,28 @@ class TestProtectionGuardTest {
         return poms;
     }
 
-    /** {@code maven.config}, and {@code jvm.config} should there be one: Maven reads its properties too. */
-    private static List<Path> mavenConfigs() throws IOException {
-        return files(PROJECT_ROOT.resolve(".mvn"), name -> name.endsWith(".config"));
+    /**
+     * {@code maven.config} and {@code jvm.config} of every {@code .mvn} folder, not of the root's
+     * alone: Maven takes the first one it meets going up from the pom that {@code -f} names.
+     */
+    static List<Path> mavenConfigs(Path root) throws IOException {
+        return files(root, name -> name.endsWith(".config")).stream()
+                .filter(file -> file.getParent().endsWith(".mvn"))
+                .toList();
     }
 
-    /** The files under a folder by their name, without build output, packages of Node and hidden folders. */
-    private static List<Path> files(Path folder, Predicate<String> name) throws IOException {
+    /**
+     * The files under a folder by their name, without build output, packages of Node and hidden
+     * folders other than {@code .mvn}.
+     */
+    static List<Path> files(Path folder, Predicate<String> name) throws IOException {
         List<Path> found = new ArrayList<>();
         Files.walkFileTree(folder, new SimpleFileVisitor<>() {
             @Override
             public FileVisitResult preVisitDirectory(Path directory, BasicFileAttributes attributes) {
                 String called = directory.getFileName().toString();
-                boolean skipped = called.startsWith(".") || called.equals("target") || called.equals("node_modules");
+                boolean skipped = called.startsWith(".") && !called.equals(".mvn")
+                        || called.equals("target") || called.equals("node_modules");
                 return skipped && !directory.equals(folder) ? FileVisitResult.SKIP_SUBTREE : FileVisitResult.CONTINUE;
             }
 
@@ -497,7 +376,7 @@ class TestProtectionGuardTest {
     }
 
     /** What in one pom leaves tests out, lets them fail, or skips another plugin. */
-    private static List<String> pomSettings(String pom) throws Exception {
+    static List<String> pomSettings(String pom) throws Exception {
         DocumentBuilderFactory factory = DocumentBuilderFactory.newDefaultInstance();
         // Without a DOCTYPE there are no entities, so nothing outside the file is read.
         factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
@@ -510,16 +389,22 @@ class TestProtectionGuardTest {
             String name = element.getNodeName();
             String parent = element.getParentNode().getNodeName();
             String plugin = pluginAround(element);
+            boolean testPlugin = TEST_PLUGINS.contains(plugin);
+            boolean reported;
             if (plugin.isEmpty() && parent.equals("properties")) {
                 if (TEST_PROPERTY.matcher(name).matches()) {
                     found.add("property " + name);
                 }
-            } else if (TEST_PLUGINS.contains(plugin)) {
-                if (name.equals("phase") || parent.equals("configuration") && !HARMLESS_SETTINGS.contains(name)) {
-                    found.add(plugin + " <" + name + ">");
-                }
-            } else if (name.equals("skip") || SOURCE_SETTINGS.contains(name)
-                    || name.equals("phase") && plugin.equals("maven-compiler-plugin")) {
+                continue;
+            } else if (name.equals("phase") && parent.equals("execution")) {
+                reported = (testPlugin || plugin.equals(COMPILER))
+                        && !PHASES.contains(element.getTextContent().strip());
+            } else if (testPlugin) {
+                reported = parent.equals("configuration") && !HARMLESS_SETTINGS.contains(name);
+            } else {
+                reported = name.equals("skip") || SOURCE_SETTINGS.contains(name);
+            }
+            if (reported) {
                 found.add((plugin.isEmpty() ? parent : plugin) + " <" + name + ">");
             }
         }
@@ -543,28 +428,26 @@ class TestProtectionGuardTest {
         return "a plugin without an artifactId";
     }
 
-    /** What in Maven's configuration files leaves tests out or lets them fail. */
-    private static List<String> mavenSwitches(String config) {
+    /**
+     * What in Maven's configuration files leaves tests out or lets them fail. Maven drops a line of
+     * {@code maven.config} that starts with {@code #}, and only such a one, so it is dropped here
+     * too. In {@code jvm.config} the {@code #} is handed to the JVM, which then does not start.
+     */
+    static List<String> mavenSwitches(String config) {
         List<String> found = new ArrayList<>();
-        for (String option : config.strip().split("\\s+")) {
-            String property = option.replaceFirst("^(?:-D|--define=)", "").replaceFirst("=.*", "");
-            if (FAIL_NEVER.contains(option) || TEST_PROPERTY.matcher(property).matches()) {
-                found.add(property);
+        for (String line : config.lines().filter(read -> !read.startsWith("#")).toList()) {
+            for (String option : line.strip().split("\\s+")) {
+                String property = option.replaceFirst("^(?:-D|--define=)", "").replaceFirst("=.*", "");
+                if (FAIL_NEVER.contains(option) || TEST_PROPERTY.matcher(property).matches()) {
+                    found.add(property);
+                }
             }
         }
         return found;
     }
 
-    private static List<String> updateFlags(String text) {
+    static List<String> updateFlags(String text) {
         return UPDATE_FLAGS.keySet().stream().filter(text::contains).sorted().toList();
-    }
-
-    private static String pom(String content) {
-        return "<project>" + content + "</project>";
-    }
-
-    private static String plugins(String artifactId, String content) {
-        return "<plugins><plugin><artifactId>" + artifactId + "</artifactId>" + content + "</plugin></plugins>";
     }
 
     private static String relative(Path path) {

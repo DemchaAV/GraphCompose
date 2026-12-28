@@ -146,8 +146,10 @@ follow semantic versioning; release dates are ISO 8601.
   document's text are free, 35 points in the default size, the break's line is 0.1 points tall now, and
   that much free is enough (measured in Word 16 and LibreOffice 26.8 on Windows, after text in the
   default size, a table and a row of columns). Bottom padding and margins above the break count as
-  taken, also where the DOCX leaves them out. With more room the file is as before. The line is also
-  low in an export without a layout, and where one break object is added at two places.
+  taken, also where the DOCX leaves them out. Under text that hangs out of a canvas, a layer stack or a
+  circle, a shape or space beside it counts from the foot of that text, as the DOCX holds it. With more
+  room the file is as before. The line is also low in an export without a layout, and where one break
+  object is added at two places.
   - Do not type on a line this low: the text prints over the line above. Press Enter at the end of the
     last text instead. With formatting marks shown, Word writes no "Page Break" there.
   - A page too many is still possible: where less is free than the bottom padding or margin of a card or

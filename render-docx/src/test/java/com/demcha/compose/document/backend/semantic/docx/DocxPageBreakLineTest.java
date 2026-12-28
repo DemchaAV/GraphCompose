@@ -6,11 +6,15 @@ import com.demcha.compose.document.api.MultiSectionDocument;
 import com.demcha.compose.document.api.PageMarginRule;
 import com.demcha.compose.document.dsl.AbstractFlowBuilder;
 import com.demcha.compose.document.dsl.CanvasLayerBuilder;
+import com.demcha.compose.document.dsl.ListBuilder;
 import com.demcha.compose.document.dsl.PageFlowBuilder;
 import com.demcha.compose.document.dsl.ParagraphBuilder;
+import com.demcha.compose.document.dsl.SectionBuilder;
 import com.demcha.compose.document.dsl.ShapeBuilder;
+import com.demcha.compose.document.dsl.TimelineMarker;
 import com.demcha.compose.document.layout.PlacedFragment;
 import com.demcha.compose.document.layout.PlacedNode;
+import com.demcha.compose.document.node.LayerAlign;
 import com.demcha.compose.document.node.PageBreakNode;
 import com.demcha.compose.document.style.DocumentColor;
 import com.demcha.compose.document.style.DocumentInsets;
@@ -226,6 +230,56 @@ class DocxPageBreakLineTest {
                 .back(new ShapeBuilder().size(200, 100).fillColor(SURFACE).build())), 1).addParagraph("After");
         theOnlyBreakIsAHairline(content, TWO_LINES - 0.5);
         theOnlyBreakKeepsItsLine(content, TWO_LINES + 0.5);
+    }
+
+    @Test
+    void whatStandsUnderHangingTextTakesRoomBelowThatText() throws Exception {
+        // The page draws the shape beside the text, the document writes its height under it: with the
+        // text 47pt or so below its block, the shape ends that much lower than its box.
+        ParagraphBuilder low = new ParagraphBuilder().text("Low");
+        List<Consumer<PageFlowBuilder>> hanging = List.of(
+                page -> page.addCanvas(360, 26, canvas -> canvas.position(low.build(), 0, 60)),
+                page -> page.addCanvas(360, 26, canvas -> canvas.position(new ListBuilder().items("Low").build(), 0, 60)),
+                page -> page.addCanvas(360, 26, canvas -> canvas.position(new SectionBuilder().addParagraph("Low").build(),
+                        0, 60)),
+                page -> page.addLayerStack(stack -> stack.back(new ShapeBuilder().size(200, 26).fillColor(SURFACE).build())
+                        .position(low.build(), 0, 47, LayerAlign.BOTTOM_LEFT)));
+        for (Consumer<PageFlowBuilder> block : hanging) {
+            Consumer<PageFlowBuilder> shapeUnderIt = page -> {
+                block.accept(page.addParagraph("Before"));
+                breaks(page.addShape(100, 60, SURFACE), 1).addParagraph("After");
+            };
+            theOnlyBreakIsAHairline(shapeUnderIt, 60);
+            theOnlyBreakKeepsItsLine(shapeUnderIt, 100);
+            Consumer<PageFlowBuilder> nothingUnderIt = page -> {
+                block.accept(page.addParagraph("Before"));
+                breaks(page, 1).addParagraph("After");
+            };
+            theOnlyBreakIsAHairline(nothingUnderIt, TWO_LINES - 0.5);
+            theOnlyBreakKeepsItsLine(nothingUnderIt, TWO_LINES + 0.5);
+        }
+        // A shape that hangs so is no text in the flow, and moves nothing down.
+        Consumer<PageFlowBuilder> hangingShape = page -> breaks(page.addParagraph("Before")
+                .addCanvas(360, 26, canvas -> canvas.position(new ShapeBuilder().size(40, 40).fillColor(INK).build(), 0, 35))
+                .addShape(100, 60, SURFACE), 1).addParagraph("After");
+        theOnlyBreakIsAHairline(hangingShape, TWO_LINES - 0.5);
+        theOnlyBreakKeepsItsLine(hangingShape, TWO_LINES + 0.5);
+    }
+
+    @Test
+    void aShapeInATimelineEntryFromThePageBeforeTakesItsHeightOnce() throws Exception {
+        double free;
+        try (DocumentSession session = session(300 + 2 * MARGIN, entryEndingIn(100))) {
+            free = session.layoutGraph().nodes().stream()
+                    .filter(node -> node.startPage() == 1 && node.endPage() == 1 && node.placementHeight() > 0)
+                    .mapToDouble(PlacedNode::placementY).min().orElseThrow() - MARGIN;
+        }
+        assertThat(free).as("the premise: the entry ends on the second page").isBetween(TWO_LINES, 200.0);
+        try (XWPFDocument little = export(300 + 2 * MARGIN, entryEndingIn(100 + free - TWO_LINES + 0.5));
+             XWPFDocument enough = export(300 + 2 * MARGIN, entryEndingIn(100 + free - TWO_LINES - 0.5))) {
+            assertThat(breaksOf(little)).singleElement().satisfies(DocxPageBreakLineTest::isAHairline);
+            assertThat(breaksOf(enough)).singleElement().satisfies(DocxPageBreakLineTest::hasNoProperties);
+        }
     }
 
     @Test
@@ -649,6 +703,17 @@ class DocxPageBreakLineTest {
             part.padding(DocumentInsets.bottom(padding)).spacer(10, 295);
             block.accept(part);
         }), 1).addParagraph("After");
+    }
+
+    /** A timeline of one entry that runs on to a second page and ends there in a shape; then a break. */
+    private static Consumer<PageFlowBuilder> entryEndingIn(double shapeHeight) {
+        return page -> breaks(page.addTimeline(timeline -> timeline.entry(TimelineMarker.dot(8, INK), entry -> entry
+                .title("Start").add(more -> {
+                    for (int line = 1; line <= 25; line++) {
+                        more.addParagraph("Text " + line);
+                    }
+                    more.addShape(100, shapeHeight, SURFACE);
+                }))), 1).addParagraph("After");
     }
 
     /** The content on pages as tall as leaves {@code room} points under the first one's. */

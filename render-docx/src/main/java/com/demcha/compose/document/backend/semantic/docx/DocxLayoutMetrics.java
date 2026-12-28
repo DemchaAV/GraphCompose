@@ -1,6 +1,7 @@
 package com.demcha.compose.document.backend.semantic.docx;
 
 import com.demcha.compose.document.layout.DocumentGraph;
+import com.demcha.compose.document.layout.LayoutAnchorNode;
 import com.demcha.compose.document.layout.LayoutGraph;
 import com.demcha.compose.document.layout.PlacedFragment;
 import com.demcha.compose.document.layout.PlacedNode;
@@ -2215,15 +2216,35 @@ final class DocxLayoutMetrics {
     }
 
     /**
-     * Whether the node at a path begins on an earlier page than this one.
+     * Whether only its paint says where the node at a path ends on a page, and no box that
+     * {@link #lowestBoxOn} reads. So it is for a node begun on an earlier page, and for text that
+     * hangs below a block around it, a canvas or a layer stack: the document writes that text in
+     * the flow, and what the page draws beside it goes under it there. A timeline's entry leaves a
+     * fragment on each of its pages but paints nothing, so what it holds is read instead.
      *
      * @param page the page, from 0
      * @param path the path of a node, as its fragments carry it
-     * @return true when the layout placed a node there that starts on an earlier page
+     * @return true when the node's paint has to be read
      */
-    boolean beginsBefore(int page, String path) {
+    boolean endsWhereItPaints(int page, String path) {
         PlacedNode box = placed.get(path);
-        return box != null && box.startPage() < page;
+        if (box == null || LayoutAnchorNode.class.getSimpleName().equals(box.nodeKind())) {
+            return false;
+        }
+        if (box.startPage() < page) {
+            return true;
+        }
+        if (fragments.getOrDefault(path, List.of()).stream()
+                .noneMatch(fragment -> fragment.payload() instanceof ParagraphFragmentPayload)) {
+            return false;
+        }
+        for (PlacedNode around = placed.get(box.parentPath()); around != null; around = placed.get(around.parentPath())) {
+            if (around.startPage() == page && around.endPage() == page
+                && box.placementY() < around.placementY() - 0.01) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private List<PlacedFragment> paintedOn(int page) {

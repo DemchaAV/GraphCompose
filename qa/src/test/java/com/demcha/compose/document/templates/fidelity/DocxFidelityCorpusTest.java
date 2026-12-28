@@ -4,7 +4,9 @@ import com.demcha.compose.GraphCompose;
 import com.demcha.compose.document.api.DocumentPageSize;
 import com.demcha.compose.document.api.DocumentSession;
 import com.demcha.compose.document.backend.semantic.docx.DocxSemanticBackend;
+import com.demcha.compose.document.dsl.ParagraphBuilder;
 import com.demcha.compose.document.layout.PlacedNode;
+import com.demcha.compose.document.style.DocumentColor;
 import com.demcha.compose.document.style.DocumentInsets;
 import com.demcha.compose.document.templates.coverletter.presets.CoverLetterDocxCorpus;
 import com.demcha.compose.document.templates.cv.presets.CvDocxCorpus;
@@ -414,7 +416,9 @@ class DocxFidelityCorpusTest {
      * A page break under a page all but full opens the next page and adds none: LibreOffice sets the
      * DOCX on as many pages as the layout has. With 5 or 10 points free under a text or a table a
      * break on a line of text's height went to the next page itself and broke that one too. Two
-     * breaks in a row leave one page empty, as the layout does.
+     * breaks in a row leave one page empty, as the layout does. Under a text hanging out of a canvas
+     * with a shape beside it, 50 points were too few as well: the DOCX holds the shape's height
+     * under the text.
      *
      * <p>The documents are this test's own and no part of the corpus: no baseline holds them. Run in
      * the corpus's {@code libreoffice} mode alone, in a folder and with a log apart from the
@@ -430,11 +434,11 @@ class DocxFidelityCorpusTest {
         deleteTree(work);
         Files.createDirectories(work);
         Map<Path, Integer> pages = new LinkedHashMap<>();
-        for (boolean table : List.of(false, true)) {
+        for (String above : List.of("text", "table", "hanging")) {
             for (int breaks : List.of(1, 2)) {
-                for (double free : List.of(5.0, 10.0)) {
-                    Path docx = work.resolve((table ? "table-" : "text-") + breaks + "-" + (int) free + "pt.docx");
-                    try (DocumentSession session = brokenWithRoom(table, breaks, free)) {
+                for (double free : above.equals("hanging") ? List.of(50.0) : List.of(5.0, 10.0)) {
+                    Path docx = work.resolve(above + "-" + breaks + "-" + (int) free + "pt.docx");
+                    try (DocumentSession session = brokenWithRoom(above, breaks, free)) {
                         assertThat(session.layoutGraph().totalPages()).as("the layout's pages of %s", docx.getFileName())
                                 .isEqualTo(1 + breaks);
                         pages.put(docx, session.layoutGraph().totalPages());
@@ -455,35 +459,39 @@ class DocxFidelityCorpusTest {
     }
 
     /**
-     * A text or a table, {@code breaks} page breaks and a paragraph, on pages as tall as leaves
-     * {@code free} points under the text or the table.
+     * A text, a table or a shape under a hanging text, {@code breaks} page breaks and a paragraph,
+     * on pages as tall as leaves {@code free} points under what stands above the breaks.
      */
-    private static DocumentSession brokenWithRoom(boolean table, int breaks, double free) throws Exception {
+    private static DocumentSession brokenWithRoom(String above, int breaks, double free) throws Exception {
         double tall = 700;
-        try (DocumentSession measured = broken(table, breaks, tall)) {
+        try (DocumentSession measured = broken(above, breaks, tall)) {
             tall -= roomOnTheFirstPage(measured) - free;
         }
-        DocumentSession session = broken(table, breaks, tall);
+        DocumentSession session = broken(above, breaks, tall);
         assertThat(roomOnTheFirstPage(session)).as("points free under the first page's content")
                 .isCloseTo(free, within(0.01));
         return session;
     }
 
-    private static DocumentSession broken(boolean table, int breaks, double pageHeight) {
+    private static DocumentSession broken(String above, int breaks, double pageHeight) {
         DocumentSession session = GraphCompose.document().pageSize(400, pageHeight)
                 .margin(DocumentInsets.of(BREAK_PAGE_MARGIN)).create();
         session.pageFlow(page -> {
             page.addParagraph("Above");
-            if (table) {
-                page.addTable(rows -> {
+            switch (above) {
+                case "table" -> page.addTable(rows -> {
                     rows.autoColumns(2);
                     for (int row = 1; row <= 12; row++) {
                         rows.row("Row " + row, "Value " + row);
                     }
                 });
-            } else {
-                for (int line = 1; line <= 12; line++) {
-                    page.addParagraph("Text " + line);
+                case "hanging" -> page
+                        .addCanvas(360, 26, canvas -> canvas.position(new ParagraphBuilder().text("Low").build(), 0, 60))
+                        .addShape(100, 60, DocumentColor.rgb(238, 242, 247));
+                default -> {
+                    for (int line = 1; line <= 12; line++) {
+                        page.addParagraph("Text " + line);
+                    }
                 }
             }
             for (int index = 0; index < breaks; index++) {

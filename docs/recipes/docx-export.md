@@ -1012,7 +1012,9 @@ How it lands:
   has less than two lines of the document's text free above the break (35pt at the default
   14pt), in an export without a layout, and where one break object is added at two places, the
   line is 0.1pt tall. Bottom padding and margins above the break count as taken, also where the
-  document leaves them out. Do not type on such a line: the text prints over the line above. Press
+  document leaves them out. Under text that hangs out of a canvas, a layer stack or a circle, a
+  shape or space beside it counts from the foot of that text, as the document holds it. Do not
+  type on such a line: the text prints over the line above. Press
   Enter at the end of the last text instead. With formatting marks shown, Word writes no "Page
   Break" there. A break keeps its line where the document, or one of the documents of
   `GraphCompose.documents()`, ends with it, before a break at which the page margins change, and

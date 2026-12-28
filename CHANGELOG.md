@@ -161,9 +161,33 @@ follow semantic versioning; release dates are ISO 8601.
   session out once, a longer `CharcoalGold` CV several times, so many CVs in one session take longer;
   a session for each CV avoids that. The log can hold a `document.layout.failed` warning for a CV
   behind a letter although the document comes out whole.
-- **Known limit: the DOCX of a longer `OrangeOps`, `Panel` or `NavySidebar` CV can have a page more in
-  Word.** Where a page has less than about 12 points free under its columns, Word can add a page, a
-  blank one in most cases. No text is lost, and the PDF is not affected.
+- **A page break in a DOCX no longer adds a page where little room is left above it.** With less than a
+  line of text free, about 16 points, Word and LibreOffice moved the break to the next page and the
+  document got a page more than the PDF, a blank one in most cases. Where less than two lines of the
+  document's text are free, 35 points in the default size, the break's line is 0.1 points tall now, and
+  that much free is enough (measured in Word 16 and LibreOffice 26.8 on Windows, after text in the
+  default size, a table and a row of columns). Bottom padding and margins above the break count as
+  taken, also where the DOCX leaves them out. Under text that hangs out of a canvas, a layer stack or a
+  circle, a shape or space beside it counts from the foot of that text, as the DOCX holds it. With more
+  room the file is as before. The line is also low in an export without a layout, and where one break
+  object is added at two places.
+  - Do not type on a line this low: the text prints over the line above. Press Enter at the end of the
+    last text instead. With formatting marks shown, Word writes no "Page Break" there.
+  - A page too many is still possible: where less is free than the bottom padding or margin of a card or
+    a section above the break, under Arabic text with less than a point free, at a break that is the
+    first or the last thing in a block with an anchor, and where Word or LibreOffice sets a page lower
+    than the PDF, by about 19 points or more in the default size and by less in a smaller one.
+  - A longer `Panel` CV can still have one with less than half a point free under its columns, and a
+    longer `NavySidebar` with less than 3 points in LibreOffice on Windows, which sets the columns that
+    much lower. A longer `OrangeOps` still has one in LibreOffice on Windows, for another reason. No
+    text is lost.
+  - Breaks at the end of a document, or of one of the documents joined with `GraphCompose.documents()`,
+    are written as before. What stands between such a break and an earlier one is now on its own page,
+    as in the PDF. The PDF's empty last page is missing in the DOCX, and a document joined after it
+    starts one page earlier. Before, that was so only with about a line of text or more free above the
+    earlier break; with less, a blank page stood in front of the content. Where there are headers or
+    footers for odd or even pages alone, the export report's note "Word adds a blank page before this
+    section" can then be wrong.
 - **`ProfessionalSidebar` takes more contact lines.** When they fit a page but not the space under
   the initials on page 1, they open page 2 now. The template stopped with an
   `AtomicNodeTooLargeException` before.

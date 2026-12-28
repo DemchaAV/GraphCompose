@@ -77,6 +77,17 @@ import static com.demcha.compose.document.templates.cv.presets.CharcoalGoldStyle
  * {@code CvName}, which is why this preset wants a structured name — nothing
  * else could tell it where to change.</p>
  *
+ * <p>The place each half keeps is fixed in {@code compose}. Behind a letter it
+ * is as high as that half is drawn on the CV's own page, whatever the side
+ * margins of the letter's. Where a place of that height would make the CV taller
+ * than its page, the name can stand over the role. A CV that only just does not
+ * fit under the letter can keep a gap, or be refused although the next page would
+ * hold it. With nothing before the CV, a last name with a hyphen
+ * can break into a line more than its place holds and stand over the role, and
+ * white space at the end of the last name can leave an empty line above the
+ * role. With a side margin set after {@code compose}, or something put before
+ * the CV after it, the name can stand over the role or leave a gap above it.</p>
+ *
  * <p>The photograph comes from {@code CvIdentity.portrait()} and is drawn to
  * fill its disc, so a picture that is not square is cut rather than
  * squeezed. An identity without one simply starts at the contact block.</p>
@@ -202,16 +213,18 @@ public final class CharcoalGold {
             // column last, under stand-ins as tall as the two halves of the
             // name: a reader that follows the content stream meets the name,
             // then the contact lines. See ReadingOrderColumns.
-            Map<String, ReadingOrderColumns.Box> name = ReadingOrderColumns.measure(document,
-                    page -> page.add(nameLayer(sidebarWidth, doc.identity())),
+            DocumentNode nameLayer =
+                    nameLayer(sidebarWidth, doc.identity(), document.roots().isEmpty());
+            Map<String, ReadingOrderColumns.Box> measured = ReadingOrderColumns.measure(document,
+                    page -> page.add(nameLayer),
                     CharcoalGoldMain.GIVEN_NAME, CharcoalGoldMain.FAMILY_NAME);
 
-            document.pageFlow(page -> page
+            ReadingOrderColumns.compose(document, measured, name -> document.pageFlow(page -> page
                     .name("CharcoalGoldCv")
                     .spacing(0)
                     .addLayerStack(grid -> grid
                             .name("Body")
-                            .layer(nameLayer(sidebarWidth, doc.identity()), LayerAlign.TOP_LEFT)
+                            .layer(nameLayer, LayerAlign.TOP_LEFT)
                             .layer(ReadingOrderColumns.column("SidebarLayer", 0, mainWidth,
                                     "Sidebar", side -> CharcoalGoldAside.compose(side,
                                             doc.identity(), skills, languages, education)),
@@ -230,13 +243,22 @@ public final class CharcoalGold {
                                             CharcoalGoldCredentials.renderTools(main, tools);
                                         }
                                     }),
-                                    LayerAlign.TOP_LEFT)));
+                                    LayerAlign.TOP_LEFT))));
         }
 
         /** The layer that draws the name alone, inset to the main column. */
-        private static DocumentNode nameLayer(double sidebarWidth, CvIdentity identity) {
+        private static DocumentNode nameLayer(double sidebarWidth, CvIdentity identity,
+                                              boolean nothingBefore) {
+            String givenName = ReadingOrderColumns.withoutBlankEnd(identity.name().first());
+            // With nothing before the CV the family name keeps the white space
+            // at its end. Its place is measured in the page flow there and not
+            // looked at again, and a name that breaks into a line more in the
+            // stack is made up for by the empty line of that white space.
+            String familyName = nothingBefore
+                    ? identity.name().last()
+                    : ReadingOrderColumns.withoutBlankEnd(identity.name().last());
             return ReadingOrderColumns.column("NameLayer", sidebarWidth, 0, "NameColumn",
-                    column -> CharcoalGoldMain.composeName(column, identity));
+                    column -> CharcoalGoldMain.composeName(column, givenName, familyName));
         }
 
         /**

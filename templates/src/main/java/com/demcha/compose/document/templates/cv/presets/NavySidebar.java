@@ -20,6 +20,7 @@ import com.demcha.compose.document.templates.cv.data.RowsSection;
 import com.demcha.compose.document.templates.cv.data.SkillsSection;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
 
@@ -75,14 +76,16 @@ import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles
  * first page too. Where a {@code pageMargins} rule leaves a later page less room
  * than that, a page can stay empty, or the render refuses the CV.</p>
  *
- * <p>The place of the name is measured in {@code compose}, on the session's first
- * page. On a page with other side margins the name can break into another number of
- * lines. It then stands over the role, or leaves a gap above it, which can take the
- * CV to one page more. That can happen where the CV's page has other side margins
- * than the session's first page, behind a letter for example, where a session of
- * its own for the letter helps, and with a margin set after {@code compose}. Where
- * the first page is too low for the name, a long name can stand over the role as
- * well.</p>
+ * <p>The place of the name is fixed in {@code compose} too, as high as the name is
+ * drawn on the CV's own page. Behind a letter that can be a page with other side
+ * margins than the session's first, so where the session holds something already,
+ * the CV is laid out in {@code compose} and composed again if its name breaks into
+ * another number of lines there. With a side margin set after {@code compose}, or
+ * something put before the CV after it, the name can stand over the role or leave a
+ * gap above it. A gap also stays where the CV with the right place would move to a
+ * page that breaks its name in yet another way. With nothing before the CV, a long
+ * name can stand over the role where a {@code pageMargins} rule leaves the first
+ * page too low for it and the CV begins on the second.</p>
  *
  * <h2>How a document reaches its berth</h2>
  *
@@ -207,7 +210,6 @@ public final class NavySidebar {
         public void compose(DocumentSession document, CvDocument doc) {
             Objects.requireNonNull(document, "document");
             Objects.requireNonNull(doc, "doc");
-            List<CvSection> sections = doc.sections();
 
             document.pageSize(PAGE)
                     .margin(DocumentInsets.zero())
@@ -218,6 +220,18 @@ public final class NavySidebar {
                     .pageBackgrounds(List.of(
                             PageBackgroundFill.leftColumn(SIDEBAR_WEIGHT, NAVY)));
 
+            // The name is drawn first, the sidebar next and the rest of the main
+            // column last, under a stand-in as tall as the name: a reader that
+            // follows the content stream meets the name, then the contact
+            // lines. See ReadingOrderColumns.
+            ReadingOrderColumns.compose(document, sizeOfName(document, doc.identity()),
+                    sizes -> composeCv(document, doc, sizes.get(NavySidebarMain.NAME)));
+        }
+
+        /** Adds the CV to the session, with a place of this size for the name. */
+        private static void composeCv(DocumentSession document, CvDocument doc,
+                                      ReadingOrderColumns.Box name) {
+            List<CvSection> sections = doc.sections();
             EntriesSection education = berth(sections, EntriesSection.class, EDUCATION_KEYS);
             SkillsSection skills = berth(sections, SkillsSection.class, SKILL_KEYS);
             RowsSection languages = berth(sections, RowsSection.class, LANGUAGE_KEYS);
@@ -227,12 +241,6 @@ public final class NavySidebar {
                     berth(sections, ParagraphSection.class, ACHIEVEMENT_KEYS);
             ParagraphSection certifications =
                     berth(sections, ParagraphSection.class, CERTIFICATION_KEYS);
-
-            // The name is drawn first, the sidebar next and the rest of the main
-            // column last, under a stand-in as tall as the name: a reader that
-            // follows the content stream meets the name, then the contact
-            // lines. See ReadingOrderColumns.
-            ReadingOrderColumns.Box name = sizeOfName(document, doc.identity());
 
             Consumer<PageFlowBuilder> top = page -> page
                     .name("NavySidebarCv")
@@ -295,16 +303,16 @@ public final class NavySidebar {
          * no room for it the name is measured in the page flow, which goes on to the
          * next page.
          */
-        private static ReadingOrderColumns.Box sizeOfName(DocumentSession document,
-                                                          CvIdentity identity) {
+        private static Map<String, ReadingOrderColumns.Box> sizeOfName(DocumentSession document,
+                                                                       CvIdentity identity) {
             DocumentNode layer = nameLayer(identity);
             try {
                 return ReadingOrderColumns.measure(document,
                         page -> page.addLayerStack(stack -> stack.layer(layer, LayerAlign.TOP_LEFT)),
-                        NavySidebarMain.NAME).get(NavySidebarMain.NAME);
+                        NavySidebarMain.NAME);
             } catch (AtomicNodeTooLargeException noRoomForAStack) {
                 return ReadingOrderColumns.measure(document, page -> page.add(layer),
-                        NavySidebarMain.NAME).get(NavySidebarMain.NAME);
+                        NavySidebarMain.NAME);
             }
         }
 

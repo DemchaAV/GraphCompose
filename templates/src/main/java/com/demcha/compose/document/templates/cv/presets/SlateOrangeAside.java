@@ -50,6 +50,7 @@ import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles
 import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles.gap;
 import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles.leading;
 import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles.style;
+import static com.demcha.compose.document.templates.cv.presets.SlateOrangeWidgets.gapAbove;
 import static com.demcha.compose.document.templates.cv.presets.SlateOrangeWidgets.heading;
 import static com.demcha.compose.document.templates.cv.presets.SlateOrangeWidgets.iconCell;
 import static com.demcha.compose.document.templates.cv.presets.SlateOrangeWidgets.iconTable;
@@ -77,18 +78,56 @@ final class SlateOrangeAside {
         side.spacing(0);
         side.padding((float) BODY_TOP, (float) HALF_GAP, (float) PAGE_MARGIN,
                 (float) PAGE_MARGIN);
+        composeWhole(side, competencies, achievements, languages, facts);
+    }
+
+    /** The column in one piece, in a section that is padded already. */
+    static void composeWhole(SectionBuilder side, EntriesSection competencies,
+                             EntriesSection achievements, SkillsSection languages,
+                             EntriesSection facts) {
         if (hasEntries(competencies)) {
             renderCompetencies(side, competencies);
         }
         if (hasEntries(achievements)) {
-            renderAchievements(side, achievements);
+            renderAchievements(side, achievements, ACHIEVEMENTS_TOP_GAP);
         }
         if (hasSkills(languages)) {
-            renderLanguages(side, languages);
+            renderLanguages(side, languages, LANGUAGES_TOP_GAP);
         }
         if (hasEntries(facts)) {
-            renderFacts(side, facts);
+            renderFacts(side, facts, ADDITIONAL_TOP_GAP);
         }
+    }
+
+    /**
+     * The column as blocks that move to another page whole, where the CV draws
+     * its own fills: each list with its heading. The gap above a block is its
+     * lead, left out where the block opens a page.
+     */
+    static List<ColumnPages.Block> pieces(EntriesSection competencies,
+                                          EntriesSection achievements,
+                                          SkillsSection languages, EntriesSection facts) {
+        List<ColumnPages.Block> blocks = new ArrayList<>();
+        if (hasEntries(competencies)) {
+            blocks.add(ColumnPages.Block.of("Competencies",
+                    side -> renderCompetencies(side, competencies)));
+        }
+        if (hasEntries(achievements)) {
+            blocks.add(new ColumnPages.Block("Achievements",
+                    gapAbove("Achievements", ACHIEVEMENTS_TOP_GAP),
+                    side -> renderAchievements(side, achievements, 0)));
+        }
+        if (hasSkills(languages)) {
+            blocks.add(new ColumnPages.Block("Languages",
+                    gapAbove("Languages", LANGUAGES_TOP_GAP),
+                    side -> renderLanguages(side, languages, 0)));
+        }
+        if (hasEntries(facts)) {
+            blocks.add(new ColumnPages.Block("Additional",
+                    gapAbove("Additional", ADDITIONAL_TOP_GAP),
+                    side -> renderFacts(side, facts, 0)));
+        }
+        return blocks;
     }
 
     /** The competencies — one mark-and-label row each, on a fixed mark column. */
@@ -102,10 +141,11 @@ final class SlateOrangeAside {
     }
 
     /** The closing facts — the same mark column at a wider row pitch. */
-    private static void renderFacts(SectionBuilder side, EntriesSection section) {
+    private static void renderFacts(SectionBuilder side, EntriesSection section,
+                                    double gapAbove) {
         side.addSection("Additional", block -> {
             block.spacing(0);
-            block.margin((float) ADDITIONAL_TOP_GAP, 0f, 0f, 0f);
+            block.margin((float) gapAbove, 0f, 0f, 0f);
             heading(block, "Additional", section.title());
             iconTable(block, "AdditionalTable", "Additional", section.entries(),
                     ADDITIONAL_PITCH, ADDITIONAL_ICON_COLUMN);
@@ -124,10 +164,11 @@ final class SlateOrangeAside {
      * is what makes the body hang on the title's left edge rather than wrap
      * back under the trophy.</p>
      */
-    private static void renderAchievements(SectionBuilder side, EntriesSection section) {
+    private static void renderAchievements(SectionBuilder side, EntriesSection section,
+                                           double gapAbove) {
         side.addSection("Achievements", block -> {
             block.spacing(0);
-            block.margin((float) ACHIEVEMENTS_TOP_GAP, 0f, 0f, 0f);
+            block.margin((float) gapAbove, 0f, 0f, 0f);
             heading(block, "Achievements", section.title());
             List<CvEntry> entries = section.entries();
             block.addTable(table -> {
@@ -185,14 +226,15 @@ final class SlateOrangeAside {
      * with no note leaves that column empty rather than inventing a
      * wording.</p>
      */
-    private static void renderLanguages(SectionBuilder side, SkillsSection languages) {
+    private static void renderLanguages(SectionBuilder side, SkillsSection languages,
+                                        double gapAbove) {
         List<CvSkill> entries = new ArrayList<>();
         for (SkillGroup group : languages.groups()) {
             entries.addAll(group.entries());
         }
         side.addSection("Languages", block -> {
             block.spacing(0);
-            block.margin((float) LANGUAGES_TOP_GAP, 0f, 0f, 0f);
+            block.margin((float) gapAbove, 0f, 0f, 0f);
             heading(block, "Languages", languages.title());
             block.addTable(table -> {
                 table.name("LanguageTable");

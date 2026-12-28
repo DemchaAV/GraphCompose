@@ -34,12 +34,10 @@ import java.util.Set;
  * <p>What this does not see:</p>
  * <ul>
  *   <li>a text that is hard to read. How far its colour is from its ground's is not asked, and one step is enough. There
- *       are two cases of it today, both dark ink on a dark band at a contrast of less than 1.3 to 1, and both count as
- *       seen: the header of ClassicInvoice's table, and the profile in SlateOrange once its body stands on a second page,
- *       where the band of the masthead is drawn again. A small text is one too: {@link #TOO_SMALL} is no size to aim
- *       at;</li>
+ *       is one case of it today, the header of ClassicInvoice's table: dark ink on a dark band at a contrast of less than
+ *       1.3 to 1, which counts as seen. A small text is one too: {@link #TOO_SMALL} is no size to aim at;</li>
  *   <li>a page that is empty, or a body that has moved to the next page as a whole and left the first with a masthead and
- *       nothing under it, as in SlateOrange with a little more text than its sample has;</li>
+ *       nothing under it;</li>
  *   <li>a text under a shape that lets a little of it through. The two pictures differ there, and it is only asked whether
  *       a pixel is another one and not by how much, so a white panel that covers 97 parts of a hundred hides
  *       nothing;</li>

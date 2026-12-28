@@ -11,6 +11,7 @@ import com.demcha.compose.document.node.DocumentNode;
 import com.demcha.compose.document.node.LayerAlign;
 import com.demcha.compose.document.node.ListMarker;
 import com.demcha.compose.document.node.TextAlign;
+import com.demcha.compose.document.style.DocumentColor;
 import com.demcha.compose.document.style.DocumentInsets;
 import com.demcha.compose.document.style.DocumentStroke;
 import com.demcha.compose.document.table.DocumentTableCell;
@@ -66,6 +67,7 @@ import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles
 import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles.ROLE_SIZE;
 import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles.ROLE_TO_EMPLOYER;
 import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles.RULE;
+import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles.RULE_FAINT;
 import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles.RULE_THICKNESS;
 import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles.RULE_TO_CREDENTIALS;
 import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles.RULE_TO_MAIN_BODY;
@@ -75,6 +77,7 @@ import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles
 import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles.italic;
 import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles.leading;
 import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles.style;
+import static com.demcha.compose.document.templates.cv.presets.SlateOrangeWidgets.gapAbove;
 import static com.demcha.compose.document.templates.cv.presets.SlateOrangeWidgets.heading;
 import static com.demcha.compose.document.templates.cv.presets.SlateOrangeWidgets.spacer;
 import static com.demcha.compose.document.templates.cv.presets.SlateOrangeWidgets.text;
@@ -94,14 +97,109 @@ final class SlateOrangeMain {
         main.spacing(0);
         main.padding((float) BODY_TOP, (float) PAGE_MARGIN, (float) PAGE_MARGIN,
                 (float) HALF_GAP);
+        composeWhole(main, profile, experience, education, certifications, false);
+    }
+
+    /**
+     * The column in one piece, in a section that is padded already.
+     *
+     * @param divided whether the credentials draw the line between them
+     */
+    static void composeWhole(SectionBuilder main, ParagraphSection profile,
+                             EntriesSection experience, EntriesSection education,
+                             EntriesSection certifications, boolean divided) {
         if (profile != null && !profile.body().isBlank()) {
             renderProfile(main, profile);
         }
         if (hasEntries(experience)) {
-            renderExperience(main, experience);
+            main.addSection("Experience", block -> {
+                block.margin((float) PROFILE_TO_EXPERIENCE, 0f, 0f, 0f);
+                block.keepTogether();
+                renderExperience(block, experience, 0, experience.entries().size() - 1);
+            });
         }
         if (hasEntries(education) || hasEntries(certifications)) {
-            renderCredentials(main, education, certifications);
+            main.addSection("Credentials", block -> {
+                block.margin((float) EXPERIENCE_TO_RULE, 0f, 0f, 0f);
+                renderCredentials(block, education, certifications, divided);
+            });
+        }
+    }
+
+    /**
+     * The column as blocks that move to another page whole, where the CV draws
+     * its own fills: the profile, each job and the credentials.
+     *
+     * @param blocks     the blocks in reading order
+     * @param firstJob   the index of the first job's block; the other jobs
+     *                   follow it
+     * @param experience the jobs, or {@code null} for none
+     */
+    record Pieces(List<ColumnPages.Block> blocks, int firstJob, EntriesSection experience) {
+
+        private boolean isJob(int block) {
+            return experience != null && block >= firstJob
+                    && block < firstJob + experience.entries().size();
+        }
+    }
+
+    /**
+     * Cuts the column into its blocks. The first job carries the heading of
+     * them all. The gap above a block is its lead, left out where the block
+     * opens a page. A later job's lead is the gap between two jobs, which only
+     * the plan counts: on the page the timeline sets it.
+     */
+    static Pieces pieces(ParagraphSection profile, EntriesSection experience,
+                         EntriesSection education, EntriesSection certifications) {
+        List<ColumnPages.Block> blocks = new ArrayList<>();
+        if (profile != null && !profile.body().isBlank()) {
+            blocks.add(ColumnPages.Block.of("Profile", main -> renderProfile(main, profile)));
+        }
+        int firstJob = blocks.size();
+        EntriesSection jobs = hasEntries(experience) ? experience : null;
+        if (jobs != null) {
+            for (int i = 0; i < jobs.entries().size(); i++) {
+                int job = i;
+                blocks.add(new ColumnPages.Block(jobsName(job),
+                        gapAbove(jobsName(job), job == 0 ? PROFILE_TO_EXPERIENCE : ENTRY_GAP),
+                        main -> renderJobs(main, jobs, job, job)));
+            }
+        }
+        if (hasEntries(education) || hasEntries(certifications)) {
+            blocks.add(new ColumnPages.Block("Credentials",
+                    gapAbove("Credentials", EXPERIENCE_TO_RULE),
+                    main -> main.addSection("Credentials", block ->
+                            renderCredentials(block, education, certifications, true))));
+        }
+        return new Pieces(blocks, firstJob, jobs);
+    }
+
+    /**
+     * What the column has on one page: the blocks a plan put there, the jobs
+     * among them on one rail.
+     *
+     * @param onPage the indices of the page's blocks
+     */
+    static void composePage(SectionBuilder main, Pieces pieces, List<Integer> onPage) {
+        int at = 0;
+        while (at < onPage.size()) {
+            int index = onPage.get(at);
+            ColumnPages.Block block = pieces.blocks().get(index);
+            if (at > 0 && block.lead() != null) {
+                block.lead().accept(main);
+            }
+            if (!pieces.isJob(index)) {
+                block.content().accept(main);
+                at++;
+                continue;
+            }
+            int last = at;
+            while (last + 1 < onPage.size() && pieces.isJob(onPage.get(last + 1))) {
+                last++;
+            }
+            renderJobs(main, pieces.experience(), index - pieces.firstJob(),
+                    onPage.get(last) - pieces.firstJob());
+            at = last + 1;
         }
     }
 
@@ -121,8 +219,21 @@ final class SlateOrangeMain {
 
     // -- experience --------------------------------------------------------
 
+    /** The name of the section that begins with this job. */
+    private static String jobsName(int from) {
+        return from == 0 ? "Experience" : "Experience_" + from;
+    }
+
+    /** The jobs {@code from} to {@code to} in a section of their own. */
+    private static void renderJobs(SectionBuilder main, EntriesSection experience,
+                                   int from, int to) {
+        main.addSection(jobsName(from), block -> renderExperience(block, experience, from, to));
+    }
+
     /**
-     * The roles held, on one rail.
+     * The roles held, on one rail: the jobs {@code from} to {@code to}, under
+     * the heading when the first of them is among them. A role's nodes are
+     * named by its place among all the jobs, on whichever page it stands.
      *
      * <p>The rail is the left border of each entry's own section, so it
      * stretches to whatever height that entry turns out to have and
@@ -136,47 +247,46 @@ final class SlateOrangeMain {
      * the border rather than beside it. Both terms are geometry the sheet
      * already holds, not offsets tuned by eye.</p>
      */
-    private static void renderExperience(SectionBuilder main, EntriesSection experience) {
-        main.addSection("Experience", block -> {
-            block.spacing(0);
-            block.margin((float) PROFILE_TO_EXPERIENCE, 0f, 0f, 0f);
-            block.keepTogether();
+    private static void renderExperience(SectionBuilder block, EntriesSection experience,
+                                         int from, int to) {
+        block.spacing(0);
+        if (from == 0) {
             heading(block, "Experience", experience.title());
-            SectionBuilder holder = new SectionBuilder();
-            holder.name("ExperienceEntriesHolder");
-            holder.spacing(0);
-            // The axis column centres the rail on itself, so the timeline starts half a disc
-            // left of the edge the accents drew on and the line lands back on it.
-            holder.margin(new DocumentInsets(RULE_TO_MAIN_BODY, 0, 0, -MARKER_DIAMETER / 2.0));
-            holder.addTimeline(timeline -> {
-                timeline.markerOnRail()
-                        .rail(rail -> rail
-                                .stroke(DocumentStroke.of(RULE, RULE_THICKNESS))
-                                .from(TimelineRailEnd.MARKER).to(TimelineRailEnd.MARKER))
-                        .axisWidth(MARKER_DIAMETER)
-                        .markerGap(ENTRY_INDENT - MARKER_DIAMETER / 2.0)
-                        .gutter(0)
-                        .spacing(ENTRY_GAP);
-                List<CvEntry> entries = experience.entries();
-                for (int i = 0; i < entries.size(); i++) {
-                    CvEntry entry = entries.get(i);
-                    int index = i;
-                    timeline.entry(entryMarker(index), e -> e.content(body -> {
-                        body.spacing(0);
-                        renderEntry(body, entry, index);
-                    }));
-                }
-            });
-            DocumentNode entriesNode = holder.build();
-            // The timeline goes in through a layer stack rather than straight into
-            // the block. A timeline publishes a row, a row cannot nest inside a row
-            // cell, and this block can sit in one — the stack is what insulates it.
-            // Unwinding the stacks that turn out not to need it buys no capability,
-            // so they stay until that is done as its own deliberate cleanup.
-            block.addLayerStack(stack -> stack
-                    .name("ExperienceEntries")
-                    .layer(entriesNode, LayerAlign.TOP_LEFT, 0));
+        }
+        SectionBuilder holder = new SectionBuilder();
+        holder.name("ExperienceEntriesHolder");
+        holder.spacing(0);
+        // The axis column centres the rail on itself, so the timeline starts half a disc
+        // left of the edge the accents drew on and the line lands back on it.
+        holder.margin(new DocumentInsets(from == 0 ? RULE_TO_MAIN_BODY : 0, 0, 0,
+                -MARKER_DIAMETER / 2.0));
+        holder.addTimeline(timeline -> {
+            timeline.markerOnRail()
+                    .rail(rail -> rail
+                            .stroke(DocumentStroke.of(RULE, RULE_THICKNESS))
+                            .from(TimelineRailEnd.MARKER).to(TimelineRailEnd.MARKER))
+                    .axisWidth(MARKER_DIAMETER)
+                    .markerGap(ENTRY_INDENT - MARKER_DIAMETER / 2.0)
+                    .gutter(0)
+                    .spacing(ENTRY_GAP);
+            for (int i = from; i <= to; i++) {
+                CvEntry entry = experience.entries().get(i);
+                int index = i;
+                timeline.entry(entryMarker(index), e -> e.content(body -> {
+                    body.spacing(0);
+                    renderEntry(body, entry, index);
+                }));
+            }
         });
+        DocumentNode entriesNode = holder.build();
+        // The timeline goes in through a layer stack rather than straight into
+        // the block. A timeline publishes a row, a row cannot nest inside a row
+        // cell, and this block can sit in one — the stack is what insulates it.
+        // Unwinding the stacks that turn out not to need it buys no capability,
+        // so they stay until that is done as its own deliberate cleanup.
+        block.addLayerStack(stack -> stack
+                .name("ExperienceEntries")
+                .layer(entriesNode, LayerAlign.TOP_LEFT, 0));
     }
 
     /** One entry: the role and its dates, the employer line, then the bullets. */
@@ -266,65 +376,88 @@ final class SlateOrangeMain {
      * content: a single-column table on the left, because a cell holds one
      * node and a degree is three stacked lines, and the certifications list on
      * the right, which is one list node and needs no wrapper.</p>
+     *
+     * @param divided whether the table draws the fainter line between the two
+     *                columns itself, as a filled column that takes its width
+     *                from the gutter. On the one sheet a page background is
+     *                that line
      */
-    private static void renderCredentials(SectionBuilder main, EntriesSection education,
-                                          EntriesSection certifications) {
-        main.addSection("Credentials", block -> {
-            block.spacing(0);
-            block.margin((float) EXPERIENCE_TO_RULE, 0f, 0f, 0f);
-            block.addLine(line -> line
-                    .name("CredentialsRule")
-                    .fill()
-                    .thickness(RULE_THICKNESS)
-                    .color(RULE));
-            block.addTable(table -> {
-                table.name("CredentialTable");
-                table.margin(new DocumentInsets(RULE_TO_CREDENTIALS, 0, 0, 0));
-                table.width(CREDENTIAL_TABLE_WIDTH);
+    private static void renderCredentials(SectionBuilder block, EntriesSection education,
+                                          EntriesSection certifications, boolean divided) {
+        block.spacing(0);
+        block.addLine(line -> line
+                .name("CredentialsRule")
+                .fill()
+                .thickness(RULE_THICKNESS)
+                .color(RULE));
+        block.addTable(table -> {
+            table.name("CredentialTable");
+            table.margin(new DocumentInsets(RULE_TO_CREDENTIALS, 0, 0, 0));
+            table.width(CREDENTIAL_TABLE_WIDTH);
+            if (divided) {
+                table.columns(
+                        DocumentTableColumn.fixed(CREDENTIAL_LEFT_COLUMN),
+                        DocumentTableColumn.fixed(RULE_THICKNESS),
+                        DocumentTableColumn.fixed(CREDENTIAL_GUTTER - RULE_THICKNESS),
+                        DocumentTableColumn.fixed(CREDENTIAL_RIGHT_COLUMN));
+            } else {
                 table.columns(
                         DocumentTableColumn.fixed(CREDENTIAL_LEFT_COLUMN),
                         DocumentTableColumn.fixed(CREDENTIAL_GUTTER),
                         DocumentTableColumn.fixed(CREDENTIAL_RIGHT_COLUMN));
-                table.defaultCellStyle(cellStyle(DocumentInsets.zero(),
-                        DocumentTableTextAnchor.TOP_LEFT));
-                table.rowCells(
-                        DocumentTableCell.node(text("EducationHeading",
-                                education == null ? "" : education.title(),
-                                style(DISPLAY_FONT, CREDENTIAL_HEADING_SIZE, INK, true))),
-                        DocumentTableCell.node(spacer("CredentialGutterHeading")),
-                        DocumentTableCell.node(text("CertificationsHeading",
-                                certifications == null ? "" : certifications.title(),
-                                style(DISPLAY_FONT, CREDENTIAL_HEADING_SIZE, INK, true))));
-                table.rowCells(
-                        credentialRule("EducationHeadingRule"),
-                        DocumentTableCell.node(spacer("CredentialGutterRule")),
-                        credentialRule("CertificationsHeadingRule"));
-                table.rowCells(
-                        DocumentTableCell.node(educationLines(education)),
-                        DocumentTableCell.node(spacer("CredentialGutterBody")),
-                        DocumentTableCell.node(certificationList(certifications)));
-                table.rowStyle(0, cellStyle(
-                        new DocumentInsets(0, 0, CREDENTIAL_HEADING_TO_RULE, 0),
-                        DocumentTableTextAnchor.TOP_LEFT));
-                table.rowStyle(2, cellStyle(
-                        new DocumentInsets(CREDENTIAL_RULE_TO_BODY, 0, 0, 0),
-                        DocumentTableTextAnchor.TOP_LEFT));
-            });
+            }
+            table.defaultCellStyle(cellStyle(DocumentInsets.zero(),
+                    DocumentTableTextAnchor.TOP_LEFT));
+            table.rowCells(credentialRow("Heading", divided,
+                    DocumentTableCell.node(text("EducationHeading",
+                            education == null ? "" : education.title(),
+                            style(DISPLAY_FONT, CREDENTIAL_HEADING_SIZE, INK, true))),
+                    DocumentTableCell.node(text("CertificationsHeading",
+                            certifications == null ? "" : certifications.title(),
+                            style(DISPLAY_FONT, CREDENTIAL_HEADING_SIZE, INK, true)))));
+            table.rowCells(credentialRow("Rule", divided,
+                    credentialRule("EducationHeadingRule"),
+                    credentialRule("CertificationsHeadingRule")));
+            table.rowCells(credentialRow("Body", divided,
+                    DocumentTableCell.node(educationLines(education)),
+                    DocumentTableCell.node(certificationList(certifications))));
+            table.rowStyle(0, cellStyle(
+                    new DocumentInsets(0, 0, CREDENTIAL_HEADING_TO_RULE, 0),
+                    DocumentTableTextAnchor.TOP_LEFT));
+            table.rowStyle(2, cellStyle(
+                    new DocumentInsets(CREDENTIAL_RULE_TO_BODY, 0, 0, 0),
+                    DocumentTableTextAnchor.TOP_LEFT));
         });
+    }
+
+    /** One row of the credentials: both columns' cells with the gutter between them. */
+    private static DocumentTableCell[] credentialRow(String row, boolean divided,
+                                                     DocumentTableCell left,
+                                                     DocumentTableCell right) {
+        DocumentTableCell gutter = DocumentTableCell.node(spacer("CredentialGutter" + row));
+        return divided
+                ? new DocumentTableCell[] {left,
+                        filled(spacer("CredentialDivider" + row), RULE_FAINT), gutter, right}
+                : new DocumentTableCell[] {left, gutter, right};
     }
 
     /** A heading rule, as a cell filled to a hairline of height. */
     private static DocumentTableCell credentialRule(String name) {
+        return filled(new ParagraphBuilder()
+                .name(name)
+                .text(" ")
+                .lineSpacing(0)
+                .textStyle(style(BODY_FONT, CREDENTIAL_RULE_SIZE, ACCENT, false))
+                .build(), ACCENT);
+    }
+
+    /** A cell that is all fill: a line drawn by the table. */
+    private static DocumentTableCell filled(DocumentNode content, DocumentColor color) {
         return DocumentTableCell
-                .node(new ParagraphBuilder()
-                        .name(name)
-                        .text(" ")
-                        .lineSpacing(0)
-                        .textStyle(style(BODY_FONT, CREDENTIAL_RULE_SIZE, ACCENT, false))
-                        .build())
+                .node(content)
                 .withStyle(DocumentTableStyle.builder()
                         .padding(DocumentInsets.zero())
-                        .fillColor(ACCENT)
+                        .fillColor(color)
                         .stroke(NO_BORDER)
                         .build());
     }

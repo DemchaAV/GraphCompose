@@ -25,6 +25,7 @@ import org.apache.pdfbox.text.PDFTextStripper;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -266,11 +267,7 @@ class MidnightNavySmokeTest {
     }
 
     @Test
-    void aCvLongerThanTheSheetIsRefusedRatherThanCut() throws Exception {
-        // The body is one row and a row is atomic, so this design does not
-        // paginate: content past the sheet is reported with the node that could
-        // not fit rather than silently clipped. TimelineMinimal is the preset in
-        // this package built to flow.
+    void aCvLongerThanTheSheetGoesOnToMorePagesWithEveryJob() throws Exception {
         List<CvEntry> many = new ArrayList<>();
         for (int index = 0; index < 8; index++) {
             many.add(CvEntry.builder("MARKETING MANAGER " + index)
@@ -285,8 +282,31 @@ class MidnightNavySmokeTest {
         CvDocument longer = withSection(Slot.MAIN,
                 new EntriesSection("EXPERIENCE", many), "EXPERIENCE");
 
-        assertThatThrownBy(() -> render(longer))
+        byte[] pdf = render(longer);
+        try (PDDocument document = Loader.loadPDF(pdf)) {
+            assertThat(document.getNumberOfPages()).isGreaterThan(1);
+        }
+        String text = textOf(pdf);
+        for (CvEntry job : many) {
+            assertThat(text).contains(job.title());
+        }
+    }
+
+    @Test
+    void aJobTallerThanAPageIsRefusedByItsName() {
+        // A job moves to another page whole, so one that no page holds has nowhere to go.
+        CvEntry endless = CvEntry.builder("MARKETING MANAGER")
+                .subtitle("Starwave Solutions")
+                .date("2021 - Present")
+                .body(String.join(NEWLINE, Collections.nCopies(70,
+                        "Develop and implement marketing strategies.")))
+                .build();
+        CvDocument tooTall = withSection(Slot.MAIN,
+                new EntriesSection("EXPERIENCE", List.of(endless)), "EXPERIENCE");
+
+        assertThatThrownBy(() -> render(tooTall))
                 .isInstanceOf(AtomicNodeTooLargeException.class)
-                .hasMessageContaining("PageGrid");
+                .hasMessageContaining("Experience")
+                .hasMessageNotContaining("PageGrid");
     }
 }

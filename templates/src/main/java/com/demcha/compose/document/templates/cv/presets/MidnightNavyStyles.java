@@ -59,6 +59,26 @@ final class MidnightNavyStyles {
     static final double MAIN_PAD_TOP = px(71.3);
     static final double MAIN_INNER_WIDTH = MAIN_CELL_WIDTH - MAIN_PAD_LEFT - MAIN_PAD_RIGHT;
 
+    /**
+     * The gap above both columns on a page after the first. The design is one page and has no
+     * measurement for it: they begin there as far down as the monogram does on page 1.
+     */
+    static final double LATER_PAGE_TOP = ASIDE_PAD_TOP;
+
+    /**
+     * The room left free at the foot of every page of a CV longer than the sheet, as deep as the
+     * gap at a later page's top. A CV on one page has none of its own: the design ends above the
+     * foot, and a CV that fills the sheet down to the paper's edge is still that one sheet.
+     */
+    static final double PAGE_FOOT = ASIDE_PAD_TOP;
+
+    /** The gaps above the aside's blocks, each measured from the block over it. */
+    static final double ABOVE_CONTACT = px(37.2);
+    static final double ABOVE_EDUCATION = px(55.4);
+    static final double ABOVE_SKILLS = px(37.4);
+    static final double ABOVE_LANGUAGES = px(52.7);
+    static final double DEGREE_GAP = px(29.8);
+
     static final DocumentColor NAVY = DocumentColor.rgb(19, 34, 50);
     static final DocumentColor INK = DocumentColor.rgb(16, 27, 44);
     static final DocumentColor BODY = DocumentColor.rgb(51, 51, 51);
@@ -129,6 +149,9 @@ final class MidnightNavyStyles {
     static final double MAIN_RULE_THICKNESS = px(2);
     static final double ACHIEVEMENT_RULE_THICKNESS = px(1);
     static final double MAIN_SECTION_GAP = px(63);
+
+    /** How far the certifications stand above the place {@link #MAIN_SECTION_GAP} gives them. */
+    static final double CERTIFICATIONS_LIFT = px(13);
 
     static final double RAIL_WIDTH = px(2.5);
     static final double RAIL_GUTTER = px(27);

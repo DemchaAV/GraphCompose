@@ -55,6 +55,29 @@ final class MidnightNavyWidgets {
     }
 
     /**
+     * The gap above a block of a CV longer than the sheet, as the block's lead: it is left out
+     * where the block opens a page.
+     *
+     * @param block  the block's name
+     * @param height the gap
+     * @return adds the gap to the block's column
+     */
+    static Consumer<SectionBuilder> gapAbove(String block, double height) {
+        return column -> column.addSpacer(gap -> gap.name(block + "Gap").height(height));
+    }
+
+    /**
+     * The name of one entry's block, or of the node that holds the entries from this one on.
+     *
+     * @param section the name of the entries' section
+     * @param entry   the entry's index in it
+     * @return the section's name for the first entry, with the index added for a later one
+     */
+    static String entryName(String section, int entry) {
+        return entry == 0 ? section : section + "_" + entry;
+    }
+
+    /**
      * An aside heading over its rule.
      *
      * @param block      the block the heading opens

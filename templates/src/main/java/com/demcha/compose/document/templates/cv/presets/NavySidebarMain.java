@@ -22,7 +22,6 @@ import com.demcha.compose.document.templates.cv.data.ParagraphSection;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Pattern;
 
 import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles.ACCENT;
 import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles.BODY;
@@ -78,14 +77,6 @@ final class NavySidebarMain {
     static final String NAME = "Name";
 
     private static final DocumentInsets NAME_MARGIN = new DocumentInsets(0, 0, NAME_TO_ROLE, 0);
-
-    /**
-     * White space at the end of a name, with the characters after it that the
-     * engine takes out before it breaks lines: Unicode category C, without the
-     * direction marks and the two joiners, which it keeps.
-     */
-    private static final Pattern BLANK_END = Pattern.compile("\\p{javaWhitespace}"
-            + "[\\p{javaWhitespace}\\p{C}&&[^\\u061C\\u200C-\\u200F\\u202A-\\u202E\\u2066-\\u2069]]*\\z");
 
     private NavySidebarMain() {
     }
@@ -265,9 +256,7 @@ final class NavySidebarMain {
 
     private static void renderName(SectionBuilder section, CvIdentity identity) {
         DocumentTextStyle nameStyle = style(NAME_SIZE, INK, DocumentTextDecoration.DEFAULT);
-        // A stack puts white space at the end of a name on an empty line of its own,
-        // and the role would then stand a line too low.
-        String name = BLANK_END.matcher(identity.name().full()).replaceFirst("");
+        String name = ReadingOrderColumns.withoutBlankEnd(identity.name().full());
         section.addParagraph(p -> p
                 .name(NAME)
                 .text(name.toUpperCase(Locale.ROOT))

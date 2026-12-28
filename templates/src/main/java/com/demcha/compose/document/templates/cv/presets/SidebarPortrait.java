@@ -63,6 +63,15 @@ import java.util.concurrent.ConcurrentHashMap;
  * filler logic. Use {@link Options} to override the sidebar fill,
  * main fill or accent colour without forking the theme.</p>
  *
+ * <p>The name and the job title keep places as high as they are drawn on the
+ * CV's own page, also behind a letter whose page has other side margins. That is
+ * settled in {@code compose}: with a side margin set after it, or something put
+ * before the CV after it, the name can stand over the job title or leave a gap
+ * above it. Behind a letter the name also stands over the job title where the
+ * right place would make the CV taller than its page. A CV that only just does not
+ * fit under the letter can keep a gap, or be refused although the next page would
+ * hold it.</p>
+ *
  * <h2>What this preset does not draw</h2>
  *
  * <p>Each block is capped at the number of items the composition was drawn
@@ -415,12 +424,12 @@ public final class SidebarPortrait {
             // once with its fill and the name, once with neither, each holding
             // the other's place. A reader that follows the content stream
             // meets the name, then the contact lines. See ReadingOrderColumns.
-            Map<String, ReadingOrderColumns.Box> hero = ReadingOrderColumns.measure(document,
+            Map<String, ReadingOrderColumns.Box> measured = ReadingOrderColumns.measure(document,
                     page -> page.add(heroLayer(sidebarWidth, doc.identity(),
                             HeroPart.WHOLE, Map.of())),
                     HERO_NAME, HERO_SUBTITLE);
 
-            document.dsl()
+            ReadingOrderColumns.compose(document, measured, hero -> document.dsl()
                     .pageFlow()
                     .name("CvV2SidebarPortraitRoot")
                     .spacing(theme.spacing().pageFlowSpacing())
@@ -449,7 +458,7 @@ public final class SidebarPortrait {
                                         addMain(section, sections);
                                     }),
                                     LayerAlign.TOP_LEFT))
-                    .build();
+                    .build());
         }
 
         /**
@@ -689,7 +698,7 @@ public final class SidebarPortrait {
                                   Map<String, ReadingOrderColumns.Box> held) {
             String displayName = identity == null
                     ? ""
-                    : identity.name().full();
+                    : ReadingOrderColumns.withoutBlankEnd(identity.name().full());
             String jobTitle = identity == null ? "" : identity.jobTitle();
             // Without a title the subtitle stays, empty: it holds the line's
             // place, so the strip keeps its height and nothing moves.

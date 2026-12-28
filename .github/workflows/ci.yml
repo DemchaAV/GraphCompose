@@ -325,6 +325,14 @@ jobs:
       - *restore-maven-cache
       - *drop-cached-own-artifacts
 
+      - name: Install graph-compose-fonts and graph-compose-emoji from this tree
+        # The build below makes both, but one Maven it starts looks outside the reactor:
+        # at `verify` the testing module generates its Javadoc with links into core's, and
+        # the plugin runs a second Maven on core alone for those. That one reads the two
+        # poms from the local repository, or from Maven Central when they are not there.
+        # "Generate Javadoc" further down is scoped to core as well and reads them too.
+        run: ./mvnw -B -ntp -DskipTests install -pl :graph-compose-fonts,:graph-compose-emoji
+
       - name: Build and run tests
         # Reactor slice: the engine, the render-docx semantic backend, the
         # render-pptx fixed-layout backend,
@@ -418,14 +426,6 @@ jobs:
         if: matrix.java == '17'
         run: node knowledge/tools/routing/check-routes.mjs
 
-      - name: Install what the Javadoc steps read from the local repository
-        # The next step is scoped to core without `-am`, so core's test-scope fonts and
-        # emoji come from the local repository, or from Maven Central when they are not in
-        # it: `verify` above installs nothing, and our own artifacts are dropped from the
-        # cache. The step after it needs the same install, so it costs nothing to run here.
-        if: matrix.java == '17'
-        run: ./mvnw -B -ntp install -DskipTests -pl :graph-compose -am
-
       - name: Generate Javadoc
         # Run only on the baseline JDK — Javadoc output is identical
         # across JVMs and one pass is enough to catch broken @link
@@ -449,8 +449,8 @@ jobs:
         # reader lands on, the entry point every snippet starts from, and the type
         # they spend the rest of their time in.
         #
-        # Three passes, the first of them the install before "Generate Javadoc", and
-        # the order is the whole point, because getting it wrong is silent.
+        # Three passes, and the order is the whole point, because getting it wrong
+        # is silent.
         #
         # The wrapper's javadoc jar is configured in its `release` profile with
         # includeDependencySources, so it needs the ENGINE'S SOURCES JAR in the
@@ -468,6 +468,7 @@ jobs:
         if: matrix.java == '17'
         run: |
           set -euo pipefail
+          ./mvnw -B -ntp install -DskipTests -pl :graph-compose -am
           ./mvnw -B -ntp install -DskipTests -pl :graph-compose-core -Prelease -Dgpg.skip=true
           ./mvnw -B -ntp package -DskipTests -pl :graph-compose -Prelease -Dgpg.skip=true
           jar=$(ls wrapper/target/graph-compose-*-javadoc.jar 2>/dev/null || true)

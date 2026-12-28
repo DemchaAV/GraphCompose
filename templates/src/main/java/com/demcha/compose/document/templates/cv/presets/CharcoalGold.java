@@ -83,6 +83,11 @@ import static com.demcha.compose.document.templates.cv.presets.CharcoalGoldStyle
  * well where one of its blocks would be taller than the page of that text, between
  * the margins of that page.</p>
  *
+ * <p>The columns keep their widths, so a side margin on the CV's pages takes its
+ * width from the text. With about 70 points or more a side on A4, or less on a
+ * narrower page, text of the sidebar can be missing from the document, without an
+ * exception.</p>
+ *
  * <h2>How a document reaches its berth</h2>
  *
  * <p>The columns are fixed, so the preset assigns each section a berth by

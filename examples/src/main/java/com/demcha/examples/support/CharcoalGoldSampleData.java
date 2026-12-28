@@ -23,9 +23,8 @@ import java.util.Objects;
 /**
  * Sample data for the Charcoal Gold CV example.
  *
- * <p>Sized to the design: the preset draws a fixed one-page sheet, and a CV
- * much longer than this one does not compose at all — the two columns are a
- * single atomic row, so it raises {@code AtomicNodeTooLargeException}.</p>
+ * <p>Sized to the design, which is one page. A longer CV goes on to more
+ * pages.</p>
  *
  * <p>The credential marks are this preset's own vocabulary —
  * {@code certificate}, {@code trophy}, {@code growth}, {@code star} — and

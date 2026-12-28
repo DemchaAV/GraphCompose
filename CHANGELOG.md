@@ -95,11 +95,13 @@ follow semantic versioning; release dates are ISO 8601.
   `compose` now and by its name, so such a CV cannot be saved as DOCX any more. The pages are fixed in
   `compose`, for A4. A larger page size set after it no longer puts a longer CV on one page, and a job
   or list only the larger page would hold is refused. A smaller one can leave a page empty or stop the
-  render, and so can a `pageMargins` rule that leaves later pages less room. Set `pageMargins`,
-  headers and footers before it. With nothing before the CV, a long name can still stand over the role
-  where a `pageMargins` rule leaves the first page too low for it and the CV begins on the second. As
-  with `OrangeOps`, the log can hold a `document.layout.failed` warning although the document comes
-  out whole: for a longer CV, and for one behind a page too low for its name.
+  render, and so can a `pageMargins` rule that leaves later pages less room. With side margins of
+  about 65 points or more on the CV's pages, text of the navy column can be missing, without an
+  exception. Set `pageMargins`, headers and footers before `compose`. With nothing before the CV, a
+  long name can still stand over the role where a `pageMargins` rule leaves the first page too low for
+  it and the CV begins on the second. As with `OrangeOps`, the log can hold a `document.layout.failed`
+  warning although the document comes out whole: for a longer CV, and for one behind a page too low for
+  its name.
 - **The `CharcoalGold` CV template goes on to more pages.** A CV a little longer than its page, by one
   job for example, stopped the render with an `AtomicNodeTooLargeException`. Each column fills page 1
   now and goes on to the next page, a whole job, degree or list at a time, and the charcoal and the
@@ -113,11 +115,13 @@ follow semantic versioning; release dates are ISO 8601.
   pages are fixed in `compose`, for the page size and the margins the session has then. A larger page
   size set after it no longer puts a longer CV on one page, and a job or list only the larger page
   would hold is refused. A smaller one can leave a page empty or stop the render, and so can a
-  `pageMargins` rule that leaves later pages less room. Set the page size, `pageMargins`, headers and
-  footers before it. With nothing before the CV, a long name can still stand over the job title, or
-  leave a gap, where a `pageMargins` rule leaves the first page too low for the CV and it begins on
-  the second. As with `OrangeOps`, the log can hold a `document.layout.failed` warning although the
-  document comes out whole: for a longer CV, and for one behind a page too low for its name.
+  `pageMargins` rule that leaves later pages less room. With side margins of about 70 points or more on
+  the CV's pages, or less on a page narrower than A4, text of the sidebar can be missing, without an
+  exception. Set the page size, `pageMargins`, headers and footers before `compose`. With nothing
+  before the CV, a long name can still stand over the job title, or leave a gap, where a `pageMargins`
+  rule leaves the first page too low for the CV and it begins on the second. As with `OrangeOps`, the
+  log can hold a `document.layout.failed` warning although the document comes out whole: for a longer
+  CV, and for one behind a page too low for its name.
 - **`NavySidebar`, `CharcoalGold` and `SidebarPortrait` keep the right place for the name behind a
   letter.** Where the letter's page had other side margins than the CV's, the name could stand over
   the line under it or leave a gap a line too large, and some CVs that fit their page were refused.

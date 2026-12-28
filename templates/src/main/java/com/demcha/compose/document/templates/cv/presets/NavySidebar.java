@@ -83,7 +83,9 @@ import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles
  * another number of lines there. With a side margin set after {@code compose}, or
  * something put before the CV after it, the name can stand over the role or leave a
  * gap above it. A gap also stays where the CV with the right place would move to a
- * page that breaks its name in yet another way. With nothing before the CV, a long
+ * page that breaks its name in yet another way. Behind a letter the name can stand
+ * over the role where the CV's own page has side margins of about 64 points or more,
+ * and the CV with the right place fits no page. With nothing before the CV, a long
  * name can stand over the role where a {@code pageMargins} rule leaves the first
  * page too low for it and the CV begins on the second.</p>
  *

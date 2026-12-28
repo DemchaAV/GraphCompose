@@ -108,15 +108,18 @@ follow semantic versioning; release dates are ISO 8601.
   `CharcoalGold` CV with nothing before it only the first name is mended: a space at its end could put
   the last name over the job title.
 - **Known limits of that place.** In a `CharcoalGold` or `SidebarPortrait` CV behind a letter the name
-  can still stand over the job title where the right place would make the CV taller than its page. A CV
-  that only just does not fit under the letter can keep a gap under the name, and in rare cases is
-  refused although the next page would hold it. `CharcoalGold` is refused behind a letter with side
-  margins of 200 points, and `SidebarPortrait` from 170 points on. With nothing before a
-  `CharcoalGold` CV, a line break or two spaces after the last name can leave a line too much, and a
-  last name with a hyphen can stand over the job title. In all three, a side margin set after
-  `compose`, or something put before the CV after it, can put the name over a text or leave a gap. The
-  log can hold a `document.layout.failed` warning for a CV behind a letter although the document comes
-  out whole.
+  can still stand over the job title where the right place would make the CV taller than its page. In
+  `NavySidebar` that can happen where the CV's own page has side margins of about 64 points or more. A
+  CV that only just does not fit under the letter can keep a gap under the name, and in rare cases is
+  refused although the next page would hold it. On A4, `CharcoalGold` is refused behind a letter with
+  side margins of about 177 points or more, and `SidebarPortrait` from about 163 points on. With
+  nothing before a `CharcoalGold` CV, a line break or two spaces after the last name can leave a line
+  too much, and a name with a hyphen, the first or the last, can stand over the job title. In all
+  three, a side margin set after `compose`, or something put before the CV after it, can put the name
+  over a text or leave a gap. Each `CharcoalGold` or `SidebarPortrait` CV after the first in a session
+  lays the whole session out once, so many CVs in one session take longer; a session for each CV avoids
+  that. The log can hold a `document.layout.failed` warning for a CV behind a letter although the
+  document comes out whole.
 - **Known limit: the DOCX of a longer `OrangeOps`, `Panel` or `NavySidebar` CV can have a page more in
   Word.** Where a page has less than about 12 points free under its columns, Word can add a page, a
   blank one in most cases. No text is lost, and the PDF is not affected.

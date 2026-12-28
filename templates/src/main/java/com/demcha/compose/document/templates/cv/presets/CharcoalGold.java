@@ -82,9 +82,9 @@ import static com.demcha.compose.document.templates.cv.presets.CharcoalGoldStyle
  * margins of the letter's. Where a place of that height would make the CV taller
  * than its page, the name can stand over the role. A CV that only just does not
  * fit under the letter can keep a gap, or be refused although the next page would
- * hold it. With nothing before the CV, a last name with a hyphen
- * can break into a line more than its place holds and stand over the role, and
- * white space at the end of the last name can leave an empty line above the
+ * hold it. With nothing before the CV, a name with a hyphen, the first or the
+ * last, can break into a line more than its place holds and stand over the role,
+ * and white space at the end of the last name can leave an empty line above the
  * role. With a side margin set after {@code compose}, or something put before
  * the CV after it, the name can stand over the role or leave a gap above it.</p>
  *

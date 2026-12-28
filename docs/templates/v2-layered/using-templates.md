@@ -294,6 +294,10 @@ and carries every entry it is given onto as many pages as it needs.
 that fits it, and carry a longer one onto more pages a whole role, project or
 sidebar list at a time. `Panel` does the same, but cuts each card, a list
 too, between its entries: both parts have a whole frame.
+`SlateOrange` goes on a whole role or sidebar list at a time as well, and
+keeps the degrees and the certificates together as one block. Its masthead
+gets higher when a long name or many links need the room, on a CV of one
+page too.
 
 `NordicClean` also exposes preset-specific options because its
 signature has a structural rail and three editable colour surfaces:

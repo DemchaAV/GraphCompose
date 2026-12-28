@@ -122,6 +122,26 @@ follow semantic versioning; release dates are ISO 8601.
   rule leaves the first page too low for the CV and it begins on the second. As with `OrangeOps`, the
   log can hold a `document.layout.failed` warning although the document comes out whole: for a longer
   CV, and for one behind a page too low for its name.
+- **The `SlateOrange` CV template fills page 1, goes on to more pages, and its masthead is as high as
+  its text needs.** A CV a little longer than its page left page 1 empty below the masthead and put
+  everything on page 2, with the dark band behind it a second time and dark text on it. A longer one
+  still stopped the render with an `AtomicNodeTooLargeException`. Each column fills page 1 now and
+  goes on to the next page, a whole job or list at a time, the degrees and certificates as one block,
+  and later pages have no band. A long name, a long job title, or three links and more stood white on
+  the white paper below the band. The band, the orange tile and the line beside the contacts grow with
+  that text now. **A CV of one page with such a name looks different for it: its text stands lower, and
+  a full one takes a second page.** Any other CV that fits its page is as before. A single job or list
+  taller than a page between its margins is still refused with that exception, from `compose` now and
+  by its name, so such a CV cannot be saved as DOCX any more. A longer CV, or one with a higher
+  masthead, takes away the page backgrounds of the session, also those you set, and draws its band and
+  lines itself. With side margins from a `pageMargins` rule they end at the margins. Behind an ordinary
+  `SlateOrange` CV in the same session such a CV stays as it was, the refusal too: give each CV a
+  session of its own. In one session a longer CV can begin under the end of another longer one, so that
+  a page holds two people; add a page break between them. The pages are fixed in `compose`, for A4. A
+  larger page size set after it no longer puts a longer CV on one page, and a smaller one, or a
+  `pageMargins` rule that leaves later pages less room, can leave a page empty or stop the render. Set
+  `pageMargins`, headers and footers and register the fonts before `compose`. As with `OrangeOps`, the
+  log of a longer CV can hold a `document.layout.failed` warning although the document comes out whole.
 - **The `MidnightNavy` CV template goes on to more pages.** A CV a little longer than its page, by one
   job for example, stopped the render with an `AtomicNodeTooLargeException`. Each column fills page 1
   now and goes on to the next page, a whole job, degree or list at a time, and the navy column runs

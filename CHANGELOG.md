@@ -137,8 +137,10 @@ follow semantic versioning; release dates are ISO 8601.
   earlier, at 40 points from eleven. They also move the text of the navy column to the right while the
   navy stays, so the end of a long name or job title, and with wider margins other text too, can stand
   white on the white paper. A full CV with such margins was refused before, and a short one had the
-  same fault. As with `OrangeOps`, the log of a longer CV can hold a `document.layout.failed` warning
-  although the document comes out whole.
+  same fault. Each CV after the first in a session lays the whole session out once, a longer one
+  several times, so many CVs in one session take longer, 80 of one page about 2.4 seconds where they
+  took 0.25; a session for each CV avoids that. As with `OrangeOps`, the log of a longer CV can hold a
+  `document.layout.failed` warning although the document comes out whole.
 - **`NavySidebar`, `CharcoalGold` and `SidebarPortrait` keep the right place for the name behind a
   letter.** Where the letter's page had other side margins than the CV's, the name could stand over
   the line under it or leave a gap a line too large, and some CVs that fit their page were refused.

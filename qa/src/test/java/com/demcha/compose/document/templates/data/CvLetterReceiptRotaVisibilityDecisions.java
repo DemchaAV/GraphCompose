@@ -139,25 +139,12 @@ final class CvLetterReceiptRotaVisibilityDecisions {
     private static final String HIGHER_THAN_A_PAGE = "AtomicNodeTooLargeException";
 
     static final List<Refused> REFUSED = List.of(
-            shortened("CharcoalGold", HIGHER_THAN_A_PAGE, "0 of 6 words", in("TECHNICAL TOOLS", "body")),
-            shortened("CharcoalGold", HIGHER_THAN_A_PAGE, "20 of 24 words", in("EXPERIENCE", "entries[].body")),
-            shortened("CharcoalGold", HIGHER_THAN_A_PAGE, "0 of 1 words", in("CERTIFICATIONS", "title")),
             refused("CharcoalGold", LONG, HIGHER_THAN_A_PAGE,
-                    fields("identity.contact.email", "identity.jobTitle", "identity.links[] [10 rows]",
-                            "identity.links[] [20 rows]", "identity.links[].label", "identity.name.first",
-                            "identity.name.last"),
-                    in("TECHNICAL TOOLS", "body", "title"),
-                    in("ACHIEVEMENTS", "entries[] [10 rows]", "entries[] [20 rows]", "entries[].date",
-                            "entries[].subtitle", "entries[].title", "title"),
-                    in("CERTIFICATIONS", "entries[] [10 rows]", "entries[] [20 rows]", "entries[].date",
-                            "entries[].subtitle", "entries[].title", "title"),
-                    in("EDUCATION", "entries[] [10 rows]", "entries[] [20 rows]", "entries[].date",
-                            "entries[].subtitle", "entries[].title", "title"),
-                    in("EXPERIENCE", "entries[] [10 rows]", "entries[] [20 rows]", "entries[].place",
-                            "entries[].subtitle", "entries[].title"),
-                    in("SKILLS", "groups[] [10 rows]", "groups[] [20 rows]", "groups[].entries[] [20 rows]",
-                            "groups[].entries[].name", "title"),
-                    in("LANGUAGES", "rows[] [10 rows]", "rows[] [20 rows]", "rows[].body", "rows[].label", "title")),
+                    fields("identity.links[] [20 rows]", "identity.name.last"),
+                    in("ACHIEVEMENTS", "entries[] [10 rows]", "entries[] [20 rows]"),
+                    in("CERTIFICATIONS", "entries[] [10 rows]", "entries[] [20 rows]"),
+                    in("SKILLS", "groups[] [10 rows]", "groups[] [20 rows]", "groups[].entries[] [20 rows]"),
+                    in("LANGUAGES", "rows[] [10 rows]", "rows[] [20 rows]")),
 
             refused("CompactMono", LONG, HIGHER_THAN_A_PAGE,
                     in("EDUCATION", "entries[] [10 rows]", "entries[] [20 rows]"),
@@ -343,9 +330,6 @@ final class CvLetterReceiptRotaVisibilityDecisions {
      * {@link InvoiceProposalVisibilityDecisions#FILLED_IN_NEITHER} says of its own.
      */
     static final Map<String, List<String>> FILLED_IN_NEITHER = Map.of(
-            "CharcoalGold", List.of("placements[].section.body [in TECHNICAL TOOLS]",
-                    "placements[].section.entries[].date [in ACHIEVEMENTS]",
-                    "placements[].section.entries[].date [in CERTIFICATIONS]", "placements[].section.title [in CERTIFICATIONS]"),
             "MidnightNavy", List.of("identity.name.first", "placements[].section.entries[].date [in CERTIFICATIONS]"),
             "ProfessionalSidebar", List.of("identity.name.last"),
             "CobaltRota", List.of("groups[].staff[].name", "venue.wordmark"));
@@ -356,7 +340,7 @@ final class CvLetterReceiptRotaVisibilityDecisions {
      * SidebarPortrait drop rows after the first few as well, which {@link CvLetterReceiptRotaDecisions#LOSSES} says. What
      * these presets do at a page's end is not seen.
      */
-    static final Set<String> ON_ONE_PAGE = Set.of("CharcoalGold", "MidnightNavy", "MonogramSidebar", "SidebarPortrait");
+    static final Set<String> ON_ONE_PAGE = Set.of("MidnightNavy", "MonogramSidebar", "SidebarPortrait");
 
     /** The lists together, as a reading of the presets asks them. */
     static final Lists LISTS = new Lists("CvLetterReceiptRotaVisibilityDecisions", CvLetterReceiptRotaDecisions.LISTS,

@@ -2,34 +2,30 @@ package com.demcha.compose.document.templates.cv.presets;
 
 import com.demcha.compose.GraphCompose;
 import com.demcha.compose.document.api.DocumentSession;
-import com.demcha.compose.document.backend.fixed.pptx.PptxFixedLayoutBackend;
-import com.demcha.compose.document.backend.semantic.docx.DocxSemanticBackend;
 import com.demcha.compose.document.templates.cv.data.CvDocument;
 import com.demcha.compose.document.templates.cv.data.CvEntry;
 import com.demcha.compose.document.templates.cv.data.EntriesSection;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
-import org.apache.poi.xslf.usermodel.XMLSlideShow;
-import org.apache.poi.xslf.usermodel.XSLFSlide;
-import org.apache.poi.xslf.usermodel.XSLFTextShape;
-import org.apache.poi.xwpf.usermodel.IBody;
 import org.apache.poi.xwpf.usermodel.IBodyElement;
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.apache.poi.xwpf.usermodel.XWPFParagraph;
 import org.apache.poi.xwpf.usermodel.XWPFTable;
 import org.junit.jupiter.api.Test;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTSpacing;
-import org.openxmlformats.schemas.wordprocessingml.x2006.main.STBrType;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.STLineSpacingRule;
 
-import java.io.ByteArrayInputStream;
-import java.math.BigInteger;
 import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
 import java.util.stream.IntStream;
 
+import static com.demcha.compose.document.templates.cv.presets.LongerCvReading.breaksThePage;
+import static com.demcha.compose.document.templates.cv.presets.LongerCvReading.docx;
+import static com.demcha.compose.document.templates.cv.presets.LongerCvReading.letters;
+import static com.demcha.compose.document.templates.cv.presets.LongerCvReading.pptx;
+import static com.demcha.compose.document.templates.cv.presets.LongerCvReading.text;
+import static com.demcha.compose.document.templates.cv.presets.LongerCvReading.twips;
 import static com.demcha.compose.document.templates.cv.presets.NavySidebarStyles.LATER_PAGE_TOP;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -89,14 +85,7 @@ class NavySidebarPagesDocxTest {
             String name = "oliviamartinez";
             assertThat(pdf).startsWith(name + "contact");
 
-            StringBuilder slides = new StringBuilder();
-            try (XMLSlideShow show = new XMLSlideShow(new ByteArrayInputStream(session.render(new PptxFixedLayoutBackend())))) {
-                for (XSLFSlide slide : show.getSlides()) {
-                    slide.getShapes().stream().filter(XSLFTextShape.class::isInstance)
-                            .forEach(shape -> slides.append(((XSLFTextShape) shape).getText()));
-                }
-            }
-            assertThat(letters(slides.toString())).describedAs("the PPTX").isEqualTo(pdf);
+            assertThat(pptx(session)).describedAs("the PPTX").isEqualTo(pdf);
 
             // Word has no layers: the name stands in its own column there, over the role, and the sidebar comes first.
             try (XWPFDocument document = docx(session)) {
@@ -118,33 +107,4 @@ class NavySidebarPagesDocxTest {
                         : placement).toList());
     }
 
-    private static XWPFDocument docx(DocumentSession session) throws Exception {
-        return new XWPFDocument(new ByteArrayInputStream(session.export(new DocxSemanticBackend())));
-    }
-
-    /** The letters and digits of what stands in a body or a cell, in the order of the file. */
-    private static String text(IBody body) {
-        StringBuilder text = new StringBuilder();
-        for (IBodyElement element : body.getBodyElements()) {
-            if (element instanceof XWPFParagraph paragraph) {
-                text.append(paragraph.getText());
-            } else if (element instanceof XWPFTable table) {
-                table.getRows().forEach(row -> row.getTableCells().forEach(cell -> text.append(text(cell))));
-            }
-        }
-        return letters(text.toString());
-    }
-
-    private static String letters(String text) {
-        return text.replaceAll("[^\\p{L}\\p{N}]+", "").toLowerCase(Locale.ROOT);
-    }
-
-    private static boolean breaksThePage(XWPFParagraph paragraph) {
-        return paragraph.getCTP().getRList().stream().flatMap(run -> run.getBrList().stream())
-                .anyMatch(each -> each.getType() == STBrType.PAGE);
-    }
-
-    private static long twips(Object value) {
-        return value == null ? 0 : ((BigInteger) value).longValue();
-    }
 }

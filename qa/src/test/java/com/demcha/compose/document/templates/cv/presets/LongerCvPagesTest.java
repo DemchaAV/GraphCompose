@@ -103,7 +103,13 @@ class LongerCvPagesTest {
                     List.of("Sidebar", "Main"), "Experience",
                     // The summary has no heading here, and the name of the skills' group is not drawn.
                     // 32 points between two blocks, and 36.5 that the columns keep at the foot of a page without margins.
-                    List.of("SUMMARY", "Core"), name -> List.of("CONTACT"), 68.5, 30));
+                    List.of("SUMMARY", "Core"), name -> List.of("CONTACT"), 68.5, 30),
+            new Cv("CharcoalGold", CharcoalGoldFixtures::canonicalCv, CharcoalGold.create(),
+                    () -> GraphCompose.document().margin(DocumentInsets.zero()).create(),
+                    List.of("Sidebar", "MainColumn"), "EXPERIENCE",
+                    // The summary has no heading here either, nor has the skills' group.
+                    // 46.5 points between two blocks, 25.7 at the foot of a page, and 2 from a text's ink to its line's foot.
+                    List.of("Summary", "Core"), name -> List.of("CONTACT"), 74.5, 25));
 
     /** What a job's last sentence goes on with: whole words of it, as many as are needed. */
     private static final String MORE = "and trained four new colleagues, kept the records of the harbour office in order, "

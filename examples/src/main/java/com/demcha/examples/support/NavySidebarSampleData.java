@@ -22,9 +22,8 @@ import java.util.Objects;
 /**
  * Sample data for the Navy Sidebar CV example.
  *
- * <p>Sized to the design: the preset draws a fixed one-page sheet, and a CV
- * much longer than this one does not compose at all — the two columns are a
- * single atomic row, so it raises {@code AtomicNodeTooLargeException}.</p>
+ * <p>Sized to the design, which is one page. A longer CV goes on to more
+ * pages.</p>
  *
  * <p>The portrait is a neutral silhouette rather than a photograph, because
  * the example ships in the repository; a real CV passes the candidate's own

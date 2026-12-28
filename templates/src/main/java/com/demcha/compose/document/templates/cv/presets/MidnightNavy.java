@@ -87,7 +87,12 @@ import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyle
  * of the main column, or where a block is taller than that page between its
  * margins. With nothing above it, it does so where a rule leaves the first page too
  * low for the monogram with the name or for the first block of the main column, and
- * that page stays empty.</p>
+ * that page stays empty. A first page that is lower than the monogram with the name
+ * is high, about 140 points where the name takes one line, refuses the CV.</p>
+ *
+ * <p>The text above can be another longer CV: this one then begins under its end, if
+ * there is room, and the page holds two people. Add a page break between them, or use
+ * a session for each.</p>
  *
  * <p>The columns are shares of the page's width between its margins, so a side
  * margin on the CV's pages narrows them both. It also moves the dark column's text to
@@ -97,8 +102,9 @@ import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyle
  * long job title from about 30. The certifications stand side by side, and text that has
  * no width left there is missing from the document without an exception. On A4, from
  * fourteen certifications on, all but the first can lose the issuer and the year,
- * and with many more, twenty-five for example, the name too. Side margins bring that
- * on earlier: between margins of 40 points, from eleven.</p>
+ * and with many more, twenty-five for example, the name too. From about thirty on the
+ * first one loses its issuer and year as well. Side margins bring that on earlier:
+ * between margins of 40 points, from eleven.</p>
  *
  * <h2>How a document reaches its berth</h2>
  *
@@ -292,7 +298,9 @@ public final class MidnightNavy {
          * is lower, or narrower between a letter's side margins. A column without blocks does not
          * count. With nothing in the session before the CV, a block taller than every page of the first
          * page's width is refused, also where a wider page after it would hold the block. A first page
-         * that is only too low for the monogram or for the main column's first block stays blank.
+         * that holds the monogram with the name, but not under the column's top and over the foot, or
+         * not the main column's first block, stays blank. One lower than the monogram with the name is
+         * refused: the blocks are measured on it.
          */
         private static Start start(DocumentSession document, SheetOrPages.Room room,
                                    List<ColumnPages.Block> aside, List<ColumnPages.Block> main) {

@@ -41,7 +41,8 @@ import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles
  * <p>A {@code pageMargins} rule with side margins does not suit this preset.
  * The tables of both columns have fixed widths, and the render refuses them on
  * a narrower page. A CV that has only a profile is drawn there, and fills of
- * its own end at the margins.</p>
+ * its own end at the margins, so its white initials can stand partly on the
+ * white paper.</p>
  *
  * <p>Page backgrounds of the caller's own are replaced either way, unless the
  * CV is refused behind other content.</p>
@@ -74,7 +75,9 @@ import static com.demcha.compose.document.templates.cv.presets.SlateOrangeStyles
  *
  * <p>The pages are fixed in {@code compose}, for A4 and the margins the
  * session has then. Set {@code pageMargins}, headers and footers, and register
- * the fonts, before it.</p>
+ * the fonts, before it. {@code compose} sets A4 itself in an empty session. US
+ * Letter set after it stops the render of a CV of more than one page, and
+ * leaves page 1 of a CV with a higher masthead empty below it.</p>
  *
  * <p>Behind a SlateOrange CV that stands on the page backgrounds, a longer one
  * in the same session stays the one row and can be refused at the render: give

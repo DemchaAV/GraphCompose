@@ -8,6 +8,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.lang.ref.Reference;
+import java.lang.ref.WeakReference;
 import java.lang.reflect.Array;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
@@ -46,8 +47,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>Not seen:</p>
  * <ul>
- *   <li>a cache inside an object that a static field holds, or inside a value of an
- *       unmodifiable map or collection;</li>
+ *   <li>a cache inside an object that a static field holds, as the icon cache of
+ *       {@code EmojiLibrary.DEFAULT} is, or inside a value of an unmodifiable map or
+ *       collection;</li>
  *   <li>an object of any other kind that can change, a {@code ByteBuffer} for one;</li>
  *   <li>an array of a primitive type with any value but zero in it, and any other array
  *       with every slot filled: nothing tells it from a table of constants. An array that
@@ -133,7 +135,7 @@ class StaticStateGuardTest {
 
             // templates
             Map.entry("document.templates.core.identity.SvgGlyph.CACHE",
-                    "one parsed glyph for each resource path asked for"),
+                    "one parsed glyph for each resource path asked for, not capped"),
             Map.entry("document.templates.cv.presets.CharcoalGoldIcons.CACHE", MARKS),
             Map.entry("document.templates.cv.presets.MidnightNavyIcons.CACHE", MARKS),
             Map.entry("document.templates.cv.presets.MintEditorial.SVG_CACHE", MARKS),
@@ -142,7 +144,7 @@ class StaticStateGuardTest {
                     "the preset's packaged marks as text, each read once"),
             Map.entry("document.templates.cv.presets.OrangeOpsIcons.CACHE", MARKS),
             Map.entry("document.templates.cv.presets.OrangeOpsIcons.BADGES",
-                    "the preset's marks on a disc, one for each mark and disc colour"),
+                    "the preset's marks on a disc, one for each mark and disc colour, not capped"),
             Map.entry("document.templates.cv.presets.ProfessionalSidebarIcons.CACHE", IMAGES),
             Map.entry("document.templates.cv.presets.SerifHeadlineIcons.CACHE", IMAGES),
             Map.entry("document.templates.cv.presets.SidebarPortrait.PORTRAIT_CACHE",
@@ -333,8 +335,7 @@ class StaticStateGuardTest {
 
     /**
      * Whether an array holds a store or waits to be filled: a store or a {@code null} among
-     * its elements, nothing but zeros in an array of a primitive type, or nothing but arrays
-     * of which each is one of these.
+     * its elements or in a row of it, or nothing but zeros in an array of a primitive type.
      */
     private static boolean isStoringArray(Object array) {
         int length = Array.getLength(array);
@@ -350,16 +351,18 @@ class StaticStateGuardTest {
             }
             return true;
         }
-        boolean everyRowStores = true;
+        boolean nothingButZeros = true;
         for (Object element : (Object[]) array) {
-            boolean row = element != null && element.getClass().isArray();
-            if (element == null || (!row && isStore(element))) {
+            boolean stores = element == null || isStore(element);
+            boolean numbers = element != null && element.getClass().isArray()
+                    && element.getClass().getComponentType().isPrimitive();
+            if (stores && !numbers) {
                 return true;
             }
             // One row of zeros is no sign: a table of constants may well have one.
-            everyRowStores &= row && isStoringArray(element);
+            nothingButZeros &= stores;
         }
-        return everyRowStores;
+        return nothingButZeros;
     }
 
     @SuppressWarnings("unused")
@@ -375,9 +378,19 @@ class StaticStateGuardTest {
         static final Number COUNTER = new AtomicInteger();
         static final AtomicReference<String> REFERENCE = new AtomicReference<>();
         static final ThreadLocal<String> PER_THREAD = new ThreadLocal<>();
+        static final ClassValue<String> PER_CLASS = new ClassValue<>() {
+            @Override
+            protected String computeValue(Class<?> type) {
+                return type.getName();
+            }
+        };
+        static final WeakReference<String> WEAK = new WeakReference<>("a");
         static final StringBuilder BUFFER = new StringBuilder();
+        static final StringBuffer OLD_BUFFER = new StringBuffer();
+        static final BitSet BITS = new BitSet();
         static final AtomicInteger[] COUNTERS = {new AtomicInteger(), new AtomicInteger()};
         static final Object[] EMPTY_SLOTS = new Object[4];
+        static final Object[][] ONE_EMPTY_SLOT = {{"a", "b"}, {"c", null}};
         static final int[] ZEROS = new int[4];
         static final double[][] ROWS_OF_ZEROS = new double[2][2];
         static String notFinal = "a";

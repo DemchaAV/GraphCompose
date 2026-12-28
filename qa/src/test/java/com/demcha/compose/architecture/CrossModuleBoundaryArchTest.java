@@ -45,9 +45,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>The PPTX and DOCX backends are built on the PDF backend, and each may use only
  * the classes of it named here ({@link #PDF_CLASSES_DOCX_USES},
- * {@link #PDF_CLASSES_PPTX_USES}). A compile-time constant leaves no trace in the
- * bytecode of the class that reads it, so a class used for its constants alone is
- * not seen.
+ * {@link #PDF_CLASSES_PPTX_USES}). Two uses are not seen: a class read for its
+ * compile-time constants alone, which leaves no trace in the bytecode, and a type that
+ * is only handed from one call to the next.
  */
 class CrossModuleBoundaryArchTest {
 
@@ -82,7 +82,7 @@ class CrossModuleBoundaryArchTest {
     private static final Map<Class<?>, String> PDF_CLASSES_DOCX_USES = Map.of(
             PdfFallbackRuns.class, "which font of a fallback chain draws each piece of a text",
             PdfFontLibraryFactory.class, "the measurement fonts, the ones the layout was measured with",
-            PdfFont.class, "the vertical metrics and glyph outlines of a measured face",
+            PdfFont.class, "the widths, vertical metrics and glyph outlines of a measured face",
             BarcodeMatrices.class, "the same barcode cells as on the PDF page",
             InlineSvgRasters.class, "icons and shapes in a line of text, as pictures",
             ParagraphSeating.class, "how far a line's text is raised to sit by its cap band");
@@ -92,7 +92,8 @@ class CrossModuleBoundaryArchTest {
             PdfFixedLayoutBackend.class, "draws the slides and clipped regions carried as pictures",
             PdfMeasurementResources.class, "opens the fonts the slides are measured with",
             PdfOutputOptionsTranslator.class, "hands watermark, header and footer to that PDF render",
-            PdfFont.class, "the vertical metrics of a measured face and the characters it can draw",
+            PdfFont.class, "the widths and vertical metrics of a measured face, and the "
+                    + "characters it can draw",
             GlyphFallbackLogger.class, "the same replacement for a character a face lacks, in "
                     + "watermark, header and footer",
             BarcodeMatrices.class, "the same barcode cells as on the PDF page",

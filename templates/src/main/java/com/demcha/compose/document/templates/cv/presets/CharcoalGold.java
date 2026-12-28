@@ -124,9 +124,9 @@ import static com.demcha.compose.document.templates.cv.presets.CharcoalGoldStyle
  * right place would move to a page that breaks its name in yet another way.
  * Behind a letter the name can stand over the role where the CV's own page has
  * side margins of more than 60 points, and the CV with the right place fits no
- * page. With nothing before the CV, a long name can stand over the role where
- * a {@code pageMargins} rule leaves the first page too low for it and the CV
- * begins on the second.</p>
+ * page. With nothing before the CV, a long name can stand over the role, or leave
+ * a gap, where a {@code pageMargins} rule leaves the first page too low for the CV
+ * and it begins on the second.</p>
  *
  * <p>The photograph comes from {@code CvIdentity.portrait()} and is drawn to
  * fill its disc, so a picture that is not square is cut rather than

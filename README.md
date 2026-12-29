@@ -18,6 +18,8 @@
 </p>
 
 <p align="center">
+  <a href="#create-your-first-pdf"><b>Quick start</b></a>
+  &nbsp;·&nbsp;
   <a href="https://demchaav.github.io/GraphCompose/"><b>Live showcase</b></a>
   &nbsp;·&nbsp;
   <a href="./examples/README.md"><b>Examples</b></a>
@@ -26,7 +28,12 @@
 </p>
 
 <p align="center">
-  <img src="./assets/readme/demo.gif" alt="GraphCompose demo: typed Java code renders a paginated document, a data change reflows it, and a layout snapshot test catches the shift" width="900"/>
+  <img src="./assets/readme/demo.gif" alt="GraphCompose demo: an invoice grows from 6 to 17 lines and flows onto a second page, the Java template has no coordinates, and layout tests catch the shift" width="900"/>
+</p>
+
+<p align="center">
+  The invoice in the demo is a built-in template. Run it yourself:
+  <a href="./examples/src/main/java/com/demcha/examples/templates/invoice/v2/PaymentsInvoiceV2Example.java"><code>PaymentsInvoiceV2Example</code></a>
 </p>
 
 <a id="installation"></a>
@@ -294,7 +301,7 @@ not need the others, and you never need the engine internals to author a documen
 | **Add a feature** — table, list, chart, timeline, image, header, footer, barcode, page-break rule | [Recipes](./docs/recipes.md) — the complete task index |
 | **Start from a ready-made design** | [Invoice and proposal](./docs/templates/business-templates.md) · [CV and cover letter](./docs/templates/v2-layered/quickstart.md) · [receipt, rota, and all 58 presets](./docs/templates/README.md) |
 | **Prove an upgrade did not move my document** | [Testing your document](./docs/operations/test-your-document.md) — layout snapshots and visual diffs |
-| **Render from a server** | [Production rendering](./docs/operations/production-rendering.md) — streaming, concurrency, failure handling; the [Spring Boot streaming example](./examples/src/main/java/com/demcha/examples/features/streaming/HttpStreamingExample.java) is a working endpoint |
+| **Render from a server** | [Production rendering](./docs/operations/production-rendering.md) — streaming, concurrency, failure handling; the [`OutputStream` streaming example](./examples/src/main/java/com/demcha/examples/features/streaming/HttpStreamingExample.java) runs as is and has a Spring Boot controller in its Javadoc |
 
 Contributing to GraphCompose itself is a separate path: start at
 [Contributing](./CONTRIBUTING.md). The [documentation index](./docs/README.md) is a

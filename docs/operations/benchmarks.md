@@ -262,6 +262,26 @@ fits, cheapest first:
   render allocates. To compare two versions, build the jar on each and run them in turn,
   with more forks (`-f 2` or higher).
 
+- **"What do more fonts than the cache holds cost?" — the `FontFaceRotation` JMH
+  benchmark.** The PDF backend keeps the 32 parsed font files used last. Here each
+  document has six lines, each in a face of its own, and the documents go through 6, 32,
+  33, 64 or 130 bundled faces. The step to look at is from 32 to 33, one face more than
+  the cache holds. With `order=CYCLIC` each document takes the next six faces, the worst
+  order for the cache; with `order=RANDOM` it takes six at random. Without `-p` every
+  size runs in both orders.
+
+  ```bash
+  java -jar benchmarks/target/benchmarks.jar FontFaceRotation -p faces=32,33 -t 1
+  java -jar benchmarks/target/benchmarks.jar FontFaceRotation -p order=RANDOM -t 8 -jvmArgsAppend -Xmx4g
+  ```
+
+  Install the modules and build the jar as above. The worst case at 33 faces needs
+  `-t 1`: on several threads, a face that one thread has parsed serves the others. Give
+  the large sizes enough heap, as the second line does; 130 faces on 8 threads hold
+  about 1,400 MiB. The faces differ in size, so compare 32 with 33, and any other size
+  only with itself on another version. What this means for a service is in
+  [More than 32 font files](production-rendering.md#more-than-32-font-files).
+
 If a change is *meant* to improve performance and the gate confirms it, refresh
 the baseline so the gate ratchets down — see
 [Refreshing the committed baseline](#refreshing-the-committed-baseline-perf-gate).

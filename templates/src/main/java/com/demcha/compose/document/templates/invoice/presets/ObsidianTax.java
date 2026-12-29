@@ -40,8 +40,8 @@ import java.util.regex.Pattern;
  *
  * <p>The tax in the totals is every row whose label is the column's, added up. One
  * of the two may go on after the other with a rate, a number, the currency or a
- * word such as {@code at} or {@code amount}. A row that opens with the column's
- * label and has any other word, {@code VAT exempt subtotal} for one, may be a tax
+ * word such as {@code at} or {@code amount}. A row that opens with the name of the
+ * tax and has any other word, {@code VAT exempt subtotal} for one, may be a tax
  * or not, so beside it the totals confirm nothing. An amount at {@code 0%} is no
  * tax and is left out.</p>
  *
@@ -141,6 +141,7 @@ final class ObsidianTax {
                                       String currencyCode, BigDecimal sum, BigDecimal tolerance) {
         String column = lowerCase(columnLabel);
         String currency = lowerCase(currencyCode);
+        String name = nameOfTheTax(column, currency);
         boolean stated = false;
         BigDecimal all = BigDecimal.ZERO;
         for (InvoiceTotalsBlock.Row row : totals) {
@@ -148,14 +149,12 @@ final class ObsidianTax {
             if (label.isEmpty() || column.isEmpty()) {
                 continue;
             }
-            if (label.startsWith(column)) {
-                if (!leavesATax(label.substring(column.length()), currency)) {
-                    return false;
-                }
-            } else if (!column.startsWith(label) || !leavesATax(column.substring(label.length()), currency)) {
-                continue;
+            boolean isTax = label.startsWith(column) && leavesATax(label.substring(column.length()), currency)
+                    || column.startsWith(label) && leavesATax(column.substring(label.length()), currency);
+            if (!isTax && label.startsWith(name)) {
+                return false;
             }
-            if (!isTheAmountTaxedAtZero(label, row.amount())) {
+            if (isTax && !isTheAmountTaxedAtZero(label, row.amount())) {
                 stated = true;
                 all = all.add(row.amount());
             }
@@ -169,6 +168,15 @@ final class ObsidianTax {
                 .allMatch(word -> BESIDE_A_TAX.contains(word) || word.equals(currency));
     }
 
+    /** The label of the column up to its last word that is more than an addition, {@code vat} of {@code vat amount}. */
+    private static String nameOfTheTax(String column, String currency) {
+        return WORD.matcher(column).results()
+                .filter(word -> !leavesATax(word.group(), currency))
+                .reduce((first, second) -> second)
+                .map(last -> column.substring(0, last.end()))
+                .orElse(column);
+    }
+
     /** At no rate but zero there is no tax, so an amount beside it is what was charged. */
     private static boolean isTheAmountTaxedAtZero(String label, BigDecimal amount) {
         List<String> rates = PERCENT.matcher(label).results().map(rate -> rate.group(1)).toList();
@@ -177,7 +185,7 @@ final class ObsidianTax {
     }
 
     private static String lowerCase(String text) {
-        return text.strip().toLowerCase(Locale.ROOT);
+        return NO_BREAK_SPACE.matcher(text).replaceAll(" ").strip().toLowerCase(Locale.ROOT);
     }
 
     private static boolean isWithin(BigDecimal tolerance, BigDecimal difference) {

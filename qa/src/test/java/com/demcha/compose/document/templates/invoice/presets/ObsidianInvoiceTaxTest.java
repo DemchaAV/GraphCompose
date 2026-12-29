@@ -115,6 +115,25 @@ class ObsidianInvoiceTaxTest {
         }
     }
 
+    /** The heading of the column may say more than the name of the tax. The rows are held to the name. */
+    @ParameterizedTest(name = "column \"{0}\"")
+    @ValueSource(strings = {"VAT amount", "VAT rate", "VAT (GBP)", "VAT (20%)"})
+    void aRowThatMayBeATaxOrNotIsSeenUnderALongerHeadingToo(String column) throws Exception {
+        assertThat(textOf(column, row("VAT", "30.00"))).contains(FIRST_TAX).contains(SECOND_TAX);
+        assertThat(textOf(column, row("VAT", "30.00"), row("VAT on delivery", "5.00"))).contains("£120.00")
+                .doesNotContain(FIRST_TAX).doesNotContain(SECOND_TAX);
+    }
+
+    @ParameterizedTest(name = "\"{0}\"")
+    @ValueSource(strings = {"TVA 0\u00A0%", "TVA à 0\u202F%", "TVA\u00A00,0 %"})
+    void aNoBreakSpaceBeforeThePercentSignChangesNothing(String label) {
+        List<InvoiceServiceLines.Line> lines = List.of(line("100.00", "110.00", ""));
+
+        assertThat(ObsidianTax.cells("EUR", "TVA", lines, List.of(row(label, "10.00")))).containsExactly("");
+        assertThat(ObsidianTax.cells("EUR", "TVA", lines, List.of(row(label.replaceFirst("0", "10"), "10.00"))))
+                .singleElement().asString().contains("10.00");
+    }
+
     @Test
     void anAmountAtZeroPercentIsNoTax() throws Exception {
         assertThat(textOf("VAT", row("VAT 0%", "30.00"))).contains("£120.00")

@@ -8,6 +8,8 @@ import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -36,8 +38,12 @@ import java.util.regex.Pattern;
  * counted among the taxes, so the totals may confirm no line without a rate
  * because of it.</p>
  *
- * <p>The tax in the totals is every row whose label opens with the column's, or
- * the other way round, added up.</p>
+ * <p>The tax in the totals is every row whose label is the column's, added up. One
+ * of the two may go on after the other with a rate, a number, the currency or a
+ * word such as {@code at} or {@code amount}. A row that opens with the name of the
+ * tax and has any other word, {@code VAT exempt subtotal} for one, may be a tax
+ * or not, so beside it the totals confirm nothing. An amount at {@code 0%} is no
+ * tax and is left out.</p>
  *
  * <p>Two amounts are the same where they are no more than the currency's smallest
  * unit apart, and the taxes and their total no more than that unit for each
@@ -56,6 +62,21 @@ final class ObsidianTax {
 
     /** The spaces that keep a number and its sign on one line, as a French text has them. */
     private static final Pattern NO_BREAK_SPACE = Pattern.compile("[\\u00A0\\u202F]");
+
+    private static final Pattern WORD = Pattern.compile("[\\p{L}\\p{M}]+");
+
+    /**
+     * The words that leave a tax what it is, {@code VAT at 20%} for one. Any other word may turn it
+     * into the amount that is taxed, or that is not, and may as well not. A row with such a word
+     * takes the confirmation away, so a word missing here leaves cells empty.
+     */
+    private static final Set<String> BESIDE_A_TAX = Set.of(
+            "at", "rate", "standard", "reduced", "amount", "total", "due", "payable",
+            "zu", "betrag",
+            "\u00E0", "au", "taux", "de",
+            "al", "del",
+            "\u043F\u043E", "\u0441\u0442\u0430\u0432\u043A\u0435",
+            "\u0437\u0430", "\u0441\u0442\u0430\u0432\u043A\u043E\u044E");
 
     private ObsidianTax() {
     }
@@ -109,7 +130,7 @@ final class ObsidianTax {
             }
         }
         BigDecimal tolerance = unit.multiply(BigDecimal.valueOf(lines.size()));
-        if (!explained || !isTheTaxOf(totals, columnLabel, sum, tolerance)) {
+        if (!explained || !isTheTaxOf(totals, columnLabel, currencyCode, sum, tolerance)) {
             withoutRate.forEach(line -> cells.set(line, ""));
         }
         return List.copyOf(cells);
@@ -117,20 +138,54 @@ final class ObsidianTax {
 
     /** Whether the totals state this tax. Where no row of theirs is a tax they do not. */
     private static boolean isTheTaxOf(List<InvoiceTotalsBlock.Row> totals, String columnLabel,
-                                      BigDecimal sum, BigDecimal tolerance) {
-        List<BigDecimal> stated = totals.stream()
-                .filter(row -> isSameLabel(row.label(), columnLabel))
-                .map(InvoiceTotalsBlock.Row::amount)
-                .toList();
-        BigDecimal all = stated.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
-        return !stated.isEmpty() && isWithin(tolerance, sum.subtract(all));
+                                      String currencyCode, BigDecimal sum, BigDecimal tolerance) {
+        String column = lowerCase(columnLabel);
+        String currency = lowerCase(currencyCode);
+        String name = nameOfTheTax(column, currency);
+        boolean stated = false;
+        BigDecimal all = BigDecimal.ZERO;
+        for (InvoiceTotalsBlock.Row row : totals) {
+            String label = lowerCase(row.label());
+            if (label.isEmpty() || column.isEmpty()) {
+                continue;
+            }
+            boolean isTax = label.startsWith(column) && leavesATax(label.substring(column.length()), currency)
+                    || column.startsWith(label) && leavesATax(column.substring(label.length()), currency);
+            if (!isTax && label.startsWith(name)) {
+                return false;
+            }
+            if (isTax && !isTheAmountTaxedAtZero(label, row.amount())) {
+                stated = true;
+                all = all.add(row.amount());
+            }
+        }
+        return stated && isWithin(tolerance, sum.subtract(all));
     }
 
-    /** Whether one label opens with the other, as {@code VAT (20%)} does with {@code VAT}. */
-    private static boolean isSameLabel(String label, String other) {
-        String one = label.strip().toLowerCase(Locale.ROOT);
-        String two = other.strip().toLowerCase(Locale.ROOT);
-        return !one.isEmpty() && !two.isEmpty() && (one.startsWith(two) || two.startsWith(one));
+    /** Whether what one label has after the other keeps both the name of one tax, as {@code (20%)} after {@code VAT}. */
+    private static boolean leavesATax(String rest, String currency) {
+        return WORD.matcher(rest).results().map(MatchResult::group)
+                .allMatch(word -> BESIDE_A_TAX.contains(word) || word.equals(currency));
+    }
+
+    /** The label of the column up to its last word that is more than an addition, {@code vat} of {@code vat amount}. */
+    private static String nameOfTheTax(String column, String currency) {
+        return WORD.matcher(column).results()
+                .filter(word -> !leavesATax(word.group(), currency))
+                .reduce((first, second) -> second)
+                .map(last -> column.substring(0, last.end()))
+                .orElse(column);
+    }
+
+    /** At no rate but zero there is no tax, so an amount beside it is what was charged. */
+    private static boolean isTheAmountTaxedAtZero(String label, BigDecimal amount) {
+        List<String> rates = PERCENT.matcher(label).results().map(rate -> rate.group(1)).toList();
+        return amount.signum() != 0 && !rates.isEmpty()
+                && rates.stream().allMatch(rate -> fraction(rate).signum() == 0);
+    }
+
+    private static String lowerCase(String text) {
+        return NO_BREAK_SPACE.matcher(text).replaceAll(" ").strip().toLowerCase(Locale.ROOT);
     }
 
     private static boolean isWithin(BigDecimal tolerance, BigDecimal difference) {

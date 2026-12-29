@@ -84,10 +84,12 @@ import static com.demcha.compose.document.templates.invoice.presets.ObsidianWidg
  *
  * <p>A line without a rate has its difference printed where the totals confirm
  * it: the taxes of all lines come to the tax in the totals. That is every row
- * whose label opens with the label of the tax column, or the other way round,
- * added up. {@code VAT} and {@code VAT (20%)} match, {@code VAT rate} and
- * {@code VAT (20%)} do not. Without such a row, with another sum, or beside a
- * line whose rate and amount do not agree, the cell is empty. What the amount of
+ * labelled as the tax column is, added up, where a rate, the currency or a word
+ * such as {@code at} or {@code amount} may stand beside the label: for the column
+ * {@code VAT}, {@code VAT (20%)} and {@code VAT at 20%} are the tax. Without such
+ * a row, with another sum, beside a row that has another word after the label, as
+ * {@code VAT exempt subtotal} has, or beside a line whose rate and amount do not
+ * agree, the cell is empty. An amount at {@code 0%} is no tax. What the amount of
  * a line with words or a bare number has over its quantity times its price is not
  * counted among the taxes, so lines without a rate may lose their confirmation by
  * it.</p>

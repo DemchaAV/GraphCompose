@@ -73,7 +73,7 @@ record InvoiceMoneyCase(String name, Asks asks, String code, List<Line> lines, L
     /** The code of no currency. */
     static final String UNKNOWN_CODE = "ZZZ";
 
-    /** The label of the tax column. A row of the totals with the same opening words is the tax. */
+    /** The label of the tax column. A row of the totals with it and no other word is the tax. */
     static final String TAX_COLUMN = "VAT";
 
     /** The one figure an invoice is about may be too large for its place from here on, whatever its sign. */
@@ -104,6 +104,11 @@ record InvoiceMoneyCase(String name, Asks asks, String code, List<Line> lines, L
                     List.of(row("VAT (20%)", "146")), ""),
             taxed("delivery in the amount, no rate", POUNDS, List.of(line("1", "100", "110", "")),
                     List.of(row("Delivery", "10")), ""),
+            taxed("delivery in the amount, no rate, as much as the exempt subtotal", POUNDS,
+                    List.of(line("1", "100", "110", "")), List.of(row("VAT exempt subtotal", "10")), ""),
+            taxed("two taxes in the totals, one of them with a word", POUNDS,
+                    List.of(line("1", "100", "120", ""), line("1", "100", "100", "")),
+                    List.of(row("VAT 20%", "20"), row("VAT on delivery 5%", "5")), "", ""),
             taxed("delivery in the amount at 20%", POUNDS, List.of(line("1", "100", "110", "20%")), List.of(), ""),
             taxed("a discount in the amount at 20%", POUNDS, List.of(line("1", "100", "90", "20%")),
                     List.of(row("VAT", "18")), ""),
@@ -324,15 +329,18 @@ record InvoiceMoneyCase(String name, Asks asks, String code, List<Line> lines, L
 
     /** The marks of the labels: first the heading of the table, then each line, each row and the total. */
     List<String> marks() {
-        return IntStream.range(0, lines.size() + rows.size() + 2).mapToObj(FieldSurvey::textMark).toList();
+        return Stream.of(IntStream.rangeClosed(0, lines.size()).mapToObj(FieldSurvey::textMark),
+                IntStream.range(0, rows.size()).mapToObj(this::markOfRow), Stream.of(markOfTotal()))
+                .flatMap(mark -> mark).toList();
     }
 
     String markOfLine(int line) {
         return FieldSurvey.textMark(1 + line);
     }
 
+    /** Without a letter: another word after the label of the tax would make the row something else. */
     String markOfRow(int row) {
-        return FieldSurvey.textMark(1 + lines.size() + row);
+        return "#" + (100 + row);
     }
 
     String markOfTotal() {

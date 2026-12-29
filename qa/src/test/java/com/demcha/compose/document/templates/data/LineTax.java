@@ -32,9 +32,11 @@ import java.util.regex.Pattern;
  * words or a number alone counts for no tax there. A rate is a number and a percent sign, with or without
  * a space between them, and that space may be one that does not break. A number alone is digits with their
  * signs, separators and spaces; anything else is words.</p>
- * <p>The tax in the totals is every row whose label opens with the label of the tax column, or the other
- * way round. Amounts are the same where they are no more than the currency's smallest unit apart; the
- * taxes and their total, no more than that unit for each line.</p>
+ * <p>The tax in the totals is every row whose label is the label of the tax column, with nothing but signs
+ * and digits after it, as the rate is. A row with a word after it may be a tax or not, so beside it the
+ * totals confirm nothing. The words a preset may allow there are asked by its own test.
+ * Amounts are the same where they are no more than the currency's smallest unit apart; the taxes and their
+ * total, no more than that unit for each line.</p>
  *
  * @param value the tax, or null where the cell has none
  * @param words what the cell says in place of a number, empty where it says nothing
@@ -96,17 +98,22 @@ record LineTax(BigDecimal value, String words) {
     }
 
     private static boolean isTheTotal(List<LineTax> taxes, String taxColumn, List<Row> totals, BigDecimal unit) {
-        List<BigDecimal> stated = totals.stream().filter(row -> isSame(row.label(), taxColumn)).map(Row::amount).toList();
+        List<Row> opening = totals.stream().filter(row -> after(taxColumn, row.label()) != null).toList();
+        if (opening.stream().anyMatch(row -> after(taxColumn, row.label()).codePoints().anyMatch(Character::isLetter))) {
+            return false;
+        }
+        List<BigDecimal> stated = opening.stream().map(Row::amount).toList();
         BigDecimal sum = taxes.stream().filter(tax -> tax.value() != null).map(LineTax::value)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         return !stated.isEmpty() && isWithin(unit.multiply(BigDecimal.valueOf(taxes.size())),
                 sum.subtract(stated.stream().reduce(BigDecimal.ZERO, BigDecimal::add)));
     }
 
-    private static boolean isSame(String label, String column) {
-        String one = label.strip().toLowerCase(Locale.ROOT);
-        String other = column.strip().toLowerCase(Locale.ROOT);
-        return !one.isEmpty() && !other.isEmpty() && (one.startsWith(other) || other.startsWith(one));
+    /** What the label has after that of the column, or null where it does not open with it. */
+    private static String after(String column, String label) {
+        String whole = label.strip().toLowerCase(Locale.ROOT);
+        String opening = column.strip().toLowerCase(Locale.ROOT);
+        return !opening.isEmpty() && whole.startsWith(opening) ? whole.substring(opening.length()) : null;
     }
 
     private static boolean isWithin(BigDecimal most, BigDecimal difference) {

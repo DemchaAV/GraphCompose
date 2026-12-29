@@ -338,17 +338,13 @@ Normal mode compares against committed baselines:
 ./mvnw test
 ```
 
-To accept an intentional layout change locally:
-
-```powershell
-./mvnw "-Dgraphcompose.updateSnapshots=true" test
-```
-
-Or update a focused test only:
+To accept an intentional layout change locally, name the test whose snapshot is meant to change:
 
 ```powershell
 ./mvnw "-Dgraphcompose.updateSnapshots=true" "-Dtest=MyFeatureLayoutSnapshotTest" test
 ```
+
+Always give `-Dtest=`. Without it the run accepts every other difference too, the unintended ones among them.
 
 The same property works for downstream projects that use `LayoutSnapshotAssertions` from the published `graph-compose-testing` artifact.
 
@@ -375,6 +371,60 @@ The expected behavior in CI is strict comparison only:
 
 This keeps baseline updates explicit and prevents accidental golden-file drift in automated pipelines.
 
+## Pull requests that change snapshots or tests
+
+In this repository a pull request that changes what the tests hold waits for its owner. The CI job
+"Changed Snapshots and Tests", and `CI Gate` with it, stays red until the owner has set the label
+`test-changes-approved`. The job lists what it found and asks for the label when
+
+- a file in a folder named `layout-snapshots`, `visual-baselines`, `docx-fidelity` or `pptx-parity` is changed,
+  deleted, moved or renamed
+- a file under `src/test/java` is deleted, moved or renamed
+- a test method is gone from a class, has another name, or is no longer marked as a test
+- an assertion, the whole statement from `assert…(` or `fail(` to its semicolon, is gone from a class or reads differently
+- `TestProtectionGuardTest`, `scripts/protected-tests.mjs` or its tests are changed or deleted
+
+New snapshots, tests and assertions need no label, nor does an assertion that was only moved within its class or
+reformatted. To see the list before you push, run
+`node scripts/protected-tests.mjs --list origin/develop HEAD`, with your base branch in place of `develop`.
+
+What to do when the job is red:
+
+1. look at every entry of its list and decide whether the change is meant
+2. the owner sets the label `test-changes-approved` on the pull request
+3. when the run has ended, the owner presses "Re-run failed jobs"; what passed is not built again. GitHub allows
+   a re-run for 30 days after the run started; later, push a commit instead
+
+The label stops counting when the list or the content of a file in it changes in a later push, and after a rebase or
+another force push, of the pull request or of its base branch. Take it off, set it again and re-run. A push on top
+that leaves the listed files alone keeps it, and so does a merge of the base branch that does not touch them. A label
+set by anyone but the owner does not count.
+
+A file that was moved is listed as gone, with the new files of the same name below it. Their content belongs to the
+list too: a later push that changes the moved file needs the label again.
+
+When the pull request gets another base branch, a re-run is not enough: it still compares with the old one. Push a
+commit, or close and reopen the pull request, and set the label again once the new run has shown its list.
+
+What the job cannot see:
+
+- whether a person set the label: `gh` on the owner's machine acts as the owner, and so does an app the owner lets
+  act for them
+- a label taken off after the job has passed: the job stays green until it runs again
+- a pull request that edits `ci.yml` and takes the job out
+- another base branch, until a new run starts
+- where the content of a file went that got another name or was put into a file that was already there: the old file is
+  only listed as gone, and what a later push changes in the moved part may not be seen
+- a test or an assertion that is still in the file but no longer runs or no longer fails: `@Disabled`, a `private` test,
+  `@Nested` taken off, a condition or a `return` before the assertion, a `catch` around it, a helper nobody calls
+- an assertion taken away while an equal one is added elsewhere in the same file
+- changed test data, tolerances, numbers of tries and rows of a parameterised test
+- checks written in another way: `verify(...)`, `throw new AssertionError(...)`, a method reference such as
+  `Assertions::assertNotNull`
+- assertion code outside `src/test/java`, such as `LayoutSnapshotAssertions` and `PdfVisualRegression` in `testing`
+- the Node tests (`*.test.mjs`), except those of the job's own script
+- other recorded data of the tests: `list-legacy`, `pptx-media`, `ats-validated-samples.properties`
+
 ## Recommended adoption pattern
 
 When adding snapshot coverage to an existing visual test:
@@ -382,7 +432,7 @@ When adding snapshot coverage to an existing visual test:
 1. if the test already creates a `DocumentSession`, add `LayoutSnapshotAssertions.assertMatches(...)` before `buildPdf()`
 2. keep the composition path explicit so the same canonical document can be snapshotted and rendered in one test
 3. keep the existing PDF render assertion and artifact generation
-4. generate the baseline once with `-Dgraphcompose.updateSnapshots=true`
+4. generate the baseline once with `-Dgraphcompose.updateSnapshots=true` and `-Dtest=` naming the test
 
 The recommended developer flow is:
 
@@ -414,7 +464,7 @@ If a snapshot fails:
 1. open the `.actual.json` file under `target/visual-tests/layout-snapshots`
 2. compare path, coordinates, page span, and layer/order changes
 3. decide whether the change is expected
-4. if expected, re-run with `-Dgraphcompose.updateSnapshots=true`
+4. if expected, re-run with `-Dgraphcompose.updateSnapshots=true` and `-Dtest=` naming that test
 5. if not expected, investigate the layout math before trusting the rendered PDF
 
 Useful signals to check first:

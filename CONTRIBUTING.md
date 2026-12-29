@@ -72,6 +72,7 @@ Almost all work targets **`develop`**, the ongoing 2.x line. The `1.x` branch ta
    - `Examples Generation Smoke Test` &mdash; regenerates every runnable example and uploads the PDFs as a CI artifact
    - `Binary Compatibility` &mdash; PR-only japicmp diff of the `graph-compose-core`, `graph-compose-templates`, `graph-compose-render-pdf`, `graph-compose-render-docx` and `graph-compose-testing` surfaces
    - `Performance Smoke Check` &mdash; PR-only coarse benchmark to catch performance regressions
+   - `Changed Snapshots and Tests` &mdash; PR-only; when a snapshot, a test or an assertion is changed or gone, it stays red until the owner has set [the label for it](./docs/operations/layout-snapshot-testing.md#pull-requests-that-change-snapshots-or-tests)
    - `CI Gate` &mdash; single aggregate status check that is green when every job that ran passed
 
    **Selective on pull requests:** a `dorny/paths-filter` step skips the heavy jobs when a PR touches nothing that affects the build. Markdown counts as a build input, so a **docs-only PR still runs the reactor** &mdash; on the baseline JDK alone, and without example generation &mdash; because that is where the guards compiling the published snippets live. `Binary Compatibility` runs only when one of those five modules changed (its `src/**` or its `pom.xml`), and the `Performance Smoke Check` only when core / render-pdf / templates changed. Pushes to `develop` / `main` (and manual dispatch) always run the full gate. Point branch protection at **`CI Gate`** + **`Architecture and Documentation Guards`** rather than the individual matrix legs, so a docs-only PR is not left waiting on a skipped check.
@@ -364,7 +365,9 @@ Choose the smallest tests that match the change:
   `./mvnw -B -ntp test -f qa/pom.xml -Dtest=DocxFidelityCorpusTest -Dgraphcompose.docxFidelity=libreoffice`.
   A change that moves documents, nearer the page included, rewrites the baseline with
   `-Dgraphcompose.docxFidelity.update=true`, and commits it with the change: its diff shows
-  which documents moved, and which way. A new preset joins the corpus in its family's
+  which documents moved, and which way, and the pull request waits for
+  [the owner's label](./docs/operations/layout-snapshot-testing.md#pull-requests-that-change-snapshots-or-tests).
+  A new preset joins the corpus in its family's
   `*DocxCorpus` class, and so does a preset on a longer fixture; a shape no preset has
   — a page break inside a
   panel, a break in a row's column, a shape container narrower than the block it stands in

@@ -32,9 +32,10 @@ import java.util.regex.Pattern;
  * words or a number alone counts for no tax there. A rate is a number and a percent sign, with or without
  * a space between them, and that space may be one that does not break. A number alone is digits with their
  * signs, separators and spaces; anything else is words.</p>
- * <p>The tax in the totals is every row whose label opens with the label of the tax column, or the other
- * way round. Amounts are the same where they are no more than the currency's smallest unit apart; the
- * taxes and their total, no more than that unit for each line.</p>
+ * <p>The tax in the totals is every row whose label is the label of the tax column, with nothing but signs
+ * and digits after it, as the rate is. The words a preset may allow there are asked by its own test.
+ * Amounts are the same where they are no more than the currency's smallest unit apart; the taxes and their
+ * total, no more than that unit for each line.</p>
  *
  * @param value the tax, or null where the cell has none
  * @param words what the cell says in place of a number, empty where it says nothing
@@ -106,7 +107,8 @@ record LineTax(BigDecimal value, String words) {
     private static boolean isSame(String label, String column) {
         String one = label.strip().toLowerCase(Locale.ROOT);
         String other = column.strip().toLowerCase(Locale.ROOT);
-        return !one.isEmpty() && !other.isEmpty() && (one.startsWith(other) || other.startsWith(one));
+        return !other.isEmpty() && one.startsWith(other)
+                && one.substring(other.length()).codePoints().noneMatch(Character::isLetter);
     }
 
     private static boolean isWithin(BigDecimal most, BigDecimal difference) {

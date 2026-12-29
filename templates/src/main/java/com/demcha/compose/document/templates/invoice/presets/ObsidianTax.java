@@ -8,6 +8,8 @@ import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -36,8 +38,10 @@ import java.util.regex.Pattern;
  * counted among the taxes, so the totals may confirm no line without a rate
  * because of it.</p>
  *
- * <p>The tax in the totals is every row whose label opens with the column's, or
- * the other way round, added up.</p>
+ * <p>The tax in the totals is every row whose label is the column's, added up. One
+ * of the two may go on after the other with a rate, a number, the currency or a
+ * word such as {@code at} or {@code amount}. With any other word the row is
+ * something else, as {@code VAT exempt subtotal} is.</p>
  *
  * <p>Two amounts are the same where they are no more than the currency's smallest
  * unit apart, and the taxes and their total no more than that unit for each
@@ -56,6 +60,16 @@ final class ObsidianTax {
 
     /** The spaces that keep a number and its sign on one line, as a French text has them. */
     private static final Pattern NO_BREAK_SPACE = Pattern.compile("[\\u00A0\\u202F]");
+
+    private static final Pattern WORD = Pattern.compile("[\\p{L}\\p{M}]+");
+    private static final Pattern OPENS_INSIDE_A_WORD = Pattern.compile("[\\p{L}\\p{M}]");
+
+    /**
+     * The words that leave a tax what it is, {@code VAT at 20%} for one. Any other word may turn it
+     * into the amount that is taxed, or that is not, so a word missing here costs a figure and never
+     * prints a wrong one.
+     */
+    private static final Set<String> BESIDE_A_TAX = Set.of("at", "rate", "amount", "total", "zu", "\u00E0", "al");
 
     private ObsidianTax() {
     }
@@ -109,7 +123,7 @@ final class ObsidianTax {
             }
         }
         BigDecimal tolerance = unit.multiply(BigDecimal.valueOf(lines.size()));
-        if (!explained || !isTheTaxOf(totals, columnLabel, sum, tolerance)) {
+        if (!explained || !isTheTaxOf(totals, columnLabel, currencyCode, sum, tolerance)) {
             withoutRate.forEach(line -> cells.set(line, ""));
         }
         return List.copyOf(cells);
@@ -117,20 +131,32 @@ final class ObsidianTax {
 
     /** Whether the totals state this tax. Where no row of theirs is a tax they do not. */
     private static boolean isTheTaxOf(List<InvoiceTotalsBlock.Row> totals, String columnLabel,
-                                      BigDecimal sum, BigDecimal tolerance) {
+                                      String currencyCode, BigDecimal sum, BigDecimal tolerance) {
         List<BigDecimal> stated = totals.stream()
-                .filter(row -> isSameLabel(row.label(), columnLabel))
+                .filter(row -> isSameLabel(row.label(), columnLabel, currencyCode))
                 .map(InvoiceTotalsBlock.Row::amount)
                 .toList();
         BigDecimal all = stated.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
         return !stated.isEmpty() && isWithin(tolerance, sum.subtract(all));
     }
 
-    /** Whether one label opens with the other, as {@code VAT (20%)} does with {@code VAT}. */
-    private static boolean isSameLabel(String label, String other) {
+    /**
+     * Whether the two labels name one thing: they are the same, or the longer one goes on after the
+     * other with nothing that changes what it names, as {@code VAT (20%)} does after {@code VAT}.
+     */
+    private static boolean isSameLabel(String label, String other, String currencyCode) {
         String one = label.strip().toLowerCase(Locale.ROOT);
         String two = other.strip().toLowerCase(Locale.ROOT);
-        return !one.isEmpty() && !two.isEmpty() && (one.startsWith(two) || two.startsWith(one));
+        String shorter = one.length() <= two.length() ? one : two;
+        String longer = one.length() <= two.length() ? two : one;
+        if (shorter.isEmpty() || !longer.startsWith(shorter)) {
+            return false;
+        }
+        String rest = longer.substring(shorter.length());
+        String currency = currencyCode.strip().toLowerCase(Locale.ROOT);
+        return !OPENS_INSIDE_A_WORD.matcher(rest).lookingAt()
+                && WORD.matcher(rest).results().map(MatchResult::group)
+                        .allMatch(word -> BESIDE_A_TAX.contains(word) || word.equals(currency));
     }
 
     private static boolean isWithin(BigDecimal tolerance, BigDecimal difference) {

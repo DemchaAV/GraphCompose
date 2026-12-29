@@ -19,12 +19,12 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Which row of the totals confirms the taxes of lines without a rate: one whose label opens with the label of the
- * tax column, or the other way round. And what a rate and a currency code come to where they are written oddly.
+ * Which row of the totals confirms the taxes of lines without a rate: one labelled as the tax column is, where neither
+ * label goes on after the other with a word that makes it something else. And what a rate and a currency code come to where they are written oddly.
  *
  * <p>Every invoice drawn here has the same two lines, 100.00 charged at 120.00 and 50.00 at 60.00, and nothing else on
  * the page is 20.00 or 10.00. What the taxes have to be, whatever the labels, is asked by {@code InvoiceMoneyTest}. The
- * labels there carry marks, so they cannot be shorter than the column's, nor empty.</p>
+ * labels there carry marks, so they cannot be shorter than the column's, nor empty, and no word may follow the tax.</p>
  */
 class ObsidianInvoiceTaxTest {
 
@@ -56,6 +56,46 @@ class ObsidianInvoiceTaxTest {
     void anEmptyLabelAndAnotherOneConfirmNothing(String column, String row) throws Exception {
         assertThat(textOf(column, row(row, "30.00"))).contains("£120.00").contains("£60.00")
                 .doesNotContain(FIRST_TAX).doesNotContain(SECOND_TAX);
+    }
+
+    /** The rate may be worded, and the currency or a reference may stand beside it. The row is the tax all the same. */
+    @ParameterizedTest(name = "column \"{0}\", row \"{1}\"")
+    @CsvSource(delimiter = '|', value = {
+            "VAT|VAT at 20%",
+            "VAT|VAT @ 20 %",
+            "VAT|VAT #7",
+            "VAT|VAT amount",
+            "VAT|VAT total (GBP)",
+            "VAT amount|VAT",
+            "VAT rate|VAT",
+            "MwSt.|MwSt. zu 20 %",
+            "TVA|TVA à 20 %",
+            "IVA|IVA al 20%"})
+    void aRowThatSaysNoMoreThanTheTaxAndItsRateConfirmsTheTaxes(String column, String row) throws Exception {
+        assertThat(textOf(column, row(row, "30.00"))).contains(FIRST_TAX).contains(SECOND_TAX);
+    }
+
+    /** These open with the word for the tax and are what is taxed, or is not. Their amount is no tax. */
+    @ParameterizedTest(name = "column \"{0}\", row \"{1}\"")
+    @CsvSource(delimiter = '|', value = {
+            "VAT|VAT exempt subtotal",
+            "VAT|VAT-exempt supplies",
+            "VAT|VAT (exempt)",
+            "VAT|VAT 0% exempt",
+            "VAT|VAT taxable amount at 20%",
+            "VAT|VATable amount",
+            "Tax|Taxable amount",
+            "Tax|Tax-free delivery",
+            "Total tax|Total"})
+    void aRowThatOnlyOpensWithTheWordForTheTaxConfirmsNothing(String column, String row) throws Exception {
+        assertThat(textOf(column, row(row, "30.00"))).contains("£120.00").contains("£60.00")
+                .doesNotContain(FIRST_TAX).doesNotContain(SECOND_TAX);
+    }
+
+    @Test
+    void anExemptSubtotalBesideTheTaxIsNotAddedToIt() throws Exception {
+        assertThat(textOf("VAT", row("VAT exempt subtotal", "500.00"), row("VAT (20%)", "30.00")))
+                .contains(FIRST_TAX).contains(SECOND_TAX);
     }
 
     @Test

@@ -141,6 +141,9 @@ class CommittedAssetDriftTest {
     private static final Set<String> RASTER_FIGURES = Set.of(
             "barcode-showcase.png",
             "chart-showcase.png",
+            // README's demo: screenshots of code, rendered pages and test output put together by
+            // hand, so no example renders it.
+            "demo.gif",
             "feature-catalog.png",
             "repository_showcase_render.png",
             "social-card.png");

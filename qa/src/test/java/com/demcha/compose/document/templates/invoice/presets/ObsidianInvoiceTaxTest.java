@@ -20,7 +20,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Which row of the totals confirms the taxes of lines without a rate: one labelled as the tax column is, where neither
- * label goes on after the other with a word that makes it something else. And what a rate and a currency code come to where they are written oddly.
+ * label goes on after the other with a word that may make it something else. And what a rate and a currency code come
+ * to where they are written oddly.
  *
  * <p>Every invoice drawn here has the same two lines, 100.00 charged at 120.00 and 50.00 at 60.00, and nothing else on
  * the page is 20.00 or 10.00. What the taxes have to be, whatever the labels, is asked by {@code InvoiceMoneyTest}. The
@@ -69,8 +70,15 @@ class ObsidianInvoiceTaxTest {
             "VAT amount|VAT",
             "VAT rate|VAT",
             "MwSt.|MwSt. zu 20 %",
+            "VAT|VAT standard rate 20%",
+            "VAT|VAT payable",
+            "MwSt.|MwSt.-Betrag",
             "TVA|TVA à 20 %",
-            "IVA|IVA al 20%"})
+            "TVA|TVA au taux de 20 %",
+            "IVA|IVA al 20%",
+            "IVA|IVA del 20%",
+            "НДС|НДС по ставке 20%",
+            "ПДВ|ПДВ за ставкою 20%"})
     void aRowThatSaysNoMoreThanTheTaxAndItsRateConfirmsTheTaxes(String column, String row) throws Exception {
         assertThat(textOf(column, row(row, "30.00"))).contains(FIRST_TAX).contains(SECOND_TAX);
     }
@@ -92,10 +100,29 @@ class ObsidianInvoiceTaxTest {
                 .doesNotContain(FIRST_TAX).doesNotContain(SECOND_TAX);
     }
 
+    /** Whether such a row is a tax is not known, so it is not known either what the taxes come to. */
+    @ParameterizedTest(name = "\"{0}\" of {1}")
+    @CsvSource(delimiter = '|', value = {
+            "VAT exempt subtotal|500.00",
+            "VAT on delivery 5%|5.00",
+            "VAT on delivery|5.00"})
+    void besideARowThatMayBeATaxOrNotTheTaxConfirmsNothing(String label, String amount) throws Exception {
+        for (List<InvoiceTotalsBlock.Row> rows : List.of(
+                List.of(row("VAT 20%", "30.00"), row(label, amount)),
+                List.of(row(label, amount), row("VAT 20%", "30.00")))) {
+            assertThat(textOf("VAT", rows.toArray(InvoiceTotalsBlock.Row[]::new))).contains("£120.00")
+                    .doesNotContain(FIRST_TAX).doesNotContain(SECOND_TAX);
+        }
+    }
+
     @Test
-    void anExemptSubtotalBesideTheTaxIsNotAddedToIt() throws Exception {
-        assertThat(textOf("VAT", row("VAT exempt subtotal", "500.00"), row("VAT (20%)", "30.00")))
+    void anAmountAtZeroPercentIsNoTax() throws Exception {
+        assertThat(textOf("VAT", row("VAT 0%", "30.00"))).contains("£120.00")
+                .doesNotContain(FIRST_TAX).doesNotContain(SECOND_TAX);
+        assertThat(textOf("VAT", row("VAT 0%", "500.00"), row("VAT 20%", "30.00")))
                 .contains(FIRST_TAX).contains(SECOND_TAX);
+        assertThat(ObsidianTax.cells("GBP", "VAT", List.of(line("100.00", "100.00", "")),
+                List.of(row("VAT 0%", "0.00")))).containsExactly("£0.00");
     }
 
     @Test

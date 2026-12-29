@@ -230,7 +230,8 @@ What can still go wrong there:
   - A line without a rate keeps its figure where the taxes of all lines come to the tax in the totals.
     That tax is read from the rows labelled as the tax column is, with a rate, the currency or a word
     such as `at` or `amount` beside it: for the column `VAT`, `VAT (20%)` and `VAT at 20%` are the tax,
-    `VAT exempt subtotal` and `Total VAT` are not.
+    `Total VAT` is not. Beside a row that goes on with another word, as `VAT exempt subtotal`, these
+    lines have no figure. An amount at `0%` is no tax.
   - Words such as `Exempt` are printed as written, a refund's tax is below zero, and the tax in dinars
     keeps three decimal places.
 - **`ProfessionalSidebar` takes more contact lines.** When they fit a page but not the space under the

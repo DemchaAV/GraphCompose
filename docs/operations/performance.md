@@ -1,4 +1,97 @@
-# Performance — v1.4 numbers
+# Performance
+
+The first section compares 2.6.2 with 2.6.1. Everything from [The v1.4 numbers](#the-v14-numbers) on
+was measured with v1.4 and is kept for reference. Do not compare figures of the two parts: the
+documents and the way of measuring differ.
+
+## 2.6.2 against 2.6.1
+
+Tables, and documents that use one font file for several styles, are drawn faster in 2.6.2 and
+allocate less memory. The other documents measured here showed no difference in speed. One use got
+slower: many CVs in one session.
+
+### How it was measured
+
+- **Machine:** a laptop with an Intel Core i7-9750H (12 logical processors) and Windows 11. Java
+  21.0.10, the G1 collector, a maximum heap of 1 GiB.
+- **Versions:** 2.6.1 from Maven Central and a build of 2.6.2 made before its release, both with PDFBox
+  3.0.8 and `graph-compose-fonts` 1.1.0.
+- **Runs:** three for each version, in turn, each in a new JVM and after a warm-up of the same length
+  for both versions. The speed tables give the median of the three.
+- **When a difference counts:** all three rounds point the same way, the ranges of the two versions do
+  not overlap, and the difference is larger than that between two sets of runs of 2.6.1, at most 2.33 %.
+  Anything else is "no difference shown".
+
+These figures hold for these documents on this machine. Measure your own before you rely on them.
+
+### Speed, drawn in process
+
+| Document | Threads | 2.6.1, documents/s | 2.6.2, documents/s | Change | Lowest and highest round | p95, ms |
+|---|---:|---:|---:|---:|---:|---:|
+| Shipping labels | 8 | 632.3 | 751.0 | +18.8 % | +18.6 to +19.8 % | 22.9 → 17.6 |
+| Shipping labels | 1 | 140.4 | 162.1 | +15.5 % | +14.9 to +15.5 % | 10.7 → 9.0 |
+| Table of 500 rows, Helvetica | 1 | 41.9 | 48.4 | +15.5 % | +13.6 to +15.8 % | 30.7 → 26.7 |
+| Table of 500 rows, Lato | 1 | 38.3 | 45.6 | +18.4 % | +16.3 to +22.7 % | 33.9 → 29.6 |
+| Invoice, `ModernInvoice` | 1 | 997.0 | 1,086.5 | +9.0 % | +7.1 to +11.2 % | 1.52 → 1.38 |
+| CV, `BlueBanner` | 1 | 161.9 | 161.6 | no difference shown | −1.1 to 0.0 % | 8.2 → 8.3 |
+| Text in six styles, each with its own font file | 1 | 124.2 | 123.6 | no difference shown | −2.0 to +2.0 % | 10.9 → 11.0 |
+| Markdown document | 1 | 78.9 | 79.3 | no difference shown | −0.3 to +1.1 % | 17.9 → 17.8 |
+
+More than half of the shipping labels use one font file for two styles. That file is embedded once now,
+which is where their gain comes from. The tables have five columns of left-aligned text; the width of
+such a line is no longer measured while it is drawn, and the colours of a cell are written in a shorter
+form.
+
+### Speed over HTTP
+
+A label service in one process and its client in another:
+
+| Clients | 2.6.1, documents/s | 2.6.2, documents/s | Change | Lowest and highest round | p95, ms |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 212.6 | 211.8 | no difference shown | −0.5 to +1.3 % | 6.4 → 6.4 |
+| 8 | 1,076.5 | 1,078.9 | no difference shown | −1.3 to +0.4 % | 10.4 → 10.6 |
+
+This is another label than the one in the table above. It has no table and uses no font file twice, so
+2.6.2 has nothing to save there. Do not read the two tables as the cost of HTTP.
+
+### Memory allocated for each document
+
+| Document | 2.6.1, MiB | 2.6.2, MiB | Change |
+|---|---:|---:|---:|
+| Shipping label | 8.35 | 6.33 | −24.2 % |
+| Table of 500 rows, Helvetica | 14.29 | 10.37 | −27.5 % |
+| Table of 500 rows, Lato | 20.77 | 13.43 | −35.3 % |
+| Invoice, `ModernInvoice` | 0.675 | 0.619 | −8.2 % |
+| Markdown document | 7.65 | 7.61 | −0.5 % |
+| CV, `BlueBanner` | 5.32 | 5.32 | 0.0 % |
+| Text in six styles, each with its own font file | 11.23 | 11.23 | 0.0 % |
+| The label of the HTTP service, drawn in process | 3.13 | 3.13 | 0.0 % |
+
+This is everything allocated while a document is drawn, not the heap it needs. It was counted with the
+JVM's escape analysis off (`-XX:-DoEscapeAnalysis`), which makes the count nearly the same in every
+run: two runs for each version, the mean of both. A JVM with its usual settings allocates less.
+
+### What got slower: many CVs in one session
+
+80 sample CVs of one page each, composed into one session and laid out, without writing a PDF. Each
+time is the median of three runs. Each run is the first work of a new JVM, so loading classes and fonts
+is included:
+
+| Template | 2.6.1, s | 2.6.2, s |
+|---|---:|---:|
+| `Panel` | 1.2 | 7.2 |
+| `CharcoalGold` | 1.9 | 6.9 |
+| `OrangeOps` | 1.9 | 6.7 |
+| `MidnightNavy` | 1.7 | 4.7 |
+| `NavySidebar` | 1.4 | 4.6 |
+| `SidebarPortrait` | 1.2 | 3.4 |
+| `SlateOrange` | 2.0 | 2.0 |
+
+`SlateOrange` gets slower too when the session holds a CV of it that is longer than a page or has a
+header taller than usual. With a session for each CV the two versions take about the same time.
+[Many CVs in one job](./production-rendering.md#many-cvs-in-one-job) says why, and what to do.
+
+## The v1.4 numbers
 
 > **Historical snapshot (v1.4).** The numbers and suite list below are frozen
 > as captured for v1.4 and are kept for reference. The pipeline has since

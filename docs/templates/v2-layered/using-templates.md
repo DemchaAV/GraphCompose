@@ -193,8 +193,12 @@ and `CompactMono` also read `Slot.MAIN`, but lay it out as their own
 two-column rail/body compositions. Sidebar content is silently dropped
 — switch to a multi-column preset to render it.
 
-If you don't use slots at all, your sections go to `MAIN` and every
-preset renders them. The slot model is opt-in.
+If you don't use slots at all, your sections go to `MAIN`. Eight CV
+presets print every section there. The other 18 print only the sections
+they know, by English words in the title and most of them by the section
+type too, and leave out the rest without an error. The
+[recipe for Russian and Ukrainian](../../recipes/russian-and-ukrainian.md)
+names the eight. The slot model is opt-in.
 
 ---
 
@@ -208,7 +212,7 @@ Nine shipped today:
 | `BoxedSections.create()` | Centred letter-spaced name, pale-grey panel section banners, two-page friendly |
 | `MinimalUnderlined.create()` | Centred name with thin rule, small spaced-caps section titles with accent rule, single page |
 | `ModernProfessional.create()` | Right-aligned big slate-blue name, flat bright-blue bold section titles, dense single page |
-| `CenteredHeadline.create()` | Centred spaced-caps name, small subheadline, full-width rules around contact and modules |
+| `CenteredHeadline.create()` | Centred spaced-caps name, optional job-title subheadline, full-width rules around contact and modules |
 | `BlueBanner.create()` | Centred PT-Serif name, compact Lato body, blue full-width section banners between thin rules |
 | `EditorialBlue.create()` | Centred uppercase masthead, optional job-title subtitle, blue editorial rules, compact skills table |
 | `ClassicSerif.create()` | PT-Serif cover/detail layout, cream profile band, tan rules |
@@ -240,8 +244,9 @@ sees it, so every CV preset falls into one of two categories:
 
 The badge is earned, not assumed. Each preset's showcase sample was read with
 the OpenResume parser (pdf.js), ATS Reader (pdfplumber) and resume-parser-ats
-(pdf-parse), last on 2026-12-04. It is not a claim about every ATS product,
-and a document with different content can parse differently.
+(pdf-parse), last on 2026-12-25, and `CenteredHeadline` on 2026-12-27. It is
+not a claim about every ATS product, and a document with different content can
+parse differently.
 
 | ATS-friendly preset | Known parser limitation |
 |---|---|
@@ -275,19 +280,24 @@ a page whole or the paginator raises `AtomicNodeTooLargeException`. Lifting a
 cap without teaching the preset to pick its own page boundaries turns a
 CV that silently lost an entry into one that fails to render.
 
-`NavySidebar.create()`, `SerifHeadline.create()` and
-`CharcoalGold.create()` are compositions for a fixed amount of content
-that cap nothing: each reproduces a specific one-page sheet, so a CV
+`SerifHeadline.create()` is a composition for a fixed amount of content
+that caps nothing: it reproduces a specific one-page sheet, so a CV
 longer than that sheet raises `AtomicNodeTooLargeException` instead of
-losing an entry to a cap. Size the document to them — roughly five or six
+losing an entry to a cap. Size the document to it — roughly five or six
 roles with three or four highlights each, alongside the other blocks.
 
 If the document's length is the author's rather than the template's,
 pick a preset that paginates. `TimelineMinimal` splits its own columns
 and carries every entry it is given onto as many pages as it needs.
-`ProfessionalSidebar` and `TerracottaRail` keep the sheet they were drawn
-as for a CV that fits it, and carry a longer one onto more pages a whole
-role, project or sidebar list at a time.
+`ProfessionalSidebar`, `TerracottaRail`, `OrangeOps`, `NavySidebar`,
+`CharcoalGold` and `MidnightNavy` keep the sheet they were drawn as for a CV
+that fits it, and carry a longer one onto more pages a whole role, project or
+sidebar list at a time. `Panel` does the same, but cuts each card, a list
+too, between its entries: both parts have a whole frame.
+`SlateOrange` goes on a whole role or sidebar list at a time as well, and
+keeps the degrees and the certificates together as one block. Its masthead
+gets higher when a long name or many links need the room, on a CV of one
+page too.
 
 `NordicClean` also exposes preset-specific options because its
 signature has a structural rail and three editable colour surfaces:

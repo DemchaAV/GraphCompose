@@ -1,6 +1,7 @@
 package com.demcha.compose.document.backend.fixed.pdf;
 
 import com.demcha.compose.document.api.Beta;
+import com.demcha.compose.document.api.Internal;
 import com.demcha.compose.document.backend.fixed.FixedLayoutRenderContext;
 import com.demcha.compose.document.backend.fixed.FixedLayoutRenderer;
 import com.demcha.compose.document.backend.fixed.SectionUnit;
@@ -18,6 +19,7 @@ import com.demcha.compose.document.node.ExternalLinkTarget;
 import com.demcha.compose.document.node.InternalLinkTarget;
 import com.demcha.compose.document.output.DocumentDebugOptions;
 import com.demcha.compose.document.output.DocumentMetadata;
+import com.demcha.compose.document.output.DocumentOutputOptions;
 import com.demcha.compose.font.FontLibrary;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -36,6 +38,7 @@ import java.nio.file.Files;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -55,6 +58,9 @@ import java.util.concurrent.TimeUnit;
  */
 public final class PdfFixedLayoutBackend implements FixedLayoutRenderer {
     private static final Logger RENDER_LOG = LoggerFactory.getLogger("com.demcha.compose.engine.render");
+
+    /** The warnings about settings left out that the log has had in this process. */
+    static final Set<String> WARNED_LEFT_OUT = ConcurrentHashMap.newKeySet();
 
     private final Map<Class<?>, PdfFragmentRenderHandler<?>> handlers;
     private final DocumentDebugOptions debug;
@@ -239,6 +245,43 @@ public final class PdfFixedLayoutBackend implements FixedLayoutRenderer {
      */
     @Override
     public byte[] render(LayoutGraph graph, FixedLayoutRenderContext context) throws Exception {
+        return renderBytes(graph, context, protectionOptions);
+    }
+
+    /**
+     * Renders for a session that has output options set: like
+     * {@link #render(LayoutGraph, FixedLayoutRenderContext)}, with the session's protection applied
+     * when this backend has none, and compared with this backend's when it has. The metadata,
+     * watermark, headers, footers and viewer preferences are those of this backend. The session's
+     * are not read: one that is set there and not here is left out, and a warning says so once in
+     * a process for each setting. Page zones are in the layout already.
+     *
+     * @param graph          resolved layout graph produced by the semantic compiler
+     * @param context        fixed-layout render configuration including page canvas and output target
+     * @param sessionOptions output options set on the session
+     * @return rendered PDF document bytes
+     * @throws IllegalStateException if this backend's protection is weaker than the session's;
+     *                               nothing is written then
+     * @throws Exception             if PDF creation, rendering, or saving fails
+     * @since 2.6.2
+     */
+    @Internal
+    @Override
+    public byte[] render(LayoutGraph graph,
+                         FixedLayoutRenderContext context,
+                         DocumentOutputOptions sessionOptions) throws Exception {
+        PdfProtectionOptions protection = effectiveProtection(List.of(
+                new PlacedProtection("the PDF backend", protectionOptions),
+                new PlacedProtection("the session",
+                        PdfOutputOptionsTranslator.toPdf(sessionOptions.protection()))));
+        byte[] pdf = renderBytes(graph, context, protection);
+        warnOfSessionSettingsLeftOut(sessionOptions);
+        return pdf;
+    }
+
+    private byte[] renderBytes(LayoutGraph graph,
+                               FixedLayoutRenderContext context,
+                               PdfProtectionOptions protection) throws Exception {
         Objects.requireNonNull(graph, "graph");
         Objects.requireNonNull(context, "context");
 
@@ -251,7 +294,7 @@ public final class PdfFixedLayoutBackend implements FixedLayoutRenderer {
                 context.outputStream() != null,
                 debug);
         try (ByteArrayOutputStream output = new ByteArrayOutputStream()) {
-            int pageCount = renderToOutput(graph, context, output);
+            int pageCount = renderToOutput(graph, context, protection, output);
             byte[] bytes = output.toByteArray();
             if (context.outputFile() != null) {
                 Files.write(context.outputFile(), bytes);
@@ -301,10 +344,10 @@ public final class PdfFixedLayoutBackend implements FixedLayoutRenderer {
         try {
             int pageCount;
             if (context.outputFile() == null) {
-                pageCount = renderToOutput(graph, context, output);
+                pageCount = renderToOutput(graph, context, protectionOptions, output);
             } else {
                 try (ByteArrayOutputStream buffer = new ByteArrayOutputStream()) {
-                    pageCount = renderToOutput(graph, context, buffer);
+                    pageCount = renderToOutput(graph, context, protectionOptions, buffer);
                     byte[] bytes = buffer.toByteArray();
                     Files.write(context.outputFile(), bytes);
                     output.write(bytes);
@@ -326,11 +369,15 @@ public final class PdfFixedLayoutBackend implements FixedLayoutRenderer {
         }
     }
 
-    private int renderToOutput(LayoutGraph graph, FixedLayoutRenderContext context, OutputStream output) throws Exception {
-        Rendered rendered = buildDocument(graph, context);
+    private int renderToOutput(LayoutGraph graph,
+                               FixedLayoutRenderContext context,
+                               PdfProtectionOptions protection,
+                               OutputStream output) throws Exception {
+        Rendered rendered = buildDocument(graph, context, protection);
         try (PDDocument document = rendered.document()) {
             PdfSubsetAwareSave.save(document, rendered.reorderedText(), rendered.letterSpacedFonts(),
                     rendered.deferredProtection(), output);
+            warnIfOpenForAnyone(protection);
             return document.getNumberOfPages();
         }
     }
@@ -344,6 +391,10 @@ public final class PdfFixedLayoutBackend implements FixedLayoutRenderer {
      * fallback glyphs instead of the embedded program. Standard-14-only documents
      * pay the extra serialization too — correctness over the marginal copy; the
      * rasterization itself dominates the cost.
+     *
+     * <p>The protection of this backend is not applied: an image cannot carry a password, so
+     * the images show the pages to whoever receives them. The files this backend writes keep
+     * their protection.</p>
      *
      * @param graph       resolved layout graph
      * @param context     fixed-layout render configuration (output stream/file ignored)
@@ -363,7 +414,9 @@ public final class PdfFixedLayoutBackend implements FixedLayoutRenderer {
         Objects.requireNonNull(graph, "graph");
         Objects.requireNonNull(context, "context");
         byte[] documentBytes;
-        Rendered rendered = buildDocument(graph, context);
+        // Without the protection: the buffer never leaves this method, and one encrypted with a
+        // user password could not be read back below.
+        Rendered rendered = buildDocument(graph, context, null);
         try (PDDocument document = rendered.document();
              ByteArrayOutputStream buffer = new ByteArrayOutputStream()) {
             PdfSubsetAwareSave.save(document, rendered.reorderedText(), rendered.letterSpacedFonts(),
@@ -410,8 +463,13 @@ public final class PdfFixedLayoutBackend implements FixedLayoutRenderer {
      * header-footer applied) but does NOT save or close it — the caller owns the
      * open document inside the returned {@link Rendered}. On any build failure the
      * document is closed and the exception rethrown, so the resource never leaks.
+     *
+     * @param protection the protection this document gets, or {@code null}; the backend's own
+     *                   {@link #protectionOptions} may not be it, so nothing here reads the field
      */
-    private Rendered buildDocument(LayoutGraph graph, FixedLayoutRenderContext context) throws Exception {
+    private Rendered buildDocument(LayoutGraph graph,
+                                   FixedLayoutRenderContext context,
+                                   PdfProtectionOptions protection) throws Exception {
         PDDocument document = new PDDocument();
         boolean reorderedText = false;
         PdfTrackedFontResources letterSpacedFonts = new PdfTrackedFontResources(document);
@@ -438,8 +496,7 @@ public final class PdfFixedLayoutBackend implements FixedLayoutRenderer {
             // streams it encrypted, so a protected first save would be encrypted again by the
             // second. PdfSubsetAwareSave applies it once, before the final save.
             boolean savesTwice = reorderedText || letterSpacedFonts.hasResources();
-            PdfProtectionOptions protectNow =
-                    savesTwice && protectionOptions != null ? null : protectionOptions;
+            PdfProtectionOptions protectNow = savesTwice ? null : protection;
             applyDefaultProducer(document, metadataOptions);
             PdfDocumentPostProcessor.apply(
                     document,
@@ -455,10 +512,168 @@ public final class PdfFixedLayoutBackend implements FixedLayoutRenderer {
             }
 
             return new Rendered(document, reorderedText, letterSpacedFonts,
-                    savesTwice ? protectionOptions : null);
+                    savesTwice ? protection : null);
         } catch (Exception ex) {
             document.close();
             throw ex;
+        }
+    }
+
+    /**
+     * A protection, or {@code null} when none is set there, with the name a refusal gives the
+     * place it was set in.
+     */
+    private record PlacedProtection(String place, PdfProtectionOptions options) {
+    }
+
+    /**
+     * Decides which protection a document gets when several places can set one: the first that
+     * is set, whole. It has to keep what each of the others asked for, since a protection set
+     * by the caller is never weakened without telling them.
+     *
+     * <p>Call it before anything is built or written, so that a refusal leaves nothing behind.</p>
+     *
+     * @param byPrecedence every place that can set a protection, the one that wins first
+     * @return the protection to apply, or {@code null} when none is set anywhere
+     * @throws IllegalStateException if the protection that wins is weaker than another one; the
+     *                               message names the settings and never a password
+     */
+    private static PdfProtectionOptions effectiveProtection(List<PlacedProtection> byPrecedence) {
+        PlacedProtection winner = null;
+        for (PlacedProtection placed : byPrecedence) {
+            if (placed.options() == null) {
+                continue;
+            }
+            if (winner == null) {
+                winner = placed;
+            } else {
+                requireNotWeaker(winner, placed);
+            }
+        }
+        return winner == null ? null : winner.options();
+    }
+
+    private static void requireNotWeaker(PlacedProtection winner, PlacedProtection other) {
+        List<String> weaker = weakerSettings(winner.options(), other.options());
+        if (!weaker.isEmpty()) {
+            throw new IllegalStateException(
+                    "The protection set on " + winner.place() + " would replace the one set on "
+                    + other.place() + ", and it is weaker: " + String.join("; ", weaker)
+                    + ". Set the same values everywhere you set a protection, or set it in one place only. "
+                    + "A permission or key length that was not set counts with its default.");
+        }
+    }
+
+    /** What {@code applied} gives away of what {@code other} asked to keep; empty when nothing. */
+    private static List<String> weakerSettings(PdfProtectionOptions applied, PdfProtectionOptions other) {
+        List<String> weaker = new ArrayList<>();
+        addLostPassword(weaker, "userPassword", applied.getUserPassword(), other.getUserPassword());
+        addLostPassword(weaker, "ownerPassword", applied.getOwnerPassword(), other.getOwnerPassword());
+        addGranted(weaker, "canPrint", applied.isCanPrint(), other.isCanPrint());
+        addGranted(weaker, "canCopyContent", applied.isCanCopyContent(), other.isCanCopyContent());
+        addGranted(weaker, "canModify", applied.isCanModify(), other.isCanModify());
+        addGranted(weaker, "canFillForms", applied.isCanFillForms(), other.isCanFillForms());
+        addGranted(weaker, "canExtractForAccessibility",
+                applied.isCanExtractForAccessibility(), other.isCanExtractForAccessibility());
+        addGranted(weaker, "canAssemble", applied.isCanAssemble(), other.isCanAssemble());
+        addGranted(weaker, "canPrintHighQuality", applied.isCanPrintHighQuality(), other.isCanPrintHighQuality());
+        if (applied.getKeyLength() < other.getKeyLength()) {
+            weaker.add("keyLength is " + applied.getKeyLength() + ", not " + other.getKeyLength());
+        }
+        return weaker;
+    }
+
+    private static void addLostPassword(List<String> weaker, String setting, String applied, String other) {
+        if (isSet(other) && !other.equals(applied)) {
+            weaker.add(setting + " is " + (isSet(applied) ? "a different one" : "not set"));
+        }
+    }
+
+    /** PDFBox treats an empty password as an unset one, so leaving one out loses nothing. */
+    private static boolean isSet(String password) {
+        return password != null && !password.isEmpty();
+    }
+
+    /**
+     * Says that a PDF just saved keeps nobody out although a protection was asked for: without
+     * any password a reader can open it as its owner, whom no permission binds. Call it once
+     * for each PDF meant for a caller, with the protection that PDF got.
+     */
+    private static void warnIfOpenForAnyone(PdfProtectionOptions applied) {
+        if (applied != null && !isSet(applied.getUserPassword()) && !isSet(applied.getOwnerPassword())) {
+            RENDER_LOG.warn("render.pdf.protection.passwordless — the PDF opens for anyone, and its permissions "
+                            + "cannot be relied on: the protection set for it has no password. Set ownerPassword "
+                            + "to put the permissions in force, and userPassword as well if the file must ask "
+                            + "for a password.");
+        }
+    }
+
+    private static void addGranted(List<String> weaker, String setting, boolean applied, boolean other) {
+        if (applied && !other) {
+            weaker.add(setting + " is true, not false");
+        }
+    }
+
+    /**
+     * Says which settings of the session are missing from a PDF just rendered through this
+     * backend. One that is set here as well is not missing: this backend's is written.
+     */
+    private void warnOfSessionSettingsLeftOut(DocumentOutputOptions session) {
+        List<String> leftOut = settingNames(session.metadata() != null, session.watermark() != null,
+                !session.headersAndFooters().isEmpty(), session.viewerPreferences() != null);
+        leftOut.removeAll(settingNames());
+        for (String setting : leftOut) {
+            warnOnce("render.pdf.session-setting.left-out — the PDF is written without the " + setting
+                     + " set on the session: session.render(backend) takes this setting from the PDF "
+                     + "backend, and it is not set there. Set it on the backend. This is logged once "
+                     + "in a process for each setting.");
+        }
+    }
+
+    /**
+     * Says which settings of this backend are missing from a PDF of several sections just saved.
+     * One that a section has is not missing: the section's is written.
+     */
+    private void warnOfOwnSettingsLeftOut(List<SectionUnit> sections) {
+        List<String> leftOut = settingNames();
+        for (SectionUnit section : sections) {
+            leftOut.removeAll(((PdfFixedLayoutBackend) section.chrome()).settingNames());
+        }
+        for (String setting : leftOut) {
+            warnOnce("render.pdf.backend-setting.left-out — the PDF is written without the " + setting
+                     + " set on the PDF backend: a document of several sections takes this setting from "
+                     + "its sections, and none of them has it. Set it on the sections. This is logged "
+                     + "once in a process for each setting.");
+        }
+    }
+
+    private List<String> settingNames() {
+        return settingNames(metadataOptions != null, watermarkOptions != null,
+                !headerFooterOptions.isEmpty(), viewerPreferencesOptions != null);
+    }
+
+    /** The settings that are set, the protection aside, by the names a warning gives them. */
+    private static List<String> settingNames(boolean metadata, boolean watermark,
+                                             boolean headersAndFooters, boolean viewerPreferences) {
+        List<String> names = new ArrayList<>();
+        if (metadata) {
+            names.add("metadata");
+        }
+        if (watermark) {
+            names.add("watermark");
+        }
+        if (headersAndFooters) {
+            names.add("headers and footers");
+        }
+        if (viewerPreferences) {
+            names.add("viewer preferences");
+        }
+        return names;
+    }
+
+    private static void warnOnce(String message) {
+        if (WARNED_LEFT_OUT.add(message)) {
+            RENDER_LOG.warn(message);
         }
     }
 
@@ -499,9 +714,16 @@ public final class PdfFixedLayoutBackend implements FixedLayoutRenderer {
      * {@link com.demcha.compose.GraphCompose#documents()}) is the public entry
      * point that builds the {@link SectionUnit}s for you.</p>
      *
+     * <p>The file gets one protection: the first one a section declares, or this backend's when
+     * no section has any. The metadata, watermark, headers, footers and viewer preferences are
+     * those of the sections. This backend's are not read: one that is set here and on no section
+     * is left out, and a warning says so once in a process for each setting.</p>
+     *
      * @param sections ordered, non-empty list of sections
      * @return rendered combined-document bytes
-     * @throws Exception if PDF creation, rendering, or saving fails
+     * @throws IllegalStateException if that protection is weaker than the one of another section
+     *                               or of this backend
+     * @throws Exception             if PDF creation, rendering, or saving fails
      * @since 1.9.0
      */
     @Beta
@@ -515,29 +737,36 @@ public final class PdfFixedLayoutBackend implements FixedLayoutRenderer {
 
     /**
      * Concatenates several {@link SectionUnit sections} into one PDF written to the
-     * caller-owned stream (never closed by the backend).
+     * caller-owned stream (never closed by the backend). The protection and the other settings
+     * are chosen as in {@link #renderSections(List)}.
      *
      * @param sections ordered, non-empty list of sections
      * @param output   caller-owned output stream
-     * @throws Exception if PDF creation, rendering, or saving fails
+     * @throws IllegalStateException if the protection that applies is weaker than another one;
+     *                               nothing is written then
+     * @throws Exception             if PDF creation, rendering, or saving fails
      * @since 1.9.0
      */
     @Beta
     @Override
     public void writeSections(List<SectionUnit> sections, OutputStream output) throws Exception {
         Objects.requireNonNull(output, "output");
-        Rendered rendered = buildSectionsDocument(sections);
-        try (PDDocument document = rendered.document()) {
-            PdfSubsetAwareSave.save(document, rendered.reorderedText(), rendered.letterSpacedFonts(),
-                    rendered.deferredProtection(), output);
-        }
-    }
-
-    private Rendered buildSectionsDocument(List<SectionUnit> sections) throws Exception {
         Objects.requireNonNull(sections, "sections");
         if (sections.isEmpty()) {
             throw new IllegalArgumentException("A multi-section document needs at least one section.");
         }
+        PdfProtectionOptions protection = protectionFor(sections);
+        Rendered rendered = buildSectionsDocument(sections, protection);
+        try (PDDocument document = rendered.document()) {
+            PdfSubsetAwareSave.save(document, rendered.reorderedText(), rendered.letterSpacedFonts(),
+                    rendered.deferredProtection(), output);
+            warnIfOpenForAnyone(protection);
+            warnOfOwnSettingsLeftOut(sections);
+        }
+    }
+
+    private Rendered buildSectionsDocument(List<SectionUnit> sections, PdfProtectionOptions protection)
+            throws Exception {
         PDDocument document = new PDDocument();
         try {
             FontLibrary fonts = PdfFontLibraryFactory.library(document, unionCustomFonts(sections));
@@ -585,12 +814,15 @@ public final class PdfFixedLayoutBackend implements FixedLayoutRenderer {
             // combined outline resolve in a single pass over the merged maps.
             PdfBookmarkOutlineWriter.apply(document, List.copyOf(bookmarks));
             PdfInternalLinkWriter.apply(document, Map.copyOf(anchors), List.copyOf(links));
-            PdfProtectionOptions deferred = applyDocumentMetadataAndProtection(
-                    document, sections, reorderedText || letterSpacedFonts.hasResources());
+            // Deferred for the reason given in buildDocument: a protected first save would be
+            // encrypted again by the second.
+            boolean savesTwice = reorderedText || letterSpacedFonts.hasResources();
+            applyDocumentOptions(document, sections, savesTwice ? null : protection);
             if (deterministicTimestamp != null) {
                 PdfDeterminismWriter.apply(document, deterministicTimestamp);
             }
-            return new Rendered(document, reorderedText, letterSpacedFonts, deferred);
+            return new Rendered(document, reorderedText, letterSpacedFonts,
+                    savesTwice ? protection : null);
         } catch (Exception ex) {
             document.close();
             throw ex;
@@ -598,39 +830,47 @@ public final class PdfFixedLayoutBackend implements FixedLayoutRenderer {
     }
 
     /**
-     * Applies document-global metadata and viewer preferences, and either applies or
-     * defers protection: a document whose save finishes dictionaries after the font subsets
-     * exist (reordered text, letter-spaced fonts) is saved twice and must not be encrypted
-     * before that, so its protection is returned to the caller to apply between the saves.
+     * The one protection of a combined document: the first a section declares, or this
+     * backend's when no section has any. Sections go by their number, counted from 1, in a
+     * refusal.
      *
-     * @return the protection to apply before the final save, or {@code null}
+     * @throws IllegalStateException if it is weaker than that of another section or of this backend
      */
-    private static PdfProtectionOptions applyDocumentMetadataAndProtection(
-            PDDocument document, List<SectionUnit> sections, boolean savesTwice)
+    private PdfProtectionOptions protectionFor(List<SectionUnit> sections) {
+        List<PlacedProtection> byPrecedence = new ArrayList<>();
+        for (SectionUnit section : sections) {
+            PdfFixedLayoutBackend chrome = (PdfFixedLayoutBackend) section.chrome();
+            byPrecedence.add(new PlacedProtection(
+                    "section " + (byPrecedence.size() + 1), chrome.protectionOptions));
+        }
+        byPrecedence.add(new PlacedProtection("the PDF backend", protectionOptions));
+        return effectiveProtection(byPrecedence);
+    }
+
+    /**
+     * Applies what a combined document has once: the metadata and the viewer preferences of
+     * the first section that declares each, and the protection it is given.
+     *
+     * @param protectNow the protection to encrypt with, or {@code null} when there is none or it
+     *                   has to wait for the final save
+     */
+    private static void applyDocumentOptions(
+            PDDocument document, List<SectionUnit> sections, PdfProtectionOptions protectNow)
             throws IOException {
-        // Metadata, protection, and viewer preferences are document-global in PDF;
-        // the first section that declares each wins for the combined document.
         PdfMetadataOptions metadata = null;
-        PdfProtectionOptions protection = null;
         PdfViewerPreferencesOptions viewerPreferences = null;
         for (SectionUnit section : sections) {
             PdfFixedLayoutBackend chrome = (PdfFixedLayoutBackend) section.chrome();
             if (metadata == null) {
                 metadata = chrome.metadataOptions;
             }
-            if (protection == null) {
-                protection = chrome.protectionOptions;
-            }
             if (viewerPreferences == null) {
                 viewerPreferences = chrome.viewerPreferencesOptions;
             }
         }
-        PdfProtectionOptions deferred = savesTwice ? protection : null;
         applyDefaultProducer(document, metadata);
-        PdfDocumentPostProcessor.applyDocumentMetadataAndProtection(
-                document, metadata, deferred == null ? protection : null);
+        PdfDocumentPostProcessor.applyDocumentMetadataAndProtection(document, metadata, protectNow);
         PdfDocumentPostProcessor.applyViewerPreferences(document, viewerPreferences);
-        return deferred;
     }
 
     /**
@@ -843,6 +1083,11 @@ public final class PdfFixedLayoutBackend implements FixedLayoutRenderer {
 
     /**
      * Fluent builder for PDF-specific render options.
+     *
+     * <p>The metadata, watermark, headers, footers and viewer preferences set here are written by
+     * {@code DocumentSession.render(backend)}, instead of those set on the session. In
+     * {@code GraphCompose.documents()} the sections' are written, and those set here are not
+     * read.</p>
      */
     public static final class Builder {
         private final List<PdfHeaderFooterOptions> headerFooterOptions = new ArrayList<>();
@@ -963,6 +1208,24 @@ public final class PdfFixedLayoutBackend implements FixedLayoutRenderer {
 
         /**
          * Configures PDF protection and permissions.
+         *
+         * <p>The file asks for the user password when it is opened. The permissions can be
+         * relied on only with an owner password, and a different one: otherwise the user password
+         * opens the file with every right. With neither password the file opens for anyone, in
+         * some readers with every right, and a warning is logged for each file written so. An
+         * empty password counts as an unset one. Images are made without a protection.</p>
+         *
+         * <p>{@code DocumentSession.render(backend)} applies these options instead of the
+         * protection set on the session, and the session's when there are none here. If these are
+         * weaker than the session's, the render fails with an {@link IllegalStateException}: a
+         * password of the session missing or different, a permission granted that the session
+         * denies, or a shorter key. A permission or key length that was not set counts with its
+         * default on both sides. A render that calls this backend without the session does not
+         * compare the two.</p>
+         *
+         * <p>In {@code GraphCompose.documents()} these options apply when no section has a
+         * protection. When one has, the first section's applies, and the render fails in the same
+         * way if that is weaker than another section's or than these options.</p>
          *
          * @param options protection options, or {@code null} to clear
          * @return this builder

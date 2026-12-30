@@ -27,7 +27,7 @@ import java.util.Objects;
  * v2 port of the legacy "Engineering Resume" CV preset.
  *
  * <p>Senior engineering CV with a full-width navy command header
- * (UPPERCASE name, subtitle line, right-aligned contact stack with
+ * (UPPERCASE name, job title line, right-aligned contact stack with
  * cyan-green underlined links), a dark navy skill rail
  * (<em>Skills</em> / <em>Education</em> / <em>Details</em> with
  * green accent labels), and white evidence cards for Experience
@@ -109,12 +109,6 @@ public final class EngineeringResume {
      */
     private static final DocumentColor CONTACT_LINK =
             DocumentColor.rgb(78, 207, 161);
-
-    /**
-     * Fallback masthead subtitle when {@code identity.jobTitle()} is blank.
-     */
-    private static final String SUBTITLE_FALLBACK =
-            "SECURE BACKEND SYSTEMS / DELIVERY LEADERSHIP";
 
     private static final List<String> SUMMARY_KEYS =
             List.of("summary", "professional summary", "profile");
@@ -260,13 +254,18 @@ public final class EngineeringResume {
                 }
             }
 
+            /**
+             * The author's job title, or nothing. The subtitle paragraph is
+             * drawn either way: empty, it holds the line's place, so the
+             * header keeps its height.
+             */
             private static String headerSubtitleText(CvIdentity identity) {
                 if (identity == null) {
-                    return SUBTITLE_FALLBACK;
+                    return "";
                 }
                 String jobTitle = identity.jobTitle();
                 if (jobTitle == null || jobTitle.isBlank()) {
-                    return SUBTITLE_FALLBACK;
+                    return "";
                 }
                 return MarkdownInline.plainText(jobTitle)
                         .toUpperCase(Locale.ROOT);

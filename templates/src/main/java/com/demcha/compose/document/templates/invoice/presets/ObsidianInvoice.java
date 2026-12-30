@@ -60,12 +60,48 @@ import static com.demcha.compose.document.templates.invoice.presets.ObsidianWidg
  *
  * <h2>The tax column is worked out, not asked for</h2>
  *
- * <p>This design gives the tax its own money column where the model carries a
- * rate. The figure is not a second thing to state: a line already gives the
- * quantity, the unit price and the total it comes to, so the tax is the
- * difference between what was charged and what the goods cost. Reading it off
- * the line is also what keeps the column and the total consistent when either
- * moves.</p>
+ * <p>This design gives the tax its own money column, and the model carries a
+ * rate and not that figure. The preset works the figure out, and prints it only
+ * where the invoice's own data confirms it. What a line's amount has over its
+ * quantity times its price may be tax, but it may be a delivery or a discount as
+ * well, and the preset cannot tell which.</p>
+ *
+ * <p><b>To get the figure, give the line its {@code vatRate}</b>, as
+ * {@code 20%}. The line's amount may be with the tax or without it:</p>
+ * <ul>
+ *   <li>where the amount is the quantity times the price, the tax is that at the
+ *       rate, and {@code 0%} prints a zero;</li>
+ *   <li>where the amount is that with the tax added, the tax is the
+ *       difference;</li>
+ *   <li>where it is neither, the cell is empty: there is something else than tax
+ *       in the amount;</li>
+ *   <li>a rate in words, such as {@code Exempt}, is printed as it stands. A
+ *       number without its percent sign, {@code 20} or {@code 1,234.50}, would
+ *       read as an amount, so it leaves the cell empty.</li>
+ * </ul>
+ *
+ * <p>The percentage itself is not printed.</p>
+ *
+ * <p>A line without a rate has its difference printed where the totals confirm
+ * it: the taxes of all lines come to the tax in the totals. That is every row
+ * labelled as the tax column is, added up, where a rate, the currency or a word
+ * such as {@code at} or {@code amount} may stand beside the label: for the column
+ * {@code VAT}, {@code VAT (20%)} and {@code VAT at 20%} are the tax. Without such
+ * a row, with another sum, beside a row that has another word after the label, as
+ * {@code VAT exempt subtotal} has, or beside a line whose rate and amount do not
+ * agree, the cell is empty. It is empty too where one line without a rate has a
+ * difference above zero and another one below, as a delivery and a discount, or a
+ * sale and a refund: they cancel out in the sum. An amount at {@code 0%} is no
+ * tax. What the amount of a line with words or a bare number has over its
+ * quantity times its price is not counted among the taxes, so lines without a
+ * rate may lose their confirmation by it.</p>
+ *
+ * <p>The tax is rounded half up to the currency's smallest unit, a whole yen for
+ * one. Every amount is printed with two decimal places, or with three in dinars,
+ * and half of the last one is rounded away from zero. Two amounts agree where
+ * they are no more than one such unit apart, and the taxes and their total
+ * where they are no more than one for each line. A refund has its tax below
+ * zero.</p>
  *
  * <h2>The marks are the caller's, and there are two of them</h2>
  *
@@ -153,7 +189,7 @@ public final class ObsidianInvoice {
                         .margin(new DocumentInsets(
                                 Math.max(0, blockGap(28.5, META_VALUE_SIZE, 0)), 0, px(27), 0)));
                 ObsidianParties.render(page, data.brand(), data.supplier(), data.billTo());
-                ObsidianLines.render(page, data.serviceLines(), currency);
+                ObsidianLines.render(page, data.serviceLines(), data.totals(), currency);
                 ObsidianSettlement.render(page, data.totals(), currency);
                 ObsidianCards.render(page, data.notes(), data.payment());
                 page.addLine(line -> rule(line, "FooterDivider", CONTENT_W, HAIRLINE)

@@ -8,6 +8,8 @@ types in `com.demcha.compose.document.output` and applied with
 `footer`, `protect`. Backends that cannot honour a surface ignore it
 (DOCX honours metadata and writes the text header and footer as a Word
 header and footer; it skips the watermark and the outline bookmarks).
+Rendering through a backend of your own? See
+[which settings it reads](#which-settings-your-own-backend-reads).
 
 ## Document metadata
 
@@ -86,15 +88,14 @@ try (DocumentSession document = GraphCompose.document().create()) {
 }
 ```
 
-- A backend you build yourself reads **none of the session's output options**.
-  Set the metadata, watermark, `header(...)` and `footer(...)` texts, protection
-  and viewer preferences on the backend, or the PDF comes out without them.
-  Page zones are part of the layout and stay.
-- Without `PdfMetadataOptions` such a backend names the default producer. With
+- The metadata is set on the backend here, not on the session. If you want a
+  watermark, headers, footers or viewer preferences, set them there too: see
+  [which settings your own backend reads](#which-settings-your-own-backend-reads).
+- Without `PdfMetadataOptions` a backend you build names the default producer. With
   them it writes what they state, and their own default producer is
   `GraphCompose + Apache PDFBox`, without a version.
-- `GraphCompose.documents()` is the exception: even with a backend you pass in,
-  these options come from the sections' sessions.
+- In `GraphCompose.documents()` the metadata comes from the sections, even with a
+  backend you pass in: state the producer on the first section that has metadata.
 - Leaving the producer out removes the version, not every difference: a later
   version may still lay out or write a document differently.
 - A PDF protected with `keyLength(256)` differs on every run, since that
@@ -160,6 +161,9 @@ document.footer(DocumentHeaderFooter.builder()
 The flagship `BusinessReportExample` uses exactly this footer in a
 real document — `"Confidential and proprietary"` on the left,
 `"Page {page} of {pages}"` on the right, with a 0.5pt separator rule.
+
+A slot is always one line, so a PDF does not draw a soft hyphen (U+00AD)
+typed in it, and draws a no-break space (U+00A0) as an ordinary space.
 
 ### Reserving the zone's height
 
@@ -295,26 +299,117 @@ Further toggles: `canExtractForAccessibility`, `canAssemble`,
 `canPrintHighQuality`. The PDF backend maps these to PDFBox
 encryption settings.
 
-**Warning: `session.render(backend)` ignores `session.protect(...)`.** A PDF
-backend you build yourself does not read it, gives no error or warning, and the
-PDF opens for anyone. Set the password on that backend:
+**Set an owner password whenever the permissions matter.** What each password is
+worth:
 
-<!-- doc-example: id=pdf-chrome-protect-own-backend mode=method imports=com.demcha.compose.GraphCompose,com.demcha.compose.document.api.DocumentSession,com.demcha.compose.document.backend.fixed.pdf.PdfFixedLayoutBackend,com.demcha.compose.document.backend.fixed.pdf.options.PdfProtectionOptions -->
+| Passwords set | Opening the file | Permissions |
+|---|---|---|
+| user and owner | asks for a password | restrict whoever opened it with the user password |
+| owner only | asks for nothing | restrict everyone without the owner password |
+| user only | asks for the user password | restrict nobody: that password gives every right |
+| neither | asks for nothing | cannot be relied on: some readers follow them, others give every right |
+
+Use two different passwords: if both are the same, that password gives every
+right. An empty password counts as none. Since 2.6.2 the PDF backend logs a
+warning for each file it writes with a protection that has neither password.
+
+### With a PDF backend you build yourself
+
+Since 2.6.2 `session.render(backend)` applies the session's protection too:
+
+<!-- doc-example: id=pdf-chrome-protect-own-backend mode=method imports=com.demcha.compose.GraphCompose,com.demcha.compose.document.api.DocumentSession,com.demcha.compose.document.backend.fixed.pdf.PdfFixedLayoutBackend,com.demcha.compose.document.output.DocumentProtection -->
 ```java
 try (DocumentSession document = GraphCompose.document().create()) {
     document.pageFlow(page -> page.addParagraph("Quarterly report"));
-    byte[] pdf = document.render(PdfFixedLayoutBackend.builder()
-            .protect(PdfProtectionOptions.builder()
-                    .userPassword("preview")
-                    .ownerPassword("change-me")
-                    .build())
+    document.protect(DocumentProtection.builder()
+            .userPassword("preview")
+            .ownerPassword("change-me")
             .build());
+    byte[] pdf = document.render(PdfFixedLayoutBackend.builder()
+            .guideLines(true)
+            .build());    // asks for the password
 }
 ```
 
-With `GraphCompose.documents()` it is the other way round, even with a backend
-you pass in: set the password on a section's session, because one set on the
-backend is ignored.
+You can set it on the backend instead, with `protect(PdfProtectionOptions)`. If
+you set both, the backend's is written, whole, as long as it is not weaker than
+the session's. It is weaker when it
+
+- leaves out a password the session set, or has another one,
+- grants a permission the session denies, or
+- has a shorter key.
+
+Then `session.render(backend)` throws an `IllegalStateException` that names the
+settings and writes nothing; a file already there stays as it was.
+
+**A permission or key length you did not set counts with its default.** A session
+with passwords only denies modifying, so a backend with `canModify(true)` is
+refused, even with the same passwords. Set the same values in both places, or set
+the protection in one of them only.
+
+### In a document of several sections
+
+A PDF made with `GraphCompose.documents()` has one protection for all its pages:
+the first one a section's session sets, whole. Since 2.6.2, if no section sets
+one, it is the one on the PDF backend you pass in.
+
+Also since 2.6.2, it is compared, by the rules above, with the protection of every
+other section and of the backend. If it is weaker than one of them, `toPdfBytes`,
+`writePdf` and `buildPdf` throw an `IllegalStateException` that names the two
+places, for example section 1 and section 3, and write nothing. Sections are
+counted from 1, those without a protection included.
+
+If your document is refused, set the same passwords, permissions and key length
+everywhere, or set the protection in one place only: on one section or on the
+backend, it covers the whole file.
+
+### Where the password is not applied
+
+Check these before you rely on a password: the file can come out without it.
+
+- `backend.render(graph, context)` and `backend.write(graph, context)`, called
+  without the session, know only the protection set on the backend.
+- Other fixed-layout backends cannot apply it: `session.render(backend)` logs a
+  warning on every render and writes the file without it. That includes a backend
+  of your own that wraps the PDF one: pass the PDF backend itself to
+  `session.render(...)`, or set the protection on the wrapped one instead of on
+  the session.
+- PPTX and DOCX files are never encrypted, whichever call writes them.
+- Pictures carry no protection: `toImages(...)` and `toImage(...)` draw the pages
+  of a protected document as if it had none, and whoever gets a picture sees the
+  page. Up to and including 2.6.1 they failed when a user password was set.
+
+## Which settings your own backend reads
+
+The PDF and PPTX calls that take no backend, such as `buildPdf(...)`,
+`toPdfBytes()` or `writePptx(...)`, use everything you set on the session that
+their export can write.
+When you build a PDF backend and pass it in, each setting is read from here:
+
+| Setting | `session.render(backend)` | `GraphCompose.documents()` with a backend |
+|---|---|---|
+| metadata, viewer preferences | the backend | the first section that has any |
+| watermark, `header(...)`, `footer(...)` | the backend | each section, for its own pages |
+| [protection](#with-a-pdf-backend-you-build-yourself) | the backend, else the session | the first section that has one, else the backend |
+| page zones | the session | each section, for its own pages |
+
+Metadata, a watermark, headers and footers, or viewer preferences set in the other
+place are left out of the PDF. Since 2.6.2 the log says so: a setting that is
+missing from the place that is read is named once in a process, by its name and
+never by its value. Nothing is logged if the place that is read has the setting
+too; in `GraphCompose.documents()` one section with it is enough. The headers and
+footers count as one setting.
+
+A header or footer of the session with `reserveSpace(true)` still takes its space
+from the page, since that is part of the layout, even when it is not drawn.
+
+In `session.render(backend)`, any other fixed-layout backend, such as a
+`PptxFixedLayoutBackend` or one of your own that wraps the PDF one, is given the
+layout, page zones included, and none of the other settings: set the metadata,
+watermark, headers and footers on that backend. The log names those that are set
+on the session: a protection on every render; metadata, a watermark, headers and
+footers, and viewer preferences once in a process for each backend class. It does
+so even if you set the same on the backend, which the session cannot see.
 
 ## Clickable links
 

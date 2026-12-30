@@ -7,8 +7,7 @@ import java.util.Currency;
 import java.util.Locale;
 
 /**
- * How the Obsidian invoice writes its figures, and the one figure it works out
- * for itself.
+ * How the Obsidian invoice writes its figures.
  *
  * <p>Money is written with the currency's mark against the digits, so every
  * figure names its own currency and no column states one. The locale is stated
@@ -17,41 +16,53 @@ import java.util.Locale;
  */
 final class ObsidianText {
 
+    /** The decimal places money is written with where nothing else is said. */
+    private static final int PLACES = 2;
+
     private ObsidianText() {
     }
 
     /**
-     * An amount behind its currency mark.
+     * An amount behind its currency mark, with two decimal places or with those
+     * of the currency's smallest unit where it has more, rounded half up. Prices,
+     * taxes and totals all go through here, so one amount looks the same wherever
+     * it stands. An amount in yen keeps two places too: a fraction of a yen is
+     * the author's, and is not rounded away.
      *
      * @param currencyCode the code the invoice is billed in
      * @param value        the amount
      * @return the amount as the sheet prints it
      */
     static String money(String currencyCode, BigDecimal value) {
-        return mark(currencyCode) + amount(value);
+        return mark(currencyCode) + amount(value, PLACES + placesPastTwo(currencyCode));
     }
 
     /**
-     * The tax carried on one line.
-     *
-     * <p>This design gives the tax its own money column, where the model carries
-     * a rate. The figure is not a second thing to state: a line already gives the
-     * quantity, the unit price and the total it comes to, so the tax is the
-     * difference between what was charged and what the goods cost. Reading it off
-     * the line rather than asking for it again is also what keeps the column and
-     * the total consistent when either moves.</p>
+     * How many decimal places an amount has past the usual two, for which the
+     * figures need more room: one for the Kuwaiti dinar.
      *
      * @param currencyCode the code the invoice is billed in
-     * @param quantity     how much was delivered
-     * @param unitPrice    the price per unit
-     * @param amount       the line total
-     * @return the tax as the sheet prints it
+     * @return the places past the second, none for most currencies
      */
-    static String lineTax(String currencyCode, BigDecimal quantity, BigDecimal unitPrice,
-                          BigDecimal amount) {
-        BigDecimal net = quantity.multiply(unitPrice);
-        BigDecimal tax = amount.subtract(net).max(BigDecimal.ZERO);
-        return money(currencyCode, tax.setScale(2, RoundingMode.HALF_UP));
+    static int placesPastTwo(String currencyCode) {
+        return Math.max(0, places(currencyCode) - PLACES);
+    }
+
+    /**
+     * How many decimal places the currency's smallest unit has: none for the yen,
+     * three for the Kuwaiti dinar.
+     *
+     * @param currencyCode the code the invoice is billed in
+     * @return the places, two where the code is empty, no currency's or, as
+     *         {@code XXX}, of one without a smallest unit
+     */
+    static int places(String currencyCode) {
+        try {
+            int places = Currency.getInstance(currencyCode.trim()).getDefaultFractionDigits();
+            return places < 0 ? PLACES : places;
+        } catch (IllegalArgumentException notACurrency) {
+            return PLACES;
+        }
     }
 
     /** A count, bare, with no fraction when it has none. */
@@ -73,11 +84,12 @@ final class ObsidianText {
         }
     }
 
-    private static String amount(BigDecimal value) {
+    private static String amount(BigDecimal value, int places) {
         NumberFormat format = NumberFormat.getNumberInstance(Locale.ENGLISH);
         format.setGroupingUsed(true);
-        format.setMinimumFractionDigits(2);
-        format.setMaximumFractionDigits(2);
+        format.setMinimumFractionDigits(places);
+        format.setMaximumFractionDigits(places);
+        format.setRoundingMode(RoundingMode.HALF_UP);
         return format.format(value);
     }
 }

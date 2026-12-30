@@ -177,12 +177,29 @@ final class SlateOrangeStyles {
     static final double MONOGRAM_TOP = 35.8;
     static final double MONOGRAM_RULE_WIDTH = 37.2;
     static final double INITIALS_TO_RULE = 1.7;
+    /** The tile's content and the padding above it, as the design's font sets the initials. */
+    static final double MONOGRAM_HEIGHT = 96.5;
     static final double IDENTITY_TOP = 27.4;
     static final double NAME_TO_ROLE = 1.5;
     static final double ROLE_TO_TAGLINE = 7.5;
     static final double CONTACT_TOP = 36.8;
     static final double CONTACT_PAD_LEFT = 21.4;
     static final double CONTACT_PITCH = 21.1;
+
+    /**
+     * What the band leaves under the last line of its text where that text is
+     * longer than the design's and the band has grown with it.
+     */
+    static final double MASTHEAD_FOOT = 19.0;
+
+    /**
+     * How far the last line's box may end under the design's band before the
+     * band grows. The boxes of the role and of the specialisms end about two
+     * points under their capitals, so a line that ends this little under the
+     * band still stands on it, and the CV keeps the sheet it always had. Only
+     * the tail of a letter such as {@code Q} can reach over the edge.
+     */
+    static final double MASTHEAD_TOLERANCE = 1.5;
 
     /**
      * The specialism strip's separator.
@@ -246,8 +263,9 @@ final class SlateOrangeStyles {
     /**
      * The design's three inter-entry gaps differ, and this is the one value
      * that has to serve all three. It sits at the low end of that range rather
-     * than the middle: the body row is atomic and the page has about a point
-     * of slack, so a gap that split the difference would cost a second page.
+     * than the middle: the design's own CV leaves its page about two points,
+     * so a gap that split the difference would send a part of it to a second
+     * page.
      */
     static final double ENTRY_GAP = 18.4;
 
@@ -281,10 +299,12 @@ final class SlateOrangeStyles {
     static final double CREDENTIAL_RULE_SIZE = 0.5;
 
     /**
-     * The credentials divider is the one mark whose extent is measured rather
-     * than derived: a table cell's stroke is a box with no per-edge control,
-     * so the divider cannot be the right column's own border and is a page
-     * background like the three above it.
+     * The credentials divider of the one sheet is the one mark whose extent is
+     * measured rather than derived: a table cell's stroke is a box with no
+     * per-edge control, so the divider cannot be the right column's own border
+     * and is a page background like the three above it. Where the CV draws its
+     * own fills the divider is a filled column of the credentials' table, as
+     * high as the table is.
      */
     static final double CREDENTIALS_DIVIDER_X = 0.61422;
     static final double CREDENTIALS_DIVIDER_Y = 0.89671;

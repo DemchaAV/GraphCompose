@@ -6,8 +6,8 @@ state.
 
 ## Request Lifecycle
 
-Create one `DocumentSession` per render request and close it with
-try-with-resources:
+Create one `DocumentSession` for each document, also when one request or job
+makes many, and close it with try-with-resources:
 
 ```java
 try (DocumentSession document = GraphCompose.document().create()) {
@@ -21,6 +21,39 @@ try (DocumentSession document = GraphCompose.document().create()) {
 
 `DocumentSession` is mutable and not thread-safe. Do not share one session
 between requests or worker threads.
+
+### Many CVs in one job
+
+Give each CV a session of its own, for two reasons:
+
+- With some CV templates a longer CV can begin on the page where the one before it
+  ends, so that one page holds two people.
+- Since 2.6.2, the seven templates below can lay out everything the session
+  already holds to place a new CV. Each CV then costs more than the one before,
+  and the extra work grows with the square of their number.
+
+A report or an invoice made in its own session needs no change.
+
+80 sample CVs of one page each, on 2.6.2:
+
+| Template | One session, s | A session each, s | One session, MiB allocated | A session each, MiB allocated |
+|---|---:|---:|---:|---:|
+| `Panel` | 7.2 | 1.4 | 4,425 | 149 |
+| `CharcoalGold` | 6.9 | 2.0 | 4,105 | 212 |
+| `OrangeOps` | 6.7 | 2.1 | 2,305 | 238 |
+| `MidnightNavy` | 4.7 | 1.9 | 2,037 | 203 |
+| `NavySidebar` | 4.6 | 1.5 | 2,173 | 152 |
+| `SidebarPortrait` | 3.4 | 1.4 | 1,554 | 114 |
+| `SlateOrange` | 2.0 | 2.3 | 160 | 296 |
+
+`SlateOrange` does the extra work only behind a CV of its own that is longer
+than a page or has a header taller than usual. The sample CV is neither.
+
+The CVs were composed and laid out, and no PDF was written. Each run was the
+first work of a new JVM, so every time includes about 1 to 2 seconds of loading
+classes and fonts. The memory is everything allocated during the run, not the
+heap it needs. Each figure is the median of three runs on one thread, with Java
+21.0.10, a 1 GiB heap, an Intel Core i7-9750H and Windows 11.
 
 ## Streaming First
 
@@ -54,10 +87,11 @@ normally leave them disabled.
 GraphCompose may share immutable font/style metrics globally because those keys
 do not contain user document text.
 
-Render threads also share one parsed copy of each font file, for the fonts used
-most recently. The fonts a thread measures text with are its own. They can be
-garbage-collected once no document uses them, so an idle thread in a pool does
-not hold them.
+Render threads also share one parsed copy of each font file, for the 32 files
+used most recently (see [More than 32 font files](#more-than-32-font-files) if
+your documents use more). The fonts a thread measures text with are its own.
+They can be garbage-collected once no document uses them, so an idle thread in a
+pool does not hold them.
 
 User text width measurements are request/session-local. They are bounded and
 cleared when the session closes. Generated PDF bytes are not cached in
@@ -91,6 +125,81 @@ maximum is the value of `-Xmx`, or the share that `-XX:MaxRAMPercentage` gives:
 `-Xms768m` for 75 % of 1 GiB. `-XX:InitialRAMPercentage` is not the same. It
 sets only the size the heap starts with, and the G1 collector can shrink it
 again.
+
+### Heap for each rendering thread
+
+On Java 21 with the G1 collector, give the process **at least 64 MiB of maximum
+heap for each thread that renders at the same time**: `-Xmx512m` for 8 threads,
+`-Xmx1g` for 16. Start from 512 MiB also for fewer than 8 threads: part of the
+heap is needed however few threads render, and no smaller heap was measured. If
+you cannot add heap, render on fewer threads.
+
+With less, a render can fail with an `OutOfMemoryError` although a full
+collection would still free memory. While a thread compresses or unpacks data,
+G1 in Java 21 cannot start a collection, and a thread that has waited for one
+too often gets the error.
+
+| Maximum heap | Rendering threads | Heap for each thread | Result of three runs |
+|---:|---:|---:|---|
+| 512 MiB | 8 | 64 MiB | no error |
+| 1,024 MiB | 16 | 64 MiB | no error |
+| 2,048 MiB | 32 | 64 MiB | no error |
+| 512 MiB | 12 | 43 MiB | `OutOfMemoryError` in every run |
+| 1,024 MiB | 24 | 43 MiB | `OutOfMemoryError` in every run |
+| 2,048 MiB | 50 | 41 MiB | no error |
+
+As the last row shows, 64 MiB is a cautious limit, not an exact one. A run was
+100,000 shipping labels of one page and stopped at the first error. This was
+measured on 2.6.1 with Java 21.0.10, on an Intel Core i7-9750H with 12 logical
+processors. Documents with more pages, pictures or fonts can need more, so test
+with your own.
+
+- **Java 17** was not measured. Use the same rule there.
+- **The Serial collector**, which the JVM chooses by itself in a container with
+  one CPU: the limit was not measured for it.
+- **Java 25 with G1, and Java 21 with `-XX:+UseParallelGC`,** had no error in
+  three runs of 50,000 labels with 512 MiB and 12 threads, or in three with
+  1,024 MiB and 24. In the same series G1 on Java 21 failed in two of three runs
+  at the first size and in all three at the second. The heap is still too small
+  there: garbage collection stopped the threads for about half of the time.
+
+A process can go on after this error with a few documents missing: 3 to 125 of
+50,000 in four runs on Java 21, with 21 to 43 MiB for each thread. Count such a
+document as not made, and render it again in a new session.
+`catch (Exception e)` does not see the error, because it is an `Error`.
+
+### More than 32 font files
+
+Add heap when the documents of one process use more than 32 font files in all,
+or let separate processes serve the templates that need them. Regular, bold,
+italic and bold italic of one family are up to four files, and a document that
+uses only the bold loads the regular file too.
+
+GraphCompose keeps the 32 parsed font files used last. Up to that number a
+process that has warmed up does not parse a file again. When documents take
+turns with more, two things happen:
+
+- **Files are parsed again.** On 8 threads, with six fonts in each document, 33
+  files instead of 32 cost about 15 % of the documents per second with a 2 GiB
+  heap, and about 30 % with 512 MiB.
+- **Memory grows with threads times files.** A busy thread keeps the fonts it
+  has measured text with, from earlier documents too, even when the shared cache
+  has dropped them. So each thread can hold its own copy of most files.
+
+| Font files in turn | Live data with 8 busy threads |
+|---:|---:|
+| 32 | 91–93 MiB |
+| 33 | 202–205 MiB |
+| 64 | 643–666 MiB |
+| 130 | 1,374–1,405 MiB |
+
+So 64 MiB for each thread can be too little here: 8 threads ran out of memory
+with 64 files in 512 MiB, and with 130 files in 1 GiB. With 4 GiB they had no
+error with either.
+
+These figures are from 2.6.1 on the same machine, on Java 21 with G1 and the
+bundled fonts, the table with a 3 GiB heap. Each document took the next six
+fonts, the worst order for the cache.
 
 ## Load Control
 

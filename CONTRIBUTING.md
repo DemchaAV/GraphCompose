@@ -33,7 +33,7 @@ When writing new code, avoid Java 21+ APIs and language constructs that don't ex
 ## Build and test
 
 - The blocking validation gate for repository work is `./mvnw -B -ntp clean verify` at the repository root — the root pom is the reactor aggregator, so this builds and verifies **every module**. For a fast inner loop while iterating on the engine, scope it to the core module: `./mvnw -B -ntp verify -pl :graph-compose-core`.
-- Run the engine-resident guard suite with `./mvnw -B -ntp "-Dtest=EnginePdfBoundaryTest,DocumentationCoverageTest,CanonicalSurfaceGuardTest,PackageMapGuardTest,VersionConsistencyGuardTest,ShowcaseSiteGuardTest,CiGuardListGuardTest,CiGateCoverageGuardTest,BinaryCompatibilityGateGuardTest,CodeQlScopeGuardTest,AgentsGuideGuardTest,BenchmarkDependencyInstallGuardTest" test -pl :graph-compose-core` — the same list CI runs. Every name must live in `graph-compose-core`: Surefire drops a name that matches nothing as long as a sibling matches, so a guard that lives elsewhere would silently not run (`CiGuardListGuardTest` fails the build if one creeps in).
+- Run the engine-resident guard suite with `./mvnw -B -ntp "-Dtest=EnginePdfBoundaryTest,DocumentationCoverageTest,CanonicalSurfaceGuardTest,PackageMapGuardTest,VersionConsistencyGuardTest,ShowcaseSiteGuardTest,CiGuardListGuardTest,CiGateCoverageGuardTest,BinaryCompatibilityGateGuardTest,CodeQlScopeGuardTest,AgentsGuideGuardTest,BenchmarkDependencyInstallGuardTest,MavenCacheGuardTest,TestProtectionGuardTest" test -pl :graph-compose-core` — the same list CI runs. Every name must live in `graph-compose-core`: Surefire drops a name that matches nothing as long as a sibling matches, so a guard that lives elsewhere would silently not run (`CiGuardListGuardTest` fails the build if one creeps in).
 - The cross-module documentation guards — `DocumentationExamplesTest` and `DocumentationSnippetCompileTest`, which compiles the literal java fences published in `docs/` — live in `graph-compose-qa`: `./mvnw -B -ntp "-Dtest=DocumentationExamplesTest,DocumentationSnippetCompileTest" test -f qa/pom.xml`. A standalone `-f qa/pom.xml` run resolves its `graph-compose-*` dependencies from `~/.m2`, not from the reactor, so run `./mvnw -B -ntp -DskipTests install` once first — otherwise it quietly tests the artifacts you last installed instead of your working tree.
 - Run the local benchmark wrapper when you change performance-sensitive code or benchmark tooling: `powershell -ExecutionPolicy Bypass -File .\scripts\run-benchmarks.ps1` (Windows). To compare two branches fairly, use `scripts/ab-bench.ps1` (Windows) or the cross-platform `scripts/ab-bench.sh` (Linux/macOS/Git Bash). See [docs/operations/benchmarks.md](./docs/operations/benchmarks.md).
 
@@ -72,6 +72,7 @@ Almost all work targets **`develop`**, the ongoing 2.x line. The `1.x` branch ta
    - `Examples Generation Smoke Test` &mdash; regenerates every runnable example and uploads the PDFs as a CI artifact
    - `Binary Compatibility` &mdash; PR-only japicmp diff of the `graph-compose-core`, `graph-compose-templates`, `graph-compose-render-pdf`, `graph-compose-render-docx` and `graph-compose-testing` surfaces
    - `Performance Smoke Check` &mdash; PR-only coarse benchmark to catch performance regressions
+   - `Changed Snapshots and Tests` &mdash; PR-only; when a snapshot, a test or an assertion is changed or gone, it stays red until the owner has set [the label for it](./docs/operations/layout-snapshot-testing.md#pull-requests-that-change-snapshots-or-tests)
    - `CI Gate` &mdash; single aggregate status check that is green when every job that ran passed
 
    **Selective on pull requests:** a `dorny/paths-filter` step skips the heavy jobs when a PR touches nothing that affects the build. Markdown counts as a build input, so a **docs-only PR still runs the reactor** &mdash; on the baseline JDK alone, and without example generation &mdash; because that is where the guards compiling the published snippets live. `Binary Compatibility` runs only when one of those five modules changed (its `src/**` or its `pom.xml`), and the `Performance Smoke Check` only when core / render-pdf / templates changed. Pushes to `develop` / `main` (and manual dispatch) always run the full gate. Point branch protection at **`CI Gate`** + **`Architecture and Documentation Guards`** rather than the individual matrix legs, so a docs-only PR is not left waiting on a skipped check.
@@ -364,7 +365,9 @@ Choose the smallest tests that match the change:
   `./mvnw -B -ntp test -f qa/pom.xml -Dtest=DocxFidelityCorpusTest -Dgraphcompose.docxFidelity=libreoffice`.
   A change that moves documents, nearer the page included, rewrites the baseline with
   `-Dgraphcompose.docxFidelity.update=true`, and commits it with the change: its diff shows
-  which documents moved, and which way. A new preset joins the corpus in its family's
+  which documents moved, and which way, and the pull request waits for
+  [the owner's label](./docs/operations/layout-snapshot-testing.md#pull-requests-that-change-snapshots-or-tests).
+  A new preset joins the corpus in its family's
   `*DocxCorpus` class, and so does a preset on a longer fixture; a shape no preset has
   — a page break inside a
   panel, a break in a row's column, a shape container narrower than the block it stands in
@@ -433,6 +436,15 @@ Choose the smallest tests that match the change:
   They are written to `qa/target/docx-fidelity/tampered` and converted into `<editor>-tampered`
   beside it, LibreOffice logging to `libreoffice-tampered.log`; `word-fidelity.ps1` converts
   them too.
+  A change that must leave the DOCX as it was is held to the export of the commit before it, with
+  no editor. Export that commit:
+  `./mvnw -B -ntp test -pl :graph-compose-qa -am -Dtest=DocxFidelityCorpusTest -Dsurefire.failIfNoSpecifiedTests=false -Dgraphcompose.docxFidelity=export -Dgraphcompose.renderDate=2026-01-15`.
+  Copy its `qa/target/docx-fidelity/engine` out of `target`, then run the same command on the change
+  with `-Dgraphcompose.docxFidelity.base=<absolute path of the copy>` added. Do not use
+  `-f qa/pom.xml` here: it takes the exporter from `~/.m2`, so a change that is not installed
+  compares as the same. Any byte that differs fails, named by document and part. With every build,
+  `DocxCorpusPackageTest` exports the corpus twice in one run and requires the same bytes and the
+  same report notes.
   The corpus also answers for how a document edits in Word.
   `scripts/docx-visual/edit-protocol-corpus.ps1` runs over the DOCX that
   `-Dgraphcompose.docxFidelity=export` leaves in `qa/target/docx-fidelity/engine`. For each

@@ -1,6 +1,7 @@
 package com.demcha.compose.document.backend.semantic.docx;
 
 import com.demcha.compose.document.layout.DocumentGraph;
+import com.demcha.compose.document.layout.LayoutAnchorNode;
 import com.demcha.compose.document.layout.LayoutGraph;
 import com.demcha.compose.document.layout.PlacedFragment;
 import com.demcha.compose.document.layout.PlacedNode;
@@ -16,6 +17,7 @@ import com.demcha.compose.document.node.InlineRun;
 import com.demcha.compose.document.node.InlineTextRun;
 import com.demcha.compose.document.node.ListItem;
 import com.demcha.compose.document.node.ListNode;
+import com.demcha.compose.document.node.PageBreakNode;
 import com.demcha.compose.document.node.ParagraphNode;
 import com.demcha.compose.document.node.TableNode;
 import com.demcha.compose.document.table.DocumentTableCell;
@@ -84,6 +86,8 @@ final class DocxLayoutMetrics {
     private Map<Integer, List<PlacedFragment>> textByPage;
     // Each page's fragments in paint order, indexed on first use — see clipsOf.
     private Map<Integer, List<PlacedFragment>> paintedByPage;
+    // Where each page's lowest box ends, filled on first use — see lowestBoxOn.
+    private Map<Integer, Double> lowestBoxes;
     // Each fragment's place in the paint order, indexed on first use — see paintIndexOf.
     private Map<PlacedFragment, Integer> paintIndex;
     // A table's first own row on each page, filled on first use — see colourUnderCell.
@@ -2180,6 +2184,67 @@ final class DocxLayoutMetrics {
             }
         }
         return lowest;
+    }
+
+    /**
+     * Where the lowest box that stands on one page alone ends there, its margin below it counted,
+     * in points up from the page's foot. It sees the room {@link #lowestContentOn(int)} does not,
+     * a spacer's or a section's padding, which paint nothing. The box of a section begun on a page
+     * before does not say where it ends, so its padding and margin count below what it holds. A
+     * page break is a box of no height at the top of the page it opens, and does not count.
+     *
+     * @param page the page, from 0
+     * @return the foot of the lowest box, or {@code NaN} where the page holds none
+     */
+    double lowestBoxOn(int page) {
+        if (lowestBoxes == null) {
+            lowestBoxes = new HashMap<>();
+            for (PlacedNode box : placed.values()) {
+                if (box.startPage() == box.endPage() && !box.path().startsWith("@")
+                    && !PageBreakNode.class.getSimpleName().equals(box.nodeKind())) {
+                    double foot = box.placementY() - Math.max(0, box.margin().bottom());
+                    PlacedNode around = placed.get(box.parentPath());
+                    while (around != null && around.startPage() < box.endPage() && around.endPage() == box.endPage()) {
+                        foot -= Math.max(0, around.padding().bottom()) + Math.max(0, around.margin().bottom());
+                        around = placed.get(around.parentPath());
+                    }
+                    lowestBoxes.merge(box.startPage(), foot, Math::min);
+                }
+            }
+        }
+        return lowestBoxes.getOrDefault(page, Double.NaN);
+    }
+
+    /**
+     * Whether only its paint says where the node at a path ends on a page, and no box that
+     * {@link #lowestBoxOn} reads. So it is for a node begun on an earlier page, and for text that
+     * hangs below a block around it, a canvas or a layer stack: the document writes that text in
+     * the flow, and what the page draws beside it goes under it there. A timeline's entry leaves a
+     * fragment on each of its pages but paints nothing, so what it holds is read instead.
+     *
+     * @param page the page, from 0
+     * @param path the path of a node, as its fragments carry it
+     * @return true when the node's paint has to be read
+     */
+    boolean endsWhereItPaints(int page, String path) {
+        PlacedNode box = placed.get(path);
+        if (box == null || LayoutAnchorNode.class.getSimpleName().equals(box.nodeKind())) {
+            return false;
+        }
+        if (box.startPage() < page) {
+            return true;
+        }
+        if (fragments.getOrDefault(path, List.of()).stream()
+                .noneMatch(fragment -> fragment.payload() instanceof ParagraphFragmentPayload)) {
+            return false;
+        }
+        for (PlacedNode around = placed.get(box.parentPath()); around != null; around = placed.get(around.parentPath())) {
+            if (around.startPage() == page && around.endPage() == page
+                && box.placementY() < around.placementY() - 0.01) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private List<PlacedFragment> paintedOn(int page) {

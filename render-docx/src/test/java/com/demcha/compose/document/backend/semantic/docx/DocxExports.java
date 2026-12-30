@@ -22,7 +22,12 @@ import java.util.function.Consumer;
  * outputs of the same writer. Both are real: a session is how the export is reached, and a
  * caller holding a graph and a canvas can call {@code export} directly, which is also what
  * happens when a document cannot be laid out at all. Tests that pin the fallback have to
- * ask for it.</p>
+ * ask for it: {@link #withLayout} and {@link #report} fail where the export had no layout.</p>
+ *
+ * <p>No layout is what the export itself reports as one, a {@value #NO_LAYOUT} note: the
+ * session could not lay the document out, or laid it out and placed nothing, as it does a
+ * document of a spacer or a page break alone. A test that exports through a session of its own
+ * is not checked here.</p>
  *
  * @author Artem Demchyshyn
  */
@@ -47,7 +52,20 @@ final class DocxExports {
     /** The subject of the note naming the lines of text written at an exact height. */
     static final String EXACT_LINES = "line height";
 
+    /** The subject of the note saying a document was exported with no layout behind it. */
+    private static final String NO_LAYOUT = "measured geometry";
+
     private DocxExports() {
+    }
+
+    /** Fails where the export had no layout behind it, with the export's own note on why. */
+    private static void requireTheLayout(DocxExportReport report) {
+        for (DocxExportReport.Note note : report.notes()) {
+            if (NO_LAYOUT.equals(note.subject())) {
+                throw new AssertionError("exported with no layout behind it: " + note.detail()
+                                         + " (a test of that export calls withoutLayout or reportWithoutLayout)");
+            }
+        }
     }
 
     /**
@@ -60,13 +78,19 @@ final class DocxExports {
         return report.notes().stream().filter(note -> !EXACT_LINES.equals(note.subject())).toList();
     }
 
-    /** Exports through a session, so the backend is handed the compiled layout. */
+    /**
+     * Exports through a session, so the backend is handed the compiled layout, and fails where
+     * there was none.
+     */
     static XWPFDocument withLayout(double pageWidth, double pageHeight, double margin,
                                    Consumer<PageFlowBuilder> content) throws Exception {
+        java.util.concurrent.atomic.AtomicReference<DocxExportReport> report =
+                new java.util.concurrent.atomic.AtomicReference<>();
         byte[] docx;
         try (DocumentSession session = session(pageWidth, pageHeight, margin, content)) {
-            docx = session.export(new DocxSemanticBackend());
+            docx = session.export(new DocxSemanticBackend(report::set));
         }
+        requireTheLayout(report.get());
         return new XWPFDocument(new ByteArrayInputStream(docx));
     }
 
@@ -83,7 +107,10 @@ final class DocxExports {
         return new XWPFDocument(new ByteArrayInputStream(docx));
     }
 
-    /** The report of an export through a session, with the compiled layout behind it. */
+    /**
+     * The report of an export through a session, with the compiled layout behind it; fails where
+     * there was none.
+     */
     static DocxExportReport report(double pageWidth, double pageHeight, double margin,
                                    Consumer<PageFlowBuilder> content) throws Exception {
         java.util.concurrent.atomic.AtomicReference<DocxExportReport> report =
@@ -91,6 +118,7 @@ final class DocxExports {
         try (DocumentSession session = session(pageWidth, pageHeight, margin, content)) {
             session.export(new DocxSemanticBackend(report::set));
         }
+        requireTheLayout(report.get());
         return report.get();
     }
 

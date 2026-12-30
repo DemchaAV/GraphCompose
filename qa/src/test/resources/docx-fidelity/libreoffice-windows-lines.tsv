@@ -1,5 +1,6 @@
 # libreoffice build bf6ef2662401 on windows — document, line, drift below the page (pt), drift right of the page (pt), wider than the page (pt), letters
 # every row shot whole on this build when the gate came to hold each line to its width, which the column before the letters records, two runs giving every line the same width to the hundredth. The export it measures is byte for byte the one before that change, and the rewrite moves lines of the 16 documents this file had gone stale in and of no other. The seven sidebar CVs (cv-charcoal_gold, cv-midnight_navy, cv-monogram_sidebar, cv-navy_sidebar, cv-professional_sidebar, cv-sidebar_portrait, cv-slate_orange): 487 lines 2.50 to 3.60pt lower, every line found, their section of one page drawing its page backgrounds from its header again, as LibreOffice 24.2's rows already stand. Eight documents moved nearer the page: 226 lines across in invoice-classic, invoice-classic_long, invoice-modern, invoice-modern_long, proposal-modern and cv-charcoal_gold, one of the seven above, by 0.85 to 1.05pt, and three down in cv-teal_pulse and cv-terracotta_rail, by 0.55 and 0.60pt. Two moved further, and what moved them is not found: invoice-obsidian and proposal-indigo, which this file held on 1 page and LibreOffice now sets on 2, losing 5 and 3 lines and setting 14 and 51 of the rest 1.20 to 5.60pt and 1.10 to 10.25pt lower than it held them. The rows it held for them are in this file's history. Other documents' medians and p90s move with lines that stay within half a point
+# the row of cv-centered_headline's job title: shot on LibreOffice build 861effc5289d, when the preset came to print the author's title in place of words of its own; every other row of the document as it was
 cv-blue_banner	0:8f1010120ed6	0.02	1.95	-3.76	jordanrivera
 cv-blue_banner	0:8d7a2cca3060	0.00	0.24	-0.23	+442055551000|jordan.rivera@exam
 cv-blue_banner	0:b944906ed84c	-0.20	-0.38	0.86	professionalsummary
@@ -111,7 +112,7 @@ cv-boxed_sections	1:ec9d3622395e	0.14	0.10	-2.65	workeligibility:eligibletoworki
 cv-boxed_sections	1:dd20ae01c3cf	0.15	0.10	-4.20	opensource:maintainerofgraphcomp
 cv-boxed_sections	1:33c35e9d236d	0.15	0.10	-4.15	speaking:jvmsummit2024,devoxxuk2
 cv-centered_headline	0:8f1010120ed6	-0.05	2.44	-4.85	jordanrivera
-cv-centered_headline	0:87ca614d0eab	-0.03	1.41	-2.66	professionaltitle
+cv-centered_headline	0:2d58f0cadc2d	-0.03	1.40	-2.70	platformengineer
 cv-centered_headline	0:8d7a2cca3060	0.02	0.48	-0.82	+442055551000|jordan.rivera@exam
 cv-centered_headline	0:b944906ed84c	0.02	0.10	-2.15	professionalsummary
 cv-centered_headline	0:f43d42692f27	0.06	0.10	-12.95	platformengineerwith10+yearsbuil

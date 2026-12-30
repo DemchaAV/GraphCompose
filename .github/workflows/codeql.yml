@@ -42,7 +42,31 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-          cache: maven
+
+      # The Maven cache, with the same steps as ci.yml, which has the reasons. A run
+      # without a cache of its own starts from the one ci.yml's reactor build saved.
+      - name: Restore the Maven cache
+        id: maven-cache
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: maven-codeql-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            maven-codeql-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}-
+            maven-codeql-
+            maven-reactor-
+
+      - name: Drop our own artifacts from the restored cache
+        env:
+          RESTORED_KEY: ${{ steps.maven-cache.outputs.cache-matched-key }}
+        run: |
+          [ -n "$RESTORED_KEY" ] && [ "$(du -sm ~/.m2/repository | cut -f1)" -lt 500 ] || rm -rf ~/.m2/repository ~/.m2/wrapper
+          rm -rf ~/.m2/repository/io/github/demchaav
+          find ~/.m2 -path '*/repository/*.jar' -o -path '*/repository/*.pom' -o -path '*/wrapper/dists/*/bin/mvn' | sort > "$RUNNER_TEMP/maven-files"
+          echo "Restored: ${RESTORED_KEY:-nothing}, $(du -sm ~/.m2 | cut -f1) MB, $(wc -l < "$RUNNER_TEMP/maven-files") files"
 
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v4
@@ -74,3 +98,26 @@ jobs:
         uses: github/codeql-action/analyze@v4
         with:
           category: "/language:${{ matrix.language }}"
+
+      - name: Count what Maven downloaded and drop our own artifacts
+        id: maven-downloads
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          find ~/.m2 -path '*/repository/*.jar' -o -path '*/repository/*.pom' -o -path '*/wrapper/dists/*/bin/mvn' | sort | comm -13 "$RUNNER_TEMP/maven-files" - | grep -v /io/github/demchaav/ > "$RUNNER_TEMP/maven-new" || true
+          own=$(grep -rhE '\.(jar|pom)>.+=' --include=_remote.repositories ~/.m2/repository/io/github/demchaav | wc -l)
+          rm -rf ~/.m2/repository/io/github/demchaav
+          find ~/.m2/repository -name '*.lastUpdated' -delete
+          cat "$RUNNER_TEMP/maven-new"
+          echo "Downloaded: $(wc -l < "$RUNNER_TEMP/maven-new") third-party jars and poms, $own of our own; now $(du -sm ~/.m2 | cut -f1) MB"
+          echo "third-party=$(wc -l < "$RUNNER_TEMP/maven-new")" >> "$GITHUB_OUTPUT"
+
+      - name: Save the Maven cache
+        if: ${{ !cancelled() && steps.maven-downloads.outputs.third-party > 0 }}
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: ${{ steps.maven-cache.outputs.cache-primary-key }}

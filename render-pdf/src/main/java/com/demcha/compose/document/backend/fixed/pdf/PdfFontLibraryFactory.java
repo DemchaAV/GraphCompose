@@ -95,12 +95,13 @@ public final class PdfFontLibraryFactory {
                                             Collection<FontFamilyDefinition> customFamilies,
                                             boolean measurement) {
         FontLibrary fontLibrary = new FontLibrary();
+        PdfDocumentFonts documentFonts = document == null ? null : new PdfDocumentFonts(document);
 
         for (FontFamilyDefinition definition : DefaultFonts.bundledFamilies()) {
-            register(fontLibrary, document, definition, measurement);
+            register(fontLibrary, documentFonts, definition, measurement);
         }
         for (FontFamilyDefinition definition : customFamilies) {
-            register(fontLibrary, document, definition, measurement);
+            register(fontLibrary, documentFonts, definition, measurement);
         }
         if (!measurement) {
             requireRegisteredFallbacks(fontLibrary, customFamilies);
@@ -134,7 +135,7 @@ public final class PdfFontLibraryFactory {
     }
 
     private static void register(FontLibrary library,
-                                 PDDocument document,
+                                 PdfDocumentFonts documentFonts,
                                  FontFamilyDefinition definition,
                                  boolean measurement) {
         Objects.requireNonNull(library, "library");
@@ -152,10 +153,10 @@ public final class PdfFontLibraryFactory {
         // neither into the document.
         definition.fontSourceSet().ifPresent(sources ->
                 library.addFontFactory(definition.name(), PdfFont.class, () -> new LazyFacePdfFont(
-                        loadBinaryFace(measurement, document, definition, sources.regular()),
-                        () -> loadBinaryFace(measurement, document, definition, sources.bold()),
-                        () -> loadBinaryFace(measurement, document, definition, sources.italic()),
-                        () -> loadBinaryFace(measurement, document, definition, sources.boldItalic()))));
+                        loadBinaryFace(measurement, documentFonts, definition, sources.regular()),
+                        () -> loadBinaryFace(measurement, documentFonts, definition, sources.bold()),
+                        () -> loadBinaryFace(measurement, documentFonts, definition, sources.italic()),
+                        () -> loadBinaryFace(measurement, documentFonts, definition, sources.boldItalic()))));
 
         library.addFontFactory(definition.name(), WordFont.class, () -> new WordFont(definition.wordFamily()));
         // Registered for every definition, empty or not: a later definition of the same
@@ -164,22 +165,23 @@ public final class PdfFontLibraryFactory {
     }
 
     /**
-     * Loads a single binary face for either the render path (subset embedded into
-     * {@code document}) or the measurement path (per-thread cached, doc-independent
-     * metrics). Both observe the same parsed font program, so metrics match.
+     * Loads a single binary face for either the render path (one font per file, its
+     * subset embedded into the document) or the measurement path (per-thread cached,
+     * doc-independent metrics). Both observe the same parsed font program, so metrics
+     * match.
      */
     private static PDType0Font loadBinaryFace(boolean measurement,
-                                              PDDocument document,
+                                              PdfDocumentFonts documentFonts,
                                               FontFamilyDefinition definition,
                                               FontFamilyDefinition.FontBinarySource source) {
         try {
             if (measurement) {
                 return PdfFontLoader.loadMeasurementFont(source);
             }
-            PDDocument owner = Objects.requireNonNull(
-                    document,
+            PdfDocumentFonts owner = Objects.requireNonNull(
+                    documentFonts,
                     "A PDF document is required to load binary font family " + definition.name());
-            return PdfFontLoader.loadFont(owner, source);
+            return owner.load(source);
         } catch (IOException e) {
             throw new IllegalStateException("Unable to register PDF font family " + definition.name(), e);
         }

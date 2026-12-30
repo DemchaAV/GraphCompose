@@ -81,8 +81,9 @@ before returning.
 When you need a raster image of the document — a preview, a thumbnail,
 a pixel diff — render straight to `java.awt.image.BufferedImage` with
 `toImages(int dpi)` (one image per page) or `toImage(int pageIndex, int dpi)`
-(a single page). This rasterizes the in-memory document directly, so you
-skip the `toPdfBytes()` → re-parse round-trip you'd otherwise need.
+(a single page). The document is saved as a PDF and read back in memory
+on the way; no file is written, and you need no PDF library of your own
+to draw the pages.
 
 ```java
 import java.awt.image.BufferedImage;

@@ -4,6 +4,10 @@ import com.demcha.compose.GraphCompose;
 import com.demcha.compose.document.api.DocumentPageSize;
 import com.demcha.compose.document.api.DocumentSession;
 import com.demcha.compose.document.backend.semantic.docx.DocxSemanticBackend;
+import com.demcha.compose.document.dsl.ParagraphBuilder;
+import com.demcha.compose.document.layout.PlacedNode;
+import com.demcha.compose.document.style.DocumentColor;
+import com.demcha.compose.document.style.DocumentInsets;
 import com.demcha.compose.document.templates.coverletter.presets.CoverLetterDocxCorpus;
 import com.demcha.compose.document.templates.cv.presets.CvDocxCorpus;
 import com.demcha.compose.document.templates.invoice.presets.InvoiceDocxCorpus;
@@ -21,9 +25,11 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 /**
  * Every template preset's DOCX, and that of each document built for a shape no preset has
@@ -50,6 +56,16 @@ import static org.assertj.core.api.Assertions.assertThat;
  * the move; the baseline's diff then shows the reviewer which documents moved, and which way.
  * The documents, their PDFs and the report are left in {@code target/docx-fidelity}.</p>
  *
+ * <p>An {@code export} run is also held to an earlier one, with no editor between them, when
+ * {@code -Dgraphcompose.docxFidelity.base} names a copy of the earlier run's
+ * {@code target/docx-fidelity/engine}: it writes its documents, then fails on any byte of any part
+ * that differs, naming the document, the part and the place ({@link DocxBaseExport}). Each run
+ * writes the environment it exported in beside its documents, and two made in different ones are
+ * not compared ({@link DocxExportEnvironment}); the date counts, so exports of two days need the
+ * same {@code -Dgraphcompose.renderDate}. No workflow makes this comparison, it is asked for by
+ * hand: what every build checks is that the corpus exports the same twice in one run
+ * ({@link DocxCorpusPackageTest}).</p>
+ *
  * <p>The same run feeds the gate corpus documents changed afterwards in each way a reader would
  * see ({@link DocxTamper}) — a paragraph gone, another font, on a document of short lines among
  * them, a page break more, a card's row held to a height its text does not fit, the last card's
@@ -67,6 +83,9 @@ class DocxFidelityCorpusTest {
     private static final String LIBREOFFICE = "libreoffice";
     private static final String WORD = "word";
     private static final String EXPORT = "export";
+
+    /** The margin of the documents with a page break under an almost full page, in points. */
+    private static final double BREAK_PAGE_MARGIN = 20;
 
     /** The corpus document the gate is fed changed most ways: it has a paragraph, a card and a table. */
     static final String TAMPERED_SOURCE = "invoice-modern";
@@ -130,10 +149,12 @@ class DocxFidelityCorpusTest {
     @Test
     void everyDocumentStandsWhereItsBaselineHoldsIt() throws Exception {
         String mode = System.getProperty("graphcompose.docxFidelity", "");
+        Path work = Path.of("target", "docx-fidelity").toAbsolutePath();
+        Optional<DocxBaseExport> base =
+                DocxBaseExport.asked(mode.equals(EXPORT), System.getProperty(DocxBaseExport.PROPERTY), work);
         Assumptions.assumeTrue(!mode.isEmpty(), "NOT_RUN: the DOCX fidelity corpus runs with "
                 + "-Dgraphcompose.docxFidelity=libreoffice, or with Word through scripts/docx-visual/word-fidelity.ps1");
         assertThat(mode).as("-Dgraphcompose.docxFidelity").isIn(LIBREOFFICE, WORD, EXPORT);
-        Path work = Path.of("target", "docx-fidelity").toAbsolutePath();
         Path engine = work.resolve("engine");
         List<DocxCorpusDocument> corpus = corpus();
         String note;
@@ -148,6 +169,10 @@ class DocxFidelityCorpusTest {
             assertThat(LibreOfficeConverter.platform()).as("Word is measured on Windows").isEqualTo("windows");
             WordConversion conversion = WordConversion.read(editor);
             Files.createDirectories(engine);
+            // Written again once every document of the corpus is this run's: a run that stops on the
+            // way leaves documents of two runs, which no environment describes. One no longer in the
+            // corpus stays here, and is named as gone if this folder is ever compared with.
+            Files.deleteIfExists(engine.resolve(DocxExportEnvironment.FILE));
             List<String> stale = new ArrayList<>();
             for (DocxCorpusDocument document : corpus) {
                 byte[] docx = exportTo(document, engine);
@@ -158,6 +183,7 @@ class DocxFidelityCorpusTest {
                     sourceDocx.put(document.stem(), docx);
                 }
             }
+            DocxExportEnvironment.ofThisRun().writeTo(engine);
             assertThat(stale).as("documents Word converted from other DOCX than this tree exports: run "
                                  + "scripts/docx-visual/word-fidelity.ps1, which exports and converts first").isEmpty();
             note = WORD + " " + conversion.version() + " on " + LibreOfficeConverter.platform();
@@ -169,6 +195,7 @@ class DocxFidelityCorpusTest {
             for (DocxCorpusDocument document : corpus) {
                 docx.add(export(document, engine));
             }
+            DocxExportEnvironment.ofThisRun().writeTo(engine);
             for (String source : sources()) {
                 sourceDocx.put(source, Files.readAllBytes(engine.resolve(source + ".docx")));
             }
@@ -179,6 +206,12 @@ class DocxFidelityCorpusTest {
                     writeTampered(sourceDocx, tampered);
                 } catch (java.io.IOException | RuntimeException unmade) {
                     unmade.printStackTrace();
+                }
+                // Last, so that a difference leaves every document written for whoever looks at it.
+                if (base.isPresent()) {
+                    int same = base.get().assertSameAs(engine);
+                    System.out.println(same + " documents are the same bytes as in the earlier export "
+                                       + base.get().folder());
                 }
                 return;
             }
@@ -377,6 +410,103 @@ class DocxFidelityCorpusTest {
             });
         };
         return costs ? null : change.stem() + ": failed, but without " + cost + ": " + String.join("; ", apart);
+    }
+
+    /**
+     * A page break under a page all but full opens the next page and adds none: LibreOffice sets the
+     * DOCX on as many pages as the layout has. With 5 or 10 points free under a text or a table a
+     * break on a line of text's height went to the next page itself and broke that one too. Two
+     * breaks in a row leave one page empty, as the layout does. Under a text hanging out of a canvas
+     * with a shape beside it, 50 points were too few as well: the DOCX holds the shape's height
+     * under the text.
+     *
+     * <p>The documents are this test's own and no part of the corpus: no baseline holds them. Run in
+     * the corpus's {@code libreoffice} mode alone, in a folder and with a log apart from the
+     * corpus's.</p>
+     */
+    @Test
+    void aPageBreakUnderAnAlmostFullPageAddsNoPage() throws Exception {
+        Assumptions.assumeTrue(System.getProperty("graphcompose.docxFidelity", "").equals(LIBREOFFICE),
+                "NOT_RUN: the page breaks are set by LibreOffice, with -Dgraphcompose.docxFidelity=libreoffice");
+        LibreOfficeConverter converter = LibreOfficeConverter.find().orElseThrow(() -> new IllegalStateException(
+                "the DOCX page breaks were asked for, and no LibreOffice was found: set -Dgraphcompose.soffice"));
+        Path work = Path.of("target", "docx-fidelity", "page-breaks").toAbsolutePath();
+        deleteTree(work);
+        Files.createDirectories(work);
+        Map<Path, Integer> pages = new LinkedHashMap<>();
+        for (String above : List.of("text", "table", "hanging")) {
+            for (int breaks : List.of(1, 2)) {
+                for (double free : above.equals("hanging") ? List.of(50.0) : List.of(5.0, 10.0)) {
+                    Path docx = work.resolve(above + "-" + breaks + "-" + (int) free + "pt.docx");
+                    try (DocumentSession session = brokenWithRoom(above, breaks, free)) {
+                        assertThat(session.layoutGraph().totalPages()).as("the layout's pages of %s", docx.getFileName())
+                                .isEqualTo(1 + breaks);
+                        pages.put(docx, session.layoutGraph().totalPages());
+                        Files.write(docx, session.export(DocxSemanticBackend.builder().deterministic(true).build()));
+                    }
+                }
+            }
+        }
+        converter.convert(List.copyOf(pages.keySet()), work.resolve(LIBREOFFICE), work);
+        Map<String, Integer> expected = new LinkedHashMap<>();
+        Map<String, Integer> set = new LinkedHashMap<>();
+        for (Map.Entry<Path, Integer> document : pages.entrySet()) {
+            String pdf = document.getKey().getFileName().toString().replace(".docx", ".pdf");
+            expected.put(pdf, document.getValue());
+            set.put(pdf, PdfLines.of(work.resolve(LIBREOFFICE).resolve(pdf)).pages());
+        }
+        assertThat(set).as("pages LibreOffice (%s) sets, by document", converter.build()).isEqualTo(expected);
+    }
+
+    /**
+     * A text, a table or a shape under a hanging text, {@code breaks} page breaks and a paragraph,
+     * on pages as tall as leaves {@code free} points under what stands above the breaks.
+     */
+    private static DocumentSession brokenWithRoom(String above, int breaks, double free) throws Exception {
+        double tall = 700;
+        try (DocumentSession measured = broken(above, breaks, tall)) {
+            tall -= roomOnTheFirstPage(measured) - free;
+        }
+        DocumentSession session = broken(above, breaks, tall);
+        assertThat(roomOnTheFirstPage(session)).as("points free under the first page's content")
+                .isCloseTo(free, within(0.01));
+        return session;
+    }
+
+    private static DocumentSession broken(String above, int breaks, double pageHeight) {
+        DocumentSession session = GraphCompose.document().pageSize(400, pageHeight)
+                .margin(DocumentInsets.of(BREAK_PAGE_MARGIN)).create();
+        session.pageFlow(page -> {
+            page.addParagraph("Above");
+            switch (above) {
+                case "table" -> page.addTable(rows -> {
+                    rows.autoColumns(2);
+                    for (int row = 1; row <= 12; row++) {
+                        rows.row("Row " + row, "Value " + row);
+                    }
+                });
+                case "hanging" -> page
+                        .addCanvas(360, 26, canvas -> canvas.position(new ParagraphBuilder().text("Low").build(), 0, 60))
+                        .addShape(100, 60, DocumentColor.rgb(238, 242, 247));
+                default -> {
+                    for (int line = 1; line <= 12; line++) {
+                        page.addParagraph("Text " + line);
+                    }
+                }
+            }
+            for (int index = 0; index < breaks; index++) {
+                page.addPageBreak(pageBreak -> { });
+            }
+            page.addParagraph("After the break");
+        });
+        return session;
+    }
+
+    /** How far above the bottom margin the lowest block standing on the first page alone ends. */
+    private static double roomOnTheFirstPage(DocumentSession session) throws Exception {
+        return session.layoutGraph().nodes().stream()
+                       .filter(node -> node.startPage() == 0 && node.endPage() == 0 && node.placementHeight() > 0)
+                       .mapToDouble(PlacedNode::placementY).min().orElseThrow() - BREAK_PAGE_MARGIN;
     }
 
     @Test

@@ -234,6 +234,13 @@ final class ObsidianStyles {
     static final double TABLE_INSET = px(22);
     static final double TABLE_W = CONTENT_W - 2 * TABLE_INSET;
     static final double[] COLUMN_SHARES = {0.0578, 0.4177, 0.0763, 0.1527, 0.1527, 0.1428};
+
+    /** What each column of money takes from the description for a decimal place past the second: a digit's width. */
+    static final double EXTRA_PLACE_SHARE = 0.012;
+
+    /** What the total takes from its label for such a place. */
+    static final double TOTAL_DUE_EXTRA_PLACE_SHARE = 0.15;
+
     static final double CELL_PAD_L = px(2);
     static final double CELL_PAD_R = px(10);
 

@@ -91,6 +91,30 @@ final class OrangeOpsMain {
      */
     static void compose(SectionBuilder main, ParagraphSection profile, EntriesSection experience,
                         EntriesSection metrics, EntriesSection additional) {
+        OrangeOpsWidgets.stack(main, blocks(profile, experience, metrics, additional),
+                MAIN_JOIN_INK);
+    }
+
+    /**
+     * The column in pieces that move to another page whole, for a CV longer than
+     * the page: the profile, each role, the metric strip and the closing lines.
+     *
+     * @param profile    the opening prose, or {@code null}
+     * @param experience the roles held, or {@code null}
+     * @param metrics    the metric strip, or {@code null}
+     * @param additional the closing lines, or {@code null}
+     * @return the pieces, in order
+     */
+    static List<ColumnPages.Block> pieces(ParagraphSection profile, EntriesSection experience,
+                                          EntriesSection metrics, EntriesSection additional) {
+        return OrangeOpsWidgets.pieces(blocks(profile, experience, metrics, additional),
+                MAIN_JOIN_INK);
+    }
+
+    private static List<OrangeOpsWidgets.Block> blocks(ParagraphSection profile,
+                                                       EntriesSection experience,
+                                                       EntriesSection metrics,
+                                                       EntriesSection additional) {
         List<OrangeOpsWidgets.Block> blocks = new ArrayList<>();
         if (SectionLookup.hasContent(profile)) {
             blocks.add(new OrangeOpsWidgets.Block("Profile",
@@ -98,8 +122,17 @@ final class OrangeOpsMain {
         }
         if (SectionLookup.hasContent(experience)) {
             // A bullet list ends on a full sentence, which descends.
+            int last = experience.entries().size() - 1;
+            List<ColumnPages.Block> roles = new ArrayList<>();
+            roles.add(ColumnPages.Block.of("Role_0", column -> renderRoles(column, experience, 0, 0)));
+            for (int i = 1; i <= last; i++) {
+                int index = i;
+                roles.add(OrangeOpsWidgets.entry("Role_" + index, JOB_GAP,
+                        column -> renderRoles(column, experience, index, index)));
+            }
             blocks.add(new OrangeOpsWidgets.Block("Experience",
-                    column -> renderExperience(column, experience), LATO, BODY_SIZE, true));
+                    column -> renderRoles(column, experience, 0, last), LATO, BODY_SIZE, true,
+                    roles));
         }
         if (SectionLookup.hasContent(metrics)) {
             blocks.add(new OrangeOpsWidgets.Block("Metrics",
@@ -109,7 +142,7 @@ final class OrangeOpsMain {
             blocks.add(new OrangeOpsWidgets.Block("Additional",
                     column -> renderAdditional(column, additional), LATO, BODY_SIZE, false));
         }
-        OrangeOpsWidgets.stack(main, blocks, MAIN_JOIN_INK);
+        return blocks;
     }
 
     /**
@@ -134,7 +167,9 @@ final class OrangeOpsMain {
     }
 
     /**
-     * The roles held — a title/date line, an accent company line, and bullets.
+     * The roles from {@code from} to {@code to} — a title/date line, an accent
+     * company line, and bullets — under the heading when the first is the first
+     * role. A later role that opens the run has no gap above it.
      *
      * <p>The title line is a two-column table with the date anchored top right,
      * so the date lands on the column's right edge whatever its length. The
@@ -142,21 +177,23 @@ final class OrangeOpsMain {
      * charcoal as their text, so the marker colour is not fighting the
      * style.</p>
      */
-    private static void renderExperience(SectionBuilder main, EntriesSection experience) {
-        main.addSection("Experience", block -> {
+    private static void renderRoles(SectionBuilder main, EntriesSection experience,
+                                    int from, int to) {
+        main.addSection(from == 0 ? "Experience" : "Experience_" + from, block -> {
             block.spacing(0);
-            heading(block, "Experience", experience.title());
+            if (from == 0) {
+                heading(block, "Experience", experience.title());
+            }
             List<CvEntry> entries = experience.entries();
             double dateWidth = MAIN_WIDTH * DATE_COLUMN_RATIO;
-            for (int i = 0; i < entries.size(); i++) {
+            for (int i = from; i <= to; i++) {
                 CvEntry entry = entries.get(i);
                 int index = i;
-                boolean first = i == 0;
+                double above = i == 0 ? EXPERIENCE_RULE_TO_BODY : i == from ? 0 : JOB_GAP;
                 block.addTable(table -> {
                     table.name("JobHead" + index);
                     table.width(MAIN_WIDTH);
-                    table.margin(new DocumentInsets(first ? EXPERIENCE_RULE_TO_BODY : JOB_GAP, 0,
-                            JOB_TITLE_TO_COMPANY, 0));
+                    table.margin(new DocumentInsets(above, 0, JOB_TITLE_TO_COMPANY, 0));
                     table.columns(
                             DocumentTableColumn.fixed(MAIN_WIDTH - dateWidth),
                             DocumentTableColumn.fixed(dateWidth));

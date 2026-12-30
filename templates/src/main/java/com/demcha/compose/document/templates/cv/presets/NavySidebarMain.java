@@ -91,7 +91,7 @@ final class NavySidebarMain {
      * @param identity whose name to draw
      */
     static void composeName(SectionBuilder section, CvIdentity identity) {
-        pad(section);
+        pad(section, MAIN_PAD_TOP);
         section.addSection("Identity", inner -> renderName(inner, identity));
     }
 
@@ -102,30 +102,119 @@ final class NavySidebarMain {
                         EntriesSection experience,
                         ParagraphSection achievements,
                         ParagraphSection certifications) {
-        pad(section);
-        section.addSection("Identity", inner -> {
-            // The name itself is drawn by composeName; this keeps its place.
-            ReadingOrderColumns.holdPlace(inner, "NamePlace", name, NAME_MARGIN);
-            renderRole(inner, identity);
-        });
+        pad(section, MAIN_PAD_TOP);
+        renderIdentity(section, identity, name, ROLE_TO_SUMMARY);
         if (SectionLookup.hasContent(summary)) {
             section.addSection("Summary", inner -> renderSummary(inner, summary));
         }
         if (SectionLookup.hasContent(experience)) {
-            rule(section, SUMMARY_RULE_GAP_BELOW);
-            section.addSection("Experience", inner -> renderExperience(inner, experience));
+            rule(section, RULE_GAP_ABOVE, SUMMARY_RULE_GAP_BELOW);
+            renderJobs(section, experience, 0, experience.entries().size() - 1);
         }
         if (SectionLookup.hasContent(achievements)) {
-            rule(section, RULE_GAP_BELOW);
-            section.addSection("Achievements", inner ->
-                    renderBulletBlock(inner, NavySidebarIcons.TROPHY, achievements,
-                            "AchievementsList"));
+            rule(section, RULE_GAP_ABOVE, RULE_GAP_BELOW);
+            renderAchievements(section, achievements);
         }
         if (SectionLookup.hasContent(certifications)) {
-            rule(section, RULE_GAP_BELOW);
-            section.addSection("Certifications", inner ->
-                    renderBulletBlock(inner, NavySidebarIcons.CERTIFICATE, certifications,
-                            "CertificationsList"));
+            rule(section, RULE_GAP_ABOVE, RULE_GAP_BELOW);
+            renderCertifications(section, certifications);
+        }
+    }
+
+    /**
+     * One block of the column in a CV longer than the sheet.
+     *
+     * @param job   the job's index, or {@link #NO_JOB}: the jobs that share a
+     *              page are strung on one rail
+     * @param block the block as a plan measures it
+     */
+    record Piece(int job, ColumnPages.Block block) {
+    }
+
+    /** The {@link Piece#job} of a block that is not a job. */
+    private static final int NO_JOB = -1;
+
+    /**
+     * The column as blocks that move to another page whole, for a CV longer
+     * than the sheet: the name's place with the role, the summary, each job,
+     * the achievements and the certifications. The first job carries the
+     * heading, and the hairline above a block is its lead, left out where the
+     * block opens a page. A later job's lead is the gap between two jobs, which
+     * only the plan counts: on the page the timeline sets it.
+     *
+     * @param name the size of the name, whose place the first block holds
+     */
+    static List<Piece> pieces(CvIdentity identity,
+                              ReadingOrderColumns.Box name,
+                              ParagraphSection summary,
+                              EntriesSection experience,
+                              ParagraphSection achievements,
+                              ParagraphSection certifications) {
+        List<Piece> pieces = new ArrayList<>();
+        pieces.add(new Piece(NO_JOB, ColumnPages.Block.of("Identity",
+                main -> renderIdentity(main, identity, name, 0))));
+        // The gap under the role goes to whatever follows it.
+        double above = ROLE_TO_SUMMARY;
+        if (SectionLookup.hasContent(summary)) {
+            pieces.add(new Piece(NO_JOB, new ColumnPages.Block("Summary",
+                    main -> main.addSpacer(gap -> gap.name("SummaryGap").height(ROLE_TO_SUMMARY)),
+                    main -> main.addSection("Summary", inner -> renderSummary(inner, summary)))));
+            above = 0;
+        }
+        if (SectionLookup.hasContent(experience)) {
+            double ruleAbove = RULE_GAP_ABOVE + above;
+            for (int i = 0; i < experience.entries().size(); i++) {
+                int job = i;
+                pieces.add(new Piece(job, new ColumnPages.Block(jobsName(job),
+                        job == 0
+                                ? main -> rule(main, ruleAbove, SUMMARY_RULE_GAP_BELOW)
+                                : main -> main.addSpacer(gap -> gap
+                                        .name("JobGap_" + job).height(ENTRY_GAP)),
+                        main -> renderJobs(main, experience, job, job))));
+            }
+            above = 0;
+        }
+        if (SectionLookup.hasContent(achievements)) {
+            double ruleAbove = RULE_GAP_ABOVE + above;
+            pieces.add(new Piece(NO_JOB, new ColumnPages.Block("Achievements",
+                    main -> rule(main, ruleAbove, RULE_GAP_BELOW),
+                    main -> renderAchievements(main, achievements))));
+            above = 0;
+        }
+        if (SectionLookup.hasContent(certifications)) {
+            double ruleAbove = RULE_GAP_ABOVE + above;
+            pieces.add(new Piece(NO_JOB, new ColumnPages.Block("Certifications",
+                    main -> rule(main, ruleAbove, RULE_GAP_BELOW),
+                    main -> renderCertifications(main, certifications))));
+        }
+        return pieces;
+    }
+
+    /**
+     * One page of the column in a longer CV: its padding, and the blocks the
+     * plan put there, the jobs among them on one rail. The gap at the top of a
+     * page after the first stands above both columns and is not this one's.
+     */
+    static void composePage(SectionBuilder section, List<Piece> pieces, EntriesSection experience,
+                            List<Integer> onPage, boolean firstPage) {
+        pad(section, firstPage ? MAIN_PAD_TOP : 0);
+        int at = 0;
+        while (at < onPage.size()) {
+            Piece piece = pieces.get(onPage.get(at));
+            if (at > 0 && piece.block().lead() != null) {
+                piece.block().lead().accept(section);
+            }
+            if (piece.job() == NO_JOB) {
+                piece.block().content().accept(section);
+                at++;
+                continue;
+            }
+            int last = at;
+            while (last + 1 < onPage.size() && pieces.get(onPage.get(last + 1)).job() != NO_JOB) {
+                last++;
+            }
+            renderJobs(section, experience, piece.job(), pieces.get(onPage.get(last)).job());
+            at = last + 1;
         }
     }
 
@@ -137,42 +226,53 @@ final class NavySidebarMain {
      * follow it.
      *
      * @param section  the main column
+     * @param gapAbove the gap between the block above and the rule
      * @param gapBelow the gap between the rule and the block it opens
      */
-    private static void rule(SectionBuilder section, double gapBelow) {
+    private static void rule(SectionBuilder section, double gapAbove, double gapBelow) {
         section.addLine(line -> line
                 .name("SectionRule")
                 .horizontal(MAIN_CONTENT_WIDTH)
                 .thickness(MAIN_RULE_THICKNESS)
                 .color(MAIN_RULE)
-                .margin(new DocumentInsets(RULE_GAP_ABOVE, 0, gapBelow, 0)));
+                .margin(new DocumentInsets(gapAbove, 0, gapBelow, 0)));
     }
 
     // -- identity --------------------------------------------------------
 
-    private static void pad(SectionBuilder section) {
+    private static void pad(SectionBuilder section, double top) {
         section.spacing(0)
-                .padding(new DocumentInsets(MAIN_PAD_TOP, PAGE_MARGIN, PAGE_MARGIN, TROUGH));
+                .padding(new DocumentInsets(top, PAGE_MARGIN, PAGE_MARGIN, TROUGH));
+    }
+
+    private static void renderIdentity(SectionBuilder section, CvIdentity identity,
+                                       ReadingOrderColumns.Box name, double gapBelow) {
+        section.addSection("Identity", inner -> {
+            // The name itself is drawn by composeName; this keeps its place.
+            ReadingOrderColumns.holdPlace(inner, "NamePlace", name, NAME_MARGIN);
+            renderRole(inner, identity, gapBelow);
+        });
     }
 
     private static void renderName(SectionBuilder section, CvIdentity identity) {
         DocumentTextStyle nameStyle = style(NAME_SIZE, INK, DocumentTextDecoration.DEFAULT);
+        String name = ReadingOrderColumns.withoutBlankEnd(identity.name().full());
         section.addParagraph(p -> p
                 .name(NAME)
-                .text(identity.name().full().toUpperCase(Locale.ROOT))
+                .text(name.toUpperCase(Locale.ROOT))
                 .textStyle(nameStyle)
                 .align(TextAlign.LEFT)
                 .margin(NAME_MARGIN));
     }
 
-    private static void renderRole(SectionBuilder section, CvIdentity identity) {
+    private static void renderRole(SectionBuilder section, CvIdentity identity, double gapBelow) {
         DocumentTextStyle roleStyle = style(ROLE_SIZE, ACCENT, DocumentTextDecoration.BOLD);
         section.addParagraph(p -> {
             p.name("Role");
             p.textStyle(roleStyle);
             tracked(p, identity.jobTitle().toUpperCase(Locale.ROOT), roleStyle);
             p.align(TextAlign.LEFT);
-            p.margin(new DocumentInsets(0, 0, ROLE_TO_SUMMARY, 0));
+            p.margin(new DocumentInsets(0, 0, gapBelow, 0));
         });
     }
 
@@ -193,28 +293,38 @@ final class NavySidebarMain {
 
     // -- experience ------------------------------------------------------
 
+    /** The name of the section that begins with this job. */
+    private static String jobsName(int from) {
+        return from == 0 ? "Experience" : "Experience_" + from;
+    }
+
     /**
      * The roles held, strung on a vertical rail with a filled marker at each
-     * one.
+     * one: the jobs {@code from} to {@code to}, under the heading when the
+     * first of them is among them.
      *
-     * <p>The rail stops at the last marker, which is what {@code MARKER_TO_MARKER} means. It
-     * used to be the section's left accent, and an accent runs the full height of what its
-     * section holds — so the last role's body was composed in a second section outside the
-     * rail to keep the line from running on to the foot of the block. The extent says it
-     * directly now, and that sibling section is gone.</p>
-     *
-     * <p>Wrapped in a layer because a row nested in a row cell is refused and this sheet's
-     * main column is one.</p>
+     * <p>The rail runs from the first of their markers to the last, not to the foot of the
+     * last role's text.</p>
      */
-    private static void renderExperience(SectionBuilder section, EntriesSection experience) {
-        sectionHeader(section, NavySidebarIcons.BRIEFCASE, experience.title());
+    private static void renderJobs(SectionBuilder section, EntriesSection experience,
+                                   int from, int to) {
+        section.addSection(jobsName(from), inner -> {
+            if (from == 0) {
+                sectionHeader(inner, NavySidebarIcons.BRIEFCASE, experience.title());
+            }
+            renderRail(inner, experience.entries().subList(from, to + 1),
+                    from == 0 ? HEADER_TO_BODY : 0);
+        });
+    }
+
+    private static void renderRail(SectionBuilder section, List<CvEntry> jobs, double gapAbove) {
         SectionBuilder holder = new SectionBuilder();
         holder.name("ExperienceRailHolder");
         holder.spacing(0);
         // The rail starts where the first marker's band does, which is half a title's
-        // overhang below the heading; the axis column centres the rail on itself, so the
-        // timeline starts half a marker further left than the accent did.
-        holder.margin(new DocumentInsets(HEADER_TO_BODY + TITLE_OVERFLOW, 0, 0,
+        // overhang below the heading or the top of the page; the axis column centres the
+        // rail on itself, so the timeline starts half a marker to the left of the rail.
+        holder.margin(new DocumentInsets(gapAbove + TITLE_OVERFLOW, 0, 0,
                 RAIL_MARGIN_LEFT - MARKER_DIAMETER / 2.0));
         holder.addTimeline(timeline -> {
             timeline.markerOnRail()
@@ -225,14 +335,14 @@ final class NavySidebarMain {
                     .markerGap(ENTRY_TEXT_INSET - MARKER_DIAMETER / 2.0)
                     .gutter(0)
                     .spacing(ENTRY_GAP + TITLE_OVERFLOW);
-            for (CvEntry entry : experience.entries()) {
+            for (CvEntry entry : jobs) {
                 timeline.entry(entryMarker(entry), e -> e.content(body -> renderEntry(body, entry)));
             }
         });
         DocumentNode node = holder.build();
         // The timeline goes in through a layer stack rather than straight into the
-        // section. A timeline publishes a row, a row cannot nest inside a row cell,
-        // and this section can sit in one — the stack is what insulates it.
+        // section. A timeline publishes a row, and a row cannot nest inside a row cell:
+        // with the stack between them this section could sit in one.
         // Unwinding the stacks that turn out not to need it buys no capability, so
         // they stay until that is done as its own deliberate cleanup.
         section.addLayerStack(stack -> stack
@@ -310,6 +420,16 @@ final class NavySidebarMain {
     }
 
     // -- closing blocks --------------------------------------------------
+
+    private static void renderAchievements(SectionBuilder section, ParagraphSection block) {
+        section.addSection("Achievements", inner ->
+                renderBulletBlock(inner, NavySidebarIcons.TROPHY, block, "AchievementsList"));
+    }
+
+    private static void renderCertifications(SectionBuilder section, ParagraphSection block) {
+        section.addSection("Certifications", inner ->
+                renderBulletBlock(inner, NavySidebarIcons.CERTIFICATE, block, "CertificationsList"));
+    }
 
     /** A badged heading over an indented bullet list, one bullet per line. */
     private static void renderBulletBlock(SectionBuilder section, String iconToken,

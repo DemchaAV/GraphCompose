@@ -37,6 +37,9 @@ public final class PdfHeaderFooterRenderer {
     private static final org.slf4j.Logger RENDER_LOG =
             org.slf4j.LoggerFactory.getLogger("com.demcha.compose.engine.render");
 
+    private static final String SOFT_HYPHEN = Character.toString(0x00AD);
+    private static final char NO_BREAK_SPACE = (char) 0x00A0;
+
     private PdfHeaderFooterRenderer() {
         // static helper
     }
@@ -142,7 +145,7 @@ public final class PdfHeaderFooterRenderer {
         // '?' instead of crashing the whole document render — the same policy
         // the body text runs under, since the engine has no fallback chain.
         String leftText = GlyphFallbackLogger.sanitize(font,
-                config.resolveTokens(config.getLeftText(), currentPage, totalPages));
+                asOneLine(config.resolveTokens(config.getLeftText(), currentPage, totalPages)));
         if (!leftText.isEmpty()) {
             cs.beginText();
             cs.setFont(font, fontSize);
@@ -152,7 +155,7 @@ public final class PdfHeaderFooterRenderer {
         }
 
         String centerText = GlyphFallbackLogger.sanitize(font,
-                config.resolveTokens(config.getCenterText(), currentPage, totalPages));
+                asOneLine(config.resolveTokens(config.getCenterText(), currentPage, totalPages)));
         if (!centerText.isEmpty()) {
             float textWidth = font.getStringWidth(centerText) / 1000f * fontSize;
             float centerX = marginLeft + (usableWidth - textWidth) / 2f;
@@ -164,7 +167,7 @@ public final class PdfHeaderFooterRenderer {
         }
 
         String rightText = GlyphFallbackLogger.sanitize(font,
-                config.resolveTokens(config.getRightText(), currentPage, totalPages));
+                asOneLine(config.resolveTokens(config.getRightText(), currentPage, totalPages)));
         if (!rightText.isEmpty()) {
             float textWidth = font.getStringWidth(rightText) / 1000f * fontSize;
             float rightX = pageWidth - marginRight - textWidth;
@@ -190,6 +193,24 @@ public final class PdfHeaderFooterRenderer {
             cs.lineTo(pageWidth - marginRight, separatorY);
             cs.stroke();
         }
+    }
+
+    /**
+     * The text of a slot as the one line it is drawn in: without its soft hyphens, which show only
+     * where a line breaks, and with an ordinary space for each no-break space.
+     *
+     * <p>Both characters are about where a line may break, so this stands after every decision about
+     * that; today there is none, as a slot is drawn in one line however long it is. Done earlier, a
+     * no-break space would already be one a line can break at, and the place a soft hyphen offers
+     * would be lost. It stands before the font is asked for its glyphs, so a font without the two
+     * characters neither draws {@code '?'} nor warns, and before the text is measured, so a centred
+     * or right slot is placed by the width of what it shows.</p>
+     *
+     * <p>Only these two are touched. The clean-up of body text also takes out private-use characters,
+     * and an icon font draws its icons with them.</p>
+     */
+    private static String asOneLine(String text) {
+        return text == null ? null : text.replace(SOFT_HYPHEN, "").replace(NO_BREAK_SPACE, ' ');
     }
 
     /** Whether a zone is drawn on any page of a window of {@code pageCount} pages. */

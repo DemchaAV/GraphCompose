@@ -145,9 +145,19 @@ final class OrangeOpsWidgets {
      * @param trailingFace     the face of the block's last line
      * @param trailingSize     that line's type size
      * @param trailingDescends whether the design's own last line there descends
+     * @param pieces           what of the block moves to another page whole, in order; the
+     *                         first carries the heading
      */
     record Block(String name, Consumer<SectionBuilder> render, Face trailingFace,
-                 double trailingSize, boolean trailingDescends) {
+                 double trailingSize, boolean trailingDescends,
+                 List<ColumnPages.Block> pieces) {
+
+        /** A block that moves to another page as one piece. */
+        Block(String name, Consumer<SectionBuilder> render, Face trailingFace,
+              double trailingSize, boolean trailingDescends) {
+            this(name, render, trailingFace, trailingSize, trailingDescends,
+                    List.of(ColumnPages.Block.of(name, render)));
+        }
     }
 
     /**
@@ -170,17 +180,65 @@ final class OrangeOpsWidgets {
             if (i == blocks.size() - 1) {
                 continue;
             }
-            double[] ink = joinInk[Math.min(i, joinInk.length - 1)];
-            double above = OrangeOpsStyles.boxGap(ink[0], block.trailingFace(),
-                    block.trailingSize(), block.trailingDescends(), null, 0);
-            double below = OrangeOpsStyles.boxGap(ink[1], null, 0, DISPLAY, HEADING_SIZE);
-            column.addLine(line -> line
-                    .name("After" + block.name() + "Rule")
-                    .fill()
-                    .thickness(RULE_THICKNESS)
-                    .color(RULE)
-                    .margin(new DocumentInsets(above, 0, below, 0)));
+            joinRule(column, block, joinInk[Math.min(i, joinInk.length - 1)]);
         }
+    }
+
+    /**
+     * The same column in pieces, for a CV longer than the page: what
+     * {@link ColumnPages} packs onto pages and draws there.
+     *
+     * <p>The hairline of a join leads the block below it, so a block that opens
+     * a page leaves it behind. Its spacing is the one its place in the column
+     * gives it, whatever page it lands on.</p>
+     *
+     * @param blocks  the blocks that have content, in the order the design has them
+     * @param joinInk each join's {above, below} spacing in design pixels
+     * @return the pieces, in order
+     */
+    static List<ColumnPages.Block> pieces(List<Block> blocks, double[][] joinInk) {
+        List<ColumnPages.Block> pieces = new ArrayList<>();
+        for (int i = 0; i < blocks.size(); i++) {
+            List<ColumnPages.Block> own = blocks.get(i).pieces();
+            if (i == 0) {
+                pieces.addAll(own);
+                continue;
+            }
+            Block above = blocks.get(i - 1);
+            double[] ink = joinInk[Math.min(i - 1, joinInk.length - 1)];
+            pieces.add(new ColumnPages.Block(own.get(0).name(),
+                    column -> joinRule(column, above, ink), own.get(0).content()));
+            pieces.addAll(own.subList(1, own.size()));
+        }
+        return pieces;
+    }
+
+    /**
+     * An entry after the first of its block: it moves to another page whole, and
+     * keeps the block's gap above it only below another entry.
+     *
+     * @param name    the piece's name
+     * @param gap     the gap the block leaves between two entries
+     * @param content draws the entry, with no gap of its own above it
+     * @return the piece
+     */
+    static ColumnPages.Block entry(String name, double gap, Consumer<SectionBuilder> content) {
+        return new ColumnPages.Block(name, column -> column.addSpacer(spacer -> spacer
+                .name(name + "Gap")
+                .height(gap)), content);
+    }
+
+    /** The hairline under {@code block}, {@code ink} = {above, below} it in design pixels. */
+    private static void joinRule(SectionBuilder column, Block block, double[] ink) {
+        double above = OrangeOpsStyles.boxGap(ink[0], block.trailingFace(),
+                block.trailingSize(), block.trailingDescends(), null, 0);
+        double below = OrangeOpsStyles.boxGap(ink[1], null, 0, DISPLAY, HEADING_SIZE);
+        column.addLine(line -> line
+                .name("After" + block.name() + "Rule")
+                .fill()
+                .thickness(RULE_THICKNESS)
+                .color(RULE)
+                .margin(new DocumentInsets(above, 0, below, 0)));
     }
 
     /** A body split into the lines it was written as, blanks dropped. */

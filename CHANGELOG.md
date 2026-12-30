@@ -3,6 +3,508 @@
 All notable changes to GraphCompose are documented here. Versions
 follow semantic versioning; release dates are ISO 8601.
 
+## v2.6.2 — Planned
+
+- **Passwords and permissions set on a session now reach the PDF** when you pass in a backend of your
+  own, so some PDFs that opened freely ask for a password now. A render whose protection would come
+  out weaker fails. More under [Passwords and permissions](#passwords-and-permissions).
+- **Six CV templates go on to more pages** instead of stopping with an exception or leaving page 1
+  empty: `OrangeOps`, `Panel`, `NavySidebar`, `CharcoalGold`, `SlateOrange` and `MidnightNavy`. **Set
+  `pageMargins`, headers, footers and fonts before `compose`.**
+- **Templates print more of what you give them**: your photograph in `SidebarPortrait`, your job title in four
+  CV templates, and in `ObsidianInvoice` a line's tax only where the invoice confirms it. What they still
+  leave out or print wrong is under [Known limits of the templates](#known-limits-of-the-templates).
+- **Tables, and texts in several styles from one font file, cost less.** Measured
+  [against 2.6.1](docs/operations/performance.md#262-against-261) on Java 21, a table of 500 rows with
+  left-aligned text allocates 27 to 35 % less memory, a shipping label 24 % and an invoice 8 %, and
+  they are drawn 9 to 19 % faster. A CV without tables, a Markdown document and another label, served
+  over HTTP, showed no difference in speed.
+- **Many CVs in one session can take longer than before** in seven CV templates. Use
+  [a session for each CV](docs/operations/production-rendering.md#many-cvs-in-one-job).
+
+No public API changes.
+
+### What you may have to change
+
+- You open a PDF that now asks for its password, to stamp or merge it for example.
+- The backend's protection is weaker than the session's, or the first protected section of a document
+  is weaker than another section or the backend: that render throws an `IllegalStateException` now.
+- You give `SidebarPortrait` a photograph that is no picture, or a PNG that is cut off.
+- You print `ObsidianInvoice` with lines that have no `vatRate` and totals that do not match their
+  taxes, with a sale and a refund or a discount among such lines, or with a `vatRate` that has no `%` or
+  does not fit the line's amount: the tax cell of such a line can be empty now. Give the line its
+  `vatRate`, as `20%`.
+- You print `ObsidianInvoice` in dinars or another currency with three decimal places, where every amount
+  has all three now, or with amounts finer than a penny: £0.125 is £0.13 now, not £0.12.
+- You use one of the six CV templates above, and
+  - catch its `AtomicNodeTooLargeException` at the render: for a block too tall for a page it comes
+    from `compose` now. Keep the `catch` at the render too: a page made smaller after `compose`, for
+    example, can still stop it there,
+  - save a CV as DOCX that has a block too tall for a page,
+  - or set the page size, `pageMargins`, headers, footers or fonts after `compose`.
+- You draw `ProfessionalSidebar` or `TerracottaRail` behind a page with side margins of its own, or
+  with side margins on the CV's first page only: a few CVs that were drawn there can be refused now.
+- You compose many CVs in one session: give each a session of its own.
+
+**If you compare PDFs byte for byte, renew the stored ones.** The default Producer names the version,
+so every PDF that keeps it differs from the one 2.6.1 wrote. With a Producer of your own, these still
+differ:
+
+- PDFs with a table, also one that a template draws. Most invoice templates do, and so do some CVs,
+  `OrangeOps` and `SlateOrange` for example, with one page too;
+- PDFs with one font file for several styles or families, or with a soft hyphen or a no-break space in
+  a header or footer;
+- `SidebarPortrait` with a photograph, `CenteredHeadline`, and `MonogramSidebar`, `SidebarPortrait` and
+  `EngineeringResume` without a job title;
+- `OrangeOps`, `Panel` and `SlateOrange` longer than a page, and `SlateOrange` with a masthead that
+  needs more room than usual for its text;
+- `MidnightNavy` with more than four certifications;
+- `NavySidebar` and `MidnightNavy` longer than A4, and `CharcoalGold` longer than its page, on a larger
+  page set after `compose`;
+- `NavySidebar` with a long last name that stood over the role, or with a line break in the name, or a
+  line break or a space after it;
+- `CharcoalGold` with a long name that stood over the job title;
+- `SidebarPortrait` and `CharcoalGold` with white space at the end of a name;
+- `NavySidebar`, `CharcoalGold` and `SidebarPortrait` behind a cover letter in the same session, where
+  the name had the wrong place.
+
+**DOCX and PPTX files can differ too; renew those as well.** Among them are `SidebarPortrait` with a
+photograph, the four templates whose job title changed, `ObsidianInvoice` where a line's tax cell or an
+amount changed, a CV of the six templates that is longer than its page, `MidnightNavy` with more than
+four certifications, `SlateOrange` with such a masthead, and `NavySidebar`, `CharcoalGold` and
+`SidebarPortrait` where the name had the wrong place or has white space at its end. With such white
+space they can differ although the PDF stays the same. A DOCX can also differ where a page break has
+little room above it.
+
+### CVs of more than one page
+
+A CV a little longer than its page stopped the render of `NavySidebar`, `CharcoalGold` and
+`MidnightNavy` with an `AtomicNodeTooLargeException`. One more job was enough, or in `NavySidebar` a
+last name of 13 letters. In `OrangeOps`, `Panel` and `SlateOrange` such a CV left page 1 empty below
+the masthead or the profile, and a longer one stopped the render too.
+
+Now each column fills page 1 and goes on to the next page. A block moves whole: a job, a degree, a list
+or the profile, for example. In `NavySidebar`, `CharcoalGold` and `MidnightNavy` the colour of the
+columns runs down every page. A CV that fits its page looks as before; the exceptions are some names in
+`NavySidebar` and `CharcoalGold`, in `SlateOrange` a masthead that needs more room than usual for its
+text, and in `MidnightNavy` more than four certifications, all described below.
+
+This holds for all six:
+
+- **A block taller than a page between its margins is still refused** with that exception. `compose`
+  throws it now and not the render, and the message names the block. Such a CV cannot be saved as DOCX
+  any more, which it could before.
+- **The pages are fixed in `compose`.** Set `pageMargins`, headers and footers before it. `Panel` and
+  `CharcoalGold` take the page size and the margins the session has then, so set those first too. The
+  other four set A4 and their own margins themselves.
+- **A page size set after `compose` does not change the pages.** On a larger page a longer CV no longer
+  goes on one page, and a block that only the larger page would hold is refused. A smaller page can
+  leave a page empty or stop the render. US Letter is one of those: it is wider than A4 but less high.
+  A `pageMargins` rule that leaves later pages less room can do the same.
+- **Register the fonts before `compose`**, unless `graph-compose-fonts` brings them. It does not bring
+  the heading font of `OrangeOps`. With a font registered later, `compose` fails in `NavySidebar` and
+  `CharcoalGold`, and in the other four a longer CV does not get its pages.
+- **The log can hold a `document.layout.failed` warning although the document comes out whole**: for a
+  longer CV, one behind a letter, one composed before its font is registered, and in `NavySidebar` and
+  `CharcoalGold` one behind a page too low for its name.
+
+**Use a session for each CV.** Two things happen to CVs that share one:
+
+- **One page can hold two people.** A longer CV of `OrangeOps`, `Panel`, `NavySidebar`, `CharcoalGold`
+  or `MidnightNavy` can begin under the end of the CV before it, where that page has room. A page break
+  between them avoids that too. A `SlateOrange` CV can begin on the page of a short one before it.
+- **Many CVs take longer than in 2.6.1**, CVs of one page too, in these five templates and in
+  `SidebarPortrait`. Each CV lays out again what the session already holds, a longer one several times,
+  so the extra time grows with the square of their number. 80 CVs of one page in one session, composed
+  and laid out on Java 21, took 3.4 to 7.2 seconds in these six where 2.6.1 took 1.2 to 1.9. With a
+  session for each there is no such difference. The
+  [operations guide](docs/operations/production-rendering.md#many-cvs-in-one-job) has the times and the
+  memory. `SlateOrange` takes longer only behind a CV of its own that is longer than a page or has a
+  masthead that needs more room than usual.
+
+What differs from one template to the next:
+
+- **`OrangeOps`**: an achievement moves by itself. The top margin of a later page counts, so a block
+  just under the height of a page is refused too, unless everything below the name fits one page.
+- **`Panel`**: a card is cut between two entries, and only an entry moves whole. The rest of the card
+  opens the next page in a card with a whole frame and no heading. The profile above the columns can run
+  on to the next page.
+- **`MidnightNavy`**: the certifications move row by row, four to a row at most.
+- **`SlateOrange` and `CharcoalGold`**: the degrees and certificates of `SlateOrange` are one block, and
+  so are the certifications and achievements of `CharcoalGold`.
+- **`NavySidebar` and `CharcoalGold`, side margins**: on the CV's pages they can hide text of the
+  sidebar without an exception, from about 65 points in `NavySidebar`, and from about 70 in
+  `CharcoalGold` or less on a page narrower than A4.
+
+#### The name in `NavySidebar` and `CharcoalGold`
+
+The name still comes first in the text a reader or a parser takes from the PDF, then the contact lines
+where they fit page 1. These faults are mended, for a CV of one page too:
+
+- Some long names, most of them with a hyphen, stood over the line below: "Anna Maria Sophia
+  Schmidt-Rottenberger" in `NavySidebar`, "Jo Papadopoulos Schmidt-Rottenberger" in `CharcoalGold`. In
+  `NavySidebar` a line break before the last name could do the same. A full `CharcoalGold` CV with such
+  a name can take a second page now.
+- A line break at the end of the name left an empty line above the role or job title. So did a space
+  there in `NavySidebar`, after a name that just fits its line, and two spaces in `CharcoalGold`.
+
+One case stays. With nothing before the CV, a `pageMargins` rule can leave the first page too low, so
+that the CV begins on the second. A long name can then still stand over the line below, or in
+`CharcoalGold` leave a gap.
+
+#### The masthead of `SlateOrange`
+
+With a long name, a long job title, many specialisms or more than two links the text ran out of the
+band, and its white letters could not be seen on the white paper. The band, the orange tile and the
+line beside the contacts grow with the text now. **A CV of one page with such a masthead looks
+different for it: the text below stands lower, and a full CV takes a second page.** A longer CV used to
+repeat the dark band on page 2, with dark text on it. Later pages have no band now.
+
+Below, a higher masthead is one that has grown with its text.
+
+- **Too tall for the page.** A masthead taller than the page, with 36 links for example, is still
+  refused, at the render as before. Behind another CV with a higher masthead it is refused now too,
+  where its name and links could not be seen before. With about 34 or 35 links a CV alone in its
+  session is drawn as before: page 1 is empty below the masthead, and the last links cannot be seen.
+  Behind another CV with a higher masthead it can be refused.
+- **Page backgrounds.** A longer CV, or one with a higher masthead, draws its band and lines itself and
+  takes away the page backgrounds of the session, also those you set.
+- **Behind a `SlateOrange` CV that fits its page and has a masthead of the usual height**, in the same
+  session, a longer CV or one with a higher masthead stays as it was, the refusal too. Where that first
+  CV is short, the next one can begin on the same page, without its band, as before. A session for each
+  CV avoids both.
+- **US Letter set after `compose`** stops the render of a CV of more than one page, and leaves page 1
+  of a CV with a higher masthead empty below it.
+- **Side margins on the CV's pages** stop the render as before, unless the CV has only a profile. With
+  about 33 to 42 points the initials of such a CV can now stand half beside the orange, white on the
+  white paper.
+
+#### `MidnightNavy`
+
+- **The certifications stand four to a row at most**, and a row moves to the next page whole. All of them
+  stood side by side before: from five or six on words broke inside, and from fourteen on the issuer, the
+  year and then the name were missing without an exception. A CV with five or more looks different for it
+  and can take a page more. Up to four it looks as before.
+- **Limit: side margins on the CV's pages** move the text of the navy column to the right while the navy
+  stays. So the end of a long name or job title, and with wider margins other text too, can stand white
+  on the white paper. A full CV with such margins was refused before; a short one had the same fault.
+  With four or more certifications and margins of more than 170 points, some of their text has no width
+  left, and it is missing without an exception.
+
+### A CV behind a letter
+
+**`NavySidebar`, `CharcoalGold` and `SidebarPortrait` keep the right place for the name behind a cover
+letter in the same session.** Where the letter's page had other side margins than the CV's, the name
+could stand over the line under it or leave a gap a line too large, and some CVs that fit their page
+were refused. The place is now as high as the name is drawn on the CV's own page. White space at the
+end of a name leaves no empty line any more in `SidebarPortrait` and `CharcoalGold`.
+
+What can still go wrong there:
+
+- **The name over the line below.** In `SidebarPortrait` where the right place would make the CV taller
+  than its page. In `NavySidebar` and `CharcoalGold` where the CV's own page has side margins of more
+  than 60 points; such a `CharcoalGold` CV can be refused instead.
+- **A gap under the name.** A CV that only just does not fit under the letter can keep one. In rare
+  cases it is refused, or cut under the letter, although the next page would hold it.
+- **A refusal.** On A4, `SidebarPortrait` is refused behind a letter with side margins of about 163
+  points or more. A `CharcoalGold` CV with skills is refused under a letter with side margins of about
+  74 points or more that has no page break at its end.
+- **Changes after `compose`.** In all three, a side margin set after it, or something put before the CV
+  after it, can put the name over a text or leave a gap.
+- **A warning in the log.** In all three it can hold `document.layout.failed` although the document
+  comes out whole.
+
+### Other templates
+
+- **`SidebarPortrait` draws the photograph you give it** with `CvIdentity.portrait`, cut to the circle
+  and not squeezed. Until now it drew a face of its own there. Without a photograph the page is as
+  before. A file that is not a picture stops the render now, as in the other templates that draw one. A
+  PNG that is cut off stops the PDF and the PPTX; the DOCX is written and carries it as it is.
+- **Four CV templates print your job title, or nothing.**
+  - `CenteredHeadline` printed `PROFESSIONAL TITLE` under every name and never the title you gave. It
+    prints yours now. Without one the line goes, and everything below the name moves up by its height,
+    about 15 points.
+  - `MonogramSidebar`, `SidebarPortrait` and `EngineeringResume` printed words of their own when you
+    gave no title. They leave the line empty now, and nothing on the page moves.
+  - A title in Cyrillic comes out as question marks in the PDF and the PPTX of `CenteredHeadline`, as
+    the name does: its font, Poppins, has no such letters. A DOCX keeps the letters, and the editor
+    picks a font for them. For PDF and DOCX you can put Fira Sans behind Poppins, as the
+    [recipe for Russian and Ukrainian](docs/recipes/russian-and-ukrainian.md) shows; PPTX does not
+    read the fallback yet.
+- **`ObsidianInvoice` prints a line's tax only where the invoice confirms it**, and leaves the cell
+  empty otherwise. It used to print whatever the amount had over quantity times price, a delivery
+  charge too.
+  - **To get the figure, give the line its `vatRate`, as `20%`**, with an amount before that tax or
+    with it. The percentage itself is not printed, and a number without its `%` leaves the cell empty.
+  - A line without a rate keeps its figure where the taxes of all lines come to the tax in the totals.
+    That tax is read from the rows labelled as the tax column is, with a rate, the currency or a word
+    such as `at` or `amount` beside it: for the column `VAT`, `VAT (20%)` and `VAT at 20%` are the tax,
+    `Total VAT` is not. Beside a row that goes on with another word, as `VAT exempt subtotal`, these
+    lines have no figure. An amount at `0%` is no tax.
+  - Lines without a rate have no figure either where one amount is above quantity times price and
+    another below, by more than a penny each. A delivery of £10 and a discount of £10 cancel out, so the
+    totals agreed and both were printed as tax. A sale and a refund look the same: give them their
+    `vatRate`.
+  - Words such as `Exempt` are printed as written, and a refund's tax is below zero.
+- **`ObsidianInvoice` writes every amount with three decimal places where its currency has three**, as
+  KWD, BHD and OMR have. Only the tax of a line had them: a tax of 0.005 stood as `KWD0.00` in the
+  totals. For these currencies the columns of money and the total are a little wider and the description
+  narrower, so amounts of up to 888,888.888 stay on one line; a total of `KWD1,234.57` did not before.
+  A long label of the total, as `Montant total TTC`, can take two lines there now.
+  In every currency half of the last decimal is rounded away from zero now, as in the tax already:
+  £0.125 is printed as £0.13 and not as £0.12.
+- **`ProfessionalSidebar` takes more contact lines.** When they fit a page but not the space under the
+  initials on page 1, they open page 2 now. The template stopped with an `AtomicNodeTooLargeException`
+  before.
+- **`ProfessionalSidebar` and `TerracottaRail` with a `pageMargins` rule for later pages only.** A rule
+  with side margins from page 2 on stopped `compose` with an exception, for a CV of one page too.
+  - A CV of one page is drawn now, and most longer `ProfessionalSidebar` CVs are. The jobs and degrees
+    of `TerracottaRail` are tables of a fixed width, so a longer CV still fails when one of them goes on
+    to a page with side margins.
+  - This has a cost behind a page with side margins of its own, a letter for example, and with side
+    margins on the CV's first page only. Nearly all CVs of both templates were refused there before and
+    still are. The few that were drawn, about 1 in 100 at margins of 36 to 40 points, can be refused
+    now.
+- **A recipe for CVs and invoices in Russian and Ukrainian.** Many templates use a font without
+  Cyrillic letters, and a name or a price in ₴ then prints as question marks in the PDF. The
+  [new page](docs/recipes/russian-and-ukrainian.md) has an example to copy that mends it, and a table
+  of the fallback to use for each template font. No template changes, and the page says what stays:
+  - 18 of the 26 CV templates leave out a section titled in Russian or Ukrainian;
+  - a PPTX does not read the fallback, and in a PDF the running footers of `CobaltRota`,
+    `ConsultingInvoice`, `EditorialProposal` and `NorthlineProposal` do not.
+
+### Passwords and permissions
+
+- **PDFs that used to open freely now ask for the user password you set**: `session.render(backend)`,
+  with a `PdfFixedLayoutBackend` you build yourself, now applies the passwords and permissions set
+  with `session.protect(...)`, and `GraphCompose.documents()` applies those set on the backend you
+  pass in when no section has any. Up to and including 2.6.1 both left them out without a word.
+  With an owner password alone the PDF still opens, now with its permissions in force.
+- **Behaviour change: a render can now fail over its protection**, when that is weaker than another one
+  set for the same file. The next two sections have the rules.
+- **Any other backend now says that the password is missing**: `session.render(backend)` logs a
+  warning, on every render, when the backend cannot apply the session's protection.
+- **A PDF whose protection has no password is now warned about in the log**: it opens for anyone,
+  and its permissions cannot be relied on. The file itself is written as before.
+
+### If you protect PDFs with a backend you build
+
+`session.render(backend)` takes the protection from the backend when it has one, and from the
+session otherwise. When both have one, the backend's is written, whole, unless it is weaker than the
+session's. It is weaker when it leaves out or changes a password the session set, grants a permission
+the session denies, or has a shorter key. The render then fails before anything is written, and a
+file already there stays as it was. The message names the settings and never a password.
+
+**A permission or key length you did not set counts with its default.** A session with passwords only
+denies modifying, so a backend with `canModify(true)` is refused, even with the same passwords. Set
+the same values in both places, or set the protection in one of them only.
+
+The [PDF chrome recipe](docs/recipes/pdf-chrome.md#with-a-pdf-backend-you-build-yourself) shows the
+call.
+
+### If you protect a document of several sections
+
+A PDF made with `GraphCompose.documents()` has one protection for all its pages: the first one a
+section sets, as before. Two things are new. When no section sets one, the one on the backend you
+pass in is applied. And the one that is applied is compared, by the rules above, with every other
+section's and with the backend's: if it is weaker than one of them, `toPdfBytes`, `writePdf` and
+`buildPdf` fail before anything is written, and the message names the two places, for example
+section 1 and section 3.
+
+**Sections that differ in their passwords, permissions or key length, from each other or from the
+backend, gave a PDF before and can fail now.** If yours fail, set the same values everywhere, or set
+the protection in one place only: on one section or on the backend, it covers the whole file.
+
+### If you set a protection without an owner password
+
+Permissions cannot be relied on without one, as in every earlier version. If only the user password
+is set, or the same password is set for both, whoever opens the PDF with it has every right. If
+neither is set, or both are empty, the PDF opens for anyone; some readers then follow its
+permissions, others give every right. New in 2.6.2 is a warning in the log for that last case, once
+for each PDF written so, whichever call writes it. **Set an owner password whenever the permissions
+matter, and a different user password if the PDF must ask for one.**
+
+### Known limits of 2.6.2
+
+A protection is still not applied in these cases:
+
+| Call | What happens |
+|---|---|
+| `backend.render(graph, context)` or `backend.write(graph, context)`, called directly | Only the backend's own protection is applied: the call is not given the session |
+| `session.render(backend)` with another fixed-layout backend, or with one of your own that wraps the PDF backend | The session's protection is left out, with a warning |
+
+The metadata, watermark, headers, footers and viewer preferences are still read from one place only.
+Set in the other place, they are left out of the file, as before:
+
+| Call | Set them on |
+|---|---|
+| `session.render(backend)` | the backend |
+| `GraphCompose.documents()`, with a backend you pass in or without | the sections |
+
+New in 2.6.2 is a warning in the log. For a PDF backend it names each setting that is missing from
+the place that is read, once in a process; if both places have it, nothing is logged. For any other
+backend given to `session.render(backend)`, `PptxFixedLayoutBackend` included, it names each one set
+on the session, once in a process for each backend class, even if you set the same on the backend:
+the session cannot see that. The recipe has
+[the full list](docs/recipes/pdf-chrome.md#which-settings-your-own-backend-reads).
+
+### Known limits of the templates
+
+The tests now compare what the templates print with what they are given. They found the faults below.
+Almost all of them are older than this release, and they are not mended yet. **Look at a finished
+document before you send it, above all an invoice.** Nothing here throws an exception unless it says so.
+
+**A tax number is missing.** `ObsidianInvoice` and `ConsultingInvoice` do not print the supplier's
+`taxRegistrationNumber`, `ClassicInvoice` neither party's `taxId`. Where the law asks for it, use another
+template, or put the number into a text that is printed, such as the first of the notes.
+
+**Numbers in the invoices that take amounts** (`ConsultingInvoice`, `LumaStudioInvoice`,
+`MerchantInvoice`, `MeteredInvoice`, `ObsidianInvoice`, `PaymentsInvoice`, `PlatformInvoice`,
+`SubscriptionInvoice`, `WorkspaceInvoice`):
+
+- Amounts have two decimal places, except in `ObsidianInvoice` for a currency with three. So 5.523
+  Kuwaiti dinars print as 5.52, and an amount of 0.125 as 0.12, or 0.13 in `ObsidianInvoice`. Prices are
+  rounded like that too, but for `MeteredInvoice` and `PlatformInvoice`, which print up to four places.
+- `ConsultingInvoice` rounds a quantity to two places, and `PlatformInvoice` one with a unit.
+  `MerchantInvoice` prints a dash for a quantity of 0.
+- A large figure can be broken over two lines: a total from about a million in `ObsidianInvoice`, a
+  smaller one with a long currency code, and in `PaymentsInvoice` one near a billion. `MerchantInvoice`,
+  `MeteredInvoice`, `PlatformInvoice` and `WorkspaceInvoice` can set the currency on a line of its own.
+- **`SubscriptionInvoice` refuses large figures** with an exception: a price or an amount of 12,345.67,
+  for example. `LumaStudioInvoice` refuses a quantity of that size.
+- `LumaStudioInvoice`, `ObsidianInvoice` and `SubscriptionInvoice` print `$` or `¥` and do not say which
+  of the currencies with that sign is meant.
+
+**Fields that are not printed.** Most templates leave out some fields of their data. Examples from
+invoices are the e-mail address of the party billed, a delivery address and a line's tax rate;
+`ObsidianInvoice` prints three address lines and five entries of its masthead and drops the rest.
+`IndigoProposal` leaves out the summary, the deliverables and the timeline, and `EditorialProposal` and
+`NorthlineProposal` the recipient. In the CVs it is often the place or the link of an entry, or a middle
+name.
+
+**Entries that disappear when there are many:**
+
+- `EngineeringResume`, `MonogramSidebar` and `SidebarPortrait` print the first few jobs, degrees,
+  projects and skills, `MintEditorial` and `CompactMono` the first few skills. `OrangeOps` and
+  `VioletGrid` print one degree.
+- `SerifHeadline` sets achievements, projects and certifications side by side. With twelve, most or all
+  of their text has no width left and is missing. `VioletGrid` does the same with forty skills.
+
+**Words the author did not write.** `EditorialBlue` ends every CV with "References available upon
+request.", and `ClassicInvoice` says INVOICE whatever the title is. Some CVs print their own headings in
+place of the author's: seven call a section of certificates EDUCATION.
+
+The complete lists are in the [tests of the
+templates](qa/src/test/java/com/demcha/compose/document/templates/data), in the files named
+`*Decisions.java`.
+
+### Changed
+
+- **A font file is embedded once in a PDF.** A family with no file of its own for bold or italic
+  draws them with a file it has, and each of these styles used to embed that file again. So did a
+  second family on the same file. Now all of them share one font, in a document of several sections
+  too, if they name the file by the same path. The pages look the same.
+  - A one-page document in the four styles of a one-file family went from 27 to 8 KB.
+  - Of 400 shipping labels, the 236 that use one file for two styles got 6.5 % smaller on average.
+    Over all of these labels, each allocates 24.2 % less memory, and 8 threads draw 18.8 % more of them
+    per second, one thread 15.5 % more.
+  - One thing can change in copied text. Some fonts draw two characters with one glyph: in Lato, the
+    hyphen `‐` (U+2010) and the ordinary `-`. If text in one style or family uses one and text in
+    another style or family of the same file the other, both now copy as the one drawn first. Within
+    one style of one family it already was so.
+- **Writing a PDF with a table allocates less memory and takes less time, and the file is usually a
+  little smaller.** Measured against 2.6.1, on one thread:
+
+  | Document | Memory allocated for each | Documents per second | File |
+  |---|---:|---:|---:|
+  | 500 rows of five left-aligned cells, Helvetica | −27.5 % | +15.5 % | −3.2 % |
+  | 500 rows of five left-aligned cells, Lato | −35.3 % | +18.4 % | −1.8 % |
+  | An invoice, `ModernInvoice` | −8.2 % | +9.0 % | −0.3 % |
+
+  - The pages look the same and give the same text. A PDF with a small table can come out a few bytes
+    larger.
+  - The width of a line is no longer measured while a cell is drawn, so cells with left-aligned text
+    gain most. A line is still measured when it stands right or centred, is underlined or struck
+    through, or is drawn in part by a fallback font.
+  - The colours of a cell's fill, border and own text are written without the name of their colour
+    space. Content composed into a cell is written as before.
+- **A page break in a DOCX no longer adds a page where little room is left above it.** With less than a
+  line of text free, about 16 points, Word and LibreOffice moved the break to the next page and the
+  document got a page more than the PDF, a blank one in most cases. Where less than two lines of the
+  document's text are free, 35 points in the default size, the break's line is 0.1 points tall now, and
+  that much free is enough.
+  - Do not type on a line this low: the text prints over the line above. Press Enter at the end of the
+    last text instead. With formatting marks shown, Word writes no "Page Break" there.
+  - A page too many is still possible: where less is free than the bottom padding or margin of a card or
+    a section above the break, under Arabic text with less than a point free, at a break that is the
+    first or the last thing in a block with an anchor, and where Word or LibreOffice sets a page lower
+    than the PDF, by about 19 points or more in the default size and by less in a smaller one.
+  - A longer `Panel` CV can still have one with less than half a point free under its columns, and a
+    longer `NavySidebar` with less than 3 points in LibreOffice on Windows, which sets the columns that
+    much lower. A longer `OrangeOps` still has one in LibreOffice on Windows, for another reason. No
+    text is lost.
+  - This was measured in Word 16 and LibreOffice 26.8 on Windows, after text in the default size, a
+    table and a row of columns. With more room the file is as before.
+  - Bottom padding and margins above the break count as taken, also where the DOCX leaves them out.
+    Under text that hangs out of a canvas, a layer stack or a circle, a shape or space beside it counts
+    from the foot of that text, as the DOCX holds it. The line is also low in an export without a
+    layout, and where one break object is added at two places.
+  - Breaks at the end of a document, or of one of the documents joined with `GraphCompose.documents()`,
+    are written as before. What stands between such a break and an earlier one is now on its own page,
+    as in the PDF. The PDF's empty last page is missing in the DOCX, and a document joined after it
+    starts one page earlier. Before, that was so only with about a line of text or more free above the
+    earlier break; with less, a blank page stood in front of the content. Where there are headers or
+    footers for odd or even pages alone, the export report's note "Word adds a blank page before this
+    section" can then be wrong.
+
+### Fixed
+
+- **`session.render(backend)` and `GraphCompose.documents()` no longer drop or weaken a protection
+  without a word**, as [described above](#passwords-and-permissions). It reaches the PDF for every kind
+  of text, Arabic and letter-spaced included, whose files are encrypted only once their fonts are
+  finished. A PPTX rendered from a protected session is written as before, raster slides included, and
+  the log now says that it carries no password.
+- **`toImages(...)` and `toImage(...)` no longer fail on a document with a user password.** Nor does
+  `renderToImages(...)` of a PDF backend that has one. The pictures are those of the unprotected
+  document: whoever gets one sees the page. The PDFs written before and after them stay protected.
+- **A soft hyphen no longer shows in the header or footer of a PDF, and a no-break space copies as an
+  ordinary one.**
+  - A soft hyphen (U+00AD) shows only where a line breaks, and a header or footer never breaks. `co-op`
+    typed with one was drawn as `co-op`, or as `co?op` in a font without the character, and is now drawn
+    as `coop`, as in body text. Type an ordinary `-` where the hyphen should show. A centred or right
+    text moves by the width it lost.
+  - A no-break space (U+00A0) still never lets the line break.
+  - Searching and copying gain by it. Some fonts, Lato for one, have one glyph for a soft hyphen and
+    `-`, and one for a no-break space and the space. So one in a header could make `e-mail` or
+    `two words` in a later section in the same font copy with that character, and a search for `e-mail`
+    could miss it. `DocumentHeaderFooter` still gives back what you typed.
+
+### Documentation
+
+- The [production page](docs/operations/production-rendering.md) says how much heap a rendering thread
+  needs, what more than 32 font files cost, and why each CV should have a session of its own. The
+  [performance page](docs/operations/performance.md#262-against-261) compares 2.6.2 with 2.6.1.
+- The [PDF chrome recipe](docs/recipes/pdf-chrome.md#protection-passwords-and-permissions) says which
+  protection is applied when there are several, when a render is refused, where a password is
+  still not applied, and what a user and an owner password are each worth. It also says where each
+  of the other settings is read from when you pass in a backend; the lifecycle page no longer says
+  that a session's metadata, watermark, headers and footers reach every backend.
+- The PPTX module's README, the capability details and the lifecycle page say when the warning about
+  a protected PPTX is logged: once in a process by `writePptx`, `toPptxBytes` and `buildPptx`, on
+  every render by `session.render(backend)`.
+- The Javadoc of `toImages(...)`, the streaming recipe and the 1.9 migration guide no longer say that
+  the document is drawn without being saved and read back: it is, in memory.
+- The [API stability policy](docs/api-stability.md#binary-compatibility-enforcement)
+  names the internal method that hands the session's options to a backend.
+
+### Build and tests
+
+- `PdfProtectionPathsTest`, the table of PDF exports and protections, has no list of known gaps any
+  more. New suites cover the warnings about settings that are left out, one font for each file, the text
+  and colours of table cells, and the characters of headers and footers: `UnreadSessionOptionsTest`,
+  `PdfProtectionAndOtherSettingsTest`, `PdfDocumentFontsTest`, `PdfOneFontPerFileTest`,
+  `PdfTableTextWidthTest`, `PdfTableCellColorTest` and `PdfHeaderFooterCharactersTest`.
+
 ## v2.6.1 — 2026-12-20
 
 - **A PDF now names the GraphCompose version that made it**: by default its Producer is

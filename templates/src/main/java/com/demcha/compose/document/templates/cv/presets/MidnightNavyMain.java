@@ -15,7 +15,9 @@ import com.demcha.compose.document.templates.cv.data.CvEntry;
 import com.demcha.compose.document.templates.cv.data.EntriesSection;
 import com.demcha.compose.document.templates.cv.data.ParagraphSection;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyles.ACHIEVEMENT_DISC_DIAMETER;
 import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyles.ACHIEVEMENT_DISC_GAP;
@@ -23,9 +25,12 @@ import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyle
 import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyles.ACHIEVEMENT_RULE_THICKNESS;
 import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyles.BODY;
 import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyles.BODY_SIZE;
+import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyles.CERTIFICATIONS_LIFT;
+import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyles.CERTS_IN_A_ROW;
 import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyles.CERT_DIVIDER_GAP;
 import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyles.CERT_DIVIDER_WIDTH;
 import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyles.CERT_MARKER_DIAMETER;
+import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyles.CERT_ROW_GAP;
 import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyles.ENTRY_GAP;
 import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyles.HAIRLINE;
 import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyles.INK;
@@ -62,6 +67,9 @@ import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyle
  * nothing trails past the final marker, exactly as the accents did. And the axis column
  * centres the rail on itself, so the timeline starts half an axis to the left and the rail
  * lands back on the column edge the heading rule shares.</p>
+ *
+ * <p>In a CV longer than the sheet the jobs of a page are a timeline of their own, so its rail
+ * runs from the first of them there to the last one's foot.</p>
  */
 final class MidnightNavyMain {
 
@@ -85,13 +93,111 @@ final class MidnightNavyMain {
             renderSummary(column, summary);
         }
         if (SectionLookup.hasContent(experience)) {
-            renderExperience(column, experience);
+            renderExperience(column, experience, 0, experience.entries().size() - 1);
         }
         if (SectionLookup.hasContent(achievements)) {
             renderAchievements(column, achievements);
         }
         if (SectionLookup.hasContent(certifications)) {
-            renderCertifications(column, certifications);
+            renderCertifications(column, certifications, 0, rows(certifications) - 1,
+                    -CERTIFICATIONS_LIFT);
+        }
+    }
+
+    /**
+     * One block of the column in a CV longer than the sheet.
+     *
+     * @param job   the job's index, or {@link #NO_JOB}: the jobs that share a page are strung on
+     *              one rail
+     * @param block the block as a plan measures it
+     */
+    record Piece(int job, ColumnPages.Block block) {
+    }
+
+    /** The {@link Piece#job} of a block that is not a job. */
+    private static final int NO_JOB = -1;
+
+    /**
+     * The column as blocks that move to another page whole, for a CV longer than the sheet: the
+     * summary, each job, the achievements and each row of certifications. The first job and the
+     * first row carry their heading. The gap above a block is its lead. The one between two jobs is
+     * only counted by the plan: on the page the timeline sets it.
+     *
+     * @param summary        the opening prose, or {@code null}
+     * @param experience     the roles held, or {@code null}
+     * @param achievements   the discs, or {@code null}
+     * @param certifications the closing columns, or {@code null}
+     * @return the blocks, in order; none for a CV without any of the four
+     */
+    static List<Piece> pieces(ParagraphSection summary, EntriesSection experience,
+                              EntriesSection achievements, EntriesSection certifications) {
+        List<Piece> pieces = new ArrayList<>();
+        if (SectionLookup.hasContent(summary)) {
+            pieces.add(piece(NO_JOB, "Summary", MAIN_SECTION_GAP,
+                    column -> renderSummary(column, summary)));
+        }
+        if (SectionLookup.hasContent(experience)) {
+            for (int i = 0; i < experience.entries().size(); i++) {
+                int job = i;
+                pieces.add(piece(job, MidnightNavyWidgets.entryName("Experience", job),
+                        job == 0 ? MAIN_SECTION_GAP : ENTRY_GAP,
+                        column -> renderExperience(column, experience, job, job)));
+            }
+        }
+        if (SectionLookup.hasContent(achievements)) {
+            pieces.add(piece(NO_JOB, "Achievements", MAIN_SECTION_GAP,
+                    column -> renderAchievements(column, achievements)));
+        }
+        if (SectionLookup.hasContent(certifications)) {
+            for (int i = 0; i < rows(certifications); i++) {
+                int line = i;
+                pieces.add(piece(NO_JOB, MidnightNavyWidgets.entryName("Certifications", line),
+                        line == 0 ? MAIN_SECTION_GAP - CERTIFICATIONS_LIFT : CERT_ROW_GAP,
+                        column -> renderCertifications(column, certifications, line, line, 0)));
+            }
+        }
+        return pieces;
+    }
+
+    private static Piece piece(int job, String name, double gapAbove,
+                               Consumer<SectionBuilder> content) {
+        return new Piece(job, new ColumnPages.Block(name,
+                MidnightNavyWidgets.gapAbove(name, gapAbove), content));
+    }
+
+    /**
+     * Draws one page of the column in a longer CV: the blocks the plan put there, the jobs among
+     * them on one rail.
+     *
+     * @param column     the main cell of that page
+     * @param pieces     all blocks of the column
+     * @param experience the roles held, or {@code null}
+     * @param onPage     the indices of the blocks on this page
+     * @param firstPage  whether the column begins here. The gap at the top of a later page stands
+     *                   above both columns and is not this one's
+     */
+    static void composePage(SectionBuilder column, List<Piece> pieces, EntriesSection experience,
+                            List<Integer> onPage, boolean firstPage) {
+        column.spacing(0).padding(new DocumentInsets(
+                firstPage ? MAIN_PAD_TOP : 0, MAIN_PAD_RIGHT, 0, MAIN_PAD_LEFT));
+        int at = 0;
+        while (at < onPage.size()) {
+            Piece piece = pieces.get(onPage.get(at));
+            if (at > 0) {
+                piece.block().lead().accept(column);
+            }
+            int last = at;
+            if (piece.job() == NO_JOB) {
+                piece.block().content().accept(column);
+            } else {
+                while (last + 1 < onPage.size()
+                        && pieces.get(onPage.get(last + 1)).job() != NO_JOB) {
+                    last++;
+                }
+                renderExperience(column, experience, piece.job(),
+                        pieces.get(onPage.get(last)).job());
+            }
+            at = last + 1;
         }
     }
 
@@ -107,11 +213,19 @@ final class MidnightNavyMain {
         });
     }
 
-    private static void renderExperience(SectionBuilder column, EntriesSection experience) {
-        column.addSection("Experience", block -> {
+    /**
+     * The jobs from {@code first} to {@code last} on one rail, under the heading where the first
+     * job of all is among them: every one on the sheet, those that share a page in a longer CV.
+     */
+    private static void renderExperience(SectionBuilder column, EntriesSection experience,
+                                         int first, int last) {
+        column.addSection(MidnightNavyWidgets.entryName("Experience", first), block -> {
             block.spacing(0);
-            MidnightNavyWidgets.mainHeading(block, experience.title(), MAIN_RULE_THICKNESS, px(23));
-            renderExperienceTimeline(block, experience.entries());
+            if (first == 0) {
+                MidnightNavyWidgets.mainHeading(block, experience.title(), MAIN_RULE_THICKNESS,
+                        px(23));
+            }
+            renderExperienceTimeline(block, experience.entries().subList(first, last + 1));
         });
     }
 
@@ -263,33 +377,67 @@ final class MidnightNavyMain {
         });
     }
 
+    /** How many rows the certifications take. */
+    private static int rows(EntriesSection certifications) {
+        return (certifications.entries().size() + CERTS_IN_A_ROW - 1) / CERTS_IN_A_ROW;
+    }
+
     /**
-     * The certifications — even columns divided by a hairline.
+     * The certifications — even columns divided by a hairline, {@link
+     * MidnightNavyStyles#CERTS_IN_A_ROW} to a row at most. Here the rows from {@code first} to
+     * {@code last}, under the heading where the first row of all is among them: every one on the
+     * sheet, and one at a time in a longer CV.
+     *
+     * @param marginTop the block's own top margin: negative on the sheet, where the column's
+     *                  spacing is more than this block has above it, and none in a longer CV,
+     *                  whose first block of a page would stand too high with one
+     */
+    private static void renderCertifications(SectionBuilder column, EntriesSection certifications,
+                                             int first, int last, double marginTop) {
+        column.addSection(MidnightNavyWidgets.entryName("Certifications", first), block -> {
+            block.spacing(0).margin(new DocumentInsets(marginTop, 0, 0, 0));
+            if (first == 0) {
+                MidnightNavyWidgets.mainHeading(block, certifications.title(),
+                        MAIN_RULE_THICKNESS, px(28.4));
+            }
+            for (int line = first; line <= last; line++) {
+                if (line > first) {
+                    MidnightNavyWidgets.gapAbove(
+                            MidnightNavyWidgets.entryName("Certifications", line), CERT_ROW_GAP)
+                            .accept(block);
+                }
+                renderCertificationRow(block, certifications.entries(), line);
+            }
+        });
+    }
+
+    /**
+     * One row of certifications. Where there is more than one, the last is filled up with empty
+     * columns, so that its entries stand under those above them.
      *
      * <p>The divider is an accent on the column, so its height derives from the
      * entry beside it rather than from a line whose length would have to be
      * computed.</p>
      */
-    private static void renderCertifications(SectionBuilder column, EntriesSection certifications) {
-        column.addSection("Certifications", block -> {
-            block.spacing(0).margin(new DocumentInsets(px(-13), 0, 0, 0));
-            MidnightNavyWidgets.mainHeading(block, certifications.title(),
-                    MAIN_RULE_THICKNESS, px(28.4));
-            List<CvEntry> entries = certifications.entries();
-            MidnightNavyWidgets.layeredRow(block, "CertificationColumns", row -> {
-                row.spacing(0).evenWeights().verticalAlign(RowVerticalAlign.TOP);
-                for (int i = 0; i < entries.size(); i++) {
-                    CvEntry entry = entries.get(i);
-                    boolean first = i == 0;
-                    row.addSection("CertificationColumn", cell -> {
-                        if (!first) {
-                            cell.accentLeft(HAIRLINE, CERT_DIVIDER_WIDTH)
-                                    .padding(new DocumentInsets(0, 0, 0, CERT_DIVIDER_GAP));
-                        }
-                        renderCertificationEntry(cell, entry);
-                    });
-                }
-            });
+    private static void renderCertificationRow(SectionBuilder block, List<CvEntry> entries, int line) {
+        int start = line * CERTS_IN_A_ROW;
+        int columns = Math.min(entries.size(), CERTS_IN_A_ROW);
+        MidnightNavyWidgets.layeredRow(block, "CertificationColumns", row -> {
+            row.spacing(0).evenWeights().verticalAlign(RowVerticalAlign.TOP);
+            for (int i = 0; i < columns; i++) {
+                int entry = start + i;
+                boolean divided = i > 0;
+                row.addSection("CertificationColumn", cell -> {
+                    if (entry >= entries.size()) {
+                        return;
+                    }
+                    if (divided) {
+                        cell.accentLeft(HAIRLINE, CERT_DIVIDER_WIDTH)
+                                .padding(new DocumentInsets(0, 0, 0, CERT_DIVIDER_GAP));
+                    }
+                    renderCertificationEntry(cell, entries.get(entry));
+                });
+            }
         });
     }
 

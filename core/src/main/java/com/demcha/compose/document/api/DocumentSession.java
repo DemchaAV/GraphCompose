@@ -530,9 +530,10 @@ public final class DocumentSession implements AutoCloseable {
     }
 
     /**
-     * Configures backend-neutral document metadata applied by every output
-     * backend that supports it (PDF and DOCX in v1.3). Pass {@code null} to
-     * clear.
+     * Configures backend-neutral document metadata for the PDF, PPTX and DOCX files this
+     * session writes. Pass {@code null} to clear.
+     *
+     * <p>{@link #render(FixedLayoutBackend)} writes the backend's own metadata instead.</p>
      *
      * @param metadata canonical metadata, or {@code null} to clear
      * @return this session
@@ -549,6 +550,8 @@ public final class DocumentSession implements AutoCloseable {
      * opens (page mode, page layout, window flags). PDF-only; other backends
      * ignore it.
      *
+     * <p>{@link #render(FixedLayoutBackend)} writes the backend's own instead.</p>
+     *
      * @param viewerPreferences viewer preferences, or {@code null} to clear
      * @return this session
      * @throws IllegalStateException if this session has already been closed
@@ -564,6 +567,9 @@ public final class DocumentSession implements AutoCloseable {
      * Configures a backend-neutral document-wide watermark. Pass {@code null}
      * to clear.
      *
+     * <p>{@link #render(FixedLayoutBackend)} draws the backend's own instead, and a DOCX file
+     * has none.</p>
+     *
      * @param watermark canonical watermark, or {@code null} to clear
      * @return this session
      * @throws IllegalStateException if this session has already been closed
@@ -578,9 +584,19 @@ public final class DocumentSession implements AutoCloseable {
      * Configures backend-neutral document protection (passwords and
      * permissions). Pass {@code null} to clear.
      *
+     * <p>A PDF asks for the user password when it is opened. The permissions can be relied on
+     * only with an owner password, and a different one: otherwise the user password opens the
+     * file with every right. With neither password the file opens for anyone, in some readers
+     * with every right, and a warning is logged for each file written so. An empty password
+     * counts as an unset one.</p>
+     *
+     * <p>Images made with {@link #toImages(int)} or {@link #toImage(int, int)} are not
+     * protected.</p>
+     *
      * @param protection canonical protection, or {@code null} to clear
      * @return this session
      * @throws IllegalStateException if this session has already been closed
+     * @see #render(FixedLayoutBackend)
      */
     public DocumentSession protect(DocumentProtection protection) {
         ensureOpen();
@@ -590,6 +606,9 @@ public final class DocumentSession implements AutoCloseable {
 
     /**
      * Registers a backend-neutral repeating page header.
+     *
+     * <p>{@link #render(FixedLayoutBackend)} draws the backend's own headers instead. Space that
+     * this one takes with {@code reserveSpace(true)} stays reserved.</p>
      *
      * @param header header options
      * @return this session
@@ -604,6 +623,9 @@ public final class DocumentSession implements AutoCloseable {
 
     /**
      * Registers a backend-neutral repeating page footer.
+     *
+     * <p>{@link #render(FixedLayoutBackend)} draws the backend's own footers instead. Space that
+     * this one takes with {@code reserveSpace(true)} stays reserved.</p>
      *
      * @param footer footer options
      * @return this session
@@ -996,10 +1018,28 @@ public final class DocumentSession implements AutoCloseable {
     /**
      * Renders the current layout graph with the supplied fixed-layout backend.
      *
+     * <p>The PDF backend applies the {@link #protect(DocumentProtection) protection} of this
+     * session when it has none of its own. When both have one, the backend's is applied, as long
+     * as it keeps every password set here, grants nothing denied here and has no shorter key;
+     * otherwise the render fails and writes nothing. Any other backend leaves the protection out,
+     * and a warning is logged on every render.</p>
+     *
+     * <p>The metadata, watermark, headers, footers and viewer preferences of this session are not
+     * applied: the backend writes the ones set on it. With the PDF backend the log names each
+     * setting that is set here and not there, once in a process. With any other backend it names
+     * each one set here, once in a process for each backend class, since what is set on that
+     * backend cannot be seen from here. Page zones are part of the layout, so every backend is
+     * given them.</p>
+     *
+     * <p>To write a PDF with every setting of this session, use {@link #buildPdf()},
+     * {@link #writePdf(OutputStream)} or {@link #toPdfBytes()}.</p>
+     *
      * @param backend backend implementation that consumes the resolved layout graph
      * @param <R>     backend-specific result type
      * @return backend render result
-     * @throws Exception if rendering fails
+     * @throws IllegalStateException if this session has already been closed, or if the PDF
+     *                               backend's protection is weaker than this session's
+     * @throws Exception             if rendering fails
      */
     public <R> R render(FixedLayoutBackend<R> backend) throws Exception {
         return renderingFacade.render(backend, defaultOutputFile);
@@ -1008,11 +1048,17 @@ public final class DocumentSession implements AutoCloseable {
     /**
      * Renders the current layout graph with an explicit output target override.
      *
+     * <p>The protection and the other settings of this session are treated as in
+     * {@link #render(FixedLayoutBackend)}. A render refused over the protection leaves the output
+     * target as it was.</p>
+     *
      * @param backend    backend implementation that consumes the resolved layout graph
      * @param outputFile optional output target for backends that persist to disk
      * @param <R>        backend-specific result type
      * @return backend render result
-     * @throws Exception if rendering fails
+     * @throws IllegalStateException if this session has already been closed, or if the PDF
+     *                               backend's protection is weaker than this session's
+     * @throws Exception             if rendering fails
      */
     public <R> R render(FixedLayoutBackend<R> backend, Path outputFile) throws Exception {
         return renderingFacade.render(backend, outputFile);
@@ -1242,10 +1288,13 @@ public final class DocumentSession implements AutoCloseable {
      * Renders every page of the current document to a raster image at the given
      * resolution, with an opaque white background.
      *
-     * <p>Renders the in-memory document directly to images — without the
-     * intermediate PDF byte array of {@link #toPdfBytes()} followed by a
-     * {@code Loader.loadPDF(...)} re-parse — so it avoids that serialize-then-reparse
-     * round-trip. Useful for page previews, thumbnails, and pixel diffing.</p>
+     * <p>Useful for page previews, thumbnails, and pixel diffing: no file is written, and you
+     * need no PDF library to read one back. The document is still saved as a PDF and read back,
+     * in memory, because its embedded fonts are complete only once it is saved.</p>
+     *
+     * <p>The images of a document with a {@link #protect(DocumentProtection) protection} are the
+     * same as without it. An image cannot carry a password or permissions, so whoever receives
+     * one sees the page.</p>
      *
      * @param dpi target resolution in dots per inch (72 = native page size); must be {@code > 0}
      * @return one image per page, in page order
@@ -1259,7 +1308,7 @@ public final class DocumentSession implements AutoCloseable {
 
     /**
      * Renders every page of the current document to a raster image at the given
-     * resolution. See {@link #toImages(int)} for the no-round-trip rationale.
+     * resolution. See {@link #toImages(int)} for how it is done and for protected documents.
      *
      * @param dpi         target resolution in dots per inch; must be {@code > 0}
      * @param transparent {@code true} for a transparent (ARGB) background, {@code false} for opaque white (RGB)
@@ -1279,7 +1328,8 @@ public final class DocumentSession implements AutoCloseable {
      * resolution, with an opaque white background.
      *
      * <p>Each call rebuilds the whole document, so to rasterize several pages prefer
-     * {@link #toImages(int)} — one build, every page.</p>
+     * {@link #toImages(int)} — one build, every page. As there, the image of a protected
+     * document is not protected.</p>
      *
      * @param pageIndex zero-based page index
      * @param dpi       target resolution in dots per inch; must be {@code > 0}
@@ -1295,7 +1345,7 @@ public final class DocumentSession implements AutoCloseable {
 
     /**
      * Renders a single page of the current document to a raster image at the given
-     * resolution.
+     * resolution. See {@link #toImage(int, int)} for several pages and for protected documents.
      *
      * @param pageIndex   zero-based page index
      * @param dpi         target resolution in dots per inch; must be {@code > 0}

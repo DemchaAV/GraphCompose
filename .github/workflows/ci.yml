@@ -35,6 +35,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
+      MAVEN_CACHE: guards
 
     steps:
       - name: Check out repository
@@ -45,7 +46,44 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-          cache: maven
+
+      # The Maven cache is four steps, written once here and repeated by name in every
+      # job that calls Maven. Each kind of job has a family of caches of its own, named by
+      # the job's MAVEN_CACHE. One key for all jobs, as setup-java's `cache: maven` has
+      # it, keeps only what the first job to end needed: every other job downloads the
+      # rest on every run, until Maven Central answers 429.
+      #
+      # A changed pom starts from the family's last cache. A family that has none yet
+      # starts from the reactor's, which holds nearly all that any job needs.
+      # MavenCacheGuardTest holds the order of the steps.
+      - &restore-maven-cache
+        name: Restore the Maven cache
+        id: maven-cache
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: maven-${{ env.MAVEN_CACHE }}-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            maven-${{ env.MAVEN_CACHE }}-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}-
+            maven-${{ env.MAVEN_CACHE }}-
+            maven-reactor-
+
+      - &drop-cached-own-artifacts
+        name: Drop our own artifacts from the restored cache
+        # A cached copy of our own module could stand in for the one this run builds.
+        # A restore that broke off reports no key and may leave half a file behind. And
+        # each cache carries on all the one before it held, old versions too, so one that
+        # has outgrown 500 MB is dropped whole; the largest job needs about 215 MB.
+        env:
+          RESTORED_KEY: ${{ steps.maven-cache.outputs.cache-matched-key }}
+        run: |
+          [ -n "$RESTORED_KEY" ] && [ "$(du -sm ~/.m2/repository | cut -f1)" -lt 500 ] || rm -rf ~/.m2/repository ~/.m2/wrapper
+          rm -rf ~/.m2/repository/io/github/demchaav
+          find ~/.m2 -path '*/repository/*.jar' -o -path '*/repository/*.pom' -o -path '*/wrapper/dists/*/bin/mvn' | sort > "$RUNNER_TEMP/maven-files"
+          echo "Restored: ${RESTORED_KEY:-nothing}, $(du -sm ~/.m2 | cut -f1) MB, $(wc -l < "$RUNNER_TEMP/maven-files") files"
 
       - name: Set up Node for the showcase site scripts
         uses: actions/setup-node@v7
@@ -86,8 +124,37 @@ jobs:
         # in qa) run in build-and-test below, which now also covers docs-only PRs.
         run: |
           ./mvnw -B -ntp clean \
-            "-Dtest=EnginePdfBoundaryTest,DocumentationCoverageTest,CanonicalSurfaceGuardTest,PackageMapGuardTest,VersionConsistencyGuardTest,ShowcaseSiteGuardTest,CiGuardListGuardTest,CiGateCoverageGuardTest,BinaryCompatibilityGateGuardTest,CodeQlScopeGuardTest,AgentsGuideGuardTest,BenchmarkDependencyInstallGuardTest" \
+            "-Dtest=EnginePdfBoundaryTest,DocumentationCoverageTest,CanonicalSurfaceGuardTest,PackageMapGuardTest,VersionConsistencyGuardTest,ShowcaseSiteGuardTest,CiGuardListGuardTest,CiGateCoverageGuardTest,BinaryCompatibilityGateGuardTest,CodeQlScopeGuardTest,AgentsGuideGuardTest,BenchmarkDependencyInstallGuardTest,MavenCacheGuardTest,TestProtectionGuardTest" \
             test -pl :graph-compose-core
+
+      - &count-maven-downloads
+        name: Count what Maven downloaded and drop our own artifacts
+        # Also after a failure: a run that Central stopped half-way keeps what it got.
+        # Of our own artifacts only a downloaded one names the repository it came from.
+        id: maven-downloads
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          find ~/.m2 -path '*/repository/*.jar' -o -path '*/repository/*.pom' -o -path '*/wrapper/dists/*/bin/mvn' | sort | comm -13 "$RUNNER_TEMP/maven-files" - | grep -v /io/github/demchaav/ > "$RUNNER_TEMP/maven-new" || true
+          own=$(grep -rhE '\.(jar|pom)>.+=' --include=_remote.repositories ~/.m2/repository/io/github/demchaav | wc -l)
+          rm -rf ~/.m2/repository/io/github/demchaav
+          find ~/.m2/repository -name '*.lastUpdated' -delete
+          cat "$RUNNER_TEMP/maven-new"
+          echo "Downloaded: $(wc -l < "$RUNNER_TEMP/maven-new") third-party jars and poms, $own of our own; now $(du -sm ~/.m2 | cut -f1) MB"
+          echo "third-party=$(wc -l < "$RUNNER_TEMP/maven-new")" >> "$GITHUB_OUTPUT"
+
+      - &save-maven-cache
+        name: Save the Maven cache
+        # Only a job that had to download something. Of the JDK matrix the 17 leg saves:
+        # it also builds the Javadoc, so it needs the most.
+        if: ${{ !cancelled() && steps.maven-downloads.outputs.third-party > 0 && (matrix.java || '17') == '17' }}
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: ${{ steps.maven-cache.outputs.cache-primary-key }}
 
   changes:
     # Path-based change detection for selective CI on pull requests. Emits the
@@ -243,6 +310,7 @@ jobs:
         java: ${{ fromJSON((github.event_name != 'pull_request' || needs.changes.outputs.jvm == 'true') && '["17","21","25"]' || '["17"]') }}
     env:
       JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
+      MAVEN_CACHE: reactor
 
     steps:
       - name: Check out repository
@@ -253,7 +321,17 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ matrix.java }}
-          cache: maven
+
+      - *restore-maven-cache
+      - *drop-cached-own-artifacts
+
+      - name: Install graph-compose-fonts and graph-compose-emoji from this tree
+        # The build below makes both, but one Maven it starts looks outside the reactor:
+        # at `verify` the testing module generates its Javadoc with links into core's, and
+        # the plugin runs a second Maven on core alone for those. That one reads the two
+        # poms from the local repository, or from Maven Central when they are not there.
+        # "Generate Javadoc" further down is scoped to core as well and reads them too.
+        run: ./mvnw -B -ntp -DskipTests install -pl :graph-compose-fonts,:graph-compose-emoji
 
       - name: Build and run tests
         # Reactor slice: the engine, the render-docx semantic backend, the
@@ -445,6 +523,24 @@ jobs:
           # the same 7 days as the PDFs rather than the 90-day default.
           retention-days: 7
 
+      - name: Fetch into the cache what only the pull request jobs need
+        # The japicmp comparison and the performance smoke check run on pull requests
+        # only, and a pull request reads the caches of its base branch and of main, never
+        # those of another pull request. So the branch's own run fetches the japicmp plugin
+        # and what the benchmarks add. It compares nothing, reads no baseline and measures
+        # nothing. The plugin's version is fixed: without one Maven would ask Central for
+        # the latest.
+        if: matrix.java == '17' && github.event_name != 'pull_request'
+        continue-on-error: true
+        env:
+          RESOLVE_PLUGINS: org.apache.maven.plugins:maven-dependency-plugin:3.11.0:resolve-plugins
+        run: |
+          ./mvnw -B -ntp -P japicmp "$RESOLVE_PLUGINS" -DincludeArtifactIds=japicmp-maven-plugin -pl :graph-compose-core
+          ./mvnw -B -ntp -DskipTests test-compile "$RESOLVE_PLUGINS" -DincludeArtifactIds=exec-maven-plugin -pl :graph-compose-benchmarks -am
+
+      - *count-maven-downloads
+      - *save-maven-cache
+
   examples-generation:
     name: Examples Generation Smoke Test
     # Gated on `code` alone, deliberately narrower than build-and-test above:
@@ -455,6 +551,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
+      MAVEN_CACHE: examples
 
     steps:
       - name: Check out repository
@@ -465,7 +562,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-          cache: maven
+
+      - *restore-maven-cache
+      - *drop-cached-own-artifacts
 
       - name: Install graph-compose-fonts (consumed by the examples / benchmarks modules)
         # The engine itself does not depend on the fonts artifact, but the
@@ -552,6 +651,9 @@ jobs:
           # artifact — are what prove a render later on.
           retention-days: 7
 
+      - *count-maven-downloads
+      - *save-maven-cache
+
   docx-fidelity:
     name: DOCX Fidelity (LibreOffice)
     # Every template preset, and the documents built for shapes no preset has, exported to
@@ -576,6 +678,7 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
+      MAVEN_CACHE: docx
 
     steps:
       - name: Check out repository
@@ -586,7 +689,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-          cache: maven
+
+      - *restore-maven-cache
+      - *drop-cached-own-artifacts
 
       - name: Name the week the LibreOffice packages are cached for
         id: week
@@ -637,11 +742,15 @@ jobs:
             qa/target/docx-fidelity/libreoffice.log
             qa/target/docx-fidelity/libreoffice-tampered.log
             qa/target/docx-fidelity/libreoffice-tampered/*.pdf
+            qa/target/docx-fidelity/page-breaks/libreoffice.log
           if-no-files-found: warn
           # What a reviewer compares against the baseline, or takes as the new one
           # when a change moves documents nearer the page: needed while the change
           # is in review, so the same week as the example PDFs.
           retention-days: 7
+
+      - *count-maven-downloads
+      - *save-maven-cache
 
   binary-compat:
     name: Binary Compatibility (japicmp vs pom baseline)
@@ -657,6 +766,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
+      MAVEN_CACHE: japicmp
 
     steps:
       - name: Check out repository
@@ -667,7 +777,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-          cache: maven
+
+      - *restore-maven-cache
+      - *drop-cached-own-artifacts
 
       - name: Install graph-compose-fonts (resolved at test scope by core)
         # Same reason as in the guards job: scoped to core without `-am`, and
@@ -742,6 +854,9 @@ jobs:
           # release prep rather than during the PR. Keep a month.
           retention-days: 30
 
+      - *count-maven-downloads
+      - *save-maven-cache
+
   perf-smoke:
     name: Performance Smoke Check
     # The smoke benchmark only exercises core + render-pdf + templates (built via
@@ -751,6 +866,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
+      MAVEN_CACHE: perf
 
     steps:
       - name: Check out repository
@@ -761,7 +877,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-          cache: maven
+
+      - *restore-maven-cache
+      - *drop-cached-own-artifacts
 
       - name: Install graph-compose-fonts (the benchmarks render with the bundled families)
         # The core install below also resolves both assets at test scope. They carry
@@ -845,6 +963,81 @@ jobs:
           # investigation holding one half of a pair.
           retention-days: 14
 
+      - *count-maven-downloads
+      - *save-maven-cache
+
+  protected-tests:
+    name: Changed Snapshots and Tests
+    # A pull request that changes a snapshot or baseline, takes a test or an assertion
+    # away, or adds to a list of known defects, fails here until the owner of the repository has set the label
+    # `test-changes-approved`; docs/operations/layout-snapshot-testing.md says what is
+    # asked for and when the label counts. The label is read while the job runs, so after
+    # it is set "Re-run failed jobs" is enough: this job and CI Gate run again, no build.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+      actions: read
+
+    steps:
+      - name: Check out the pull request's last commit with the whole history
+        # Not the merge commit the other jobs build: what the pull request changes is
+        # read between its own last commit and the one it left the base branch at.
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Node
+        # Without its cache, which the pull request's own package.json could turn on.
+        uses: actions/setup-node@v7
+        with:
+          node-version: '20'
+          package-manager-cache: false
+
+      - name: Ask for the owner's label where snapshots or tests were changed
+        # The script of the base branch judges, or a pull request could rewrite its own
+        # judge. Only the one that brings the script to a branch is judged by its own.
+        # This step comes before any that runs code of the pull request, which could
+        # change what the script reads.
+        env:
+          # The full name: git would take a tag called origin/... before the branch.
+          BASE: refs/remotes/origin/${{ github.base_ref }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          PULL_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          script=scripts/protected-tests.mjs
+          judge="$RUNNER_TEMP/protected-tests.mjs"
+          in_base=$(git ls-tree --name-only "$BASE" -- "$script")
+          if [ -n "$in_base" ]; then
+            git show "$BASE:$script" > "$judge"
+            echo "Judged by $script of $GITHUB_BASE_REF."
+          elif [ -f "$script" ]; then
+            cp "$script" "$judge"
+            echo "$GITHUB_BASE_REF has no $script: judged by the one this pull request brings."
+          else
+            echo "Neither $GITHUB_BASE_REF nor this pull request has $script." >&2
+            exit 1
+          fi
+          node "$judge"
+
+      - name: Tests of the script
+        # A branch cut before the script existed has neither. One that deletes them is
+        # stopped by the step above, which has the base branch's script.
+        if: ${{ !cancelled() }}
+        run: |
+          if [ -f scripts/protected-tests.test.mjs ]; then
+            node scripts/protected-tests.test.mjs
+          else
+            echo "This branch does not have them."
+          fi
+
   ci-gate:
     name: CI Gate
     # Single stable status check aggregating the selective jobs above. Green when
@@ -860,7 +1053,7 @@ jobs:
     # Every job that can run on a pull request belongs here; only the schedule-only
     # benchmark job is outside, and CiGateCoverageGuardTest holds that line.
     if: always() && github.event_name != 'schedule'
-    needs: [architecture-and-documentation-guards, changes, build-and-test, examples-generation, docx-fidelity, binary-compat, perf-smoke]
+    needs: [architecture-and-documentation-guards, changes, build-and-test, examples-generation, docx-fidelity, binary-compat, perf-smoke, protected-tests]
     runs-on: ubuntu-latest
     steps:
       - name: Fail if any required job failed
@@ -875,6 +1068,10 @@ jobs:
     runs-on: ubuntu-latest
     env:
       JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
+      # Not perf-smoke's family, though the modules are the same: this job runs no tests,
+      # so its cache lacks what they need, and a pull request would find it before the
+      # branch's reactor cache, which has everything.
+      MAVEN_CACHE: benchmark
 
     steps:
       - name: Check out repository
@@ -885,7 +1082,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-          cache: maven
+
+      - *restore-maven-cache
+      - *drop-cached-own-artifacts
 
       - name: Restore benchmark history cache
         uses: actions/cache@v6
@@ -977,3 +1176,6 @@ jobs:
           # two points and show no trend at all. It costs tens of KB a week, so keep
           # the full 90 days — roughly thirteen points — rather than trimming it.
           retention-days: 90
+
+      - *count-maven-downloads
+      - *save-maven-cache

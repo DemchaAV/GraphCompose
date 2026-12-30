@@ -202,6 +202,76 @@ is("a changed end of a chain with toString() in it", asked(
   { [B]: NAMED_LIKE_A_MEMBER.replace("y()", "z()") }, commit({ [B]: NAMED_LIKE_A_MEMBER }, base)),
 ["assertion assertInstanceOf(A.class, x).toString().concat(y())"]);
 
+// ------------------------------------------------------------------------- the lists of defects
+
+const LISTS = "qa/src/test/java/com/x/PageDecisions.java";
+const DEFECTS = `import java.util.List;
+import static com.x.Y.loss;
+
+final class PageDecisions {
+    static final List<String> ALL = List.of("A", "B", "C");
+    private static final String CUT = "it is cut";
+    private static final String GONE = "it is gone";
+    /** What is lost. */
+    static final List<Loss> LOSSES = and(List.of(
+            loss("name [after row 2]", CUT, List.of("A", "B")),
+            loss("phone" + " [in A]", GONE, but(ALL, "C"))),
+            Stream.of(lose("B", "date", "icon")).flatMap(List::stream).toList());
+    static final List<Wrong> WRONG = List.of(wrong("0.125", "0.12", invoicesBut("A")));
+    static final List<Refused> REFUSED = List.of();
+    static List<String> invoicesBut(String... names) { return List.of(); }
+}
+`;
+const listed = commit({ [LISTS]: DEFECTS }, base);
+const askedOf = (...pairs) => asked({
+  [LISTS]: pairs.reduce((source, [from, to]) => edited(from, to, source), DEFECTS),
+}, listed);
+const ROW = `loss("name [after row 2]", CUT, List.of("A", "B"))`;
+
+is("a new file with known defects", asked({ [LISTS]: DEFECTS }), ["defect the whole file is new"]);
+is("a deleted one", asked({ [LISTS]: null }, listed), ["source gone"]);
+for (const [what, from, to, expected] of [
+  ["a new entry", "REFUSED = List.of()", `REFUSED = List.of(refused("a"))`, `REFUSED: refused("a")`],
+  ["one more template in an entry", `List.of("A", "B")),`, `List.of("A", "B", "C")),`,
+    `LOSSES: loss("name [after row 2]", CUT, List.of("A", "B", "C"))`],
+  ["another template in an entry", `List.of("A", "B")),`, `List.of("A", "C")),`,
+    `LOSSES: loss("name [after row 2]", CUT, List.of("A", "C"))`],
+  ["other words in an entry", "after row 2", "after row 1", `LOSSES: loss("name [after row 1]", CUT, List.of("A", "B"))`],
+  ["an entry's text cut short", `"name [after row 2]", CUT`, `"name", CUT`, `LOSSES: loss("name", CUT, List.of("A", "B"))`],
+  ["one exception fewer", `invoicesBut("A"))`, "invoicesBut())", `WRONG: wrong("0.125", "0.12", invoicesBut())`],
+  ["one exception fewer from a named list", `but(ALL, "C")`, "but(ALL)",
+    `LOSSES: loss("phone"+" [in A]", GONE, but(ALL))`],
+  ["a part of an entry's text taken off", `"phone" + " [in A]"`, `"phone"`, `LOSSES: loss("phone", GONE, but(ALL, "C"))`],
+  ["one more field in a stream", `"date", "icon"`, `"date", "icon", "link"`, `LOSSES: lose("B", "date", "icon", "link")`],
+  ["a call without its arguments", `lose("B", "date", "icon")`, "lose()", "LOSSES: lose()"],
+  ["another cause", `"it is cut"`, `"it is short"`, `private static final String CUT="it is short"`],
+  ["another list beside those of defects", `List.of("A", "B", "C")`, `List.of("A", "B")`,
+    "something outside of the lists of defects"],
+  ["an entry twice", ROW, `${ROW}, ${ROW}`,
+    "LOSSES: the same entries in another order, twice, or put together in another way"],
+  ["a list that is gone", "static final List<Refused> REFUSED = List.of();", "", "REFUSED: the list is gone"],
+]) {
+  is(`${what} in a list of defects`, askedOf([from, to]), [`defect ${expected}`]);
+}
+is("a new list of defects", askedOf(["static List<String> invoicesBut",
+  `static final List<Defect> MORE = List.of(defect("x"));\n    static List<String> invoicesBut`]), [`defect MORE: defect("x")`]);
+is("a template moved from one entry to another", asked({ [LISTS]: DEFECTS.replace(`List.of("A", "B")),`, `List.of("A")),`)
+  .replace(`lose("B", "date"`, `lose("B", "B", "date"`) }, listed), [`defect LOSSES: lose("B", "B", "date", "icon")`]);
+
+for (const [what, ...pairs] of [
+  ["a mended entry taken off", [`${ROW},\n`, ""]],
+  ["the last entry taken off", [`wrong("0.125", "0.12", invoicesBut("A"))`, ""]],
+  ["one template fewer in an entry", [`List.of("A", "B")),`, `List.of("B")),`]],
+  ["one more exception", [`invoicesBut("A"))`, `invoicesBut("A", "B"))`]],
+  ["one more exception from a named list", [`but(ALL, "C")`, `but(ALL, "B", "C")`]],
+  ["one field fewer in a stream", [`"date", "icon"`, `"icon"`]],
+  ["an entry taken off with its cause and its import", [`${ROW},\n`, ""],
+    [`private static final String CUT = "it is cut";`, ""], ["import static com.x.Y.loss;", ""]],
+  ["a comment and the line breaks", ["What is lost.", "What the page loses."], [`"0.125", "0.12"`, `"0.125",\n  "0.12"`]],
+]) {
+  is(`not asked for in a list of defects: ${what}`, askedOf(...pairs), []);
+}
+
 const ONLY = "class BTest { @Test void only() { assertTrue(ok()); } }\n";
 const [MOVED, COPIED] = ["qa/src/test/java/com/y/BTest.java", "qa/src/test/java/com/z/BTest.java"];
 /** Where the files are that are new under the name of one that is gone. */
@@ -435,7 +505,7 @@ for (const broken of ["/labels", "/events", "/runs"]) {
 // -------------------------------------------------------------------------------------- the text
 
 const everything = findings(repo, base, commit({
-  [SNAPSHOT]: "other\n", [B]: null, [GUARDS[0]]: "other\n",
+  [SNAPSHOT]: "other\n", [B]: null, [GUARDS[0]]: "other\n", [LISTS]: DEFECTS,
   [A]: edited("@Example void eighth() { }", "", edited(`assertSame(QUOTE, '"'); assertSame(QUOTE, '"');`, "")),
 }, base));
 is("every kind of finding is told, by group", describe(everything).split("\n").filter(Boolean), [
@@ -451,6 +521,9 @@ is("every kind of finding is told, by group", describe(everything).split("\n").f
   "Assertions that are gone or read differently now: 1",
   `- \`${A}\``,
   `  - \`assertSame(QUOTE, '"')\` (2 times)`,
+  "Known defects that are new or read differently now: 1",
+  `- \`${LISTS}\``,
+  "  - `the whole file is new`",
 ]);
 is("a file that is gone is told with the new files of its name",
   describe(findings(repo, base, commit({ [B]: null, [MOVED]: ONLY, [COPIED]: "class BTest { }\n" }, base))).split("\n").slice(2, 5), [

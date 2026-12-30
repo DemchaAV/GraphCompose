@@ -382,10 +382,15 @@ In this repository a pull request that changes what the tests hold waits for its
 - a file under `src/test/java` is deleted, moved or renamed
 - a test method is gone from a class, has another name, or is no longer marked as a test
 - an assertion, the whole statement from `assert…(` or `fail(` to its semicolon, is gone from a class or reads differently
+- a list of known defects grows. These lists stand in the files named `*Decisions.java` and hold what the templates
+  are known to print wrong, leave out or refuse; a green test over them does not mean that there is no defect. Asked
+  for are a new entry, one that reads differently or names more templates or fields, any other change of such a file
+  outside of those lists, and a new file with such a name
 - `TestProtectionGuardTest`, `scripts/protected-tests.mjs` or its tests are changed or deleted
 
-New snapshots, tests and assertions need no label, nor does an assertion that was only moved within its class or
-reformatted. To see the list before you push, run
+Taking a mended defect off its list needs no label, nor does an entry that names fewer templates or fields than
+before. New snapshots, tests and assertions need no label either, nor an assertion that was only moved within its
+class or reformatted. To see the list before you push, run
 `node scripts/protected-tests.mjs --list origin/develop HEAD`, with your base branch in place of `develop`.
 
 What to do when the job is red:
@@ -419,6 +424,8 @@ What the job cannot see:
   `@Nested` taken off, a condition or a `return` before the assertion, a `catch` around it, a helper nobody calls
 - an assertion taken away while an equal one is added elsewhere in the same file
 - changed test data, tolerances, numbers of tries and rows of a parameterised test
+- a known defect that is recorded anywhere else than in a file named `*Decisions.java`, and a test that now reads those
+  lists in a more lenient way
 - checks written in another way: `verify(...)`, `throw new AssertionError(...)`, a method reference such as
   `Assertions::assertNotNull`
 - assertion code outside `src/test/java`, such as `LayoutSnapshotAssertions` and `PdfVisualRegression` in `testing`

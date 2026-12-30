@@ -1,6 +1,7 @@
 /**
- * A pull request that changes a snapshot or a baseline, or takes a test or an assertion away,
- * waits until the owner of the repository has looked at it and set a label.
+ * A pull request that changes a snapshot or a baseline, takes a test or an assertion away, or adds
+ * to the lists of known defects waits until the owner of the repository has looked at it and set a
+ * label.
  *
  *   node scripts/protected-tests.mjs --list <base> <head>   what would ask for the label; git only
  *   node scripts/protected-tests.mjs                        the check of ci.yml, which sets the environment
@@ -15,8 +16,12 @@
  *   - in one that stays, an assertion that is gone or reads differently. An assertion is the
  *     statement from `assert…(` or `fail(` to its semicolon. Comments, line breaks and spaces
  *     outside of literals do not matter, nor where in the file it stands;
+ *   - in a file named *Decisions.java, where the tests of the templates record what is known to be
+ *     wrong: an entry that is new in a list of defects or says more than before, any other change
+ *     outside of those lists, and a new file with such a name. An entry that is taken off, or names
+ *     fewer templates or fields than before, is a defect that was mended, and is not asked for;
  *   - this script, its tests and the list of skipped tests, when they change.
- * New files, tests and assertions are never asked for. For a file that is gone, the new files with
+ * Other new files, and new tests and assertions, are never asked for. For a file that is gone, the new files with
  * its name belong to the finding: that is where it may have been moved to.
  *
  * docs/operations/layout-snapshot-testing.md lists what is not seen.
@@ -37,6 +42,9 @@ export const GUARDS = [
 /** No Java package can have such a name, so these folders hold recorded data only. */
 const BASELINE = /(^|\/)(layout-snapshots|visual-baselines|docx-fidelity|pptx-parity)\//;
 const TEST_SOURCE = /(^|\/)src\/test\/java\/.+\.java$/;
+const DECISIONS = /(^|\/)src\/test\/java\/.+Decisions\.java$/;
+/** What a list of known defects is a list of. Every other list in those files says how the tests read. */
+const DEFECTS = new Set(["Loss", "Refusal", "Refused", "Wrong", "NotVisible", "NotPrinted", "Defect", "InPlace", "Caption"]);
 const TEST_ANNOTATIONS = new Set([
   "Test", "ParameterizedTest", "RepeatedTest", "TestFactory", "TestTemplate", // JUnit
   "Property", "Example", // jqwik
@@ -196,6 +204,110 @@ function inOneLine(tokens) {
   return line;
 }
 
+/** The parts between the commas of a range of tokens, each as [from, to). */
+function parts(tokens, from, to) {
+  const found = [];
+  let start = from;
+  for (let i = from; i < to; i++) {
+    if (tokens[i].text === ",") {
+      found.push([start, i]);
+      start = i + 1;
+    }
+    i = tokens[i].end ?? i;
+  }
+  if (start < to) found.push([start, to]);
+  return found;
+}
+
+/**
+ * Whether a range of tokens reads as another one does, or as that one with whole parts between commas
+ * taken off. In a call like `invoicesBut(…)` or `but(…)`, which names those that are left out, parts may
+ * come instead. A pair of brackets does not become empty, unless it is that of a `List.of()`.
+ */
+function saysNoMore(now, [from, to], old, [oldFrom, oldTo]) {
+  let i = from;
+  let k = oldFrom;
+  for (; i < to && k < oldTo; i++, k++) {
+    if (now[i].text !== old[k].text) return false;
+    if (now[i].end === undefined) continue;
+    const inside = [now, parts(now, i + 1, now[i].end)];
+    const oldInside = [old, parts(old, k + 1, old[k].end)];
+    const [[few, fewer], [many, more]] = /[bB]ut$/.test(now[i - 1]?.text) ? [oldInside, inside] : [inside, oldInside];
+    if (fewer.length === 0 && more.length > 0 && now[i - 1]?.text !== "of") return false;
+    let next = 0;
+    for (const part of fewer) {
+      while (next < more.length && !saysNoMore(few, part, many, more[next])) next += 1;
+      if (next === more.length) return false;
+      next += 1;
+    }
+    i = now[i].end;
+    k = old[k].end;
+  }
+  return i === to && k === oldTo;
+}
+
+/**
+ * A source with known defects, taken apart: its lists of defects by name, each as [from, to), its imports and
+ * String constants, which can go with the last entry that needs them, and the rest.
+ */
+function decisions(tokens) {
+  const lists = new Map();
+  const constants = [];
+  const rest = [];
+  const is = (at, ...texts) => texts.every((text, i) => tokens[at + i]?.text === text);
+  const endOf = (at) => {
+    let end = at;
+    while (end < tokens.length && tokens[end].text !== ";") end = (tokens[end].end ?? end) + 1;
+    return end;
+  };
+  for (let i = 0; i < tokens.length; i++) {
+    if (is(i, "List", "<") && DEFECTS.has(tokens[i + 2]?.text) && is(i + 3, ">") && is(i + 5, "=")) {
+      const name = tokens[i + 4].text;
+      const end = endOf(i + 6);
+      if (lists.has(name)) throw new Error(`two lists of defects have the name ${name}`);
+      lists.set(name, [i + 6, end]);
+      while (/^(private|static|final)$/.test(rest.at(-1)?.text)) rest.pop();
+      i = end;
+    } else if (is(i, "import") || is(i, "private", "static", "final", "String") && is(i + 5, "=")) {
+      const end = endOf(i);
+      constants.push(inOneLine(tokens.slice(i, end)));
+      i = end;
+    } else {
+      rest.push(tokens[i]);
+    }
+  }
+  return { lists, constants, rest: inOneLine(rest) };
+}
+
+/** The entries of a list of defects: the outermost calls in it, but for the one that joins two lists. */
+function entries(tokens, [from, to]) {
+  const found = [];
+  for (let i = from; i + 1 < to; i++) {
+    if (!tokens[i].word || tokens[i + 1].text !== "(" || tokens[i - 1].text === "." || tokens[i].text === "and") continue;
+    found.push([i, tokens[i + 1].end + 1]);
+    i = tokens[i + 1].end;
+  }
+  return found;
+}
+
+/** What a source with known defects says now and did not say before. */
+function newDefects(oldTokens, nowTokens) {
+  const [old, now] = [oldTokens, nowTokens].map(decisions);
+  const found = [];
+  for (const [name, range] of now.lists) {
+    const before = old.lists.get(name) ?? [0, 0];
+    if (saysNoMore(nowTokens, range, oldTokens, before)) continue;
+    const known = entries(oldTokens, before);
+    const more = entries(nowTokens, range).filter((entry) => !known.some((one) => saysNoMore(nowTokens, entry, oldTokens, one)));
+    found.push(...(more.length > 0 ? more.map(([from, to]) => `${name}: ${inOneLine(nowTokens.slice(from, to))}`)
+      : [`${name}: the same entries in another order, twice, or put together in another way`]));
+  }
+  for (const name of old.lists.keys()) if (!now.lists.has(name)) found.push(`${name}: the list is gone`);
+  found.push(...missing(now.constants, old.constants).map(({ what }) => what));
+  if (now.rest !== old.rest) found.push("something outside of the lists of defects");
+  return missing(found, []);
+}
+
 /** What the first list has more often than the second, with the number. */
 function missing(before, after) {
   const count = new Map();
@@ -222,6 +334,7 @@ function compareSources(repo, { path, before, after }) {
     compared.set(key, [
       ...missing(testMethods(old), testMethods(now)).map((found) => ({ kind: "test", ...found })),
       ...missing(assertions(old), assertions(now)).map((found) => ({ kind: "assertion", ...found })),
+      ...(DECISIONS.test(path) ? newDefects(old, now) : []).map((found) => ({ kind: "defect", ...found })),
     ]);
   }
   return compared.get(key);
@@ -246,8 +359,9 @@ export function findings(repo, baseName, headName) {
 
   const nameOf = (path) => path.slice(path.lastIndexOf("/") + 1);
   const added = files.filter((file) => file.status === "A");
-  return files.filter((file) => file.status !== "A").flatMap((file) => {
+  return files.filter((file) => file.status !== "A" || DECISIONS.test(file.path)).flatMap((file) => {
     const { path, before, after } = file;
+    if (file.status === "A") return [{ kind: "defect", path, what: "the whole file is new", times: 1, before, after }];
     const whole = file.status !== "D" ? { path, what: "changed", before, after } : {
       path, what: "gone", before, after,
       // With their content: after the label, a change of the moved file is a change of the list.
@@ -267,6 +381,7 @@ const GROUPS = [
   ["source", "Test files that are gone (deleted, moved or renamed)"],
   ["test", "Tests that are gone from a class (deleted, renamed, or no longer marked as a test)"],
   ["assertion", "Assertions that are gone or read differently now"],
+  ["defect", "Known defects that are new or read differently now"],
 ];
 
 /** The findings as Markdown that reads well as plain text too. */
@@ -278,7 +393,7 @@ export function describe(found) {
     lines.push(`${title}: ${group.length}`, "");
     let path;
     for (const finding of group) {
-      const inside = kind === "test" || kind === "assertion";
+      const inside = ["test", "assertion", "defect"].includes(kind);
       if (!inside) {
         lines.push(`- ${quoted(finding.path)}: ${finding.what}`);
         for (const { path: place, blob } of finding.added ?? []) {
@@ -430,7 +545,8 @@ async function openedWithSameBase(pull, github) {
 export async function check(repo, base, head, pull, github) {
   const found = findings(repo, base, head);
   if (found.length === 0) {
-    return { passed: true, text: "No snapshot, baseline, test or assertion was changed or taken away: no label is needed." };
+    return { passed: true, text: "No snapshot, baseline, test or assertion was changed or taken away, and no known defect "
+      + "was added: no label is needed." };
   }
   const opened = await openedWithSameBase(pull, github);
   const reason = await objection(repo, base, found, opened, pull, github);
@@ -443,8 +559,8 @@ export async function check(repo, base, head, pull, github) {
     text: [
       "## This pull request changes what the tests hold",
       "",
-      "Snapshots, baselines, tests and assertions say what must not change. This pull request changes some of them "
-        + "or takes them away. That can be right, but nobody should find out later. So CI Gate stays red until the owner "
+      "Snapshots, baselines, tests and assertions say what must not change, and the lists of known defects what is "
+        + "wrong today. This pull request changes some of them, takes them away, or adds a defect. That can be right, but nobody should find out later. So CI Gate stays red until the owner "
         + "of the repository has looked at the list below.",
       "",
       describe(found),

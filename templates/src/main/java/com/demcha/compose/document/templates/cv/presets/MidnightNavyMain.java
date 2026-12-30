@@ -26,9 +26,11 @@ import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyle
 import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyles.BODY;
 import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyles.BODY_SIZE;
 import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyles.CERTIFICATIONS_LIFT;
+import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyles.CERTS_IN_A_ROW;
 import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyles.CERT_DIVIDER_GAP;
 import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyles.CERT_DIVIDER_WIDTH;
 import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyles.CERT_MARKER_DIAMETER;
+import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyles.CERT_ROW_GAP;
 import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyles.ENTRY_GAP;
 import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyles.HAIRLINE;
 import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyles.INK;
@@ -97,7 +99,8 @@ final class MidnightNavyMain {
             renderAchievements(column, achievements);
         }
         if (SectionLookup.hasContent(certifications)) {
-            renderCertifications(column, certifications, -CERTIFICATIONS_LIFT);
+            renderCertifications(column, certifications, 0, rows(certifications) - 1,
+                    -CERTIFICATIONS_LIFT);
         }
     }
 
@@ -116,9 +119,9 @@ final class MidnightNavyMain {
 
     /**
      * The column as blocks that move to another page whole, for a CV longer than the sheet: the
-     * summary, each job, the achievements and the certifications. The first job carries the
-     * heading. The gap above a block is its lead. The one between two jobs is only counted by the
-     * plan: on the page the timeline sets it.
+     * summary, each job, the achievements and each row of certifications. The first job and the
+     * first row carry their heading. The gap above a block is its lead. The one between two jobs is
+     * only counted by the plan: on the page the timeline sets it.
      *
      * @param summary        the opening prose, or {@code null}
      * @param experience     the roles held, or {@code null}
@@ -146,8 +149,12 @@ final class MidnightNavyMain {
                     column -> renderAchievements(column, achievements)));
         }
         if (SectionLookup.hasContent(certifications)) {
-            pieces.add(piece(NO_JOB, "Certifications", MAIN_SECTION_GAP - CERTIFICATIONS_LIFT,
-                    column -> renderCertifications(column, certifications, 0)));
+            for (int i = 0; i < rows(certifications); i++) {
+                int line = i;
+                pieces.add(piece(NO_JOB, MidnightNavyWidgets.entryName("Certifications", line),
+                        line == 0 ? MAIN_SECTION_GAP - CERTIFICATIONS_LIFT : CERT_ROW_GAP,
+                        column -> renderCertifications(column, certifications, line, line, 0)));
+            }
         }
         return pieces;
     }
@@ -370,38 +377,67 @@ final class MidnightNavyMain {
         });
     }
 
+    /** How many rows the certifications take. */
+    private static int rows(EntriesSection certifications) {
+        return (certifications.entries().size() + CERTS_IN_A_ROW - 1) / CERTS_IN_A_ROW;
+    }
+
     /**
-     * The certifications — even columns divided by a hairline.
-     *
-     * <p>The divider is an accent on the column, so its height derives from the
-     * entry beside it rather than from a line whose length would have to be
-     * computed.</p>
+     * The certifications — even columns divided by a hairline, {@link
+     * MidnightNavyStyles#CERTS_IN_A_ROW} to a row at most. Here the rows from {@code first} to
+     * {@code last}, under the heading where the first row of all is among them: every one on the
+     * sheet, and one at a time in a longer CV.
      *
      * @param marginTop the block's own top margin: negative on the sheet, where the column's
      *                  spacing is more than this block has above it, and none in a longer CV,
      *                  whose first block of a page would stand too high with one
      */
     private static void renderCertifications(SectionBuilder column, EntriesSection certifications,
-                                             double marginTop) {
-        column.addSection("Certifications", block -> {
+                                             int first, int last, double marginTop) {
+        column.addSection(MidnightNavyWidgets.entryName("Certifications", first), block -> {
             block.spacing(0).margin(new DocumentInsets(marginTop, 0, 0, 0));
-            MidnightNavyWidgets.mainHeading(block, certifications.title(),
-                    MAIN_RULE_THICKNESS, px(28.4));
-            List<CvEntry> entries = certifications.entries();
-            MidnightNavyWidgets.layeredRow(block, "CertificationColumns", row -> {
-                row.spacing(0).evenWeights().verticalAlign(RowVerticalAlign.TOP);
-                for (int i = 0; i < entries.size(); i++) {
-                    CvEntry entry = entries.get(i);
-                    boolean first = i == 0;
-                    row.addSection("CertificationColumn", cell -> {
-                        if (!first) {
-                            cell.accentLeft(HAIRLINE, CERT_DIVIDER_WIDTH)
-                                    .padding(new DocumentInsets(0, 0, 0, CERT_DIVIDER_GAP));
-                        }
-                        renderCertificationEntry(cell, entry);
-                    });
+            if (first == 0) {
+                MidnightNavyWidgets.mainHeading(block, certifications.title(),
+                        MAIN_RULE_THICKNESS, px(28.4));
+            }
+            for (int line = first; line <= last; line++) {
+                if (line > first) {
+                    MidnightNavyWidgets.gapAbove(
+                            MidnightNavyWidgets.entryName("Certifications", line), CERT_ROW_GAP)
+                            .accept(block);
                 }
-            });
+                renderCertificationRow(block, certifications.entries(), line);
+            }
+        });
+    }
+
+    /**
+     * One row of certifications. Where there is more than one, the last is filled up with empty
+     * columns, so that its entries stand under those above them.
+     *
+     * <p>The divider is an accent on the column, so its height derives from the
+     * entry beside it rather than from a line whose length would have to be
+     * computed.</p>
+     */
+    private static void renderCertificationRow(SectionBuilder block, List<CvEntry> entries, int line) {
+        int start = line * CERTS_IN_A_ROW;
+        int columns = Math.min(entries.size(), CERTS_IN_A_ROW);
+        MidnightNavyWidgets.layeredRow(block, "CertificationColumns", row -> {
+            row.spacing(0).evenWeights().verticalAlign(RowVerticalAlign.TOP);
+            for (int i = 0; i < columns; i++) {
+                int entry = start + i;
+                boolean divided = i > 0;
+                row.addSection("CertificationColumn", cell -> {
+                    if (entry >= entries.size()) {
+                        return;
+                    }
+                    if (divided) {
+                        cell.accentLeft(HAIRLINE, CERT_DIVIDER_WIDTH)
+                                .padding(new DocumentInsets(0, 0, 0, CERT_DIVIDER_GAP));
+                    }
+                    renderCertificationEntry(cell, entries.get(entry));
+                });
+            }
         });
     }
 

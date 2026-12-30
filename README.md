@@ -403,7 +403,7 @@ not gate features or buy support priority; see [Support](./SUPPORT.md).
 
 > **Release status** &mdash;
 > 🟢 **Latest stable**: [v2.6.1](https://github.com/DemchaAV/GraphCompose/releases/tag/v2.6.1) &mdash; **PDF, PowerPoint and Word as three full outputs** of one document. New in 2.6.1: **a server that renders on many threads needs far less memory for fonts**, and **a PDF names the GraphCompose version that made it**, which changes the bytes of the file with the upgrade. See [CHANGELOG.md](./CHANGELOG.md).
-> &nbsp;·&nbsp; 🟡 **In development**: v2.6.2 on `develop` &mdash; PDF, Word and PowerPoint from one document. New in 2.6.2: **PDF passwords that hold, longer CVs and lighter tables**. See [CHANGELOG.md](./CHANGELOG.md).
+> &nbsp;·&nbsp; 🟡 **In development**: v2.6.2 on `develop` &mdash; PDF, Word and PowerPoint from one document. New in 2.6.2: **improved PDF password protection, multi-page CV templates and faster, more memory-efficient tables**. See [CHANGELOG.md](./CHANGELOG.md).
 
 ## License
 

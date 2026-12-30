@@ -5,9 +5,9 @@
 </p>
 
 <p align="center">
-  <b>Production PDF, DOCX and PPTX in Java — without manual coordinates.</b><br/>
-  Describe content in reading order; GraphCompose handles layout and pagination,
-  and layout snapshots catch template drift in CI.
+  <b>Build professional documents in pure Java.</b><br/>
+  One document model. PDF, Word and PowerPoint.<br/>
+  Automatic layout, pagination and visual regression testing.
 </p>
 
 <p align="center">
@@ -35,6 +35,29 @@
   The invoice in the demo is a built-in template. Run it yourself:
   <a href="./examples/src/main/java/com/demcha/examples/templates/invoice/v2/PaymentsInvoiceV2Example.java"><code>PaymentsInvoiceV2Example</code></a>
 </p>
+
+## What it is
+
+GraphCompose is a code-first document layout library for Java. You describe the
+document — paragraphs, sections, lists, tables, images — and the engine measures,
+wraps, places, and paginates it.
+
+<p align="center">
+  <a href="https://demchaav.github.io/GraphCompose/"><img src="./assets/readme/documents.png" alt="Four PDFs made with GraphCompose: an invoice, a CV, a financial report and a proposal" width="900"/></a>
+</p>
+
+<p align="center">
+  One document model &mdash; invoices, CVs, reports, proposals.
+  <a href="https://demchaav.github.io/GraphCompose/">More in the live showcase</a>
+</p>
+
+- **Higher-level than PDFBox:** no manual `x`/`y` calculations for normal document flow.
+- **Lighter than a reporting platform:** typed Java, no XML templates or datasource language.
+- **Built for change:** deterministic geometry snapshots and pixel-level PDF diffs can
+  catch an invoice, CV, or report drifting before the change reaches production.
+
+Use it for server-side invoices, proposals, CVs, reports, statements, schedules,
+and other documents assembled from application data.
 
 <a id="installation"></a>
 ## Create your first PDF
@@ -104,25 +127,11 @@ GraphCompose.document(...) → pageFlow(...) → content blocks → buildPdf()
 Styling is optional. Introduce `DocumentTextStyle` after the document structure says
 what it needs to say.
 
-## What it is
-
-GraphCompose is a code-first document layout library for Java. You describe the
-document — paragraphs, sections, lists, tables, images — and the engine measures,
-wraps, places, and paginates it.
-
-- **Higher-level than PDFBox:** no manual `x`/`y` calculations for normal document flow.
-- **Lighter than a reporting platform:** typed Java, no XML templates or datasource language.
-- **Built for change:** deterministic geometry snapshots and pixel-level PDF diffs can
-  catch an invoice, CV, or report drifting before the change reaches production.
-
-Use it for server-side invoices, proposals, CVs, reports, statements, schedules,
-and other documents assembled from application data.
+## Outputs and templates
 
 <p align="center">
-  <img src="./assets/readme/repository_showcase_render.png" alt="Documents rendered with GraphCompose" width="780"/>
+  <img src="./assets/readme/repository_showcase_render.png" alt="GraphCompose lays out one Java document model as PDF, Word and PowerPoint" width="780"/>
 </p>
-
-### Outputs and templates
 
 One document, three outputs: PDF is stable and included in `graph-compose`;
 DOCX and PPTX are full-featured exports whose Java APIs are still settling
@@ -394,7 +403,7 @@ not gate features or buy support priority; see [Support](./SUPPORT.md).
 
 > **Release status** &mdash;
 > 🟢 **Latest stable**: [v2.6.1](https://github.com/DemchaAV/GraphCompose/releases/tag/v2.6.1) &mdash; **PDF, PowerPoint and Word as three full outputs** of one document. New in 2.6.1: **a server that renders on many threads needs far less memory for fonts**, and **a PDF names the GraphCompose version that made it**, which changes the bytes of the file with the upgrade. See [CHANGELOG.md](./CHANGELOG.md).
-> &nbsp;·&nbsp; 🟡 **In development**: v2.6.2 on `develop` &mdash; see [CHANGELOG.md](./CHANGELOG.md).
+> &nbsp;·&nbsp; 🟡 **In development**: v2.6.2 on `develop` &mdash; PDF, Word and PowerPoint from one document. New in 2.6.2: **improved PDF password protection, multi-page CV templates and faster, more memory-efficient tables**. See [CHANGELOG.md](./CHANGELOG.md).
 
 ## License
 

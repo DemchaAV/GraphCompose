@@ -144,6 +144,8 @@ class CommittedAssetDriftTest {
             // README's demo: screenshots of code, rendered pages and test output put together by
             // hand, so no example renders it.
             "demo.gif",
+            // Page 1 of four previews in examples/, side by side, put together by hand.
+            "documents.png",
             "feature-catalog.png",
             "repository_showcase_render.png",
             "social-card.png");

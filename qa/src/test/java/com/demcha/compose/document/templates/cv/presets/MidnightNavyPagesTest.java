@@ -40,6 +40,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.IntFunction;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import static com.demcha.compose.document.templates.cv.presets.LongerCvReading.blocksByPage;
 import static com.demcha.compose.document.templates.cv.presets.LongerCvReading.called;
@@ -108,6 +109,11 @@ class MidnightNavyPagesTest {
                     .isEqualTo(drawn(alone("Main", column -> mainOfAPage(column, cv, upTo(mainPieces(cv).size() - 1), true))))
                     .hasSizeGreaterThan(2);
         }
+        // Three rows of certifications: the gap between two of them is a block's lead in one, and stands in the block in the other.
+        CvDocument rows = with(some(longSample(), "PROFESSIONAL SUMMARY", "CERTIFICATIONS"), certifications(9));
+        assertThat(mainPieces(rows)).hasSize(4);
+        assertThat(drawn(alone("Main", column -> mainOfTheSheet(column, rows)))).describedAs("the main column, three rows")
+                .isEqualTo(drawn(alone("Main", column -> mainOfAPage(column, rows, upTo(3), true)))).hasSizeGreaterThan(27);
         for (int set = 0; set < 8; set++) {
             CvDocument cv = some(longSample(), (set & 1) > 0 ? "EDUCATION" : "", (set & 2) > 0 ? "SKILLS" : "",
                     (set & 4) > 0 ? "LANGUAGES" : "");
@@ -297,6 +303,59 @@ class MidnightNavyPagesTest {
                     }
                 }
             }
+        }
+    }
+
+    // -- the certifications --------------------------------------------------
+
+    @Test
+    void everyCertificationIsPrintedWholeHoweverManyThereAre() throws Exception {
+        CvDocument sample = some(MidnightNavyFixtures.canonicalCv(), "PROFESSIONAL SUMMARY", "CERTIFICATIONS");
+        for (double side : new double[] {0, 40, 150}) {
+            for (int count : new int[] {1, 4, 5, 13, 14, 25, 40, 100}) {
+                try (DocumentSession session = GraphCompose.document().create()) {
+                    session.pageMargins(List.of(PageMarginRule.from(1, new DocumentInsets(0, side, 0, side))));
+                    MidnightNavy.create().compose(session, with(sample, certifications(count)));
+                    try (PDDocument pdf = Loader.loadPDF(session.toPdfBytes())) {
+                        StringBuilder pages = new StringBuilder();
+                        for (int page = 1; page <= pdf.getNumberOfPages(); page++) {
+                            pages.append(says(pdf, page));
+                        }
+                        String text = pages.toString();
+                        assertThat(IntStream.range(0, count).boxed().flatMap(i -> Stream.of("T" + (100 + i), "I" + (100 + i), "Y" + (100 + i))))
+                                .describedAs("of %d certifications between side margins of %.0f", count, side)
+                                .allSatisfy(word -> assertThat(text).containsOnlyOnce(word));
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void certificationsStandFourToARowAndUnderEachOther() {
+        CvDocument sample = MidnightNavyFixtures.canonicalCv();
+        for (int count : new int[] {1, 2, 3, 4, 5, 8, 9}) {
+            LayoutGraph layout = layout(with(sample, certifications(count)), session -> { });
+            List<PlacedNode> titles = all(layout, "CertificationTitle");
+            assertThat(titles).hasSize(count);
+            assertThat(all(layout, "CertificationColumns")).describedAs("rows of %d", count).hasSize((count + 3) / 4);
+            for (int i = 4; i < count; i++) {
+                assertThat(titles.get(i).placementX()).describedAs("the left edge of %d of %d", i, count)
+                        .isCloseTo(titles.get(i - 4).placementX(), within(0.01));
+            }
+        }
+    }
+
+    @Test
+    void aRowOfCertificationsMovesToAnotherPageWhole() {
+        CvDocument sample = some(MidnightNavyFixtures.canonicalCv(), "PROFESSIONAL SUMMARY", "CERTIFICATIONS");
+        LayoutGraph layout = layout(with(sample, certifications(60)), session -> { });
+        List<PlacedNode> titles = all(layout, "CertificationTitle");
+        List<PlacedNode> years = all(layout, "CertificationYear");
+        assertThat(titles).hasSize(60).extracting(PlacedNode::startPage).contains(0, 1).isSorted();
+        for (int i = 0; i < titles.size(); i++) {
+            assertThat(List.of(titles.get(i).startPage(), years.get(i).startPage())).describedAs("the pages of %d", i)
+                    .containsOnly(titles.get(i - i % 4).startPage());
         }
     }
 
@@ -559,6 +618,12 @@ class MidnightNavyPagesTest {
     private static EntriesSection degrees(int count) {
         return new EntriesSection("EDUCATION", IntStream.range(0, count).mapToObj(index ->
                 CvEntry.builder("Degree " + index).subtitle("Leeds School").date("2010").build()).toList());
+    }
+
+    /** Certifications whose texts are one short word each: the title, the issuer and the year. */
+    private static EntriesSection certifications(int count) {
+        return new EntriesSection("CERTIFICATIONS", IntStream.range(100, 100 + count).mapToObj(index ->
+                CvEntry.builder("T" + index).subtitle("I" + index).date("Y" + index).build()).toList());
     }
 
     /** These jobs and one more, of so many lines. */

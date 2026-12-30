@@ -57,6 +57,7 @@ differ:
   `EngineeringResume` without a job title;
 - `OrangeOps`, `Panel` and `SlateOrange` longer than a page, and `SlateOrange` with a masthead that
   needs more room than usual for its text;
+- `MidnightNavy` with more than four certifications;
 - `NavySidebar` and `MidnightNavy` longer than A4, and `CharcoalGold` longer than its page, on a larger
   page set after `compose`;
 - `NavySidebar` with a long last name that stood over the role, or with a line break in the name, or a
@@ -68,10 +69,11 @@ differ:
 
 **DOCX and PPTX files can differ too; renew those as well.** Among them are `SidebarPortrait` with a
 photograph, the four templates whose job title changed, `ObsidianInvoice` where a line's tax cell or an
-amount changed, a CV of the six templates that is longer than its page, `SlateOrange` with such a
-masthead, and `NavySidebar`, `CharcoalGold` and `SidebarPortrait` where the name had the wrong place or
-has white space at its end. With such white space they can differ although the PDF stays the same. A
-DOCX can also differ where a page break has little room above it.
+amount changed, a CV of the six templates that is longer than its page, `MidnightNavy` with more than
+four certifications, `SlateOrange` with such a masthead, and `NavySidebar`, `CharcoalGold` and
+`SidebarPortrait` where the name had the wrong place or has white space at its end. With such white
+space they can differ although the PDF stays the same. A DOCX can also differ where a page break has
+little room above it.
 
 ### CVs of more than one page
 
@@ -83,8 +85,8 @@ the masthead or the profile, and a longer one stopped the render too.
 Now each column fills page 1 and goes on to the next page. A block moves whole: a job, a degree, a list
 or the profile, for example. In `NavySidebar`, `CharcoalGold` and `MidnightNavy` the colour of the
 columns runs down every page. A CV that fits its page looks as before; the exceptions are some names in
-`NavySidebar` and `CharcoalGold`, and in `SlateOrange` a masthead that needs more room than usual for
-its text, all described below.
+`NavySidebar` and `CharcoalGold`, in `SlateOrange` a masthead that needs more room than usual for its
+text, and in `MidnightNavy` more than four certifications, all described below.
 
 This holds for all six:
 
@@ -126,6 +128,7 @@ What differs from one template to the next:
 - **`Panel`**: a card is cut between two entries, and only an entry moves whole. The rest of the card
   opens the next page in a card with a whole frame and no heading. The profile above the columns can run
   on to the next page.
+- **`MidnightNavy`**: the certifications move row by row, four to a row at most.
 - **`SlateOrange` and `CharcoalGold`**: the degrees and certificates of `SlateOrange` are one block, and
   so are the certifications and achievements of `CharcoalGold`.
 - **`NavySidebar` and `CharcoalGold`, side margins**: on the CV's pages they can hide text of the
@@ -175,15 +178,17 @@ Below, a higher masthead is one that has grown with its text.
   about 33 to 42 points the initials of such a CV can now stand half beside the orange, white on the
   white paper.
 
-#### Limits of `MidnightNavy`
+#### `MidnightNavy`
 
-- **Many certifications.** From fourteen on, all but the first can lose the issuer and the year,
-  without an exception, and with many more, twenty-five for example, the name too. From about thirty on
-  the first one loses its issuer and year as well. Side margins on the CV's pages bring that on
-  earlier, at 40 points from eleven.
-- **Side margins on the CV's pages** move the text of the navy column to the right while the navy
+- **The certifications stand four to a row at most**, and a row moves to the next page whole. All of them
+  stood side by side before: from five or six on words broke inside, and from fourteen on the issuer, the
+  year and then the name were missing without an exception. A CV with five or more looks different for it
+  and can take a page more. Up to four it looks as before.
+- **Limit: side margins on the CV's pages** move the text of the navy column to the right while the navy
   stays. So the end of a long name or job title, and with wider margins other text too, can stand white
   on the white paper. A full CV with such margins was refused before; a short one had the same fault.
+  From about 180 points on some text of the certifications has no width left, and it is missing without
+  an exception.
 
 ### A CV behind a letter
 

@@ -59,7 +59,7 @@ import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyle
  * many pages as it needs: each column fills the first page and continues on the
  * next one, under a margin at its top, and the plate runs down every page. The
  * monogram with the name, the contact lines, a degree, the skills, the languages,
- * the summary, a job, the achievements and the certifications each move to another
+ * the summary, a job, the achievements and a row of certifications each move to another
  * page whole. A heading stays with the first entry under it and is not repeated,
  * and the rail beside the jobs runs on each page from the first of them there to
  * the foot of the last one's text. The monogram and the name are drawn once, on
@@ -99,12 +99,9 @@ import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyle
  * the right, and the plate stays where it is: the end of a long name or job title, and
  * with a wider margin other text of that column, can stand white on the white paper,
  * without an exception. A long name can pass the plate's edge from a few points on, a
- * long job title from about 30. The certifications stand side by side, and text that has
- * no width left there is missing from the document without an exception. On A4, from
- * fourteen certifications on, all but the first can lose the issuer and the year,
- * and with many more, twenty-five for example, the name too. From about thirty on the
- * first one loses its issuer and year as well. Side margins bring that on earlier:
- * between margins of 40 points, from eleven.</p>
+ * long job title from about 30. The certifications stand four to a row at most. Between
+ * side margins of about 180 points no width is left for some of their text, and it is
+ * missing from the document without an exception.</p>
  *
  * <h2>How a document reaches its berth</h2>
  *
@@ -124,7 +121,7 @@ import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyle
  *       one line of text — the design gives a card no heading over its line, so
  *       the entry's title <em>is</em> that line;</li>
  *   <li>certifications, an {@link EntriesSection} of a title, its issuer and
- *       its year, one to a column.</li>
+ *       its year, one to a column and four to a row.</li>
  * </ul>
  *
  * <p>A section whose title matches no berth is not drawn, and a berth with no

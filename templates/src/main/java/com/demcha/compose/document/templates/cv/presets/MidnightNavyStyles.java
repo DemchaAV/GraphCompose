@@ -166,6 +166,15 @@ final class MidnightNavyStyles {
     static final double CERT_DIVIDER_GAP = px(24);
     static final double CERT_MARKER_DIAMETER = px(6);
 
+    /**
+     * The most certifications side by side. The design has two. With five the longer words begin to
+     * break inside, and with more there is no width left for some of the text.
+     */
+    static final int CERTS_IN_A_ROW = 4;
+
+    /** The gap between two rows of certifications. The design has one row and no measurement for it. */
+    static final double CERT_ROW_GAP = px(30);
+
     /** The type size whose cap band is {@code capPixels} of the design tall. */
     static double sizeForCap(double capPixels) {
         return px(capPixels) / FACE_CAP_RATIO;

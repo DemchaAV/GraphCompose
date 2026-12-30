@@ -196,7 +196,6 @@ final class CvLetterReceiptRotaDecisions {
             loss(ENTRIES + " [in PROJECTS] [0 of 40 rows left]", NO_WIDTH_LEFT, List.of("SerifHeadline")),
             loss(ENTRIES + " [in PROJECTS] [0 of 12 rows left]", NO_WIDTH_LEFT, List.of("SerifHeadline")),
             loss(ENTRIES + " [in SKILLS] [0 of 40 rows left]", NO_WIDTH_LEFT, List.of("VioletGrid")),
-            loss(ENTRIES + " [in CERTIFICATIONS] [1 of 40 rows left]", NO_WIDTH_LEFT, List.of("MidnightNavy")),
             loss(ROWS + " [in CERTIFICATIONS] [0 of 40 rows left]", NO_WIDTH_LEFT, List.of("SerifHeadline")),
             loss(ROWS + " [in CERTIFICATIONS] [1 of 12 rows left]", NO_WIDTH_LEFT, List.of("SerifHeadline")),
             loss(ROWS + " [in PROJECTS] [after row 2]", FIRST_FEW, List.of("SidebarPortrait")),

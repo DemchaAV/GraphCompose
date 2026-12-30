@@ -3,7 +3,7 @@
 All notable changes to GraphCompose are documented here. Versions
 follow semantic versioning; release dates are ISO 8601.
 
-## v2.6.2 — Planned
+## v2.6.2 — 2026-12-30
 
 - **Passwords and permissions set on a session now reach the PDF** when you pass in a backend of your
   own, so some PDFs that opened freely ask for a password now. A render whose protection would come

@@ -301,6 +301,16 @@ function entries(tokens, [from, to]) {
   return found;
 }
 
+/** A long statement from shortly before the place where it leaves the one of the others that it is most like. */
+function fromTheChange(statement, others) {
+  const same = Math.max(0, ...others.map((other) => {
+    let i = 0;
+    while (i < statement.length && statement[i] === other[i]) i += 1;
+    return i;
+  }));
+  return same > 200 ? `${statement.slice(0, 80)} … ${statement.slice(same - 80)}` : statement;
+}
+
 /** What a source with known defects says now and did not say before. */
 function newDefects(oldTokens, nowTokens) {
   const [old, now] = [oldTokens, nowTokens].map(decisions);
@@ -317,9 +327,10 @@ function newDefects(oldTokens, nowTokens) {
   found.push(...missing(now.constants, old.constants).map(({ what }) => what));
   if (now.rest.join(" ") !== old.rest.join(" ")) {
     const [more, less] = [missing(now.rest, old.rest), missing(old.rest, now.rest)];
-    const changed = more.length > 0 ? more : less;
-    found.push(...(changed.length > 0 ? changed.map(({ what }) => `outside of the lists of defects: ${what}`)
-      : ["outside of the lists of defects: the same statements in another order"]));
+    const [changed, others] = more.length > 0 ? [more, old.rest] : [less, now.rest];
+    const told = changed.filter(({ what }) => what !== "}");
+    found.push(...(told.length > 0 ? told.map(({ what }) => `outside of the lists of defects: ${fromTheChange(what, others)}`)
+      : ["outside of the lists of defects: the same statements in another order, or other brackets"]));
   }
   return missing(found, []);
 }

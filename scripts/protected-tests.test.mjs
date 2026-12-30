@@ -274,7 +274,14 @@ for (const type of ["Loss", "Refusal", "Refused", "Wrong", "NotVisible", "NotPri
 }
 is("the same statements in another order", asked({ [LISTS]: "class ADecisions { int b; int a; }\n" },
   commit({ [LISTS]: "class ADecisions { int a; int b; }\n" }, base)),
-["defect outside of the lists of defects: the same statements in another order"]);
+["defect outside of the lists of defects: the same statements in another order, or other brackets"]);
+const LONG = (more) => `class ADecisions { List<Own> WORDS = List.of(${Array.from({ length: 60 }, (_, i) => `own("word ${i}")`)}${more}); }\n`;
+is("a change at the end of a long list outside of the lists", asked({ [LISTS]: LONG(`, own("PAID")`) },
+  commit({ [LISTS]: LONG("") }, base)).map((what) => [what.length < 300, what.includes("List<Own>WORDS"), what.endsWith(`own("PAID"));`)]),
+[[true, true, true]]);
+is("a method taken off is told without its bracket", asked({ [LISTS]: "class ADecisions { }\n" },
+  commit({ [LISTS]: "class ADecisions { void a() { b(); } }\n" }, base)),
+["defect outside of the lists of defects: void a(){", "defect outside of the lists of defects: b();"]);
 is("statements taken off outside of the lists", asked({ [LISTS]: "class ADecisions { int a; }\n" },
   commit({ [LISTS]: "class ADecisions { int a; int b; }\n" }, base)), ["defect outside of the lists of defects: int b;"]);
 

@@ -11,8 +11,9 @@ follow semantic versioning; release dates are ISO 8601.
 - **Six CV templates go on to more pages** instead of stopping with an exception or leaving page 1
   empty: `OrangeOps`, `Panel`, `NavySidebar`, `CharcoalGold`, `SlateOrange` and `MidnightNavy`. **Set
   `pageMargins`, headers, footers and fonts before `compose`.**
-- **Templates print what you give them**: your photograph in `SidebarPortrait`, your job title in four
-  CV templates, and in `ObsidianInvoice` a line's tax only where the invoice confirms it.
+- **Templates print more of what you give them**: your photograph in `SidebarPortrait`, your job title in four
+  CV templates, and in `ObsidianInvoice` a line's tax only where the invoice confirms it. What they still
+  leave out or print wrong is under [Known limits of the templates](#known-limits-of-the-templates).
 - **Tables, and texts in several styles from one font file, cost less.** Measured
   [against 2.6.1](docs/operations/performance.md#262-against-261) on Java 21, a table of 500 rows with
   left-aligned text allocates 27 to 35 % less memory, a shipping label 24 % and an invoice 8 %, and
@@ -341,6 +342,56 @@ backend given to `session.render(backend)`, `PptxFixedLayoutBackend` included, i
 on the session, once in a process for each backend class, even if you set the same on the backend:
 the session cannot see that. The recipe has
 [the full list](docs/recipes/pdf-chrome.md#which-settings-your-own-backend-reads).
+
+### Known limits of the templates
+
+The tests now compare what the templates print with what they are given. They found the faults below.
+Almost all of them are older than this release, and they are not mended yet. **Look at a finished
+document before you send it, above all an invoice.** Nothing here throws an exception unless it says so.
+
+**A tax number is missing.** `ObsidianInvoice` and `ConsultingInvoice` do not print the supplier's
+`taxRegistrationNumber`, `ClassicInvoice` neither party's `taxId`. Where the law asks for it, use another
+template, or put the number into a text that is printed, such as the first of the notes.
+
+**Numbers in the invoices that take amounts** (`ConsultingInvoice`, `LumaStudioInvoice`,
+`MerchantInvoice`, `MeteredInvoice`, `ObsidianInvoice`, `PaymentsInvoice`, `PlatformInvoice`,
+`SubscriptionInvoice`, `WorkspaceInvoice`):
+
+- Amounts have two decimal places, except in `ObsidianInvoice` for a currency with three. So 5.523
+  Kuwaiti dinars print as 5.52, and an amount of 0.125 as 0.12, or 0.13 in `ObsidianInvoice`. Prices are
+  rounded like that too, but for `MeteredInvoice` and `PlatformInvoice`, which print up to four places.
+- `ConsultingInvoice` rounds a quantity to two places, and `PlatformInvoice` one with a unit.
+  `MerchantInvoice` prints a dash for a quantity of 0.
+- A large figure can be broken over two lines: a total from about a million in `ObsidianInvoice`, a
+  smaller one with a long currency code, and in `PaymentsInvoice` one near a billion. `MerchantInvoice`,
+  `MeteredInvoice`, `PlatformInvoice` and `WorkspaceInvoice` can set the currency on a line of its own.
+- **`SubscriptionInvoice` refuses large figures** with an exception: a price or an amount of 12,345.67,
+  for example. `LumaStudioInvoice` refuses a quantity of that size.
+- `LumaStudioInvoice`, `ObsidianInvoice` and `SubscriptionInvoice` print `$` or `¥` and do not say which
+  of the currencies with that sign is meant.
+
+**Fields that are not printed.** Most templates leave out some fields of their data. Examples from
+invoices are the e-mail address of the party billed, a delivery address and a line's tax rate;
+`ObsidianInvoice` prints three address lines and five entries of its masthead and drops the rest.
+`IndigoProposal` leaves out the summary, the deliverables and the timeline, and `EditorialProposal` and
+`NorthlineProposal` the recipient. In the CVs it is often the place or the link of an entry, or a middle
+name.
+
+**Entries that disappear when there are many:**
+
+- `EngineeringResume`, `MonogramSidebar` and `SidebarPortrait` print the first few jobs, degrees,
+  projects and skills, `MintEditorial` and `CompactMono` the first few skills. `OrangeOps` and
+  `VioletGrid` print one degree.
+- `SerifHeadline` sets achievements, projects and certifications side by side. With twelve, most or all
+  of their text has no width left and is missing. `VioletGrid` does the same with forty skills.
+
+**Words the author did not write.** `EditorialBlue` ends every CV with "References available upon
+request.", and `ClassicInvoice` says INVOICE whatever the title is. Some CVs print their own headings in
+place of the author's: seven call a section of certificates EDUCATION.
+
+The complete lists are in the [tests of the
+templates](qa/src/test/java/com/demcha/compose/document/templates/data), in the files named
+`*Decisions.java`.
 
 ### Changed
 

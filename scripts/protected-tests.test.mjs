@@ -202,6 +202,103 @@ is("a changed end of a chain with toString() in it", asked(
   { [B]: NAMED_LIKE_A_MEMBER.replace("y()", "z()") }, commit({ [B]: NAMED_LIKE_A_MEMBER }, base)),
 ["assertion assertInstanceOf(A.class, x).toString().concat(y())"]);
 
+// ------------------------------------------------------------------------- the lists of defects
+
+const LISTS = "qa/src/test/java/com/x/PageDecisions.java";
+const DEFECTS = `import java.util.List;
+import static com.x.Y.loss;
+
+final class PageDecisions {
+    static final List<String> ALL = List.of("A", "B", "C");
+    private static final String CUT = "it is cut";
+    private static final String GONE = "it is gone";
+    /** What is lost. */
+    static final List<Loss> LOSSES = and(List.of(
+            loss("name [after row 2]", CUT, List.of("A", "B")),
+            loss("phone" + " [in A]", GONE, but(ALL, "C"))),
+            Stream.of(lose("B", "date", "icon")).flatMap(List::stream).toList());
+    static final List<Wrong> WRONG = List.of(wrong("0.125", "0.12", invoicesBut("A")));
+    static final List<Refused> REFUSED = List.of();
+    static List<String> invoicesBut(String... names) { return List.of(); }
+}
+`;
+const listed = commit({ [LISTS]: DEFECTS }, base);
+const askedOf = (...pairs) => asked({
+  [LISTS]: pairs.reduce((source, [from, to]) => edited(from, to, source), DEFECTS),
+}, listed);
+const ROW = `loss("name [after row 2]", CUT, List.of("A", "B"))`;
+
+is("a new file with known defects", asked({ [LISTS]: DEFECTS }), ["defect the whole file is new"]);
+is("a deleted one", asked({ [LISTS]: null }, listed), ["source gone"]);
+for (const [what, from, to, expected] of [
+  ["a new entry", "REFUSED = List.of()", `REFUSED = List.of(refused("a"))`, `REFUSED: refused("a")`],
+  ["one more template in an entry", `List.of("A", "B")),`, `List.of("A", "B", "C")),`,
+    `LOSSES: loss("name [after row 2]", CUT, List.of("A", "B", "C"))`],
+  ["another template in an entry", `List.of("A", "B")),`, `List.of("A", "C")),`,
+    `LOSSES: loss("name [after row 2]", CUT, List.of("A", "C"))`],
+  ["other words in an entry", "after row 2", "after row 1", `LOSSES: loss("name [after row 1]", CUT, List.of("A", "B"))`],
+  ["an entry's text cut short", `"name [after row 2]", CUT`, `"name", CUT`, `LOSSES: loss("name", CUT, List.of("A", "B"))`],
+  ["one exception fewer", `invoicesBut("A"))`, "invoicesBut())", `WRONG: wrong("0.125", "0.12", invoicesBut())`],
+  ["one exception fewer from a named list", `but(ALL, "C")`, "but(ALL)",
+    `LOSSES: loss("phone"+" [in A]", GONE, but(ALL))`],
+  ["a part of an entry's text taken off", `"phone" + " [in A]"`, `"phone"`, `LOSSES: loss("phone", GONE, but(ALL, "C"))`],
+  ["one more field in a stream", `"date", "icon"`, `"date", "icon", "link"`, `LOSSES: lose("B", "date", "icon", "link")`],
+  ["a call without its arguments", `lose("B", "date", "icon")`, "lose()", "LOSSES: lose()"],
+  ["another cause", `"it is cut"`, `"it is short"`, `private static final String CUT="it is short"`],
+  ["another list beside those of defects", `List.of("A", "B", "C")`, `List.of("A", "B")`,
+    `outside of the lists of defects: static final List<String>ALL=List.of("A", "B");`],
+  ["a longer list that exceptions are named from", `but(ALL, "C")`, `but(List.of("A", "C", "D"), "C")`,
+    `LOSSES: loss("phone"+" [in A]", GONE, but(List.of("A", "C", "D"), "C"))`],
+  ["a method that reads otherwise", "{ return List.of(); }", "{ return names(); }",
+    "outside of the lists of defects: return names();"],
+  ["an entry twice", ROW, `${ROW}, ${ROW}`,
+    "LOSSES: the same entries in another order, twice, or put together in another way"],
+  ["a list that is gone", "static final List<Refused> REFUSED = List.of();", "", "REFUSED: the list is gone"],
+]) {
+  is(`${what} in a list of defects`, askedOf([from, to]), [`defect ${expected}`]);
+}
+is("a new list of defects", askedOf(["static List<String> invoicesBut",
+  `static final List<Defect> MORE = List.of(defect("x"));\n    static List<String> invoicesBut`]), [`defect MORE: defect("x")`]);
+is("a template moved from one entry to another", asked({ [LISTS]: DEFECTS.replace(`List.of("A", "B")),`, `List.of("A")),`)
+  .replace(`lose("B", "date"`, `lose("B", "B", "date"`) }, listed), [`defect LOSSES: lose("B", "B", "date", "icon")`]);
+
+const OF_A_LIST = DEFECTS.replace("but(ALL,", `but(List.of("A", "C"),`);
+is("one more in the list that exceptions are named from", asked({
+  [LISTS]: OF_A_LIST.replace(`List.of("A", "C"), "C"`, `List.of("A", "C", "D"), "C"`),
+}, commit({ [LISTS]: OF_A_LIST }, base)), [`defect LOSSES: loss("phone"+" [in A]", GONE, but(List.of("A", "C", "D"), "C"))`]);
+for (const type of ["Loss", "Refusal", "Refused", "Wrong", "NotVisible", "NotPrinted", "Defect", "InPlace", "Caption"]) {
+  const list = (entries) => `class ADecisions { static final List<${type}> X = List.of(${entries}); void a() { List<${type}> X = b(1); } }\n`;
+  const from = commit({ [LISTS]: list(`a("1"), new B("2")`) }, base);
+  is(`an entry taken off a List<${type}>`, asked({ [LISTS]: list(`new B("2")`) }, from), []);
+  is(`an entry put into a List<${type}>`, asked({ [LISTS]: list(`a("1"), new B("2"), new B("3")`) }, from), [`defect X: B("3")`]);
+}
+is("the same statements in another order", asked({ [LISTS]: "class ADecisions { int b; int a; }\n" },
+  commit({ [LISTS]: "class ADecisions { int a; int b; }\n" }, base)),
+["defect outside of the lists of defects: the same statements in another order, or other brackets"]);
+const LONG = (more) => `class ADecisions { List<Own> WORDS = List.of(${Array.from({ length: 60 }, (_, i) => `own("word ${i}")`)}${more}); }\n`;
+is("a change at the end of a long list outside of the lists", asked({ [LISTS]: LONG(`, own("PAID")`) },
+  commit({ [LISTS]: LONG("") }, base)).map((what) => [what.length < 300, what.includes("List<Own>WORDS"), what.endsWith(`own("PAID"));`)]),
+[[true, true, true]]);
+is("a method taken off is told without its bracket", asked({ [LISTS]: "class ADecisions { }\n" },
+  commit({ [LISTS]: "class ADecisions { void a() { b(); } }\n" }, base)),
+["defect outside of the lists of defects: void a(){", "defect outside of the lists of defects: b();"]);
+is("statements taken off outside of the lists", asked({ [LISTS]: "class ADecisions { int a; }\n" },
+  commit({ [LISTS]: "class ADecisions { int a; int b; }\n" }, base)), ["defect outside of the lists of defects: int b;"]);
+
+for (const [what, ...pairs] of [
+  ["a mended entry taken off", [`${ROW},\n`, ""]],
+  ["the last entry taken off", [`wrong("0.125", "0.12", invoicesBut("A"))`, ""]],
+  ["one template fewer in an entry", [`List.of("A", "B")),`, `List.of("B")),`]],
+  ["one more exception", [`invoicesBut("A"))`, `invoicesBut("A", "B"))`]],
+  ["one more exception from a named list", [`but(ALL, "C")`, `but(ALL, "B", "C")`]],
+  ["one field fewer in a stream", [`"date", "icon"`, `"icon"`]],
+  ["an entry taken off with its cause and its import", [`${ROW},\n`, ""],
+    [`private static final String CUT = "it is cut";`, ""], ["import static com.x.Y.loss;", ""]],
+  ["a comment and the line breaks", ["What is lost.", "What the page loses."], [`"0.125", "0.12"`, `"0.125",\n  "0.12"`]],
+]) {
+  is(`not asked for in a list of defects: ${what}`, askedOf(...pairs), []);
+}
+
 const ONLY = "class BTest { @Test void only() { assertTrue(ok()); } }\n";
 const [MOVED, COPIED] = ["qa/src/test/java/com/y/BTest.java", "qa/src/test/java/com/z/BTest.java"];
 /** Where the files are that are new under the name of one that is gone. */
@@ -371,6 +468,14 @@ is("a run of a branch with the same name elsewhere is not counted", await verdic
 is("a newer run of the pull request does not matter to a repeated older one", await verdict(first, {
   events: [event("labeled", 31)], runs: [run(104, 40, second), run(103, 30, first)],
 }), "passes");
+const defects = commit({ [LISTS]: DEFECTS }, base);
+for (const [what, source, expected] of [["with one defect more", DEFECTS.replace("REFUSED = List.of()", `REFUSED = List.of(refused("a"))`),
+  older(11, 30)], ["as it was", DEFECTS, "passes"]]) {
+  const head = commit({ [LISTS]: source, "README.md": `${what}\n` }, defects);
+  is(`a new file with defects, after the label ${what}`, await verdict(head, {
+    events: [event("labeled", 11)], runs: [run(103, 30, head), run(101, 10, defects)],
+  }), expected);
+}
 const parts = commit({ [A]: edited(FIRST, "assertThat(3).isEqualTo(3)") }, base);
 const sameParts = commit({ [A]: edited(FIRST, "assertThat(true).isTrue()") }, base);
 is("the same assertion gone, but other content in its file", await verdict(sameParts, {
@@ -435,7 +540,7 @@ for (const broken of ["/labels", "/events", "/runs"]) {
 // -------------------------------------------------------------------------------------- the text
 
 const everything = findings(repo, base, commit({
-  [SNAPSHOT]: "other\n", [B]: null, [GUARDS[0]]: "other\n",
+  [SNAPSHOT]: "other\n", [B]: null, [GUARDS[0]]: "other\n", [LISTS]: DEFECTS,
   [A]: edited("@Example void eighth() { }", "", edited(`assertSame(QUOTE, '"'); assertSame(QUOTE, '"');`, "")),
 }, base));
 is("every kind of finding is told, by group", describe(everything).split("\n").filter(Boolean), [
@@ -451,6 +556,9 @@ is("every kind of finding is told, by group", describe(everything).split("\n").f
   "Assertions that are gone or read differently now: 1",
   `- \`${A}\``,
   `  - \`assertSame(QUOTE, '"')\` (2 times)`,
+  "Known defects that are new or read differently now: 1",
+  `- \`${LISTS}\``,
+  "  - `the whole file is new`",
 ]);
 is("a file that is gone is told with the new files of its name",
   describe(findings(repo, base, commit({ [B]: null, [MOVED]: ONLY, [COPIED]: "class BTest { }\n" }, base))).split("\n").slice(2, 5), [

@@ -1,6 +1,7 @@
 package com.demcha.compose.document.templates.invoice.presets;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.text.NumberFormat;
 import java.util.Currency;
 import java.util.Locale;
@@ -22,27 +23,29 @@ final class ObsidianText {
     }
 
     /**
-     * An amount behind its currency mark.
+     * An amount behind its currency mark, with two decimal places or with those
+     * of the currency's smallest unit where it has more, rounded half up. Prices,
+     * taxes and totals all go through here, so one amount looks the same wherever
+     * it stands. An amount in yen keeps two places too: a fraction of a yen is
+     * the author's, and is not rounded away.
      *
      * @param currencyCode the code the invoice is billed in
      * @param value        the amount
      * @return the amount as the sheet prints it
      */
     static String money(String currencyCode, BigDecimal value) {
-        return mark(currencyCode) + amount(value, PLACES);
+        return mark(currencyCode) + amount(value, PLACES + placesPastTwo(currencyCode));
     }
 
     /**
-     * A line's tax behind its currency mark, with the decimal places of the
-     * currency's smallest unit and two at least. {@link ObsidianTax} says which
-     * tax that is.
+     * How many decimal places an amount has past the usual two, for which the
+     * figures need more room: one for the Kuwaiti dinar.
      *
      * @param currencyCode the code the invoice is billed in
-     * @param value        the tax, rounded to that unit already
-     * @return the tax as the sheet prints it
+     * @return the places past the second, none for most currencies
      */
-    static String tax(String currencyCode, BigDecimal value) {
-        return mark(currencyCode) + amount(value, Math.max(PLACES, places(currencyCode)));
+    static int placesPastTwo(String currencyCode) {
+        return Math.max(0, places(currencyCode) - PLACES);
     }
 
     /**
@@ -86,6 +89,7 @@ final class ObsidianText {
         format.setGroupingUsed(true);
         format.setMinimumFractionDigits(places);
         format.setMaximumFractionDigits(places);
+        format.setRoundingMode(RoundingMode.HALF_UP);
         return format.format(value);
     }
 }

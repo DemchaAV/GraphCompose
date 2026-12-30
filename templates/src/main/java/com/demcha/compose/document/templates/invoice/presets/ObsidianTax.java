@@ -31,7 +31,9 @@ import java.util.regex.Pattern;
  *   <li>a number without its percent sign: nothing, since alone in a column of
  *       money it would read as an amount;</li>
  *   <li>no rate: the difference, where the taxes of all lines come to the tax in
- *       the totals.</li>
+ *       the totals, and no line without a rate has a difference above zero while
+ *       another has one below: a delivery and a discount cancel out in the
+ *       sum.</li>
  * </ul>
  *
  * <p>What the amount of a line with words or a bare number has over its net is not
@@ -47,7 +49,8 @@ import java.util.regex.Pattern;
  *
  * <p>Two amounts are the same where they are no more than the currency's smallest
  * unit apart, and the taxes and their total no more than that unit for each
- * line. A refund goes by the same rules, below zero.</p>
+ * line. A difference of one unit at most is a rounding and is neither above zero
+ * nor below. A refund goes by the same rules, below zero.</p>
  */
 final class ObsidianTax {
 
@@ -99,6 +102,8 @@ final class ObsidianTax {
         List<Integer> withoutRate = new ArrayList<>();
         BigDecimal sum = BigDecimal.ZERO;
         boolean explained = true;
+        boolean above = false;
+        boolean below = false;
         for (InvoiceServiceLines.Line line : lines) {
             BigDecimal net = line.quantity().multiply(line.unitPrice());
             BigDecimal over = line.amount().subtract(net);
@@ -109,6 +114,8 @@ final class ObsidianTax {
             if (written.isEmpty()) {
                 withoutRate.add(cells.size());
                 tax = over;
+                above |= over.compareTo(unit) > 0;
+                below |= over.compareTo(unit.negate()) < 0;
             } else if (percent.matches()) {
                 BigDecimal due = net.multiply(fraction(percent.group(1)));
                 if (isWithin(unit, over)) {
@@ -126,11 +133,13 @@ final class ObsidianTax {
             } else {
                 BigDecimal rounded = tax.setScale(unit.scale(), RoundingMode.HALF_UP);
                 sum = sum.add(rounded);
-                cells.add(ObsidianText.tax(currencyCode, rounded));
+                cells.add(ObsidianText.money(currencyCode, rounded));
             }
         }
+        // A delivery and a discount of the same size leave the sum as it was, so the totals would confirm both.
+        boolean mayCancelOut = above && below;
         BigDecimal tolerance = unit.multiply(BigDecimal.valueOf(lines.size()));
-        if (!explained || !isTheTaxOf(totals, columnLabel, currencyCode, sum, tolerance)) {
+        if (!explained || mayCancelOut || !isTheTaxOf(totals, columnLabel, currencyCode, sum, tolerance)) {
             withoutRate.forEach(line -> cells.set(line, ""));
         }
         return List.copyOf(cells);

@@ -30,8 +30,11 @@ No public API changes.
   is weaker than another section or the backend: that render throws an `IllegalStateException` now.
 - You give `SidebarPortrait` a photograph that is no picture, or a PNG that is cut off.
 - You print `ObsidianInvoice` with lines that have no `vatRate` and totals that do not match their
-  taxes, or with a `vatRate` that has no `%` or does not fit the line's amount: the tax cell of such a
-  line can be empty now. Give the line its `vatRate`, as `20%`.
+  taxes, with a sale and a refund or a discount among such lines, or with a `vatRate` that has no `%` or
+  does not fit the line's amount: the tax cell of such a line can be empty now. Give the line its
+  `vatRate`, as `20%`.
+- You print `ObsidianInvoice` in dinars or another currency with three decimal places, where every amount
+  has all three now, or with amounts finer than a penny: £0.125 is £0.13 now, not £0.12.
 - You use one of the six CV templates above, and
   - catch its `AtomicNodeTooLargeException` at the render: for a block too tall for a page it comes
     from `compose` now. Keep the `catch` at the render too: a page made smaller after `compose`, for
@@ -64,11 +67,11 @@ differ:
   the name had the wrong place.
 
 **DOCX and PPTX files can differ too; renew those as well.** Among them are `SidebarPortrait` with a
-photograph, the four templates whose job title changed, `ObsidianInvoice` where a line's tax cell
-changed, a CV of the six templates that is longer than its page, `SlateOrange` with such a masthead,
-and `NavySidebar`, `CharcoalGold` and `SidebarPortrait` where the name had the wrong place or has white
-space at its end. With such white space they can differ although the PDF stays the same. A DOCX can also
-differ where a page break has little room above it.
+photograph, the four templates whose job title changed, `ObsidianInvoice` where a line's tax cell or an
+amount changed, a CV of the six templates that is longer than its page, `SlateOrange` with such a
+masthead, and `NavySidebar`, `CharcoalGold` and `SidebarPortrait` where the name had the wrong place or
+has white space at its end. With such white space they can differ although the PDF stays the same. A
+DOCX can also differ where a page break has little room above it.
 
 ### CVs of more than one page
 
@@ -232,8 +235,18 @@ What can still go wrong there:
     such as `at` or `amount` beside it: for the column `VAT`, `VAT (20%)` and `VAT at 20%` are the tax,
     `Total VAT` is not. Beside a row that goes on with another word, as `VAT exempt subtotal`, these
     lines have no figure. An amount at `0%` is no tax.
-  - Words such as `Exempt` are printed as written, a refund's tax is below zero, and the tax in dinars
-    keeps three decimal places.
+  - Lines without a rate have no figure either where one amount is above quantity times price and
+    another below, by more than a penny each. A delivery of £10 and a discount of £10 cancel out, so the
+    totals agreed and both were printed as tax. A sale and a refund look the same: give them their
+    `vatRate`.
+  - Words such as `Exempt` are printed as written, and a refund's tax is below zero.
+- **`ObsidianInvoice` writes every amount with three decimal places where its currency has three**, as
+  KWD, BHD and OMR have. Only the tax of a line had them: a tax of 0.005 stood as `KWD0.00` in the
+  totals. For these currencies the columns of money and the total are a little wider and the description
+  narrower, so amounts of up to 888,888.888 stay on one line; a total of `KWD1,234.57` did not before.
+  A long label of the total, as `Montant total TTC`, can take two lines there now.
+  In every currency half of the last decimal is rounded away from zero now, as in the tax already:
+  £0.125 is printed as £0.13 and not as £0.12.
 - **`ProfessionalSidebar` takes more contact lines.** When they fit a page but not the space under the
   initials on page 1, they open page 2 now. The template stopped with an `AtomicNodeTooLargeException`
   before.

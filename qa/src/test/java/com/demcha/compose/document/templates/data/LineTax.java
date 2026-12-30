@@ -28,8 +28,10 @@ import java.util.regex.Pattern;
  *   <li>the line has no rate, and nothing confirms the difference: nothing.</li>
  * </ul>
  * <p>The totals confirm all the lines without a rate or none: one line with a rate and something else in
- * its amount takes the confirmation from every line without one, whatever the taxes come to. A line with
- * words or a number alone counts for no tax there. A rate is a number and a percent sign, with or without
+ * its amount takes the confirmation from every line without one, whatever the taxes come to. So do two
+ * lines without a rate whose differences go opposite ways, by more than the currency's smallest unit each:
+ * a delivery and a discount of the same size add nothing to the sum. A line with words or a number alone
+ * counts for no tax there. A rate is a number and a percent sign, with or without
  * a space between them, and that space may be one that does not break. A number alone is digits with their
  * signs, separators and spaces; anything else is words.</p>
  * <p>The tax in the totals is every row whose label is the label of the tax column, with nothing but signs
@@ -81,7 +83,10 @@ record LineTax(BigDecimal value, String words) {
                 taxes.add(of(over, unit));
             }
         }
-        if (!explained || !isTheTotal(taxes, taxColumn, totals, unit)) {
+        List<BigDecimal> differences = unconfirmed.stream().map(line -> taxes.get(line).value())
+                .filter(difference -> !isWithin(unit, difference)).toList();
+        boolean bothWays = differences.stream().map(BigDecimal::signum).distinct().count() > 1;
+        if (!explained || bothWays || !isTheTotal(taxes, taxColumn, totals, unit)) {
             unconfirmed.forEach(line -> taxes.set(line, NOTHING));
         }
         return List.copyOf(taxes);

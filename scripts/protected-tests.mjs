@@ -18,8 +18,10 @@
  *     outside of literals do not matter, nor where in the file it stands;
  *   - in a file named *Decisions.java, where the tests of the templates record what is known to be
  *     wrong: an entry that is new in a list of defects or says more than before, any other change
- *     outside of those lists, and a new file with such a name. An entry that is taken off, or names
- *     fewer templates or fields than before, is a defect that was mended, and is not asked for;
+ *     outside of those lists, and a new file with such a name. An entry that is taken off, or from
+ *     which templates or fields are taken off, is a defect that was mended, and is not asked for. A
+ *     mend that is written in another way is: the script does not know what a number or the name of
+ *     a list stands for;
  *   - this script, its tests and the list of skipped tests, when they change.
  * Other new files, and new tests and assertions, are never asked for. For a file that is gone, the new files with
  * its name belong to the finding: that is where it may have been moved to.
@@ -221,8 +223,8 @@ function parts(tokens, from, to) {
 
 /**
  * Whether a range of tokens reads as another one does, or as that one with whole parts between commas
- * taken off. In a call like `invoicesBut(…)` or `but(…)`, which names those that are left out, parts may
- * come instead. A pair of brackets does not become empty, unless it is that of a `List.of()`.
+ * taken off. In `invoicesBut(…)`, and in `but(…)` after the list it starts from, those that are left out are
+ * named, and parts may come instead. A pair of brackets does not become empty, unless it is that of a `List.of()`.
  */
 function saysNoMore(now, [from, to], old, [oldFrom, oldTo]) {
   let i = from;
@@ -232,8 +234,13 @@ function saysNoMore(now, [from, to], old, [oldFrom, oldTo]) {
     if (now[i].end === undefined) continue;
     const inside = [now, parts(now, i + 1, now[i].end)];
     const oldInside = [old, parts(old, k + 1, old[k].end)];
-    const [[few, fewer], [many, more]] = /[bB]ut$/.test(now[i - 1]?.text) ? [oldInside, inside] : [inside, oldInside];
-    if (fewer.length === 0 && more.length > 0 && now[i - 1]?.text !== "of") return false;
+    const call = now[i - 1]?.text;
+    if (call === "but") {
+      const [list, oldList] = [inside[1].shift(), oldInside[1].shift()];
+      if (!list || !oldList || !saysNoMore(now, list, old, oldList)) return false;
+    }
+    const [[few, fewer], [many, more]] = /[bB]ut$/.test(call) ? [oldInside, inside] : [inside, oldInside];
+    if (fewer.length === 0 && more.length > 0 && call !== "of" && call !== "but") return false;
     let next = 0;
     for (const part of fewer) {
       while (next < more.length && !saysNoMore(few, part, many, more[next])) next += 1;
@@ -248,12 +255,13 @@ function saysNoMore(now, [from, to], old, [oldFrom, oldTo]) {
 
 /**
  * A source with known defects, taken apart: its lists of defects by name, each as [from, to), its imports and
- * String constants, which can go with the last entry that needs them, and the rest.
+ * String constants, which can go with the last entry that needs them, and the statements of the rest.
  */
 function decisions(tokens) {
   const lists = new Map();
   const constants = [];
-  const rest = [];
+  let rest = [];
+  const statements = [];
   const is = (at, ...texts) => texts.every((text, i) => tokens[at + i]?.text === text);
   const endOf = (at) => {
     let end = at;
@@ -262,9 +270,9 @@ function decisions(tokens) {
   };
   for (let i = 0; i < tokens.length; i++) {
     if (is(i, "List", "<") && DEFECTS.has(tokens[i + 2]?.text) && is(i + 3, ">") && is(i + 5, "=")) {
-      const name = tokens[i + 4].text;
+      let name = tokens[i + 4].text;
       const end = endOf(i + 6);
-      if (lists.has(name)) throw new Error(`two lists of defects have the name ${name}`);
+      while (lists.has(name)) name += " (another)";
       lists.set(name, [i + 6, end]);
       while (/^(private|static|final)$/.test(rest.at(-1)?.text)) rest.pop();
       i = end;
@@ -274,9 +282,12 @@ function decisions(tokens) {
       i = end;
     } else {
       rest.push(tokens[i]);
+      if (!";{}".includes(tokens[i].text)) continue;
+      statements.push(inOneLine(rest));
+      rest = [];
     }
   }
-  return { lists, constants, rest: inOneLine(rest) };
+  return { lists, constants, rest: statements };
 }
 
 /** The entries of a list of defects: the outermost calls in it, but for the one that joins two lists. */
@@ -304,7 +315,12 @@ function newDefects(oldTokens, nowTokens) {
   }
   for (const name of old.lists.keys()) if (!now.lists.has(name)) found.push(`${name}: the list is gone`);
   found.push(...missing(now.constants, old.constants).map(({ what }) => what));
-  if (now.rest !== old.rest) found.push("something outside of the lists of defects");
+  if (now.rest.join(" ") !== old.rest.join(" ")) {
+    const [more, less] = [missing(now.rest, old.rest), missing(old.rest, now.rest)];
+    const changed = more.length > 0 ? more : less;
+    found.push(...(changed.length > 0 ? changed.map(({ what }) => `outside of the lists of defects: ${what}`)
+      : ["outside of the lists of defects: the same statements in another order"]));
+  }
   return missing(found, []);
 }
 
@@ -402,16 +418,16 @@ export function describe(found) {
         continue;
       }
       if (finding.path !== path) lines.push(`- ${quoted((path = finding.path))}`);
-      lines.push(`  - ${quoted(finding.what)}${finding.times > 1 ? ` (${finding.times} times)` : ""}`);
+      lines.push(`  - ${quoted(finding.what, kind === "defect" ? 600 : 200)}${finding.times > 1 ? ` (${finding.times} times)` : ""}`);
     }
     lines.push("");
   }
   return lines.join("\n");
 }
 
-function quoted(text) {
+function quoted(text, most = 200) {
   const line = text.replace(/\s+/g, " ");
-  const short = line.length > 200 ? `${line.slice(0, 199)}…` : line;
+  const short = line.length > most ? `${line.slice(0, most - 1)}…` : line;
   return short.includes("`") ? `\`\` ${short} \`\`` : `\`${short}\``;
 }
 

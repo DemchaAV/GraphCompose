@@ -246,7 +246,11 @@ for (const [what, from, to, expected] of [
   ["a call without its arguments", `lose("B", "date", "icon")`, "lose()", "LOSSES: lose()"],
   ["another cause", `"it is cut"`, `"it is short"`, `private static final String CUT="it is short"`],
   ["another list beside those of defects", `List.of("A", "B", "C")`, `List.of("A", "B")`,
-    "something outside of the lists of defects"],
+    `outside of the lists of defects: static final List<String>ALL=List.of("A", "B");`],
+  ["a longer list that exceptions are named from", `but(ALL, "C")`, `but(List.of("A", "C", "D"), "C")`,
+    `LOSSES: loss("phone"+" [in A]", GONE, but(List.of("A", "C", "D"), "C"))`],
+  ["a method that reads otherwise", "{ return List.of(); }", "{ return names(); }",
+    "outside of the lists of defects: return names();"],
   ["an entry twice", ROW, `${ROW}, ${ROW}`,
     "LOSSES: the same entries in another order, twice, or put together in another way"],
   ["a list that is gone", "static final List<Refused> REFUSED = List.of();", "", "REFUSED: the list is gone"],
@@ -257,6 +261,22 @@ is("a new list of defects", askedOf(["static List<String> invoicesBut",
   `static final List<Defect> MORE = List.of(defect("x"));\n    static List<String> invoicesBut`]), [`defect MORE: defect("x")`]);
 is("a template moved from one entry to another", asked({ [LISTS]: DEFECTS.replace(`List.of("A", "B")),`, `List.of("A")),`)
   .replace(`lose("B", "date"`, `lose("B", "B", "date"`) }, listed), [`defect LOSSES: lose("B", "B", "date", "icon")`]);
+
+const OF_A_LIST = DEFECTS.replace("but(ALL,", `but(List.of("A", "C"),`);
+is("one more in the list that exceptions are named from", asked({
+  [LISTS]: OF_A_LIST.replace(`List.of("A", "C"), "C"`, `List.of("A", "C", "D"), "C"`),
+}, commit({ [LISTS]: OF_A_LIST }, base)), [`defect LOSSES: loss("phone"+" [in A]", GONE, but(List.of("A", "C", "D"), "C"))`]);
+for (const type of ["Loss", "Refusal", "Refused", "Wrong", "NotVisible", "NotPrinted", "Defect", "InPlace", "Caption"]) {
+  const list = (entries) => `class ADecisions { static final List<${type}> X = List.of(${entries}); void a() { List<${type}> X = b(1); } }\n`;
+  const from = commit({ [LISTS]: list(`a("1"), new B("2")`) }, base);
+  is(`an entry taken off a List<${type}>`, asked({ [LISTS]: list(`new B("2")`) }, from), []);
+  is(`an entry put into a List<${type}>`, asked({ [LISTS]: list(`a("1"), new B("2"), new B("3")`) }, from), [`defect X: B("3")`]);
+}
+is("the same statements in another order", asked({ [LISTS]: "class ADecisions { int b; int a; }\n" },
+  commit({ [LISTS]: "class ADecisions { int a; int b; }\n" }, base)),
+["defect outside of the lists of defects: the same statements in another order"]);
+is("statements taken off outside of the lists", asked({ [LISTS]: "class ADecisions { int a; }\n" },
+  commit({ [LISTS]: "class ADecisions { int a; int b; }\n" }, base)), ["defect outside of the lists of defects: int b;"]);
 
 for (const [what, ...pairs] of [
   ["a mended entry taken off", [`${ROW},\n`, ""]],
@@ -441,6 +461,14 @@ is("a run of a branch with the same name elsewhere is not counted", await verdic
 is("a newer run of the pull request does not matter to a repeated older one", await verdict(first, {
   events: [event("labeled", 31)], runs: [run(104, 40, second), run(103, 30, first)],
 }), "passes");
+const defects = commit({ [LISTS]: DEFECTS }, base);
+for (const [what, source, expected] of [["with one defect more", DEFECTS.replace("REFUSED = List.of()", `REFUSED = List.of(refused("a"))`),
+  older(11, 30)], ["as it was", DEFECTS, "passes"]]) {
+  const head = commit({ [LISTS]: source, "README.md": `${what}\n` }, defects);
+  is(`a new file with defects, after the label ${what}`, await verdict(head, {
+    events: [event("labeled", 11)], runs: [run(103, 30, head), run(101, 10, defects)],
+  }), expected);
+}
 const parts = commit({ [A]: edited(FIRST, "assertThat(3).isEqualTo(3)") }, base);
 const sameParts = commit({ [A]: edited(FIRST, "assertThat(true).isTrue()") }, base);
 is("the same assertion gone, but other content in its file", await verdict(sameParts, {

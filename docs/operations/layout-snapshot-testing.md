@@ -388,8 +388,9 @@ In this repository a pull request that changes what the tests hold waits for its
   outside of those lists, and a new file with such a name
 - `TestProtectionGuardTest`, `scripts/protected-tests.mjs` or its tests are changed or deleted
 
-Taking a mended defect off its list needs no label, nor does an entry that names fewer templates or fields than
-before. New snapshots, tests and assertions need no label either, nor an assertion that was only moved within its
+Taking a mended defect off its list needs no label, nor does taking templates or fields off an entry. A mend that is
+written in another way does, because the job cannot tell what it means: another number, another list of templates in
+an entry, or a change outside of the lists of defects, a helper that nobody needs any more included. New snapshots, tests and assertions need no label either, nor an assertion that was only moved within its
 class or reformatted. To see the list before you push, run
 `node scripts/protected-tests.mjs --list origin/develop HEAD`, with your base branch in place of `develop`.
 

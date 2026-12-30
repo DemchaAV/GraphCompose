@@ -30,6 +30,7 @@ import static com.demcha.compose.document.templates.invoice.presets.ObsidianStyl
 import static com.demcha.compose.document.templates.invoice.presets.ObsidianStyles.TOTALS_RULE_AT;
 import static com.demcha.compose.document.templates.invoice.presets.ObsidianStyles.TOTALS_RULE_OVERHANG;
 import static com.demcha.compose.document.templates.invoice.presets.ObsidianStyles.TOTALS_VALUE_SIZE;
+import static com.demcha.compose.document.templates.invoice.presets.ObsidianStyles.TOTAL_DUE_EXTRA_PLACE_SHARE;
 import static com.demcha.compose.document.templates.invoice.presets.ObsidianStyles.TOTAL_DUE_LABEL_SIZE;
 import static com.demcha.compose.document.templates.invoice.presets.ObsidianStyles.TOTAL_DUE_VALUE_SIZE;
 import static com.demcha.compose.document.templates.invoice.presets.ObsidianStyles.bold;
@@ -113,6 +114,7 @@ final class ObsidianSettlement {
                                 TOTALS_VALUE_SIZE, false, 0, false)),
                         -TOTALS_RULE_OVERHANG, 0, -TOTALS_RULE_OVERHANG)));
 
+        double valueShare = HALF + TOTAL_DUE_EXTRA_PLACE_SHARE * ObsidianText.placesPastTwo(currencyCode);
         layeredRow(cell, "TotalDue", row -> {
             row.spacing(0)
                     // Centred, not baseline-aligned: the label's ink band and the
@@ -122,7 +124,7 @@ final class ObsidianSettlement {
                             Math.max(0, px(TOTALS_DUE_AT - TOTALS_RULE_AT) - RULE_BOX
                                     - topBearing(TOTAL_DUE_VALUE_SIZE, true)),
                             0, 0, 0))
-                    .weights(HALF, HALF);
+                    .weights(1 - valueShare, valueShare);
             row.addParagraph(p -> p
                     .name("TotalDueLabel")
                     .text(totals.totalLabel())

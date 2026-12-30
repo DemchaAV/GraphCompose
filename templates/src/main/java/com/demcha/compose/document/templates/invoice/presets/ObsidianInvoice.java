@@ -89,13 +89,17 @@ import static com.demcha.compose.document.templates.invoice.presets.ObsidianWidg
  * {@code VAT}, {@code VAT (20%)} and {@code VAT at 20%} are the tax. Without such
  * a row, with another sum, beside a row that has another word after the label, as
  * {@code VAT exempt subtotal} has, or beside a line whose rate and amount do not
- * agree, the cell is empty. An amount at {@code 0%} is no tax. What the amount of
- * a line with words or a bare number has over its quantity times its price is not
- * counted among the taxes, so lines without a rate may lose their confirmation by
- * it.</p>
+ * agree, the cell is empty. It is empty too where one line without a rate has a
+ * difference above zero and another one below, as a delivery and a discount, or a
+ * sale and a refund: they cancel out in the sum. An amount at {@code 0%} is no
+ * tax. What the amount of a line with words or a bare number has over its
+ * quantity times its price is not counted among the taxes, so lines without a
+ * rate may lose their confirmation by it.</p>
  *
- * <p>The tax is rounded half up to the currency's smallest unit. Two amounts agree
- * where they are no more than one such unit apart, and the taxes and their total
+ * <p>The tax is rounded half up to the currency's smallest unit, a whole yen for
+ * one. Every amount is printed with two decimal places, or with three in dinars,
+ * and half of the last one is rounded away from zero. Two amounts agree where
+ * they are no more than one such unit apart, and the taxes and their total
  * where they are no more than one for each line. A refund has its tax below
  * zero.</p>
  *

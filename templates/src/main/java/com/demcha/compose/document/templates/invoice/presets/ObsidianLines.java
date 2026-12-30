@@ -22,6 +22,7 @@ import static com.demcha.compose.document.templates.invoice.presets.ObsidianStyl
 import static com.demcha.compose.document.templates.invoice.presets.ObsidianStyles.CELL_PAD_R;
 import static com.demcha.compose.document.templates.invoice.presets.ObsidianStyles.CELL_STYLE;
 import static com.demcha.compose.document.templates.invoice.presets.ObsidianStyles.COLUMN_SHARES;
+import static com.demcha.compose.document.templates.invoice.presets.ObsidianStyles.EXTRA_PLACE_SHARE;
 import static com.demcha.compose.document.templates.invoice.presets.ObsidianStyles.FIGURE_SIZE;
 import static com.demcha.compose.document.templates.invoice.presets.ObsidianStyles.HAIRLINE;
 import static com.demcha.compose.document.templates.invoice.presets.ObsidianStyles.HAIRLINE_STRONG;
@@ -55,6 +56,12 @@ import static com.demcha.compose.document.templates.invoice.presets.ObsidianWidg
  */
 final class ObsidianLines {
 
+    /** The place of the description among the six columns. */
+    private static final int DESCRIPTION = 1;
+
+    /** The place of the first column of money. The tax and the amount follow it. */
+    private static final int UNIT_PRICE = 3;
+
     private ObsidianLines() {
     }
 
@@ -83,7 +90,7 @@ final class ObsidianLines {
                         .width(TABLE_W)
                         .columns(DocumentTableColumn.fixed(TABLE_W))
                         .defaultCellStyle(CELL_STYLE);
-                renderHeader(table, serviceLines.columns());
+                renderHeader(table, serviceLines.columns(), currencyCode);
                 for (int i = 0; i < lines.size(); i++) {
                     table.rowCells(DocumentTableCell
                             .node(lineCell(lines.get(i), i, i == lines.size() - 1, taxes.get(i),
@@ -94,14 +101,15 @@ final class ObsidianLines {
         });
     }
 
-    private static void renderHeader(TableBuilder table, InvoiceServiceLines.Columns columns) {
+    private static void renderHeader(TableBuilder table, InvoiceServiceLines.Columns columns,
+                                     String currencyCode) {
         SectionBuilder cell = new SectionBuilder();
         cell.name("LineItemsHeaderCell").spacing(0);
         cell.addRow("LineItemsHeader", row -> {
             row.spacing(0)
                     .verticalAlign(RowVerticalAlign.TOP)
                     .margin(capTop(596 - 573, TABLE_HEAD_SIZE, false))
-                    .columns(columnWidths());
+                    .columns(columnWidths(currencyCode));
             headCell(row, "HeadIndex", columns.index(), TextAlign.LEFT);
             headCell(row, "HeadDescription", columns.description(), TextAlign.LEFT);
             headCell(row, "HeadQuantity", columns.quantity(), TextAlign.CENTER);
@@ -141,7 +149,7 @@ final class ObsidianLines {
                     // it every time, and the rule's own thickness is part of that.
                     .margin(new DocumentInsets(
                             px(18) - RULE_BOX - topBearing(ITEM_TITLE_SIZE, false), 0, 0, 0))
-                    .columns(columnWidths());
+                    .columns(columnWidths(currencyCode));
             row.addParagraph(p -> p
                     .name("LineIndex_" + index)
                     .text(Integer.toString(number))
@@ -191,12 +199,23 @@ final class ObsidianLines {
                 .margin(new DocumentInsets(0, align == TextAlign.RIGHT ? CELL_PAD_R : 0, 0, 0)));
     }
 
-    /** The six widths, with the last taking the remainder so they sum exactly. */
-    private static DocumentRowColumn[] columnWidths() {
+    /**
+     * The six widths, with the last taking the remainder so they sum exactly.
+     * Where the currency has a third decimal place, the three columns of money
+     * are wider by it and the description is narrower.
+     */
+    private static DocumentRowColumn[] columnWidths(String currencyCode) {
+        double extra = EXTRA_PLACE_SHARE * ObsidianText.placesPastTwo(currencyCode);
         DocumentRowColumn[] columns = new DocumentRowColumn[COLUMN_SHARES.length];
         double assigned = 0;
         for (int i = 0; i < COLUMN_SHARES.length - 1; i++) {
-            double width = TABLE_W * COLUMN_SHARES[i];
+            double share = COLUMN_SHARES[i];
+            if (i == DESCRIPTION) {
+                share -= (COLUMN_SHARES.length - UNIT_PRICE) * extra;
+            } else if (i >= UNIT_PRICE) {
+                share += extra;
+            }
+            double width = TABLE_W * share;
             assigned += width;
             columns[i] = DocumentRowColumn.fixed(width);
         }

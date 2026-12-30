@@ -167,8 +167,8 @@ final class MidnightNavyStyles {
     static final double CERT_MARKER_DIAMETER = px(6);
 
     /**
-     * The most certifications side by side. The design has two. With five the longer words begin to
-     * break inside, and with more there is no width left for some of the text.
+     * The most certifications side by side. The design has two. With four only very long words break
+     * inside, with five common ones too, and with many there is no width left for some of the text.
      */
     static final int CERTS_IN_A_ROW = 4;
 

@@ -187,8 +187,8 @@ Below, a higher masthead is one that has grown with its text.
 - **Limit: side margins on the CV's pages** move the text of the navy column to the right while the navy
   stays. So the end of a long name or job title, and with wider margins other text too, can stand white
   on the white paper. A full CV with such margins was refused before; a short one had the same fault.
-  From about 180 points on some text of the certifications has no width left, and it is missing without
-  an exception.
+  With four or more certifications and margins of more than 170 points, some of their text has no width
+  left, and it is missing without an exception.
 
 ### A CV behind a letter
 

@@ -99,9 +99,9 @@ import static com.demcha.compose.document.templates.cv.presets.MidnightNavyStyle
  * the right, and the plate stays where it is: the end of a long name or job title, and
  * with a wider margin other text of that column, can stand white on the white paper,
  * without an exception. A long name can pass the plate's edge from a few points on, a
- * long job title from about 30. The certifications stand four to a row at most. Between
- * side margins of about 180 points no width is left for some of their text, and it is
- * missing from the document without an exception.</p>
+ * long job title from about 30. The certifications stand four to a row at most. With four
+ * or more, side margins of more than 170 points leave no width for some of their text, and
+ * it is missing from the document without an exception.</p>
  *
  * <h2>How a document reaches its berth</h2>
  *

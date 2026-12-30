@@ -334,7 +334,7 @@ class MidnightNavyPagesTest {
     @Test
     void certificationsStandFourToARowAndUnderEachOther() {
         CvDocument sample = MidnightNavyFixtures.canonicalCv();
-        for (int count : new int[] {1, 2, 3, 4, 5, 8, 9}) {
+        for (int count : new int[] {1, 2, 3, 4, 5, 6, 7, 8, 9}) {
             LayoutGraph layout = layout(with(sample, certifications(count)), session -> { });
             List<PlacedNode> titles = all(layout, "CertificationTitle");
             assertThat(titles).hasSize(count);

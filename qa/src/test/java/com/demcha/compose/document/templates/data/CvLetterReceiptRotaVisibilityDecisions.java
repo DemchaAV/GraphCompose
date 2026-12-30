@@ -154,7 +154,6 @@ final class CvLetterReceiptRotaVisibilityDecisions {
             refused("MidnightNavy", LONG, ROW, in("ACHIEVEMENTS", "entries[] [10 rows]", "entries[] [20 rows]")),
             refused("MidnightNavy", LONG, HIGHER_THAN_A_PAGE,
                     fields("identity.links[] [20 rows]"),
-                    in("CERTIFICATIONS", "entries[] [10 rows]", "entries[] [20 rows]"),
                     in("LANGUAGES", "groups[] [10 rows]", "groups[] [20 rows]", "groups[].entries[] [10 rows]",
                             "groups[].entries[] [20 rows]"),
                     in("SKILLS", "groups[] [10 rows]", "groups[] [20 rows]", "groups[].entries[].name")),

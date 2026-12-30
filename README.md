@@ -110,6 +110,15 @@ GraphCompose is a code-first document layout library for Java. You describe the
 document — paragraphs, sections, lists, tables, images — and the engine measures,
 wraps, places, and paginates it.
 
+<p align="center">
+  <a href="https://demchaav.github.io/GraphCompose/"><img src="./assets/readme/documents.png" alt="Four PDFs made with GraphCompose: an invoice, a CV, a financial report and a proposal" width="900"/></a>
+</p>
+
+<p align="center">
+  One document model &mdash; invoices, CVs, reports, proposals.
+  <a href="https://demchaav.github.io/GraphCompose/">More in the live showcase</a>
+</p>
+
 - **Higher-level than PDFBox:** no manual `x`/`y` calculations for normal document flow.
 - **Lighter than a reporting platform:** typed Java, no XML templates or datasource language.
 - **Built for change:** deterministic geometry snapshots and pixel-level PDF diffs can
@@ -119,7 +128,7 @@ Use it for server-side invoices, proposals, CVs, reports, statements, schedules,
 and other documents assembled from application data.
 
 <p align="center">
-  <img src="./assets/readme/repository_showcase_render.png" alt="Documents rendered with GraphCompose" width="780"/>
+  <img src="./assets/readme/repository_showcase_render.png" alt="GraphCompose lays out one Java document model as PDF, Word and PowerPoint" width="780"/>
 </p>
 
 ### Outputs and templates
@@ -394,7 +403,7 @@ not gate features or buy support priority; see [Support](./SUPPORT.md).
 
 > **Release status** &mdash;
 > 🟢 **Latest stable**: [v2.6.1](https://github.com/DemchaAV/GraphCompose/releases/tag/v2.6.1) &mdash; **PDF, PowerPoint and Word as three full outputs** of one document. New in 2.6.1: **a server that renders on many threads needs far less memory for fonts**, and **a PDF names the GraphCompose version that made it**, which changes the bytes of the file with the upgrade. See [CHANGELOG.md](./CHANGELOG.md).
-> &nbsp;·&nbsp; 🟡 **In development**: v2.6.2 on `develop` &mdash; see [CHANGELOG.md](./CHANGELOG.md).
+> &nbsp;·&nbsp; 🟡 **In development**: v2.6.2 on `develop` &mdash; **PDF, PowerPoint and Word as three full outputs** of one document. New in 2.6.2: **passwords set on a session reach the PDF**, **six CV templates go on to more pages**, and **tables take less memory and time**. See [CHANGELOG.md](./CHANGELOG.md).
 
 ## License
 

@@ -243,7 +243,8 @@ What can still go wrong there:
 - **`ObsidianInvoice` writes every amount with three decimal places where its currency has three**, as
   KWD, BHD and OMR have. Only the tax of a line had them: a tax of 0.005 stood as `KWD0.00` in the
   totals. For these currencies the columns of money and the total are a little wider and the description
-  narrower, so amounts of up to 888,888.888 stay on one line; a total of 1,234.57 dinars did not before.
+  narrower, so amounts of up to 888,888.888 stay on one line; a total of `KWD1,234.57` did not before.
+  A long label of the total, as `Montant total TTC`, can take two lines there now.
   In every currency half of the last decimal is rounded away from zero now, as in the tax already:
   £0.125 is printed as £0.13 and not as £0.12.
 - **`ProfessionalSidebar` takes more contact lines.** When they fit a page but not the space under the

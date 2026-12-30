@@ -96,8 +96,9 @@ import static com.demcha.compose.document.templates.invoice.presets.ObsidianWidg
  * quantity times its price is not counted among the taxes, so lines without a
  * rate may lose their confirmation by it.</p>
  *
- * <p>Every amount of the sheet is rounded half up to the currency's smallest unit
- * and has two decimal places at least, three in dinars. Two amounts agree where
+ * <p>The tax is rounded half up to the currency's smallest unit, a whole yen for
+ * one. Every amount is printed with two decimal places, or with three in dinars,
+ * and half of the last one is rounded away from zero. Two amounts agree where
  * they are no more than one such unit apart, and the taxes and their total
  * where they are no more than one for each line. A refund has its tax below
  * zero.</p>

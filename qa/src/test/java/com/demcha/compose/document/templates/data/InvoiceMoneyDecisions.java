@@ -109,7 +109,6 @@ final class InvoiceMoneyDecisions {
             wrong("quantity 12345.67", "12345. / 67", BROKEN, invoices("Obsidian")),
             wrong("quantity 12345.67 hrs", "12345. / 67", BROKEN, invoices("Obsidian")),
             wrong("amount 999999999.99", "999,999,999. / 99", BROKEN, invoices("Obsidian")),
-            wrong("total 1234.567 in KWD", "1,234. / 567", BROKEN, invoices("Obsidian")),
             wrong("total 12345.67 in SEK", "12,345. / 67", BROKEN, invoices("Obsidian")),
             wrong("total 1234567.89", "1,234,567. / 89", BROKEN, invoices("Obsidian")),
             wrong("total 999999999.99", "999,999,99 / 9.99", BROKEN, invoices("Obsidian")),

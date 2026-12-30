@@ -23,17 +23,29 @@ final class ObsidianText {
     }
 
     /**
-     * An amount behind its currency mark, with the decimal places of the
-     * currency's smallest unit and two at least, rounded half up. Prices, taxes
-     * and totals all go through here, so one amount looks the same wherever it
-     * stands.
+     * An amount behind its currency mark, with two decimal places or with those
+     * of the currency's smallest unit where it has more, rounded half up. Prices,
+     * taxes and totals all go through here, so one amount looks the same wherever
+     * it stands. An amount in yen keeps two places too: a fraction of a yen is
+     * the author's, and is not rounded away.
      *
      * @param currencyCode the code the invoice is billed in
      * @param value        the amount
      * @return the amount as the sheet prints it
      */
     static String money(String currencyCode, BigDecimal value) {
-        return mark(currencyCode) + amount(value, Math.max(PLACES, places(currencyCode)));
+        return mark(currencyCode) + amount(value, PLACES + placesPastTwo(currencyCode));
+    }
+
+    /**
+     * How many decimal places an amount has past the usual two, for which the
+     * figures need more room: one for the Kuwaiti dinar.
+     *
+     * @param currencyCode the code the invoice is billed in
+     * @return the places past the second, none for most currencies
+     */
+    static int placesPastTwo(String currencyCode) {
+        return Math.max(0, places(currencyCode) - PLACES);
     }
 
     /**

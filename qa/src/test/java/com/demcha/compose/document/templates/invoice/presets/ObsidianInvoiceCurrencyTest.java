@@ -18,8 +18,8 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Every amount of the sheet has the decimal places of the currency's smallest unit, two at least, and is rounded one
- * way: the tax of a line and the tax in the totals are the same figure, and have to look the same.
+ * Every amount of the sheet has two decimal places, or those of the currency's smallest unit where it has more, and is
+ * rounded one way: the tax of a line and the tax in the totals are the same figure, and have to look the same.
  */
 class ObsidianInvoiceCurrencyTest {
 
@@ -62,6 +62,22 @@ class ObsidianInvoiceCurrencyTest {
     @Test
     void theYenKeepsItsTwoPlacesInEveryFigure() throws Exception {
         assertThat(textOf("JPY", "1000", "1200", "200").split("¥200\\.00", -1)).hasSize(3);
+    }
+
+    /** The third decimal has its own room: what stood on one line with two decimals does so with three. */
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({"KWD", "BHD", "OMR"})
+    void largeFiguresStayWholeWithThreePlaces(String code) throws Exception {
+        assertThat(textOf(code, "888888.888", "1.000", "0.200")).as("the price").contains(code + "888,888.888");
+        assertThat(textOf(code, "888888.888", "888888.888", "0.200")).as("the tax").contains(code + "177,777.778");
+        assertThat(textOf(code, "1.000", "888888.888", "0.200").split(code + "888,888\\.888", -1))
+                .as("the amount of the line and the total").hasSize(3);
+    }
+
+    /** A fraction of a yen is the author's figure. Only the tax the sheet works out is a whole yen. */
+    @Test
+    void aFractionOfAYenIsPrintedAsGiven() {
+        assertThat(ObsidianText.money("JPY", new BigDecimal("0.5"))).isEqualTo("¥0.50");
     }
 
     /** The words of the sample with one line at 20% in this currency, and its tax and its total in the totals. */

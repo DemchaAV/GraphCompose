@@ -83,9 +83,10 @@ record LineTax(BigDecimal value, String words) {
                 taxes.add(of(over, unit));
             }
         }
-        List<BigDecimal> differences = unconfirmed.stream().map(line -> taxes.get(line).value())
-                .filter(difference -> !isWithin(unit, difference)).toList();
-        boolean bothWays = differences.stream().map(BigDecimal::signum).distinct().count() > 1;
+        boolean bothWays = unconfirmed.stream().map(lines::get)
+                .map(line -> line.amount().subtract(line.quantity().multiply(line.unitPrice())))
+                .filter(difference -> !isWithin(unit, difference))
+                .map(BigDecimal::signum).distinct().count() > 1;
         if (!explained || bothWays || !isTheTotal(taxes, taxColumn, totals, unit)) {
             unconfirmed.forEach(line -> taxes.set(line, NOTHING));
         }

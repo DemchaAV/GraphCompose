@@ -33,8 +33,8 @@ No public API changes.
   taxes, with a sale and a refund or a discount among such lines, or with a `vatRate` that has no `%` or
   does not fit the line's amount: the tax cell of such a line can be empty now. Give the line its
   `vatRate`, as `20%`.
-- You print `ObsidianInvoice` in dinars or another currency with three decimal places: every amount has
-  all three now.
+- You print `ObsidianInvoice` in dinars or another currency with three decimal places, where every amount
+  has all three now, or with amounts finer than a penny: £0.125 is £0.13 now, not £0.12.
 - You use one of the six CV templates above, and
   - catch its `AtomicNodeTooLargeException` at the render: for a block too tall for a page it comes
     from `compose` now. Keep the `catch` at the render too: a page made smaller after `compose`, for
@@ -67,11 +67,11 @@ differ:
   the name had the wrong place.
 
 **DOCX and PPTX files can differ too; renew those as well.** Among them are `SidebarPortrait` with a
-photograph, the four templates whose job title changed, `ObsidianInvoice` where a line's tax cell
-or the decimal places changed, a CV of the six templates that is longer than its page, `SlateOrange` with such a masthead,
-and `NavySidebar`, `CharcoalGold` and `SidebarPortrait` where the name had the wrong place or has white
-space at its end. With such white space they can differ although the PDF stays the same. A DOCX can also
-differ where a page break has little room above it.
+photograph, the four templates whose job title changed, `ObsidianInvoice` where a line's tax cell or an
+amount changed, a CV of the six templates that is longer than its page, `SlateOrange` with such a
+masthead, and `NavySidebar`, `CharcoalGold` and `SidebarPortrait` where the name had the wrong place or
+has white space at its end. With such white space they can differ although the PDF stays the same. A
+DOCX can also differ where a page break has little room above it.
 
 ### CVs of more than one page
 
@@ -240,12 +240,12 @@ What can still go wrong there:
     totals agreed and both were printed as tax. A sale and a refund look the same: give them their
     `vatRate`.
   - Words such as `Exempt` are printed as written, and a refund's tax is below zero.
-- **`ObsidianInvoice` writes every amount with the decimal places of its currency**, two at least. In
-  dinars and rials with three places, KWD, BHD and OMR among them, prices, amounts and totals had two:
-  a tax of 0.005 stood as `KWD0.00` in the totals. Half of the smallest unit is rounded away from zero
-  everywhere now, so £0.125 is printed as £0.13 and not as £0.12. A line's price or amount of 100,000
-  dinars and more is too wide for its column and breaks after the decimal point, as a total of 1,000
-  dinars and more did before.
+- **`ObsidianInvoice` writes every amount with three decimal places where its currency has three**, as
+  KWD, BHD and OMR have. Only the tax of a line had them: a tax of 0.005 stood as `KWD0.00` in the
+  totals. For these currencies the columns of money and the total are a little wider and the description
+  narrower, so amounts of up to 888,888.888 stay on one line; a total of 1,234.57 dinars did not before.
+  In every currency half of the last decimal is rounded away from zero now, as in the tax already:
+  £0.125 is printed as £0.13 and not as £0.12.
 - **`ProfessionalSidebar` takes more contact lines.** When they fit a page but not the space under the
   initials on page 1, they open page 2 now. The template stopped with an `AtomicNodeTooLargeException`
   before.

@@ -968,8 +968,8 @@ jobs:
 
   protected-tests:
     name: Changed Snapshots and Tests
-    # A pull request that changes a snapshot or baseline, or takes a test or an assertion
-    # away, fails here until the owner of the repository has set the label
+    # A pull request that changes a snapshot or baseline, takes a test or an assertion
+    # away, or adds to a list of known defects, fails here until the owner of the repository has set the label
     # `test-changes-approved`; docs/operations/layout-snapshot-testing.md says what is
     # asked for and when the label counts. The label is read while the job runs, so after
     # it is set "Re-run failed jobs" is enough: this job and CI Gate run again, no build.

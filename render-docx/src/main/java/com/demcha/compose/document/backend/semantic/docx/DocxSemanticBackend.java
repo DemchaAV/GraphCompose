@@ -546,6 +546,9 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
     // How tall Word stands each written paragraph's line, and where its text stands in it, by the
     // faces the export ships (DocxGrownLines).
     private DocxGrownLines grownLines = DocxGrownLines.NONE;
+    // How many lines the page set each written paragraph on (DocxCourierInk).
+    private final java.util.IdentityHashMap<org.apache.xmlbeans.XmlObject, Integer> lineCounts =
+            new java.util.IdentityHashMap<>();
     // The paragraphs written with the lines the page set them in, whose line-starting words keep
     // their hyphens from an editor's line break (DocxLineStartHyphens), held once a section is
     // written, before its tables are cut at their pages.
@@ -1442,6 +1445,7 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         chartsNotDrawn.clear();
         setRightAfterTheSpacer.clear();
         textFillsWritten = false;
+        lineCounts.clear();
         closingBlocks.clear();
         keepsUnheld.clear();
         followedInFlow.clear();
@@ -1703,6 +1707,10 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
             }
             if (deterministicTimestamp != null) {
                 DocxDeterminism.pinCoreProperties(document, deterministicTimestamp);
+            }
+            if (!grownLines.ships(DocxCourierInk.COURIER)) {
+                new DocxCourierInk(documentDefaultStyle == null ? null : wordFamilyOf(documentDefaultStyle.fontName()),
+                        documentDefaultStyle == null ? 0 : documentDefaultStyle.size(), lineCounts).keepIn(document);
             }
             // Last of all, on the document's XML alone: it removes tables every pass above reads.
             writeTheRailsAlongTheirCells();
@@ -15535,6 +15543,7 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         applyLineHeight(target, stacked != null ? java.util.OptionalDouble.of(stacked.height()) : layout.lineHeight(source));
         applyVerticalSpacing(target, source);
         applyLineGap(target, layout.lineGap(source), layout.lineCount(source), layout.linePitch(source));
+        lineCounts.put(target.getCTP(), layout.lineCount(source));
         topEdgeLine = null;
         topEdgeLineOver = null;
         if (stacked == null) {

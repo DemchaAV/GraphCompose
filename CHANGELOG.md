@@ -7,6 +7,12 @@ follow semantic versioning; release dates are ISO 8601.
 
 ### Bug fixes
 
+- **DOCX: underscores in code are no longer missing in Word.** `page_count` in a code block read as
+  `page count`, on screen and in the PDF Word saves, and the tails of g, p and y lost their end. The
+  characters were in the file; Word draws `Courier` in Courier New, whose underscore lies deeper than
+  the PDF's, and cut it off at the foot of the line. Lines keep the distance the PDF sets. Lines of code
+  with no space between them or with one that wraps, and code in lists and in tables of several columns,
+  still lose about 0.3pt of the tails.
 - **DOCX: Word no longer leaves an empty page inside a long table in a panel.** A table that runs over
   pages inside a quote stood on pages 9 and 11 with page 10 empty; it now goes on on the next page, under
   its header.

@@ -3,6 +3,14 @@
 All notable changes to GraphCompose are documented here. Versions
 follow semantic versioning; release dates are ISO 8601.
 
+## v2.6.3 — Planned
+
+### Bug fixes
+
+- **DOCX: Word no longer leaves an empty page inside a long table in a panel.** A table that runs over
+  pages inside a quote stood on pages 9 and 11 with page 10 empty; it now goes on on the next page, under
+  its header.
+
 ## v2.6.2 — 2026-12-30
 
 - **Passwords and permissions set on a session now reach the PDF** when you pass in a backend of your

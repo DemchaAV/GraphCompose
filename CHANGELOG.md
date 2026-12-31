@@ -7,6 +7,9 @@ follow semantic versioning; release dates are ISO 8601.
 
 ### Bug fixes
 
+- **DOCX: Word no longer leaves an empty page inside a long table in a panel.** A table that runs over
+  pages inside a quote stood on pages 9 and 11 with page 10 empty; it now goes on on the next page, under
+  its header.
 - **DOCX: a list with an item over two pages keeps its `lineSpacing`**, and that item's bold and code are
   written as such, where the text showed the marks (`**bold**`). Every wrapped item of such a list was
   written with no space between its lines: 10.2pt apart in Word where the PDF sets 14.6pt. Where an

@@ -45,6 +45,9 @@ import static com.demcha.compose.document.templates.invoice.presets.ConsultingSt
  */
 final class ConsultingMasthead {
 
+    /** How far in the text of a contact channel starts, past the channel's mark. */
+    private static final double CONTACT_TEXT_OFFSET = 23;
+
     private ConsultingMasthead() {
     }
 
@@ -78,6 +81,17 @@ final class ConsultingMasthead {
         if (!supplier.website().isBlank()) {
             contactBand(section, ConsultingIcons.WEBSITE, 9.4, supplier.website(),
                     CONTACT_ROW_HEIGHT, ContactUri.web(supplier.website()));
+        }
+        // The page's foot names the first registration; a second one, the tax number, is set here,
+        // under the channels' text and with no mark.
+        String taxRegistration = RegistrationLine.of(supplier.taxRegistrationLabel(),
+                supplier.taxRegistrationNumber());
+        if (!taxRegistration.isEmpty()) {
+            section.addParagraph(paragraph -> paragraph
+                    .name("SupplierTaxRegistration")
+                    .text(taxRegistration)
+                    .textStyle(SMALL)
+                    .margin(new DocumentInsets(2, 0, 0, CONTACT_TEXT_OFFSET)));
         }
     }
 
@@ -153,7 +167,7 @@ final class ConsultingMasthead {
                 .rectangle(SUPPLIER_WIDTH, height)
                 .clipPolicy(ClipPolicy.OVERFLOW_VISIBLE)
                 .centerLeft(ConsultingIcons.icon(iconName, iconSize))
-                .position(contactText, 23, 0, LayerAlign.CENTER_LEFT));
+                .position(contactText, CONTACT_TEXT_OFFSET, 0, LayerAlign.CENTER_LEFT));
     }
 
     /** The document half: the tracked title, then one band per metadata row. */

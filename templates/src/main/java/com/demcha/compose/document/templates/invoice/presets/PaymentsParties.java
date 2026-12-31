@@ -118,6 +118,15 @@ final class PaymentsParties {
                         .textStyle(style(BODY_SIZE, BODY, DocumentTextDecoration.DEFAULT))
                         .margin(new DocumentInsets(gap(552 - 513, BODY_SIZE), 0, 0, 0)));
             }
+            if (who.hasRegistration()) {
+                block.addParagraph(p -> p
+                        .name("PartyRegistration")
+                        .text(RegistrationLine.of(who.registrationLabel(), who.registrationNumber()))
+                        .textStyle(style(BODY_SIZE, BODY, DocumentTextDecoration.DEFAULT))
+                        .margin(new DocumentInsets(who.subline().isBlank()
+                                ? gap(552 - 513, BODY_SIZE)
+                                : gap(PARTY_ADDRESS_PITCH, BODY_SIZE), 0, 0, 0)));
+            }
         });
     }
 

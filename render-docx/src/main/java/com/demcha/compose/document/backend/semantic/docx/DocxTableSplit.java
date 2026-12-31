@@ -43,6 +43,10 @@ final class DocxTableSplit {
     // block holding the table closes at its last row or after it.
     private static final List<String> BOOKMARKS = List.of("bookmarkStart", "bookmarkEnd");
 
+    // What keeps a header row on the page of the row under it, which its copy in a panel's part opening
+    // a page leaves out (splitInItsPanel).
+    private static final List<String> KEPT_WITH_THE_NEXT = List.of("keepNext");
+
     // What a header row's copy cannot hold again: a bookmark's name marks one place, a drawing's id
     // names one drawing, and a list item's number is counted on from the item before it.
     private static final List<String> NOT_REPEATED =
@@ -150,6 +154,12 @@ final class DocxTableSplit {
      * part. So does a bookmark the export puts there, for a block of drawings alone, as where a
      * table of the body is split ({@link #split}).</p>
      *
+     * <p>Nor is the copy kept with the row under it, as the table's own header rows are
+     * ({@code DocxSemanticBackend.keepRowWithTheNext}): it opens a page, and has that row under it there.
+     * Kept, Word moved the whole second part past the page its break had opened — a quote holding a
+     * table of 60 rows stood on pages 9 and 11 with page 10 empty, where the layout sets it on two
+     * pages in a row (measured in Word 16; not kept, it stands on them).</p>
+     *
      * @param document the document the panel is in the body of
      * @param panel    the panel
      * @param table    the table in its cell
@@ -177,6 +187,7 @@ final class DocxTableSplit {
         keepTheRowsFrom(rest, row);
         drop(rest, headerRows(rest), DRAWINGS);
         drop(rest, headerRows(rest), BOOKMARKS);
+        drop(rest, headerRows(rest), KEPT_WITH_THE_NEXT);
         try (XmlCursor before = second.getCTTbl().newCursor()) {
             XWPFParagraph between = document.insertNewParagraph(before);
             between.setPageBreak(true);

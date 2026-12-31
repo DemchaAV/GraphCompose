@@ -365,6 +365,11 @@ final class DocxGrownLines {
                 : line.descent() * Math.round(style.size() * HALF_POINTS_PER_POINT) / HALF_POINTS_PER_POINT;
     }
 
+    /** Whether the document ships the upright face of a family a run names, so that an editor sets it in that. */
+    boolean ships(String wordFamily) {
+        return faces.of(wordFamily, slotOf(false, false)) != null;
+    }
+
     /** The font table's element for the face of a family a run in that weight and slant is set in. */
     private static String slotOf(boolean bold, boolean italic) {
         return bold ? italic ? "embedBoldItalic" : "embedBold" : italic ? "embedItalic" : "embedRegular";

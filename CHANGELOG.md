@@ -3,6 +3,17 @@
 All notable changes to GraphCompose are documented here. Versions
 follow semantic versioning; release dates are ISO 8601.
 
+## v2.6.3 — Planned
+
+### Bug fixes
+
+- **DOCX: underscores in code are no longer missing in Word.** `page_count` in a code block read as
+  `page count`, on screen and in the PDF Word saves, and the tails of g, p and y lost their end. The
+  characters were in the file; Word draws `Courier` in Courier New, whose underscore lies deeper than
+  the PDF's, and cut it off at the foot of the line. Lines keep the distance the PDF sets. Lines of code
+  with no space between them or with one that wraps, and code in lists and in tables of several columns,
+  still lose about 0.3pt of the tails.
+
 ## v2.6.2 — 2026-12-30
 
 - **Passwords and permissions set on a session now reach the PDF** when you pass in a backend of your

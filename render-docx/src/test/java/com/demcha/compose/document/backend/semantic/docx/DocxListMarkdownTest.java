@@ -178,24 +178,30 @@ class DocxListMarkdownTest {
     }
 
     @Test
-    void itemsNotMatchedToTheLayoutsAreWrittenAsAuthoredAndNamed() throws Exception {
-        // An item run onto the next page is laid out as a piece on each: the items no longer count
-        // as many as the layout's.
+    void anItemRunOntoTheNextPageIsWrittenAsThePageReadsIt() throws Exception {
+        // It is laid out as a piece on each page, which are put together as the one item they are.
         Export export = export(true, list -> list.items("Lead", "**Long** item that runs on and on. ".repeat(30)));
+        assertThat(export.paragraphWith("Long").getText()).startsWith("Long item");
+        assertThat(export.paragraphWith("Long").getRuns().get(0).isBold()).isTrue();
+        assertThat(export.notes()).isEmpty();
+        // So is one of a list whose marker is a mark itself, and one under an item of runs.
+        assertThat(export(true, list -> list.marker("*").items("A", "B", "C",
+                "**Long** " + "item that runs on and on. ".repeat(40))).notes()).isEmpty();
+        assertThat(export(true, list -> list.hangingIndent(true).addItem(runs -> runs.plain("x ** y ** z"))
+                .addItem("**Long** " + "item that runs on and on. ".repeat(40), child -> { })).notes()).isEmpty();
+    }
+
+    @Test
+    void itemsNotMatchedToTheLayoutsAreWrittenAsAuthoredAndNamed() throws Exception {
+        // With no marker to tell them by, an item that starts a page reads as the rest of the one above.
+        Export export = export(true, list -> list.noMarker()
+                .items("Lead", "**Long** item that runs on and on. ".repeat(90)));
         assertThat(export.paragraphWith("Long").getText()).startsWith("**Long**");
         assertThat(export.notes()).singleElement().asString().endsWith("; " + MARKS);
         // A blank item a hangingIndent list draws as a marker alone is a row the export writes none of.
         Export blank = export(true, list -> list.hangingIndent(true).items("**Java**", "", "Kotlin"));
         assertThat(blank.paragraphWith("Java").getText()).isEqualTo("**Java**");
         assertThat(blank.notes()).singleElement().asString().endsWith("; " + MARKS);
-        // A marker of marks the page sets before each item's first line is not counted for the items.
-        Export marked = export(true, list -> list.marker("*").items("A", "B", "C",
-                "**Long** " + "item that runs on and on. ".repeat(40)));
-        assertThat(marked.notes()).singleElement().asString().endsWith("; " + MARKS);
-        // An item of runs keeps every mark it holds, on the page and in the count alike.
-        Export rich = export(true, list -> list.hangingIndent(true).addItem(runs -> runs.plain("x ** y ** z"))
-                .addItem("**Long** " + "item that runs on and on. ".repeat(40), child -> { }));
-        assertThat(rich.notes()).singleElement().asString().endsWith("; " + MARKS);
     }
 
     @Test

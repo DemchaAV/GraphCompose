@@ -7500,10 +7500,11 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
                 listItemLines;
         // The list's lineSpacing stands between the lines of an item that wraps, and only
         // there: each item is a paragraph of its own, so each is given it by its own lines
-        // (see applyLineGap). The items are matched to the layout's in order; where the
-        // two do not count the same items, none is given it.
+        // (see applyLineGap). The items are matched to the layout's in order, one run onto the next
+        // page put together from its pieces; where the two do not count the same items, none is
+        // given it.
         listLineGap = layout.lineGap(list);
-        List<DocxLayoutMetrics.ItemText> laidOut = layout.itemLines(list);
+        List<DocxLayoutMetrics.ItemText> laidOut = layout.itemLines(list, itemCount(list) + markerOnlyRows(list));
         listItemLines = laidOut.size() == itemCount(list)
                 ? new java.util.ArrayDeque<>(laidOut)
                 : new java.util.ArrayDeque<>();
@@ -7585,7 +7586,8 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
      *
      * <p>Its alignment: every item is written flush left. Its lineSpacing, where the layout's
      * items are not matched to the list's and one of them wraps — an item run onto the next page
-     * is laid out as a piece on each, and wraps whatever its pieces hold — or where the list has
+     * is laid out as a piece on each, which are not always told from the items under it
+     * ({@code DocxLayoutMetrics.itemLines}), and wraps whatever its pieces hold — or where the list has
      * no lines to read, composed in a table cell whose lines it is not matched to, as one holding an
      * item of runs ({@code DocxLayoutMetrics.itemFragments}): the gap is put between an item's lines
      * only by its laid-out lines (see {@link #applyItemLineGap}). With no layout at all, the
@@ -7698,7 +7700,7 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
     /**
      * What a list's items lose where the page reads them as markdown, its items not matched to the
      * layout's — with no layout, composed in a table cell whose lines they are not matched to, one
-     * run onto the next page, or a blank
+     * run onto the next page whose pieces are not told apart, or a blank
      * item of a {@code hangingIndent} list the page draws as a marker alone — and so each written
      * as authored, as a paragraph's text is ({@link #markdownLost}): an item of plain text holding a
      * mark of emphasis or code is set as markdown, its marks dropped. Its text is read as the page
@@ -7934,7 +7936,9 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
         }
         DocxLayoutMetrics.ItemText laidOut = listItemLines.poll();
         if (laidOut != null) {
-            applyLineGap(item, listLineGap, laidOut.lines().size());
+            // One opening a panel takes its gap from the panel's padding, as a paragraph does.
+            applyLineGap(item, listLineGap, laidOut.lines().size(),
+                    opensThePanel(item) ? laidOut.pitch() : java.util.OptionalDouble.empty());
             settleTheItemsLines(item, laidOut);
         }
         if (underTheEdgeLine) {
@@ -8257,8 +8261,9 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
             offerASeat(para, laidOut, listPath, laidOut.box(), 0);
         }
         boolean opensItsPage = itemPage < 0 ? listOpensItsPage : laidOut.page() > itemPage;
-        itemPage = laidOut.page();
-        boolean staysOnItsPage = !opensItsPage && (currentCell == null || listOnOnePage || inARowKeptWhole());
+        itemPage = laidOut.endPage();
+        // One broken over a page moves none of its lines there, as a paragraph's (raiseIntoTheSpaceAbove).
+        boolean staysOnItsPage = !opensItsPage && laidOut.onOnePage() && (currentCell == null || listOnOnePage || inARowKeptWhole());
         if (opensItsPage) {
             // Word sets the first line of a page at its top: nothing on the page above gives back
             // what the items there were lowered by, which would run that page that much longer.
@@ -15595,7 +15600,7 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
      * @param laidOut how the layout set the item
      */
     private void settleTheItemsLines(XWPFParagraph item, DocxLayoutMetrics.ItemText laidOut) {
-        settleTheLines(item, laidOut.linesHeight(), laidOut.lines().size(), laidOut.page(), laidOut.page());
+        settleTheLines(item, laidOut.linesHeight(), laidOut.lines().size(), laidOut.page(), laidOut.endPage());
     }
 
     /**
@@ -15894,15 +15899,23 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
      * lines 13.85pt apart on the page; with nothing above the paragraph to take the gap from,
      * Word set them 12.35pt apart, the first 1.85pt low and the second 0.36pt.</p>
      *
-     * <p>Only a table's cell gives its padding, in a row whose margins all even
-     * ({@link #everyMarginEvens}). A panel's cell keeps its for the gap: its margin is the padding
-     * less half its border, and Word sets the content its whole border and then that margin inside
-     * the row ({@link #outsideTheRow}). A first line under half a point low takes it all the same
-     * ({@link #paddingAbove}).</p>
+     * <p>A table's cell gives its padding in a row whose margins all even
+     * ({@link #everyMarginEvens}), and a panel's what of it its top border does not take, as to a line
+     * raised ({@link #paddingAbove}), its row held as much taller: a quote's paragraph, wrapped
+     * lines 14.6pt apart on the page and nothing above the first but the panel's 10pt of padding,
+     * had them 12.35pt apart in Word.</p>
      *
      * @return the twips taken, 0 when the paragraph does not open a padded cell
      */
     private long takeFromTheTopOfItsCell(XWPFParagraph target, long twips) {
+        if (twips > 0 && panelsPaddingGives && opensThePanel(target)) {
+            long taken = Math.min(twips, paddingAbove(target));
+            if (taken > 0) {
+                setCellMarginTwips(currentCell, true, cellMargin(currentCell, true) - taken);
+                panelRaisedFromItsPadding += taken;
+            }
+            return Math.max(0, taken);
+        }
         if (twips <= 0 || currentCell == null || !cellsGivingTheirPadding.contains(currentCell.getCTTc())
             || currentCell.getBodyElements().isEmpty()
             || !(currentCell.getBodyElements().get(0) instanceof XWPFParagraph first)
@@ -16845,7 +16858,7 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
      * much taller. LibreOffice 24.2 counts the margins inside that height
      * ({@link #seatTheLabelByItsLine}): a panel or a table row held taller than its text — a
      * drawing set where the page puts it — comes out taller there by the raise, under half a
-     * point. A shape's layers are set inside it, and none rises.</p>
+     * point, and by the gap a panel's wrapped first text took ({@link #takeFromTheTopOfItsCell}). A shape's layers are set inside it, and none rises.</p>
      */
     private long paddingAbove(XWPFParagraph para) {
         if (panelsPaddingGives && opensThePanel(para)) {
@@ -17621,8 +17634,8 @@ public final class DocxSemanticBackend implements SemanticBackend<byte[]> {
             return;
         }
         if (laidOut == null || laidOut.lines().isEmpty()) {
-            // The layout's items are not the list's own: one run onto the next page, or a list in a
-            // cell partly matched.
+            // The layout's items are not the list's own: one run onto the next page whose pieces are
+            // not told apart, or a list in a cell partly matched.
             report.add(DocxExportReport.Severity.APPROXIMATED, "list picture", path,
                     "its item's pictures are placed by the list's first line, and where the page sets them by "
                     + "the item's own lines is not measured");

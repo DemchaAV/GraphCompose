@@ -356,6 +356,9 @@ final class DocxCourierInk {
         Written written = new Written((Element) paragraph.getDomNode());
         Element space = (Element) spacing.getDomNode();
         written.line = number(space, "line") / POINT_TO_TWIP;
+        if (written.line <= 0) {
+            return null;
+        }
         written.before = number(space, "before") / POINT_TO_TWIP;
         written.oneLine = Integer.valueOf(1).equals(lineCounts.get(paragraph));
         written.allCourier = true;
@@ -461,9 +464,13 @@ final class DocxCourierInk {
         return previous;
     }
 
+    /** A number an element holds, 0 where it holds none. */
     private static long number(Element element, String local) {
-        String value = element.getAttributeNS(W, local);
-        return value == null || value.isEmpty() ? 0 : Long.parseLong(value.trim());
+        try {
+            return Long.parseLong(element.getAttributeNS(W, local).trim());
+        } catch (NumberFormatException notANumber) {
+            return 0;
+        }
     }
 
     private static void set(Element element, String local, long value) {

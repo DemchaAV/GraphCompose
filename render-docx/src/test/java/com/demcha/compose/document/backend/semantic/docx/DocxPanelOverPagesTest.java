@@ -81,6 +81,20 @@ class DocxPanelOverPagesTest {
     }
 
     @Test
+    void aLaterPartsHeaderIsNotKeptWithTheRowUnderIt() throws Exception {
+        // Kept with it, Word sets the part a page further than the one its break opened: a quote's
+        // table of 60 rows stood on pages 9 and 11, page 10 empty (measured in Word 16).
+        List<XWPFTable> parts = parts(export(card(30, true, null, null)).document());
+
+        assertThat(parts).hasSize(3);
+        assertThat(headerKept(parts.get(0))).as("the table's own header, which may stand at a page's foot").isTrue();
+        assertThat(headerKept(parts.get(1))).as("one opening a page").isFalse();
+        assertThat(headerKept(parts.get(2))).isFalse();
+        assertThat(parts).allSatisfy(part -> assertThat(
+                part.getRow(0).getCell(0).getTables().get(0).getRow(0).isRepeatHeader()).isTrue());
+    }
+
+    @Test
     void aTableWithNoHeaderRowsIsCutWithNoneAndItsNoteSaysNothingOfOne() throws Exception {
         Exported exported = export(card(20, false, null, null));
 
@@ -829,6 +843,12 @@ class DocxPanelOverPagesTest {
             rows.add(texts);
         }
         return rows;
+    }
+
+    /** Whether the header row of the table a part holds is kept with the row under it. */
+    private static boolean headerKept(XWPFTable part) {
+        return part.getRow(0).getCell(0).getTables().get(0).getRow(0).getTableCells().stream()
+                .flatMap(cell -> cell.getParagraphs().stream()).anyMatch(paragraph -> paragraph.getCTP().getPPr().isSetKeepNext());
     }
 
     private static List<String> texts(XWPFTableCell cell) {

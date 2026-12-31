@@ -13,6 +13,9 @@ follow semantic versioning; release dates are ISO 8601.
   the PDF's, and cut it off at the foot of the line. Lines keep the distance the PDF sets. Lines of code
   with no space between them or with one that wraps, and code in lists and in tables of several columns,
   still lose about 0.3pt of the tails.
+- **DOCX: Word no longer leaves an empty page inside a long table in a panel.** A table that runs over
+  pages inside a quote stood on pages 9 and 11 with page 10 empty; it now goes on on the next page, under
+  its header.
 
 ## v2.6.2 — 2026-12-30
 

@@ -112,6 +112,21 @@ import static com.demcha.compose.document.templates.invoice.presets.ObsidianWidg
  * artifact carries no mark of its own; the masthead sets the brand's name as
  * type, which is what this design does with it.</p>
  *
+ * <h2>What is printed where it is given, and what is not</h2>
+ *
+ * <p>The parties' addresses, contacts and registration numbers, the masthead's entries, the
+ * notes and the payment details are printed whole, however many there are. The design has
+ * the billed party and no other; a delivery party takes a card of its own under the two.
+ * A contact of the notes stands on a line of its own where their text does not say it, and the
+ * account holder stands over the payment fields where none of them names it.</p>
+ *
+ * <p>These fields have no place in the design and are not printed: {@code brand.qualifier} and
+ * {@code brand.tagline}, the {@code summary}, and the {@code servicePeriod}, {@code unit},
+ * {@code region} and {@code serviceLines.lines[].icon} of a line. An address says by itself that
+ * it is one, so {@code billTo.emailLabel} and {@code shipTo.emailLabel} are not printed either.
+ * {@code payment.dueNoticeEmphasis} sets a part of the due notice apart, and is no text
+ * of its own.</p>
+ *
  * <h2>The closing band is the design's tightest place</h2>
  *
  * <p>Its right column is the design's own measured width, which holds an
@@ -188,7 +203,8 @@ public final class ObsidianInvoice {
                 page.addLine(line -> rule(line, "HeaderDivider", CONTENT_W, HAIRLINE)
                         .margin(new DocumentInsets(
                                 Math.max(0, blockGap(28.5, META_VALUE_SIZE, 0)), 0, px(27), 0)));
-                ObsidianParties.render(page, data.brand(), data.supplier(), data.billTo());
+                ObsidianParties.render(page, data.brand(), data.supplier(), data.billTo(),
+                        data.shipTo());
                 ObsidianLines.render(page, data.serviceLines(), data.totals(), currency);
                 ObsidianSettlement.render(page, data.totals(), currency);
                 ObsidianCards.render(page, data.notes(), data.payment());

@@ -336,7 +336,6 @@ final class OwnContentDecisions {
             in("title", "Proposal", NAMED_BY_THE_PRESET, "ModernProposal"),
             in("status", "—", DASH, "ClassicInvoice", "ModernInvoice"),
             in("brand.logo", "— —", "dashes on both sides of the lettering that stands in for the logo", "ConsultingInvoice"),
-            in("billTo.name", "empty disc", "the disc is drawn without the initials it is the ground of", "ObsidianInvoice"),
             in("serviceLines.lines[].quantity", "0", ZERO, "LumaStudioInvoice", "MerchantInvoice", "MeteredInvoice",
                     "ObsidianInvoice", "PaymentsInvoice", "PlatformInvoice", "SubscriptionInvoice", "WorkspaceInvoice"),
             in("serviceLines.lines[].quantity", "0.00", ZERO, "ConsultingInvoice", "PlatformInvoice"),

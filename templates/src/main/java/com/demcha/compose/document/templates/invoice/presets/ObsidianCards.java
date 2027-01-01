@@ -74,18 +74,46 @@ final class ObsidianCards {
             for (int i = 0; i < paragraphs.size(); i++) {
                 String prose = paragraphs.get(i);
                 int index = i;
-                double above = index == 0
-                        ? px(1222 - 1182) - CARD_ICON - topBearing(CARD_BODY_SIZE, false)
-                        : capGap(1308 - 1267, CARD_BODY_SIZE, false, CARD_BODY_SIZE, false);
-                double gapAbove = Math.max(0, above);
                 body.addParagraph(p -> p
                         .name("NotesParagraph_" + index)
                         .text(prose)
                         .textStyle(plain(CARD_BODY_SIZE, MUTED))
                         .lineSpacing(Math.max(0, px(22.5) - CARD_BODY_SIZE))
-                        .margin(new DocumentInsets(gapAbove, 0, 0, 0)));
+                        .margin(new DocumentInsets(noteGap(index == 0), 0, 0, 0)));
+            }
+            boolean mail = isMissing(notes.contactEmail(), paragraphs);
+            if (mail) {
+                body.addParagraph(p -> linked(p
+                        .name("NotesContactEmail")
+                        .text(notes.contactEmail())
+                        .textStyle(plain(CARD_BODY_SIZE, MUTED))
+                        .margin(new DocumentInsets(noteGap(paragraphs.isEmpty()), 0, 0, 0)),
+                        ContactUri.mailLink(notes.contactEmail())));
+            }
+            if (isMissing(notes.contactPhone(), paragraphs)) {
+                double gap = mail
+                        ? Math.max(0, capGap(22.5, CARD_BODY_SIZE, false, CARD_BODY_SIZE, false))
+                        : noteGap(paragraphs.isEmpty());
+                body.addParagraph(p -> linked(p
+                        .name("NotesContactPhone")
+                        .text(notes.contactPhone())
+                        .textStyle(plain(CARD_BODY_SIZE, MUTED))
+                        .margin(new DocumentInsets(gap, 0, 0, 0)),
+                        ContactUri.telLink(notes.contactPhone())));
             }
         });
+    }
+
+    /** Over the first thing under the card's heading, or over a paragraph that follows another. */
+    private static double noteGap(boolean first) {
+        return Math.max(0, first
+                ? px(1222 - 1182) - CARD_ICON - topBearing(CARD_BODY_SIZE, false)
+                : capGap(1308 - 1267, CARD_BODY_SIZE, false, CARD_BODY_SIZE, false));
+    }
+
+    /** A contact the notes do not say themselves, which then needs a line of its own. */
+    private static boolean isMissing(String contact, List<String> paragraphs) {
+        return !contact.isBlank() && paragraphs.stream().noneMatch(prose -> prose.contains(contact));
     }
 
     private static void renderPayment(SectionBuilder cell, InvoicePaymentBlock payment) {
@@ -99,6 +127,18 @@ final class ObsidianCards {
                     .lineSpacing(Math.max(0, px(19.4) - CARD_BODY_SIZE))
                     .margin(new DocumentInsets(Math.max(0, px(1221 - 1182) - CARD_ICON
                             - topBearing(CARD_BODY_SIZE, false)), 0, 0, 0)));
+        }
+        // Many invoices name the payee among the fields, and then it stands there.
+        if (!payment.accountHolder().isBlank() && payment.fields().stream()
+                .noneMatch(field -> field.value().equals(payment.accountHolder()))) {
+            double above = payment.instruction().isBlank()
+                    ? px(1221 - 1182) - CARD_ICON - topBearing(PAY_VALUE_SIZE, false)
+                    : capGap(1271 - 1240, CARD_BODY_SIZE, false, PAY_VALUE_SIZE, false);
+            cell.addParagraph(p -> p
+                    .name("PaymentAccountHolder")
+                    .text(payment.accountHolder())
+                    .textStyle(bold(PAY_VALUE_SIZE, INK))
+                    .margin(new DocumentInsets(Math.max(0, above), 0, 0, 0)));
         }
         cell.addSection("PaymentFields", fields -> {
             fields.spacing(Math.max(0, px(22.7) - PAY_VALUE_SIZE))

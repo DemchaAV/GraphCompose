@@ -249,6 +249,15 @@ final class VioletGridStyles {
     static final double SKILL_COLUMN_INSET = px(11);
 
     /**
+     * Skills side by side at most. The design draws six; with a ninth, common words begin to
+     * break inside their column.
+     */
+    static final int SKILLS_IN_A_ROW = 8;
+
+    /** The gap between two rows of skills. */
+    static final double SKILL_ROW_GAP = px(24);
+
+    /**
      * The measure the descriptions wrap to, which is narrower than the column.
      *
      * <p>Solved from the drawing's own line breaks rather than measured off

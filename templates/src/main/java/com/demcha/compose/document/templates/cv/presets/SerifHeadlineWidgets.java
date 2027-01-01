@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+import static com.demcha.compose.document.templates.cv.presets.SerifHeadlineStyles.BAND_ROW_GAP;
 import static com.demcha.compose.document.templates.cv.presets.SerifHeadlineStyles.DASH_THICKNESS;
 import static com.demcha.compose.document.templates.cv.presets.SerifHeadlineStyles.DASH_WIDTH;
 import static com.demcha.compose.document.templates.cv.presets.SerifHeadlineStyles.HAIRLINE_THICKNESS;
@@ -172,9 +173,11 @@ final class SerifHeadlineWidgets {
 
     /**
      * A band of equal columns, each with a mark and a hairline between
-     * neighbours.
+     * neighbours. Entries that do not stand in one row go on in rows below it, in
+     * the same columns: a column narrower than its mark and insets has no width for
+     * text, and the engine draws none there without an exception.
      *
-     * <p>It is a layer stack rather than a row because the marks hang outside
+     * <p>A row is a layer stack rather than a row node because the marks hang outside
      * their columns and the separators sit exactly on the column edges —
      * both of which a row's slots would clip or push. Every child is placed
      * by its own left and right insets instead, computed by
@@ -186,21 +189,33 @@ final class SerifHeadlineWidgets {
      * @param section         the host column
      * @param name            node-name stem for the band and its parts
      * @param bandWidth       the band's width
-     * @param columns         how many columns
+     * @param entries         how many entries
+     * @param inARow          how many of them stand side by side at most
      * @param gapAbove        the gap above the band
      * @param separatorHeight how tall the hairlines between columns are
      * @param factory         builds each column
      */
     static void columnBand(SectionBuilder section, String name, double bandWidth,
-                           int columns, double gapAbove, double separatorHeight,
+                           int entries, int inARow, double gapAbove, double separatorHeight,
                            ColumnFactory factory) {
-        double columnWidth = bandWidth / columns;
+        double columnWidth = bandWidth / Math.min(entries, inARow);
+        for (int first = 0; first < entries; first += inARow) {
+            bandRow(section, name, first == 0 ? name + "Band" : name + "Band_" + first / inARow,
+                    bandWidth, columnWidth, first, Math.min(inARow, entries - first),
+                    first == 0 ? gapAbove : BAND_ROW_GAP, separatorHeight, factory);
+        }
+    }
+
+    /** One row of a band: the entries from {@code first} on, {@code columns} of them. */
+    private static void bandRow(SectionBuilder section, String name, String rowName,
+                                double bandWidth, double columnWidth, int first, int columns,
+                                double gapAbove, double separatorHeight, ColumnFactory factory) {
         List<BandColumn> parts = new ArrayList<>(columns);
         for (int i = 0; i < columns; i++) {
-            parts.add(factory.column(i));
+            parts.add(factory.column(first + i));
         }
         section.addLayerStack(stack -> {
-            stack.name(name + "Band")
+            stack.name(rowName)
                     .padding(DocumentInsets.zero())
                     .margin(new DocumentInsets(gapAbove, 0, 0, 0));
             for (int i = 0; i < columns; i++) {
@@ -217,13 +232,13 @@ final class SerifHeadlineWidgets {
                 if (part.glyph() == null) {
                     continue;
                 }
-                stack.layer(sleeve(name + "Glyph_" + i, part.glyph(),
+                stack.layer(sleeve(name + "Glyph_" + (first + i), part.glyph(),
                                 columnInsets(bandWidth, columnWidth, i, part.glyphDx(), 0.0)),
                         LayerAlign.TOP_LEFT);
             }
             for (int i = 1; i < columns; i++) {
-                stack.layer(sleeve(name + "Separator_" + i,
-                                separatorLine(name, i, separatorHeight),
+                stack.layer(sleeve(name + "Separator_" + (first + i),
+                                separatorLine(name, first + i, separatorHeight),
                                 columnInsets(bandWidth, columnWidth, i, 0.0,
                                         HAIRLINE_THICKNESS)),
                         LayerAlign.TOP_LEFT);

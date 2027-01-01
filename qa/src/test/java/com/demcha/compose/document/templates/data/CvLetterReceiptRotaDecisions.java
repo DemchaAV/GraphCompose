@@ -145,8 +145,6 @@ final class CvLetterReceiptRotaDecisions {
     static final String LANGUAGES_ONLY = "the preset takes the section for a list of languages: it draws a row only "
             + "where its label says language or its body has a bracket or a bar in it, of the languages in them the first "
             + "three, and drops every other row";
-    private static final String NO_WIDTH_LEFT = "the entries stand side by side, each in an equal share of the width; "
-            + "with this many the share leaves no width for the text of most, and their icons alone are drawn";
     private static final String NOT_LOOKED_FOR = "the preset does not look for the section, and drops it whole without an error";
     private static final String NO_ROWS_LOOKED_FOR = "the preset looks for none of the sample's sections that have rows, and "
             + "drops those sections whole";
@@ -191,13 +189,6 @@ final class CvLetterReceiptRotaDecisions {
             loss(ENTRIES + " [in EDUCATION] [after row 1]", FIRST_ONLY, List.of("OrangeOps", "VioletGrid")),
             loss(ENTRIES + " [in EDUCATION] [after row 2]", FIRST_FEW, List.of("MonogramSidebar", "SidebarPortrait")),
             loss(ENTRIES + " [in EDUCATION] [after row 4]", FIRST_FEW, List.of("EngineeringResume")),
-            loss(ENTRIES + " [in ACHIEVEMENTS] [0 of 40 rows left]", NO_WIDTH_LEFT, List.of("SerifHeadline")),
-            loss(ENTRIES + " [in ACHIEVEMENTS] [1 of 12 rows left]", NO_WIDTH_LEFT, List.of("SerifHeadline")),
-            loss(ENTRIES + " [in PROJECTS] [0 of 40 rows left]", NO_WIDTH_LEFT, List.of("SerifHeadline")),
-            loss(ENTRIES + " [in PROJECTS] [0 of 12 rows left]", NO_WIDTH_LEFT, List.of("SerifHeadline")),
-            loss(ENTRIES + " [in SKILLS] [0 of 40 rows left]", NO_WIDTH_LEFT, List.of("VioletGrid")),
-            loss(ROWS + " [in CERTIFICATIONS] [0 of 40 rows left]", NO_WIDTH_LEFT, List.of("SerifHeadline")),
-            loss(ROWS + " [in CERTIFICATIONS] [1 of 12 rows left]", NO_WIDTH_LEFT, List.of("SerifHeadline")),
             loss(ROWS + " [in PROJECTS] [after row 2]", FIRST_FEW, List.of("SidebarPortrait")),
             loss(ROWS + " [in PROJECTS] [after row 3]", FIRST_FEW, List.of("MonogramSidebar")),
             loss(ROWS + " [in PROJECTS] [after row 4]", FIRST_FEW, List.of("EngineeringResume")),
@@ -332,7 +323,7 @@ final class CvLetterReceiptRotaDecisions {
                     tooHigh("ProfessionalSidebar", 40, ENTRIES, "EDUCATION"),
                     tooHigh("ProfessionalSidebar", 40, GROUPS, "LANGUAGES"),
                     tooHigh("ProfessionalSidebar", 40, SKILLS, "SKILLS"),
-                    tooHigh("SerifHeadline", 12, ENTRIES, "EDUCATION", "EXPERIENCE"),
+                    tooHigh("SerifHeadline", 12, ENTRIES, "EDUCATION", "EXPERIENCE", "PROJECTS"),
                     tooHigh("SerifHeadline", 12, GROUPS, "SKILLS"),
                     tooHigh("SerifHeadline", 40, SKILLS, "SKILLS"),
                     tooHigh("SlateOrange", 40, ENTRIES, "ADDITIONAL INFORMATION", "EDUCATION", "SELECTED ACHIEVEMENTS", "SKILLS"),

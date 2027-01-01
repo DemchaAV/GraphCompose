@@ -61,6 +61,7 @@ import static com.demcha.compose.document.templates.cv.presets.VioletGridStyles.
 import static com.demcha.compose.document.templates.cv.presets.VioletGridStyles.ROLE_COLUMN;
 import static com.demcha.compose.document.templates.cv.presets.VioletGridStyles.ROLE_SIZE;
 import static com.demcha.compose.document.templates.cv.presets.VioletGridStyles.RULE;
+import static com.demcha.compose.document.templates.cv.presets.VioletGridStyles.SKILLS_IN_A_ROW;
 import static com.demcha.compose.document.templates.cv.presets.VioletGridStyles.SKILLS_TO_TOOLS;
 import static com.demcha.compose.document.templates.cv.presets.VioletGridStyles.SKILL_COLUMN_INSET;
 import static com.demcha.compose.document.templates.cv.presets.VioletGridStyles.SKILL_DASH_OFF;
@@ -70,6 +71,7 @@ import static com.demcha.compose.document.templates.cv.presets.VioletGridStyles.
 import static com.demcha.compose.document.templates.cv.presets.VioletGridStyles.SKILL_DESC_SIZE;
 import static com.demcha.compose.document.templates.cv.presets.VioletGridStyles.SKILL_DIVIDER_THICKNESS;
 import static com.demcha.compose.document.templates.cv.presets.VioletGridStyles.SKILL_RAIL_HEIGHT;
+import static com.demcha.compose.document.templates.cv.presets.VioletGridStyles.SKILL_ROW_GAP;
 import static com.demcha.compose.document.templates.cv.presets.VioletGridStyles.SUMMARY_TO_SKILLS;
 import static com.demcha.compose.document.templates.cv.presets.VioletGridStyles.TITLE_TO_BULLETS;
 import static com.demcha.compose.document.templates.cv.presets.VioletGridStyles.TOOLS_TO_EXPERIENCE;
@@ -98,8 +100,10 @@ final class VioletGridBody {
     // -- the skills grid ---------------------------------------------------
 
     /**
-     * The skills grid — one row with 2n−1 columns: n equal content columns
-     * interleaved with n−1 fixed hairline columns.
+     * The skills grid — rows of 2n−1 columns: n equal content columns
+     * interleaved with n−1 fixed hairline columns. Up to {@link
+     * VioletGridStyles#SKILLS_IN_A_ROW} skills stand in one row; more go on in rows
+     * below, in the same columns.
      *
      * <p>Building the separators as cells of the same row as the content is
      * what stops them drifting from the boundaries they mark, and dividing by
@@ -111,13 +115,24 @@ final class VioletGridBody {
         }
         page.add(headingRow("Skills", skills.title(), SUMMARY_TO_SKILLS));
         List<CvEntry> entries = skills.entries();
-        int count = entries.size();
+        int count = Math.min(entries.size(), SKILLS_IN_A_ROW);
         double columnWidth = (CONTENT_WIDTH - (count - 1) * SKILL_DIVIDER_THICKNESS) / count;
         double innerWidth = columnWidth - 2.0 * SKILL_COLUMN_INSET;
         double descriptionInset = Math.max(0.0, (innerWidth - SKILL_DESC_MEASURE) / 2.0);
-        page.addRow("SkillGrid", row -> {
+        for (int first = 0; first < entries.size(); first += count) {
+            renderSkillRow(page, entries, first, count, descriptionInset);
+        }
+    }
+
+    /**
+     * One row of the grid, from the skill {@code first} on. The last of several is filled up
+     * with empty columns, so that its skills stand under those above them.
+     */
+    private static void renderSkillRow(PageFlowBuilder page, List<CvEntry> entries, int first,
+                                       int count, double descriptionInset) {
+        page.addRow(first == 0 ? "SkillGrid" : "SkillGrid_" + first / count, row -> {
             row.spacing(0);
-            row.margin(new DocumentInsets(HEADING_TO_SKILLS, 0, 0, 0));
+            row.margin(new DocumentInsets(first == 0 ? HEADING_TO_SKILLS : SKILL_ROW_GAP, 0, 0, 0));
             DocumentRowColumn[] columns = new DocumentRowColumn[2 * count - 1];
             for (int index = 0; index < count; index++) {
                 columns[2 * index] = DocumentRowColumn.weight(1.0);
@@ -127,12 +142,18 @@ final class VioletGridBody {
             }
             row.columns(columns);
             for (int index = 0; index < count; index++) {
-                CvEntry entry = entries.get(index);
-                int position = index;
-                row.addSection("Skill_" + position,
-                        column -> renderSkillColumn(column, entry, position, descriptionInset));
+                int position = first + index;
+                row.addSection("Skill_" + position, column -> {
+                    if (position < entries.size()) {
+                        renderSkillColumn(column, entries.get(position), position, descriptionInset);
+                    }
+                });
                 if (index < count - 1) {
-                    row.addSection("SkillDivider_" + position, VioletGridBody::renderDivider);
+                    row.addSection("SkillDivider_" + position, cell -> {
+                        if (position + 1 < entries.size()) {
+                            renderDivider(cell);
+                        }
+                    });
                 }
             }
         });

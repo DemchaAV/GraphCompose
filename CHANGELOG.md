@@ -13,6 +13,12 @@ follow semantic versioning; release dates are ISO 8601.
   left out the customer's `registrationNumber`, and LumaStudio and Payments the ship-to party's. Each is a line
   under the party's address or contacts. An invoice that has none of these numbers looks as before; one that
   has them is longer by those lines, and a page that was full to the foot goes on to a second.
+- **`SerifHeadline` and `VioletGrid` print every entry of a long band.** SerifHeadline set its projects,
+  certifications and achievements side by side in one row each, and VioletGrid its skills. With many of them
+  a column had no width left, and its text was missing from the document without an exception: with twelve
+  projects all of it. They now stand three, five and eight to a row at most, and more of them go on in rows
+  below. A band that fits one row looks as before. SerifHeadline's projects share a block with the jobs that
+  has to fit one page, so a CV with too many of them is refused with an exception that names the block.
 - **DOCX: underscores in code are no longer missing in Word.** `page_count` in a code block read as
   `page count`, on screen and in the PDF Word saves, and the tails of g, p and y lost their end. The
   characters were in the file; Word draws `Courier` in Courier New, whose underscore lies deeper than

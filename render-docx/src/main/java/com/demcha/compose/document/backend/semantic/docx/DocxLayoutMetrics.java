@@ -697,6 +697,7 @@ final class DocxLayoutMetrics {
      */
     List<ItemText> itemLines(DocumentNode list) {
         List<ItemText> items = new ArrayList<>();
+        java.util.Set<String> marks = marksOf(list);
         PlacedFragment previous = null;
         for (PlacedFragment fragment : textFragmentsOf(list)) {
             if (!(fragment.payload() instanceof ParagraphFragmentPayload paragraph)) {
@@ -704,7 +705,8 @@ final class DocxLayoutMetrics {
             }
             boolean sameItem = previous != null && level(previous, fragment);
             ItemText text = new ItemText(paragraph.lines(), fragment.x() + paragraph.padding().left(),
-                    fragment.pageIndex(), Math.max(0, paragraph.lineGap()), textBoxOf(fragment, paragraph));
+                    fragment.pageIndex(), fragment.pageIndex(), Math.max(0, paragraph.lineGap()),
+                    textBoxOf(fragment, paragraph), sameItem || opensWithAMark(marks, paragraph));
             if (!sameItem) {
                 items.add(text);
             } else if (text.x() >= items.get(items.size() - 1).x()) {
@@ -716,25 +718,120 @@ final class DocxLayoutMetrics {
     }
 
     /**
+     * The lines each item of a list was laid out on ({@link #itemLines(DocumentNode)}), an item the
+     * page runs onto the next put together from its pieces.
+     *
+     * <p>Such an item is a fragment a page, so the list lays out more pieces than it has items, and
+     * no piece could be told to be which item's: every item of the list was written without its
+     * lineSpacing, 10.15pt apart in Word where the page sets them 14.6pt. A piece going on with an
+     * item is the first on its page, right under one that ended the page before, and opens with no
+     * marker. Every such piece is among those that are first on their page, so where these are as
+     * many as the pieces the list has over, they are the ones; where an item starts a page too,
+     * the ones with no marker are. Where neither count agrees — an item with no marker starts a
+     * page, or a line going on opens as a marker does — every piece is left as it is.</p>
+     *
+     * @param list a list node
+     * @param rows how many rows its page has to set: the items it writes and the markers drawn alone
+     * @return every item's text, or the pieces as laid out where they are not matched to the items
+     */
+    List<ItemText> itemLines(DocumentNode list, int rows) {
+        List<ItemText> pieces = itemLines(list);
+        int over = pieces.size() - rows;
+        if (over <= 0) {
+            return pieces;
+        }
+        java.util.Set<Integer> goingOn = new java.util.HashSet<>();
+        for (int index = 1; index < pieces.size(); index++) {
+            if (pieces.get(index).page() == pieces.get(index - 1).page() + 1) {
+                goingOn.add(index);
+            }
+        }
+        if (goingOn.size() != over) {
+            goingOn.removeIf(index -> pieces.get(index).marked());
+        }
+        if (goingOn.size() != over) {
+            return pieces;
+        }
+        List<ItemText> joined = new ArrayList<>();
+        for (int index = 0; index < pieces.size(); index++) {
+            if (goingOn.contains(index)) {
+                joined.set(joined.size() - 1, joined.get(joined.size() - 1).goingOnWith(pieces.get(index)));
+            } else {
+                joined.add(pieces.get(index));
+            }
+        }
+        return joined;
+    }
+
+    /** The marks a list sets before its items as text: its own marker's and those of its tree's items. */
+    private static java.util.Set<String> marksOf(DocumentNode node) {
+        if (!(node instanceof ListNode list)) {
+            return java.util.Set.of();
+        }
+        List<com.demcha.compose.document.node.ListMarker> markers = new ArrayList<>(List.of(list.marker()));
+        addMarkers(list.nestedItems(), 0, markers);
+        java.util.Set<String> marks = new java.util.HashSet<>();
+        for (com.demcha.compose.document.node.ListMarker marker : markers) {
+            if (marker.isVisible() && !marker.isRich()) {
+                marks.add(marker.prefix().strip());
+            }
+        }
+        return marks;
+    }
+
+    /** Whether a piece of a list's text opens with one of the list's marks, set in the text itself. */
+    private static boolean opensWithAMark(java.util.Set<String> marks, ParagraphFragmentPayload piece) {
+        if (piece.lines().isEmpty()) {
+            return false;
+        }
+        // A tree's item is set in by no-break spaces, which strip leaves.
+        String text = piece.lines().get(0).text().replace('\u00a0', ' ').strip();
+        return marks.stream().anyMatch(text::startsWith);
+    }
+
+    /**
      * An item's text as a list laid it out.
      *
      * @param lines   its lines
      * @param x       where its text starts across the page, in points — the box's left edge as
      *                well, held apart from it because an item the page laid no line of has no box
-     * @param page    the page it was set on
+     * @param page    the page it was set on, the one it starts on where it runs onto the next
+     * @param endPage the page it ends on
      * @param lineGap the gap the page sets between its lines, in points
      * @param box     where the page sets that same text, which the item's paragraph is offered to
      *                the shapes beside with ({@code DocxSemanticBackend.offerASeat}); {@code null}
      *                for an item the page laid no line of, which has no text to stand beside
+     * @param marked  whether its marker stands before it, in its text or in a column of its own
      */
-    record ItemText(List<ParagraphLine> lines, double x, int page, double lineGap, TextBox box) {
+    record ItemText(List<ParagraphLine> lines, double x, int page, int endPage, double lineGap, TextBox box,
+                    boolean marked) {
 
         /**
          * How tall the page sets the item's lines together, as {@link #linesHeight(DocumentNode)}
-         * reads a paragraph's. Empty where a picture makes one of them taller than its text.
+         * reads a paragraph's. Empty where a picture makes one of them taller than its text, or
+         * the item runs over pages.
          */
         OptionalDouble linesHeight() {
-            return DocxLayoutMetrics.linesHeight(lines, lineGap);
+            return onOnePage() ? DocxLayoutMetrics.linesHeight(lines, lineGap) : OptionalDouble.empty();
+        }
+
+        /** The distance the page sets its lines apart, or empty where they are not of one height. */
+        OptionalDouble pitch() {
+            return lines.isEmpty() || lines.stream().anyMatch(line -> !setByText(line)
+                                                       || Math.abs(line.lineHeight() - lines.get(0).lineHeight()) > 0.01)
+                    ? OptionalDouble.empty() : OptionalDouble.of(lines.get(0).lineHeight() + lineGap);
+        }
+
+        /** Whether the page sets all of it on one page. */
+        boolean onOnePage() {
+            return page == endPage;
+        }
+
+        /** This item with the piece of it the next page opens with. */
+        ItemText goingOnWith(ItemText next) {
+            List<ParagraphLine> all = new ArrayList<>(lines);
+            all.addAll(next.lines);
+            return new ItemText(List.copyOf(all), x, page, next.endPage, lineGap, box == null ? next.box : box, marked);
         }
     }
 

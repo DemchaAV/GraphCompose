@@ -102,18 +102,26 @@ class DocxUnmeasuredPlacementNotesTest {
     }
 
     @Test
-    void anItemTheLayoutRunsOntoTheNextPageHasItsPicturesNamedAsNotMeasured() throws Exception {
-        // Split a line apiece, the item is laid out as two: no item of the layout's is the list's own,
-        // and no item's lines are known.
-        Consumer<PageFlowBuilder> overPages = page -> page.addSpacer(spacer -> spacer.height(125))
-                .addList(l -> l.hangingIndent(true).textStyle(DocumentTextStyle.DEFAULT.withSize(10))
-                        .addItem(i -> i.plain("One highlight that wraps onto exactly two lines here ").dot(4, RED))
-                        .addItem(i -> i.plain("Short")));
-        List<String> notes = DocxExports.report(240, 200, 30, overPages).bySubject()
-                .getOrDefault("list picture", List.of()).stream().map(DocxExportReport.Note::detail).toList();
+    void anItemTheLayoutRunsOntoTheNextPageHasItsPicturesPlacedByItsOwnLines() throws Exception {
+        // Split a line apiece, the item is laid out as two, put together as the one it is.
+        assertThat(overPages(l -> l.addItem(i -> i.plain("One highlight that wraps onto exactly two lines here ").dot(4, RED))
+                .addItem(i -> i.plain("Short")))).isEmpty();
+    }
 
-        assertThat(notes).contains("its item's pictures are placed by the list's first line, and where the page sets "
+    @Test
+    void anItemWhosePiecesAreNotToldApartHasItsPicturesNamedAsNotMeasured() throws Exception {
+        // With no marker to tell them by, the item that starts the page reads as the rest of the one
+        // above: no item of the layout's is the list's own, and no item's lines are known.
+        assertThat(overPages(l -> l.noMarker().addItem(i -> i.plain("Short"))
+                .addItem(i -> i.plain("One highlight that wraps onto lines ".repeat(20)).dot(4, RED)))).contains("its item's pictures are placed by the list's first line, and where the page sets "
                                    + "them by the item's own lines is not measured");
+    }
+
+    private static List<String> overPages(Consumer<ListBuilder> items) throws Exception {
+        return DocxExports.report(240, 200, 30, page -> page.addSpacer(spacer -> spacer.height(125)).addList(l -> {
+            l.hangingIndent(true).textStyle(DocumentTextStyle.DEFAULT.withSize(10));
+            items.accept(l);
+        })).bySubject().getOrDefault("list picture", List.of()).stream().map(DocxExportReport.Note::detail).toList();
     }
 
     @Test

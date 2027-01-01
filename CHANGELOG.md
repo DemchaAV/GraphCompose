@@ -10,8 +10,10 @@ follow semantic versioning; release dates are ISO 8601.
 - **Invoices print the tax numbers they are given.** `ObsidianInvoice` and `ConsultingInvoice` left out the
   supplier's `taxRegistrationNumber`, `ObsidianInvoice` its `registrationNumber` too, and `ClassicInvoice`
   both parties' `taxId`. `ConsultingInvoice`, `LumaStudioInvoice`, `ObsidianInvoice` and `PaymentsInvoice`
-  left out the customer's `registrationNumber`, and LumaStudio and Payments the ship-to party's. Each is a line
-  under the party's address or contacts. An invoice that has none of these numbers looks as before; one that
+  left out the customer's `registrationNumber`, and LumaStudio and Payments the ship-to party's.
+  `MerchantInvoice`, `MeteredInvoice`, `PlatformInvoice`, `SubscriptionInvoice` and `WorkspaceInvoice` left out
+  the supplier's `registrationNumber`, and Subscription a tax number without a label. Each is a line under the
+  party's address or contacts. An invoice that has none of these numbers looks as before; one that
   has them is longer by those lines, and a page that was full to the foot goes on to a second.
 - **`SerifHeadline` and `VioletGrid` print every entry of a long band.** SerifHeadline set its projects,
   certifications and achievements side by side in one row each, and VioletGrid its skills. With many of them

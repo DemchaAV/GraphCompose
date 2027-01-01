@@ -102,10 +102,7 @@ final class InvoiceProposalVisibilityDecisions {
             found("MerchantInvoice", LONG, FRAME, Set.of(OUT_OF_ITS_BLOCK, CUT_BY_A_FRAME, NOT_SEEN),
                     "brand.monogramBottom", "brand.monogramTop"),
 
-            found("MeteredInvoice", LONG, PAGE_FOOTER, Set.of(OFF_THE_PAGE, OVER_ANOTHER_TEXT, NOT_SEEN),
-                    "supplier.addressLines[]"),
-            found("MeteredInvoice", LONG, PAGE_FOOTER, Set.of(OVER_ANOTHER_TEXT),
-                    "\"Page#of#\" in " + VisibleText.HEADER_OR_FOOTER),
+            found("MeteredInvoice", LONG, PAGE_FOOTER, Set.of(OFF_THE_PAGE, NOT_SEEN), "supplier.addressLines[]"),
 
             found("ObsidianInvoice", ORDINARY, FRAME, Set.of(CUT_BY_A_FRAME, NOT_SEEN), "brand.monogramBottom"),
             found("ObsidianInvoice", LONG, FRAME, Set.of(OUT_OF_ITS_BLOCK, CUT_BY_A_FRAME, NOT_SEEN),
@@ -181,13 +178,13 @@ final class InvoiceProposalVisibilityDecisions {
             refused("MerchantInvoice", LONG, HIGHER_THAN_A_PAGE, "masthead.entries[] [20 rows]", "totals.rows[] [20 rows]"),
 
             shortened("MeteredInvoice", ROW, "2 of 3 words", "payment.fields[].value"),
-            refused("MeteredInvoice", LONG, ROW, "billTo.registrationNumber", "masthead.entries[].value",
+            refused("MeteredInvoice", LONG, ROW, "billTo.heading", "billTo.registrationNumber", "masthead.entries[].value",
                     "payment.dueNotice", "payment.dueNoticeEmphasis", "payment.fields[].value", "payment.heading",
                     "shipTo.heading", "shipTo.registrationNumber", "supplier.email", "supplier.phone",
                     "supplier.taxRegistrationNumber", "supplier.website"),
             refused("MeteredInvoice", LONG, HIGHER_THAN_A_PAGE, "masthead.entries[] [10 rows]",
-                    "masthead.entries[] [20 rows]", "payment.fields[] [20 rows]", "totals.rows[] [10 rows]",
-                    "totals.rows[] [20 rows]"),
+                    "masthead.entries[] [20 rows]", "payment.fields[] [20 rows]",
+                    "supplier.addressLines[] [20 rows]", "totals.rows[] [10 rows]", "totals.rows[] [20 rows]"),
 
             refused("ModernInvoice", LONG, COLUMN, "lineItems[].amount", "lineItems[].quantity",
                     "lineItems[].unitPrice", "summaryRows[].label", "summaryRows[].value"),
@@ -206,8 +203,8 @@ final class InvoiceProposalVisibilityDecisions {
                     "serviceLines.columns.description", "serviceLines.columns.quantity", "serviceLines.columns.region",
                     "serviceLines.columns.servicePeriod", "serviceLines.columns.unitPrice",
                     "serviceLines.lines[].region", "serviceLines.lines[].servicePeriod", "serviceLines.lines[].unit"),
-            refused("PlatformInvoice", LONG, HIGHER_THAN_A_PAGE, "masthead.entries[] [20 rows]",
-                    "payment.fields[] [20 rows]", "totals.rows[] [20 rows]"),
+            refused("PlatformInvoice", LONG, HIGHER_THAN_A_PAGE, "masthead.entries[] [10 rows]",
+                    "masthead.entries[] [20 rows]", "payment.fields[] [20 rows]", "totals.rows[] [20 rows]"),
 
             refused("SubscriptionInvoice", LONG, COLUMN, "currencyCode", "serviceLines.lines[].title",
                     "serviceLines.lines[].vatRate", "totals.rows[].label", "totals.totalLabel"),
@@ -218,8 +215,8 @@ final class InvoiceProposalVisibilityDecisions {
 
             refused("WorkspaceInvoice", LONG, HIGHER_THAN_A_PAGE, "billTo.addressLines[] [20 rows]",
                     "masthead.entries[] [10 rows]", "masthead.entries[] [20 rows]", "payment.fields[] [10 rows]",
-                    "payment.fields[] [20 rows]", "shipTo.addressLines[] [20 rows]", "totals.rows[] [10 rows]",
-                    "totals.rows[] [20 rows]"),
+                    "payment.fields[] [20 rows]", "shipTo.addressLines[] [20 rows]",
+                    "supplier.addressLines[] [20 rows]", "totals.rows[] [10 rows]", "totals.rows[] [20 rows]"),
 
             refused("EditorialProposal", LONG, COLUMN, "investment.amountHeader", "investment.itemHeader",
                     "investment.rows[].amount", "investment.rows[].label", "investment.totalAmount",

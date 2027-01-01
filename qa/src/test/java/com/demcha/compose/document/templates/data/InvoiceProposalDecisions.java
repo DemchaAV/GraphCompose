@@ -152,10 +152,6 @@ final class InvoiceProposalDecisions {
                     + "of it there; where the notice does not say it, it is dropped", invoices("Subscription")),
             loss("supplier.email", NEVER_READ, invoices("Payments", "Workspace")),
             loss("supplier.website", NEVER_READ, invoices("Obsidian", "Payments")),
-            loss("supplier.registrationLabel", NEVER_READ,
-                    invoices("Merchant", "Metered", "Platform", "Subscription", "Workspace")),
-            loss("supplier.registrationNumber", NEVER_READ,
-                    invoices("Merchant", "Metered", "Platform", "Subscription", "Workspace")),
             loss("supplier.legalFootnote", NEVER_READ, invoices("Consulting", "LumaStudio", "Merchant", "Obsidian",
                     "Payments", "Platform", "Subscription", "Workspace")),
 

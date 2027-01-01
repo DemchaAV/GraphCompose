@@ -158,6 +158,15 @@ final class MeteredMasthead {
             block.addSection("SupplierContacts", contacts -> {
                 contacts.spacing(SUPPLIER_PAIR_GAP);
                 int index = 0;
+                // One text and not a labelled row: the label column is made for
+                // words as short as "Phone:", and "Company No." is wider.
+                if (!supplier.registrationNumber().isBlank()) {
+                    contacts.addParagraph(p -> p
+                            .name("SupplierRegistration")
+                            .text(RegistrationLine.of(supplier.registrationLabel(),
+                                    supplier.registrationNumber()))
+                            .textStyle(BODY));
+                }
                 if (!supplier.taxRegistrationNumber().isBlank()) {
                     labelledRow(contacts, "SupplierContact_" + index++,
                             supplier.taxRegistrationLabel(), supplier.taxRegistrationNumber(),

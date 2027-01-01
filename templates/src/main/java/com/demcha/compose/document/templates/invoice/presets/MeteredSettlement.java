@@ -132,6 +132,10 @@ final class MeteredSettlement {
             card.addSection("PaymentDetailsRows", rows -> {
                 rows.margin(new DocumentInsets(PANEL_HEAD_GAP, 0, 0, 0));
                 rows.spacing(PANEL_ROW_GAP);
+                String holder = GivenFields.unnamedHolder(payment);
+                if (!holder.isBlank()) {
+                    rows.addParagraph(p -> p.name("PaymentAccountHolder").text(holder).textStyle(PANEL_TEXT));
+                }
                 List<InvoicePaymentBlock.Field> fields = payment.fields();
                 for (int i = 0; i < fields.size(); i++) {
                     InvoicePaymentBlock.Field field = fields.get(i);
@@ -139,6 +143,12 @@ final class MeteredSettlement {
                             PANEL_LABEL_W, PANEL_TEXT, PANEL_TEXT, linkFor(field.value()));
                 }
             });
+            if (!payment.instruction().isBlank()) {
+                card.addParagraph(p -> p
+                        .name("PaymentInstruction")
+                        .text(payment.instruction())
+                        .textStyle(PANEL_TEXT));
+            }
         });
     }
 

@@ -159,6 +159,9 @@ final class LumaStudioClosing {
                     .lineSpacing(leading(LINE_PITCH * 0.91, NOTE_TEXT))
                     .margin(DocumentInsets.zero()));
         }
+        for (GivenFields.Contact contact : GivenFields.unsaidContacts(notes)) {
+            contact.addTo(body, "Notes", NOTE_TEXT, DocumentInsets.zero());
+        }
         section.add(body.build());
     }
 

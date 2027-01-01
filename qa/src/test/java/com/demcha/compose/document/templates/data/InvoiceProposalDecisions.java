@@ -21,7 +21,6 @@ import static com.demcha.compose.document.templates.data.FieldDecisions.exempt;
 import static com.demcha.compose.document.templates.data.FieldDecisions.loss;
 import static com.demcha.compose.document.templates.data.FieldDecisions.refusal;
 import static com.demcha.compose.document.templates.data.PresetReading.ANY_MARK;
-import static com.demcha.compose.document.templates.data.PresetReading.NOT_IN_THE_NOTES;
 import static com.demcha.compose.document.templates.data.PresetReading.NOT_IN_THE_NOTICE;
 import static com.demcha.compose.document.templates.data.PresetReading.WIDE_MARK;
 
@@ -101,8 +100,8 @@ final class InvoiceProposalDecisions {
             exempt(Exemption.BRAND_INITIALS, "brand.monogramBottom",
                     invoices("Consulting", "Metered", "Payments", "Platform", "Subscription", "Workspace")),
             exempt(Exemption.NAME_BESIDE_LOGO, "brand.name", invoices("Consulting")),
-            exempt(Exemption.EVIDENT_CAPTION, "billTo.emailLabel", invoices("Obsidian", "Payments", "Workspace")),
-            exempt(Exemption.EVIDENT_CAPTION, "shipTo.emailLabel", invoices("Obsidian", "Payments", "Workspace")),
+            exempt(Exemption.EVIDENT_CAPTION, "billTo.emailLabel", structuredInvoicesBut("Consulting")),
+            exempt(Exemption.EVIDENT_CAPTION, "shipTo.emailLabel", structuredInvoicesBut("Consulting")),
             exempt(Exemption.EVIDENT_CAPTION, "serviceLines.columns.index", invoices("LumaStudio")),
             exempt(Exemption.EVIDENT_CAPTION, "investment.itemHeader", proposals("Indigo")),
             exempt(Exemption.EVIDENT_CAPTION, "investment.amountHeader", proposals("Indigo")),
@@ -121,10 +120,6 @@ final class InvoiceProposalDecisions {
     private static final String NEVER_READ = "the preset never reads the field";
     private static final String WITHOUT_LOGO_ONLY = "read only for the lettering that stands in for a logo, "
             + "and the document has a logo";
-    private static final String LINKED_ONLY = "looked for in the words of the notes, to make a link of it there; "
-            + "where they do not say it, it is dropped";
-    private static final String CAPTION_OF_A_LOSS = "the address it captions is not printed either, "
-            + "so leaving out the caption is not covered by its exemption";
     private static final String NO_NUMBER_COLUMN = "the preset prints no line's number, and here the author's number is not "
             + "the line's place, so the reader cannot tell it";
 
@@ -143,23 +138,6 @@ final class InvoiceProposalDecisions {
             loss("brand.name [with a logo and no legal name]",
                     "the logo hides the brand's name whether or not the supplier's legal name is there to say who bills",
                     invoices("Consulting")),
-
-            // supplier
-            loss("supplier.phone" + NOT_IN_THE_NOTICE, "looked for in the words of the due notice, to make a link "
-                    + "of it there; where the notice does not say it, it is dropped", invoices("Subscription")),
-            loss("supplier.legalFootnote", NEVER_READ,
-                    invoices("LumaStudio", "Merchant", "Platform", "Subscription")),
-
-            // billed-to and shipped-to parties
-            loss("billTo.subline", NEVER_READ, invoices("Merchant", "Metered", "Platform")),
-            loss("billTo.email", NEVER_READ, invoices("LumaStudio", "Merchant", "Metered", "Platform", "Subscription")),
-            loss("billTo.emailLabel", CAPTION_OF_A_LOSS,
-                    invoices("LumaStudio", "Merchant", "Metered", "Platform", "Subscription")),
-            loss("shipTo.subline", NEVER_READ, invoices("Merchant", "Metered", "Platform")),
-            loss("shipTo.email", NEVER_READ,
-                    invoices("LumaStudio", "Merchant", "Metered", "Platform", "Subscription")),
-            loss("shipTo.emailLabel", CAPTION_OF_A_LOSS,
-                    invoices("LumaStudio", "Merchant", "Metered", "Platform", "Subscription")),
 
             // summary
             loss("summary.heading", NEVER_READ, structuredInvoicesBut("Consulting")),
@@ -190,20 +168,11 @@ final class InvoiceProposalDecisions {
                     invoices("Consulting", "Merchant", "Metered", "Platform", "Workspace")),
             loss("serviceLines.lines[].region", NEVER_READ, structuredInvoicesBut("Platform")),
 
-            // payment and notes
-            loss("payment.instruction", NEVER_READ, invoices("Metered")),
+            // payment
             loss("payment.dueNoticeEmphasis" + NOT_IN_THE_NOTICE, "looked for in the due notice, to set it apart "
                     + "there; where the notice does not say it, it is dropped", invoices("Consulting", "Obsidian")),
             loss("payment.dueNoticeEmphasis" + NOT_IN_THE_NOTICE, NEVER_READ, invoices("LumaStudio", "Subscription")),
-            loss("payment.accountHolder", NEVER_READ,
-                    invoices("Merchant", "Metered", "Platform", "Subscription")),
             loss("payment.signOff", NEVER_READ, invoices("Consulting", "Merchant", "Metered", "Platform", "Workspace")),
-            loss("notes.contactEmail" + NOT_IN_THE_NOTES, LINKED_ONLY,
-                    invoices("Merchant", "Metered", "Platform")),
-            loss("notes.contactEmail", NEVER_READ, invoices("LumaStudio", "Subscription")),
-            loss("notes.contactPhone" + NOT_IN_THE_NOTES, LINKED_ONLY, invoices("Metered", "Platform")),
-            loss("notes.contactPhone", NEVER_READ,
-                    invoices("LumaStudio", "Merchant", "Subscription")),
 
             // the invoice of ready-made texts
             loss("title", "the header says INVOICE whatever title the author gave, and that title is nowhere on the page. "
@@ -345,15 +314,6 @@ final class InvoiceProposalDecisions {
      */
     static final Map<String, List<String>> NOT_NAMED_IN_JAVADOC = Map.ofEntries(
             Map.entry("ConsultingInvoice", List.of("brand.monogramTop", "brand.monogramBottom", "brand.name",
-                    "payment.dueNoticeEmphasis", "serviceLines.lines[].icon")),
-            Map.entry("LumaStudioInvoice", List.of("payment.dueNoticeEmphasis", "serviceLines.columns.index",
-                    "serviceLines.lines[].icon")),
-            Map.entry("MerchantInvoice", List.of("serviceLines.lines[].lineNumber")),
-            Map.entry("MeteredInvoice", List.of("brand.monogramTop", "brand.monogramBottom",
-                    "serviceLines.lines[].lineNumber")),
-            Map.entry("PlatformInvoice", List.of("brand.monogramTop", "brand.monogramBottom",
-                    "serviceLines.lines[].lineNumber")),
-            Map.entry("SubscriptionInvoice", List.of("brand.monogramTop", "brand.monogramBottom",
                     "payment.dueNoticeEmphasis", "serviceLines.lines[].icon")),
             Map.entry("EditorialProposal", List.of("meta.entries[].icon", "title.lead", "title.second", "title.third")),
             Map.entry("IndigoProposal", List.of("executiveSummary.icon", "goals.icon", "goals.items[].icon",

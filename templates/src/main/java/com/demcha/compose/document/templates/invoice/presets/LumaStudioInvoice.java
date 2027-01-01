@@ -70,6 +70,16 @@ import static com.demcha.compose.document.templates.invoice.presets.LumaStudioSt
  * the band and the sidebar sprig — are template chrome and ship inside the
  * artifact.</p>
  *
+ * <h2>What is not printed</h2>
+ *
+ * <p>The parties, their contacts and registrations, the payment details and the notes are printed whole.
+ * These fields have no place in the design: {@code brand.qualifier} and {@code brand.logo}, the {@code
+ * summary}, and the {@code servicePeriod}, {@code unit}, {@code region} and {@code
+ * serviceLines.lines[].icon} of a line. The numbers of the lines stand under no caption, so {@code
+ * serviceLines.columns.index} is not printed. The due notice is printed whole, and {@code
+ * payment.dueNoticeEmphasis} is not set apart in it. An address says by itself that it is one, so {@code
+ * billTo.emailLabel} and {@code shipTo.emailLabel} are not printed either.</p>
+ *
  * @since 2.4.0
  */
 public final class LumaStudioInvoice {

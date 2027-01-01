@@ -106,6 +106,13 @@ final class LumaStudioMasthead {
                 .textStyle(MICRO_MUTED)
                 .lineSpacing(0)
                 .margin(new DocumentInsets(LINE_PITCH * 0.84, 0, 0, 0)));
+        if (!supplier.legalFootnote().isBlank()) {
+            section.addParagraph(p -> p
+                    .name("SupplierLegalFootnote")
+                    .text(supplier.legalFootnote())
+                    .textStyle(MICRO_MUTED)
+                    .margin(new DocumentInsets(LINE_PITCH * 0.3, 0, 0, 0)));
+        }
     }
 
     private static void contactRow(SectionBuilder section, String iconToken,
@@ -226,6 +233,10 @@ final class LumaStudioMasthead {
                         .textStyle(BODY)
                         .lineSpacing(leading(LINE_PITCH * 1.183, BODY))
                         .margin(new DocumentInsets(LINE_PITCH * 0.72, 0, 0, 0)));
+        if (!party.email().isBlank()) {
+            GivenFields.Contact.email(party.email())
+                    .addTo(section, "Party", BODY, new DocumentInsets(LINE_PITCH * 0.2, 0, 0, 0));
+        }
     }
 
     /**

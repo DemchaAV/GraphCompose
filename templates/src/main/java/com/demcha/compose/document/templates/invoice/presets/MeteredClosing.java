@@ -42,7 +42,8 @@ final class MeteredClosing {
      */
     static void render(SectionBuilder body, InvoiceNotesBlock notes,
                        InvoiceContactBlock supplier) {
-        if (notes.heading().isBlank() && notes.paragraphs().isEmpty()) {
+        List<GivenFields.Contact> contacts = GivenFields.unsaidContacts(notes);
+        if (notes.heading().isBlank() && notes.paragraphs().isEmpty() && contacts.isEmpty()) {
             return;
         }
         body.addSection("ClosingNote", block -> {
@@ -76,6 +77,9 @@ final class MeteredClosing {
                                 p.name("ClosingNoteProse_" + index);
                                 writeReachable(p, prose, notes, supplier);
                             });
+                        }
+                        for (GivenFields.Contact contact : contacts) {
+                            contact.addTo(text, "ClosingNote", NOTE_BODY, DocumentInsets.zero());
                         }
                     }));
         });

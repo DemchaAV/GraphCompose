@@ -1,7 +1,11 @@
 package com.demcha.compose.document.templates.invoice.presets;
 
+import com.demcha.compose.document.dsl.SectionBuilder;
 import com.demcha.compose.document.node.DocumentLinkOptions;
+import com.demcha.compose.document.style.DocumentInsets;
+import com.demcha.compose.document.style.DocumentTextStyle;
 import com.demcha.compose.document.templates.core.identity.ContactUri;
+import com.demcha.compose.document.templates.data.invoice.InvoiceNotesBlock;
 import com.demcha.compose.document.templates.data.invoice.InvoicePaymentBlock;
 import com.demcha.compose.document.templates.data.invoice.InvoiceRecipient;
 
@@ -47,6 +51,17 @@ final class GivenFields {
         return payment.fields().stream().anyMatch(field -> field.value().equals(holder)) ? "" : holder;
     }
 
+    /**
+     * The ways to reach someone that the notes give beside their text and do not say in it.
+     *
+     * @param notes the notes
+     * @return the email and the phone, without those a paragraph says
+     */
+    static List<Contact> unsaidContacts(InvoiceNotesBlock notes) {
+        return Contact.given(Contact.email(unsaid(notes.contactEmail(), notes.paragraphs())),
+                Contact.phone(unsaid(notes.contactPhone(), notes.paragraphs())));
+    }
+
     /** A way to reach someone, with the link a reader follows; the link is {@code null} where none can be made. */
     record Contact(String name, String text, DocumentLinkOptions link) {
 
@@ -60,6 +75,18 @@ final class GivenFields {
 
         static Contact website(String website) {
             return new Contact("Website", website, ContactUri.webLink(website));
+        }
+
+        /** Adds it as a line of its own, named {@code prefix} and what it is. */
+        void addTo(SectionBuilder block, String prefix, DocumentTextStyle style, DocumentInsets margin) {
+            block.addParagraph(p -> {
+                p.name(prefix + name).margin(margin);
+                if (link == null) {
+                    p.text(text).textStyle(style);
+                } else {
+                    p.inlineText(text, style, link);
+                }
+            });
         }
 
         /** Those of them that are given, in their order. */

@@ -38,6 +38,10 @@ follow semantic versioning; release dates are ISO 8601.
   legal footnote, both parties' email and the payment's account holder; Payments the supplier's website, and
   Workspace every paragraph of the notes after the first and the contacts those do not say. A delivery party
   without a name was missing with its address. An invoice that has none of them looks as before.
+- **`MerchantInvoice`, `MeteredInvoice`, `PlatformInvoice`, `SubscriptionInvoice` and `LumaStudioInvoice` print the
+  parties' emails** and, where they left them out, the attention line, the supplier's legal footnote, the payment's
+  account holder and the contacts the notes do not say. `SubscriptionInvoice` prints the supplier's phone, and
+  `MeteredInvoice` the payment instruction. The Javadoc of each says which fields it does not print.
 - **`ConsultingInvoice` prints the delivery party,** under the billed party, and the supplier's legal footnote, the
   payment's account holder and the contacts the notes do not say. An address of the supplier's of more lines than
   two ran into the phone under it; the contact lines now grow with their text.

@@ -129,6 +129,10 @@ final class PlatformSettlement {
                             py(PANEL_ROW1_CAP_Y - PANEL_ICON_Y)
                                     - CAP_INSET * SMALL_SIZE - PANEL_ICON,
                             0, 0, 0));
+            String holder = GivenFields.unnamedHolder(payment);
+            if (!holder.isBlank()) {
+                rows.addParagraph(p -> p.name("PaymentAccountHolder").text(holder).textStyle(bold(SMALL_SIZE, INK)));
+            }
             List<InvoicePaymentBlock.Field> fields = payment.fields();
             for (int i = 0; i < fields.size(); i++) {
                 InvoicePaymentBlock.Field field = fields.get(i);

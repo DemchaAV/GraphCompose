@@ -115,6 +115,12 @@ final class PlatformParties {
                 lines.spacing(capPitch(25.3, BODY_SIZE))
                         .margin(new DocumentInsets(
                                 capPitch(30, PARTY_NAME_SIZE, BODY_SIZE), 0, 0, 0));
+                if (!party.subline().isBlank()) {
+                    lines.addParagraph(p -> p
+                            .name(id + "Subline")
+                            .text(party.subline())
+                            .textStyle(style(BODY_SIZE, BODY)));
+                }
                 List<String> address = party.addressLines();
                 for (int i = 0; i < address.size(); i++) {
                     String line = address.get(i);
@@ -123,6 +129,10 @@ final class PlatformParties {
                             .name(id + "Address_" + index)
                             .text(line)
                             .textStyle(style(BODY_SIZE, BODY)));
+                }
+                if (!party.email().isBlank()) {
+                    GivenFields.Contact.email(party.email())
+                            .addTo(lines, id, style(BODY_SIZE, BODY), DocumentInsets.zero());
                 }
             });
 

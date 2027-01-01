@@ -142,6 +142,10 @@ final class MerchantSettlement {
                             py(PANEL_ROW1_CAP_Y - PANEL_ICON_Y)
                                     - TOP_BEARING_REGULAR * PANEL_ROW_SIZE - PANEL_ICON,
                             0, 0, 0));
+            String holder = GivenFields.unnamedHolder(payment);
+            if (!holder.isBlank()) {
+                rows.addParagraph(p -> p.name("PaymentAccountHolder").text(holder).textStyle(bold(PANEL_ROW_SIZE, INK)));
+            }
             List<InvoicePaymentBlock.Field> fields = payment.fields();
             for (int i = 0; i < fields.size(); i++) {
                 InvoicePaymentBlock.Field field = fields.get(i);

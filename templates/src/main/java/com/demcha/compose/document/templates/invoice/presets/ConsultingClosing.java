@@ -103,18 +103,8 @@ final class ConsultingClosing {
                 renderNoteParagraph(paragraph, paragraphText, notes);
             });
         }
-        List<GivenFields.Contact> contacts = GivenFields.Contact.given(
-                GivenFields.Contact.email(GivenFields.unsaid(notes.contactEmail(), notes.paragraphs())),
-                GivenFields.Contact.phone(GivenFields.unsaid(notes.contactPhone(), notes.paragraphs())));
-        for (GivenFields.Contact contact : contacts) {
-            section.addParagraph(paragraph -> {
-                paragraph.name("Notes" + contact.name()).margin(DocumentInsets.zero());
-                if (contact.link() == null) {
-                    paragraph.text(contact.text()).textStyle(BODY);
-                } else {
-                    paragraph.inlineText(contact.text(), BODY_LINK, contact.link());
-                }
-            });
+        for (GivenFields.Contact contact : GivenFields.unsaidContacts(notes)) {
+            contact.addTo(section, "Notes", contact.link() == null ? BODY : BODY_LINK, DocumentInsets.zero());
         }
         renderDueNotice(section, data.payment());
     }

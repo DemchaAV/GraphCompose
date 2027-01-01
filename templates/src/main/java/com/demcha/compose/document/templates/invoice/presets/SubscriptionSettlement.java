@@ -80,7 +80,8 @@ final class SubscriptionSettlement {
 
     private static void renderNotes(SectionBuilder cell, InvoiceNotesBlock notes) {
         cell.spacing(0);
-        if (notes.heading().isBlank() && notes.paragraphs().isEmpty()) {
+        List<GivenFields.Contact> contacts = GivenFields.unsaidContacts(notes);
+        if (notes.heading().isBlank() && notes.paragraphs().isEmpty() && contacts.isEmpty()) {
             return;
         }
         cell.margin(new DocumentInsets(NOTES_TOP_OFFSET, 0, 0, 0));
@@ -101,6 +102,9 @@ final class SubscriptionSettlement {
                     .textStyle(plain(NOTES_BODY_SIZE, INK))
                     .lineSpacing(leading(NOTES_LINE_PITCH, NOTES_BODY_SIZE))
                     .margin(new DocumentInsets(NOTES_BODY_GAP, 0, 0, 0)));
+        }
+        for (GivenFields.Contact contact : contacts) {
+            contact.addTo(cell, "Notes", plain(NOTES_BODY_SIZE, INK), new DocumentInsets(NOTES_BODY_GAP, 0, 0, 0));
         }
     }
 

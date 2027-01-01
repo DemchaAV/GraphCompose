@@ -87,7 +87,8 @@ final class MerchantClosing {
      */
     static void renderNote(PageFlowBuilder page, InvoiceNotesBlock notes,
                            InvoiceContactBlock supplier) {
-        if (notes.heading().isBlank() && notes.paragraphs().isEmpty()) {
+        List<GivenFields.Contact> contacts = GivenFields.unsaidContacts(notes);
+        if (notes.heading().isBlank() && notes.paragraphs().isEmpty() && contacts.isEmpty()) {
             return;
         }
         page.addRow("ClosingNote", row -> {
@@ -117,6 +118,9 @@ final class MerchantClosing {
                         p.name("ClosingNoteProse_" + index);
                         writeReachable(p, prose, notes, supplier);
                     });
+                }
+                for (GivenFields.Contact contact : contacts) {
+                    contact.addTo(text, "ClosingNote", style(CLOSING_REG_SIZE, ACCENT), DocumentInsets.zero());
                 }
             });
         });
@@ -173,6 +177,16 @@ final class MerchantClosing {
                                         FOOTER_ADDR_SIZE, false, FOOTER_SITE_SIZE, false),
                                 0, 0, 0));
                     });
+                }
+                if (!supplier.legalFootnote().isBlank()) {
+                    text.addParagraph(p -> p
+                            .name("FooterLegalFootnote")
+                            .text(supplier.legalFootnote())
+                            .textStyle(style(FOOTER_ADDR_SIZE, INK))
+                            .margin(new DocumentInsets(
+                                    capGap(FOOTER_SITE_CAP_Y - FOOTER_ADDR_CAP_Y,
+                                            FOOTER_SITE_SIZE, false, FOOTER_ADDR_SIZE, false),
+                                    0, 0, 0)));
                 }
             });
         });

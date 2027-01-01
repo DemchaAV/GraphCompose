@@ -243,6 +243,12 @@ final class MeteredMasthead {
                         .name(id + "Name")
                         .text(party.name())
                         .textStyle(PARTY_NAME));
+                if (!party.subline().isBlank()) {
+                    lines.addParagraph(p -> p
+                            .name(id + "Subline")
+                            .text(party.subline())
+                            .textStyle(BODY));
+                }
                 List<String> address = party.addressLines();
                 for (int i = 0; i < address.size(); i++) {
                     String line = address.get(i);
@@ -251,6 +257,10 @@ final class MeteredMasthead {
                             .name(id + "Address_" + index)
                             .text(line)
                             .textStyle(BODY));
+                }
+                if (!party.email().isBlank()) {
+                    GivenFields.Contact.email(party.email())
+                            .addTo(lines, id, BODY, DocumentInsets.zero());
                 }
                 if (!party.registrationNumber().isBlank()) {
                     layeredRow(lines, id + "Registration", row -> row

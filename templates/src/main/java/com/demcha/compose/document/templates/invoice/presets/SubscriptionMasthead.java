@@ -104,18 +104,18 @@ final class SubscriptionMasthead {
 
     /** The supplier's details against the metadata panel. */
     static void renderIdentityBand(PageFlowBuilder page, InvoiceContactBlock supplier,
-                                   InvoiceMasthead masthead) {
+                                   InvoiceMasthead masthead, String dueNotice) {
         page.addRow("IdentityBand", row -> {
             row.padding(CONTENT_PAD);
             row.margin(new DocumentInsets(GAP_MASTHEAD_TO_IDENTITY, 0, 0, 0));
             row.spacing(0);
             row.weights(IDENTITY_LEFT_RATIO, 1 - IDENTITY_LEFT_RATIO);
-            row.addSection("SupplierIdentity", cell -> renderSupplier(cell, supplier));
+            row.addSection("SupplierIdentity", cell -> renderSupplier(cell, supplier, dueNotice));
             row.addSection("MetaPanel", cell -> renderMetaPanel(cell, masthead));
         });
     }
 
-    private static void renderSupplier(SectionBuilder cell, InvoiceContactBlock supplier) {
+    private static void renderSupplier(SectionBuilder cell, InvoiceContactBlock supplier, String dueNotice) {
         cell.spacing(0);
         // The panel's first accent bar opens the band; the name's cap sits a
         // little lower than the bar's top, and that offset is the supplier's.
@@ -147,6 +147,9 @@ final class SubscriptionMasthead {
                     ContactUri.mailLink(supplier.email()));
             contact(block, "Website", "W", supplier.website(),
                     ContactUri.webLink(supplier.website()));
+            // The closing band prints the due notice, and a phone it says is a link there.
+            contact(block, "Phone", "T", GivenFields.unsaid(supplier.phone(), List.of(dueNotice)),
+                    ContactUri.telLink(supplier.phone()));
             // One text and not a channel: the label column is made for a letter
             // or a short word, and "Company No." is wider.
             if (!supplier.registrationNumber().isBlank()) {
@@ -158,6 +161,12 @@ final class SubscriptionMasthead {
             }
             contact(block, "Registration", supplier.taxRegistrationLabel(),
                     supplier.taxRegistrationNumber(), null);
+            if (!supplier.legalFootnote().isBlank()) {
+                block.addParagraph(p -> p
+                        .name("SupplierLegalFootnote")
+                        .text(supplier.legalFootnote())
+                        .textStyle(plain(BODY_SIZE, INK)));
+            }
         });
     }
 

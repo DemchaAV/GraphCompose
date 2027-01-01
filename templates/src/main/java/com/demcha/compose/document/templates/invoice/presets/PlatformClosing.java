@@ -66,7 +66,8 @@ final class PlatformClosing {
      */
     static void renderNote(PageFlowBuilder page, InvoiceNotesBlock notes,
                            InvoiceContactBlock supplier) {
-        if (notes.heading().isBlank() && notes.paragraphs().isEmpty()) {
+        List<GivenFields.Contact> contacts = GivenFields.unsaidContacts(notes);
+        if (notes.heading().isBlank() && notes.paragraphs().isEmpty() && contacts.isEmpty()) {
             return;
         }
         page.addRow("ClosingNote", row -> {
@@ -95,6 +96,9 @@ final class PlatformClosing {
                         p.name("ClosingNoteLine_" + index);
                         writeReachable(p, prose, notes, supplier);
                     });
+                }
+                for (GivenFields.Contact contact : contacts) {
+                    contact.addTo(text, "ClosingNote", style(NOTE_SIZE, ACCENT), DocumentInsets.zero());
                 }
             });
         });
@@ -151,6 +155,13 @@ final class PlatformClosing {
                         .text(String.join(", ", supplier.addressLines()))
                         .textStyle(style(TINY_SIZE, MUTED))
                         .align(TextAlign.RIGHT));
+                if (!supplier.legalFootnote().isBlank()) {
+                    text.addParagraph(p -> p
+                            .name("FooterLegalFootnote")
+                            .text(supplier.legalFootnote())
+                            .textStyle(style(TINY_SIZE, MUTED))
+                            .align(TextAlign.RIGHT));
+                }
             });
         });
     }

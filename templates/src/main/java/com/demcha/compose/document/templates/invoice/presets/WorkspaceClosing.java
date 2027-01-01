@@ -80,9 +80,7 @@ final class WorkspaceClosing {
     private static void renderThankYou(PageFlowBuilder page, InvoiceNotesBlock notes) {
         List<String> paragraphs = notes.paragraphs();
         String title = notes.heading();
-        List<GivenFields.Contact> contacts = GivenFields.Contact.given(
-                GivenFields.Contact.email(GivenFields.unsaid(notes.contactEmail(), paragraphs)),
-                GivenFields.Contact.phone(GivenFields.unsaid(notes.contactPhone(), paragraphs)));
+        List<GivenFields.Contact> contacts = GivenFields.unsaidContacts(notes);
         page.addSection("ThankYou", block -> {
             block.spacing(0)
                     .padding(new DocumentInsets(0, 0, 0, THANKS_INDENT))

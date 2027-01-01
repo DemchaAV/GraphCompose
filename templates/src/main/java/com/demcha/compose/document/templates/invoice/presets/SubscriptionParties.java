@@ -95,6 +95,10 @@ final class SubscriptionParties {
                         .text(line)
                         .textStyle(plain(BODY_SIZE, INK)));
             }
+            if (!party.email().isBlank()) {
+                GivenFields.Contact.email(party.email())
+                        .addTo(block, "Party" + index, plain(BODY_SIZE, INK), DocumentInsets.zero());
+            }
             if (!party.registrationNumber().isBlank()) {
                 block.addParagraph(p -> p
                         .name("PartyRegistration_" + index)

@@ -76,6 +76,16 @@ import static com.demcha.compose.document.templates.invoice.presets.Subscription
  * measured width, and the brand's name beside it as the wordmark. The templates
  * artifact carries no mark of its own.</p>
  *
+ * <h2>What is not printed</h2>
+ *
+ * <p>The parties, their contacts and registrations, the payment details and the notes are printed whole.
+ * These fields have no place in the design: {@code brand.qualifier}, {@code brand.tagline}, {@code
+ * brand.monogramTop}, {@code brand.monogramBottom}, the {@code summary}, and the {@code
+ * serviceLines.lines[].description}, {@code servicePeriod}, {@code unit}, {@code region} and {@code
+ * serviceLines.lines[].icon} of a line. The due notice is printed whole, and {@code
+ * payment.dueNoticeEmphasis} is not set apart in it. An address says by itself that it is one, so {@code
+ * billTo.emailLabel} and {@code shipTo.emailLabel} are not printed either.</p>
+ *
  * <h2>Fonts</h2>
  *
  * <p>The sheet is set in Fira Sans Condensed, chosen by measurement: the usual
@@ -143,7 +153,8 @@ public final class SubscriptionInvoice {
                 page.padding(DocumentInsets.zero());
                 page.spacing(0);
                 SubscriptionMasthead.renderBrandHeader(page, data.brand(), data.masthead());
-                SubscriptionMasthead.renderIdentityBand(page, data.supplier(), data.masthead());
+                SubscriptionMasthead.renderIdentityBand(page, data.supplier(), data.masthead(),
+                        data.payment().dueNotice());
                 SubscriptionParties.render(page, data.billTo(), data.shipTo());
                 SubscriptionLines.render(page, data.serviceLines(), currency);
                 SubscriptionSettlement.render(page, data.notes(), data.totals(), currency);

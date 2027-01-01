@@ -38,6 +38,61 @@ class InvoicePartiesTest {
                 return ConsultingInvoiceFixtures.canonicalInvoice().invoice();
             }
         },
+        MERCHANT {
+            @Override
+            void compose(DocumentSession session, StructuredInvoiceData data) {
+                MerchantInvoice.create().compose(session, data);
+            }
+
+            @Override
+            StructuredInvoiceData sample() {
+                return MerchantInvoiceFixtures.invoice();
+            }
+        },
+        METERED {
+            @Override
+            void compose(DocumentSession session, StructuredInvoiceData data) {
+                MeteredInvoice.create().compose(session, data);
+            }
+
+            @Override
+            StructuredInvoiceData sample() {
+                return MeteredInvoiceFixtures.invoice();
+            }
+        },
+        PLATFORM {
+            @Override
+            void compose(DocumentSession session, StructuredInvoiceData data) {
+                PlatformInvoice.create().compose(session, data);
+            }
+
+            @Override
+            StructuredInvoiceData sample() {
+                return PlatformInvoiceFixtures.invoice();
+            }
+        },
+        SUBSCRIPTION {
+            @Override
+            void compose(DocumentSession session, StructuredInvoiceData data) {
+                SubscriptionInvoice.create().compose(session, data);
+            }
+
+            @Override
+            StructuredInvoiceData sample() {
+                return SubscriptionInvoiceFixtures.invoice();
+            }
+        },
+        LUMA_STUDIO {
+            @Override
+            void compose(DocumentSession session, StructuredInvoiceData data) {
+                LumaStudioInvoice.create().compose(session, StructuredInvoiceDocumentSpec.from(data));
+            }
+
+            @Override
+            StructuredInvoiceData sample() {
+                return LumaStudioInvoiceFixtures.canonicalInvoice().invoice();
+            }
+        },
         PAYMENTS {
             @Override
             void compose(DocumentSession session, StructuredInvoiceData data) {
@@ -96,11 +151,19 @@ class InvoicePartiesTest {
 
     @ParameterizedTest
     @EnumSource(Preset.class)
-    void theAccountHolderIsPrintedUnlessAFieldNamesIt(Preset preset) throws Exception {
+    void theAccountHolderIsPrinted(Preset preset) throws Exception {
+        StructuredInvoiceData sample = preset.sample();
+
+        assertThat(print(preset, withHolder(sample, "Kestrel Collections Ltd")).text()).contains("Kestrel Collections Ltd");
+    }
+
+    /** {@code LumaStudioInvoice} has a line for who is paid, over the fields, and prints it whatever they say. */
+    @ParameterizedTest
+    @EnumSource(value = Preset.class, mode = EnumSource.Mode.EXCLUDE, names = "LUMA_STUDIO")
+    void anAccountHolderAFieldNamesIsNotPrintedAgain(Preset preset) throws Exception {
         StructuredInvoiceData sample = preset.sample();
         String named = sample.payment().fields().get(0).value();
 
-        assertThat(print(preset, withHolder(sample, "Kestrel Collections Ltd")).text()).contains("Kestrel Collections Ltd");
         assertThat(print(preset, withHolder(sample, named)).text()).isEqualTo(print(preset, withHolder(sample, "")).text());
     }
 
@@ -150,7 +213,7 @@ class InvoicePartiesTest {
                         }
                     }
                 }
-                return new Printed(new PDFTextStripper().getText(document), links);
+                return new Printed(new PDFTextStripper().getText(document).replaceAll("[ \u00A0]+", " "), links);
             }
         }
     }

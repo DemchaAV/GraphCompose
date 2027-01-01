@@ -121,6 +121,7 @@ final class OwnContentDecisions {
             own("Website", "supplier.website", "MeteredInvoice"),
             own("E", "supplier.email", "SubscriptionInvoice"),
             own("W", "supplier.website", "SubscriptionInvoice"),
+            own("T", "supplier.phone", "SubscriptionInvoice"),
             // LumaStudio, Obsidian, Payments and Workspace make the sign from the currency's code too. They take a mark in
             // the code, and a mark has no sign, so nothing is seen of theirs.
             own("Page {page} of {pages}", NOTHING, "LumaStudioInvoice", "MerchantInvoice", "MeteredInvoice",

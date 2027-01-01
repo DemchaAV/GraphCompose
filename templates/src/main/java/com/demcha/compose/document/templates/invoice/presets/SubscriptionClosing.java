@@ -81,7 +81,8 @@ final class SubscriptionClosing {
      */
     static void renderPaymentBand(PageFlowBuilder page, InvoicePaymentBlock payment) {
         List<InvoicePaymentBlock.Field> fields = payment.fields();
-        if (fields.isEmpty()) {
+        String holder = GivenFields.unnamedHolder(payment);
+        if (fields.isEmpty() && holder.isBlank()) {
             return;
         }
         page.addSection("PaymentDetails", section -> {
@@ -90,6 +91,16 @@ final class SubscriptionClosing {
             section.spacing(0);
             section.keepTogether();
             headingPlaque(section, "PaymentHeading", payment.heading(), HEADING_SIZE, ACCENT);
+            if (!holder.isBlank()) {
+                section.addParagraph(p -> p
+                        .name("PaymentAccountHolder")
+                        .text(holder)
+                        .textStyle(bold(PAY_NOTE_SIZE, INK))
+                        .margin(new DocumentInsets(PAY_LABEL_GAP, 0, 0, 0)));
+            }
+            if (fields.isEmpty()) {
+                return;
+            }
             section.addRow("PaymentColumns", row -> {
                 row.spacing(0);
                 row.margin(new DocumentInsets(PAY_COLUMNS_GAP, 0, 0, 0));

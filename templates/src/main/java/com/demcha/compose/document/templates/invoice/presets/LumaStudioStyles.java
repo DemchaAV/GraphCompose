@@ -12,8 +12,6 @@ import com.demcha.compose.document.templates.core.text.TextStyles;
 import com.demcha.compose.font.FontName;
 
 import java.math.BigDecimal;
-import java.util.Currency;
-import java.util.Locale;
 
 /**
  * The measured geometry, palette and type scale of the Luma Studio invoice.
@@ -139,6 +137,10 @@ final class LumaStudioStyles {
     /** What the label of the total keeps of its band, and how many digits wide a total is that fits beside it. */
     static final double TOTAL_DUE_LABEL_ROOM = 105;
     static final double TOTAL_DUE_DIGITS = 14;
+
+    /** What the code of a shared sign takes more of the band, after the label, and that in digits of the total. */
+    static final double TOTAL_DUE_CODE_ROOM = 28;
+    static final double TOTAL_DUE_CODE_DIGITS = 3;
     static final double RULE_THICKNESS = 0.56;
     static final double TABLE_RULE_THICKNESS = 0.62;
 
@@ -353,27 +355,6 @@ final class LumaStudioStyles {
      * @return the formatted amount
      */
     static String money(String currencyCode, BigDecimal value) {
-        return currencyMark(currencyCode) + InvoiceFigures.money(currencyCode, value);
-    }
-
-    /**
-     * The mark amounts are written with, for the currency the data states.
-     *
-     * <p>The model carries the ISO code, and this sheet prints a symbol
-     * against every figure, so the code is the authority and the symbol is
-     * derived from it — two stated fields could disagree, and then the
-     * document would contradict itself. A code the platform does not know
-     * prints as itself rather than as nothing, so an amount is never left
-     * bare.</p>
-     */
-    private static String currencyMark(String currencyCode) {
-        if (currencyCode.isBlank()) {
-            return "";
-        }
-        try {
-            return Currency.getInstance(currencyCode).getSymbol(Locale.ENGLISH);
-        } catch (IllegalArgumentException unknownCode) {
-            return currencyCode;
-        }
+        return InvoiceFigures.sign(currencyCode) + InvoiceFigures.money(currencyCode, value);
     }
 }

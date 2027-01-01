@@ -93,17 +93,28 @@ class LargeAmountsTest {
     @ParameterizedTest
     @EnumSource(Preset.class)
     void largeFiguresAreWholeAndTheTotalIsClearOfItsLabel(Preset preset) throws Exception {
-        List<Line> lines = linesOf(preset);
+        List<Line> lines = linesOf(preset, "KWD");
 
         assertThat(lines).as("the quantity").anyMatch(line -> line.text().contains(QUANTITY));
         assertThat(lines.stream().mapToInt(line -> line.text().split(MONEY, -1).length - 1).sum())
                 .as("the price, the amount, the subtotal and the total, whole").isEqualTo(4);
 
-        // A centred total stands beside its label without being on the same line.
-        Line total = last(lines, MONEY);
-        float labelEnds = last(lines, TOTAL_LABEL).end(TOTAL_LABEL);
-        float figureStarts = total.start(total.text().contains("KWD" + MONEY) ? "KWD" + MONEY : MONEY);
-        assertThat(figureStarts).as("where the total starts, after its label").isGreaterThan(labelEnds);
+        assertClear(lines, TOTAL_LABEL, "KWD", MONEY);
+    }
+
+    /** A dollar sign belongs to several currencies, so an invoice that prints it names the code beside the total. */
+    @ParameterizedTest
+    @EnumSource(value = Preset.class, names = {"LUMA_STUDIO", "OBSIDIAN", "SUBSCRIPTION"})
+    void theCodeOfASharedSignStandsByTheLabelClearOfALargeTotal(Preset preset) throws Exception {
+        assertClear(linesOf(preset, "USD"), TOTAL_LABEL + " (USD)", "$", "999,999,999.99");
+    }
+
+    /** A centred total stands beside its label without being on the same line. */
+    private static void assertClear(List<Line> lines, String label, String currency, String figure) {
+        Line total = last(lines, figure);
+        float figureStarts = total.start(total.text().contains(currency + figure) ? currency + figure : figure);
+        assertThat(figureStarts).as("where the total starts, after its label")
+                .isGreaterThan(last(lines, label).end(label));
     }
 
     private static Line last(List<Line> lines, String words) {
@@ -111,7 +122,7 @@ class LargeAmountsTest {
                 .orElseThrow(() -> new AssertionError("nowhere on the page: " + words));
     }
 
-    private static List<Line> linesOf(Preset preset) throws Exception {
+    private static List<Line> linesOf(Preset preset, String code) throws Exception {
         BigDecimal large = new BigDecimal("999999999.99");
         StructuredInvoiceData sample = ObsidianInvoiceFixtures.invoice();
         StructuredInvoiceData data = StructuredInvoiceData.builder()
@@ -121,7 +132,7 @@ class LargeAmountsTest {
                         List.of(new InvoiceServiceLines.Line(1, "International payment support", "", "",
                                 new BigDecimal(QUANTITY), "", large, large, ""))))
                 .totals(new InvoiceTotalsBlock(List.of(new InvoiceTotalsBlock.Row("Subtotal", large)), TOTAL_LABEL, large))
-                .payment(sample.payment()).notes(sample.notes()).currencyCode("KWD").build();
+                .payment(sample.payment()).notes(sample.notes()).currencyCode(code).build();
         try (DocumentSession session = GraphCompose.document().create()) {
             preset.compose(session, data);
             try (PDDocument document = Loader.loadPDF(session.toPdfBytes())) {

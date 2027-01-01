@@ -46,11 +46,9 @@ class MerchantInvoiceSmokeTest {
     }
 
     @Test
-    void aLineThatCountsNothingPrintsADashRatherThanAZero() throws Exception {
+    void aQuantityOfZeroIsPrintedAsGiven() throws Exception {
         String text = textOf(render(MerchantInvoiceFixtures.invoice()));
-        // A zero in a quantity column reads as none delivered rather than as not
-        // counted, which is a different thing to tell a reader.
-        assertThat(text).contains("—");
+        assertThat(text).containsPattern("As per usage\\s+0\\s+0\\.00").doesNotContain("—");
     }
 
     // -- what a reader can act on --------------------------------------

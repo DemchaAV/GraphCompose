@@ -27,6 +27,10 @@ follow semantic versioning; release dates are ISO 8601.
   12,345.67 and every currency without a sign of its own, and `LumaStudioInvoice` a quantity of 12,345.67. Such a
   figure is now set smaller, on one line, and Subscription's columns of figures take the room they need from the
   description.
+- **`MerchantInvoice` prints a quantity of zero as 0.** It printed a dash.
+- **An invoice in dollars or yen says which.** `LumaStudioInvoice`, `ObsidianInvoice` and `SubscriptionInvoice`
+  write amounts with the currency's sign, and `$` and `¥` belong to several currencies. The label of the total
+  now names the code, as in `Total due (USD)`. An invoice in pounds or euros reads as before.
 - **`SerifHeadline` and `VioletGrid` print every entry of a long band.** SerifHeadline set its projects,
   certifications and achievements side by side in one row each, and VioletGrid its skills. With many of them
   a column had no width left, and its text was missing from the document without an exception: with twelve

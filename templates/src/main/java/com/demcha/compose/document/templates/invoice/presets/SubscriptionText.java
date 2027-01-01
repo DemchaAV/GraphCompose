@@ -1,8 +1,6 @@
 package com.demcha.compose.document.templates.invoice.presets;
 
 import java.math.BigDecimal;
-import java.util.Currency;
-import java.util.Locale;
 
 /**
  * How the Subscription invoice writes its figures.
@@ -26,7 +24,7 @@ final class SubscriptionText {
      * @return the amount as the sheet prints it
      */
     static String money(String currencyCode, BigDecimal value) {
-        return symbol(currencyCode) + InvoiceFigures.money(currencyCode, value);
+        return InvoiceFigures.sign(currencyCode) + InvoiceFigures.money(currencyCode, value);
     }
 
     /**
@@ -40,26 +38,5 @@ final class SubscriptionText {
         return stripped.scale() <= 0
                 ? stripped.toBigInteger().toString()
                 : stripped.toPlainString();
-    }
-
-    /**
-     * The symbol a code is written with, or the code itself when the runtime
-     * knows no symbol for it.
-     *
-     * <p>Either way it goes hard against the digits, which is this design's own
-     * rule and not only a convention for the short marks: a sheet that prints
-     * the code there is still readable, and one that prints nothing at all names
-     * no currency anywhere. The columns are measured for a one-character mark
-     * though, so a three-letter code leaves the amount that much less room.</p>
-     */
-    private static String symbol(String currencyCode) {
-        if (currencyCode == null || currencyCode.isBlank()) {
-            return "";
-        }
-        try {
-            return Currency.getInstance(currencyCode.trim()).getSymbol(Locale.ENGLISH);
-        } catch (IllegalArgumentException notACurrency) {
-            return currencyCode.trim();
-        }
     }
 }

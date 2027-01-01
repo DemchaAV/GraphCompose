@@ -129,7 +129,7 @@ final class ObsidianSettlement {
                     .weights(1 - valueShare, valueShare);
             row.addParagraph(p -> p
                     .name("TotalDueLabel")
-                    .text(totals.totalLabel())
+                    .text(InvoiceFigures.totalLabel(totals.totalLabel(), currencyCode))
                     .textStyle(bold(TOTAL_DUE_LABEL_SIZE, INK)));
             row.addParagraph(p -> p
                     .name("TotalDueValue")

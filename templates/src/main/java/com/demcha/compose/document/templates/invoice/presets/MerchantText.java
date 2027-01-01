@@ -35,15 +35,8 @@ final class MerchantText {
 
     /**
      * A count, bare, with no fraction when it has none.
-     *
-     * <p>A line that counts nothing — a fee charged as it falls rather than per
-     * unit — prints the design's own dash instead of a zero, because a zero in a
-     * quantity column reads as none delivered rather than as not counted.</p>
      */
     static String quantity(BigDecimal value) {
-        if (value.signum() == 0) {
-            return "—";
-        }
         BigDecimal stripped = value.stripTrailingZeros();
         return stripped.scale() <= 0
                 ? stripped.toBigInteger().toString()

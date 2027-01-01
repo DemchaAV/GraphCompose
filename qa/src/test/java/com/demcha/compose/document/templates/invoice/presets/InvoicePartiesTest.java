@@ -7,6 +7,7 @@ import com.demcha.compose.document.templates.data.invoice.InvoiceNotesBlock;
 import com.demcha.compose.document.templates.data.invoice.InvoicePaymentBlock;
 import com.demcha.compose.document.templates.data.invoice.InvoiceRecipient;
 import com.demcha.compose.document.templates.data.invoice.StructuredInvoiceData;
+import com.demcha.compose.document.templates.data.invoice.StructuredInvoiceDocumentSpec;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -26,6 +27,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 class InvoicePartiesTest {
 
     enum Preset {
+        CONSULTING {
+            @Override
+            void compose(DocumentSession session, StructuredInvoiceData data) {
+                ConsultingInvoice.create().compose(session, StructuredInvoiceDocumentSpec.from(data));
+            }
+
+            @Override
+            StructuredInvoiceData sample() {
+                return ConsultingInvoiceFixtures.canonicalInvoice().invoice();
+            }
+        },
         PAYMENTS {
             @Override
             void compose(DocumentSession session, StructuredInvoiceData data) {

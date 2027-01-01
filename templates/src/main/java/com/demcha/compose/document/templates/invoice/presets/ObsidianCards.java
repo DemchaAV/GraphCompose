@@ -81,7 +81,7 @@ final class ObsidianCards {
                         .lineSpacing(Math.max(0, px(22.5) - CARD_BODY_SIZE))
                         .margin(new DocumentInsets(noteGap(index == 0), 0, 0, 0)));
             }
-            boolean mail = GivenFields.isUnsaid(notes.contactEmail(), paragraphs);
+            boolean mail = !GivenFields.unsaid(notes.contactEmail(), paragraphs).isBlank();
             if (mail) {
                 body.addParagraph(p -> linked(p
                         .name("NotesContactEmail")
@@ -90,7 +90,7 @@ final class ObsidianCards {
                         .margin(new DocumentInsets(noteGap(paragraphs.isEmpty()), 0, 0, 0)),
                         ContactUri.mailLink(notes.contactEmail())));
             }
-            if (GivenFields.isUnsaid(notes.contactPhone(), paragraphs)) {
+            if (!GivenFields.unsaid(notes.contactPhone(), paragraphs).isBlank()) {
                 double gap = mail
                         ? Math.max(0, capGap(22.5, CARD_BODY_SIZE, false, CARD_BODY_SIZE, false))
                         : noteGap(paragraphs.isEmpty());

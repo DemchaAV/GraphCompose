@@ -6,9 +6,11 @@ import com.demcha.compose.document.dsl.SectionBuilder;
 import com.demcha.compose.document.dsl.ShapeContainerBuilder;
 import com.demcha.compose.document.node.DocumentNode;
 import com.demcha.compose.document.node.LayerAlign;
+import com.demcha.compose.document.node.RowVerticalAlign;
 import com.demcha.compose.document.node.TextAlign;
 import com.demcha.compose.document.style.ClipPolicy;
 import com.demcha.compose.document.style.DocumentInsets;
+import com.demcha.compose.document.style.DocumentRowColumn;
 import com.demcha.compose.document.style.DocumentTextStyle;
 import com.demcha.compose.document.templates.core.identity.ContactUri;
 import com.demcha.compose.document.templates.data.invoice.InvoiceBrand;
@@ -32,6 +34,7 @@ import static com.demcha.compose.document.templates.invoice.presets.ConsultingSt
 import static com.demcha.compose.document.templates.invoice.presets.ConsultingStyles.SECTION_HEADING;
 import static com.demcha.compose.document.templates.invoice.presets.ConsultingStyles.SMALL_BOLD;
 import static com.demcha.compose.document.templates.invoice.presets.ConsultingStyles.SUPPLIER_WIDTH;
+import static com.demcha.compose.document.templates.invoice.presets.ConsultingText.fits;
 import static com.demcha.compose.document.templates.invoice.presets.ConsultingText.link;
 import static com.demcha.compose.document.templates.invoice.presets.ConsultingStyles.HEADING_TRACKING;
 
@@ -67,19 +70,19 @@ final class ConsultingMasthead {
         // no address to link to.
         String address = String.join("\n", supplier.addressLines());
         if (!address.isBlank()) {
-            contactBand(section, ConsultingIcons.LOCATION, 10.0, address,
+            contactBand(section, ConsultingIcons.LOCATION, 10.0, address, 2,
                     CONTACT_ROW_HEIGHT + 5.0, null);
         }
         if (!supplier.phone().isBlank()) {
-            contactBand(section, ConsultingIcons.PHONE, 9.2, supplier.phone(),
+            contactBand(section, ConsultingIcons.PHONE, 9.2, supplier.phone(), 1,
                     CONTACT_ROW_HEIGHT, ContactUri.tel(supplier.phone()));
         }
         if (!supplier.email().isBlank()) {
-            contactBand(section, ConsultingIcons.EMAIL, 9.2, supplier.email(),
+            contactBand(section, ConsultingIcons.EMAIL, 9.2, supplier.email(), 1,
                     CONTACT_ROW_HEIGHT, "mailto:" + supplier.email());
         }
         if (!supplier.website().isBlank()) {
-            contactBand(section, ConsultingIcons.WEBSITE, 9.4, supplier.website(),
+            contactBand(section, ConsultingIcons.WEBSITE, 9.4, supplier.website(), 1,
                     CONTACT_ROW_HEIGHT, ContactUri.web(supplier.website()));
         }
         // The page's foot names the first registration; a second one, the tax number, is set here,
@@ -90,6 +93,13 @@ final class ConsultingMasthead {
             section.addParagraph(paragraph -> paragraph
                     .name("SupplierTaxRegistration")
                     .text(taxRegistration)
+                    .textStyle(SMALL)
+                    .margin(new DocumentInsets(2, 0, 0, CONTACT_TEXT_OFFSET)));
+        }
+        if (!supplier.legalFootnote().isBlank()) {
+            section.addParagraph(paragraph -> paragraph
+                    .name("SupplierLegalFootnote")
+                    .text(supplier.legalFootnote())
                     .textStyle(SMALL)
                     .margin(new DocumentInsets(2, 0, 0, CONTACT_TEXT_OFFSET)));
         }
@@ -152,22 +162,46 @@ final class ConsultingMasthead {
                         .margin(DocumentInsets.symmetric(5, 0)));
     }
 
-    /** One contact line: the channel mark, and the value anchored beside it. */
+    /**
+     * One contact line: the channel mark, and the value beside it. A value of more lines than the band is made
+     * for stands in a row, which is as high as its text, so that what follows stays under it.
+     */
     private static void contactBand(SectionBuilder section,
                                     String iconName,
                                     double iconSize,
                                     String text,
+                                    int lines,
                                     double height,
                                     String linkUri) {
         DocumentNode contactText = linkUri == null
                 ? paragraph(text, SMALL)
                 : linkedParagraph(text, SMALL, linkUri);
-        section.addContainer(container -> container
-                .name("ContactBand")
-                .rectangle(SUPPLIER_WIDTH, height)
-                .clipPolicy(ClipPolicy.OVERFLOW_VISIBLE)
-                .centerLeft(ConsultingIcons.icon(iconName, iconSize))
-                .position(contactText, CONTACT_TEXT_OFFSET, 0, LayerAlign.CENTER_LEFT));
+        if (fits(text, lines, SUPPLIER_WIDTH - CONTACT_TEXT_OFFSET)) {
+            section.addContainer(container -> container
+                    .name("ContactBand")
+                    .rectangle(SUPPLIER_WIDTH, height)
+                    .clipPolicy(ClipPolicy.OVERFLOW_VISIBLE)
+                    .centerLeft(ConsultingIcons.icon(iconName, iconSize))
+                    .position(contactText, CONTACT_TEXT_OFFSET, 0, LayerAlign.CENTER_LEFT));
+            return;
+        }
+        // A row in a layer of its own: the masthead is a row already, and a row stands in no other.
+        SectionBuilder band = new SectionBuilder().name("ContactBandRow").spacing(0);
+        band.addRow("ContactBand", row -> row
+                .spacing(0)
+                .verticalAlign(RowVerticalAlign.CENTER)
+                .columns(DocumentRowColumn.fixed(CONTACT_TEXT_OFFSET), DocumentRowColumn.weight(1))
+                .add(new ShapeContainerBuilder()
+                        .name("ContactMark")
+                        .rectangle(CONTACT_TEXT_OFFSET, height)
+                        .clipPolicy(ClipPolicy.OVERFLOW_VISIBLE)
+                        .centerLeft(ConsultingIcons.icon(iconName, iconSize))
+                        .build())
+                .add(contactText));
+        DocumentNode content = band.build();
+        section.addLayerStack(stack -> stack
+                .name("ContactBandLayer")
+                .layer(content, LayerAlign.TOP_LEFT, 0));
     }
 
     /** The document half: the tracked title, then one band per metadata row. */

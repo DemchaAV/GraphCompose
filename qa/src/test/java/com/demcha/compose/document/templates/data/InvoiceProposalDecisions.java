@@ -148,23 +148,18 @@ final class InvoiceProposalDecisions {
             loss("supplier.phone" + NOT_IN_THE_NOTICE, "looked for in the words of the due notice, to make a link "
                     + "of it there; where the notice does not say it, it is dropped", invoices("Subscription")),
             loss("supplier.legalFootnote", NEVER_READ,
-                    invoices("Consulting", "LumaStudio", "Merchant", "Platform", "Subscription")),
+                    invoices("LumaStudio", "Merchant", "Platform", "Subscription")),
 
             // billed-to and shipped-to parties
             loss("billTo.subline", NEVER_READ, invoices("Merchant", "Metered", "Platform")),
             loss("billTo.email", NEVER_READ, invoices("LumaStudio", "Merchant", "Metered", "Platform", "Subscription")),
             loss("billTo.emailLabel", CAPTION_OF_A_LOSS,
                     invoices("LumaStudio", "Merchant", "Metered", "Platform", "Subscription")),
-            loss("shipTo.heading", NEVER_READ, invoices("Consulting")),
-            loss("shipTo.name", NEVER_READ, invoices("Consulting")),
-            loss("shipTo.subline", NEVER_READ, invoices("Consulting", "Merchant", "Metered", "Platform")),
-            loss("shipTo.addressLines[]", NEVER_READ, invoices("Consulting")),
+            loss("shipTo.subline", NEVER_READ, invoices("Merchant", "Metered", "Platform")),
             loss("shipTo.email", NEVER_READ,
-                    invoices("Consulting", "LumaStudio", "Merchant", "Metered", "Platform", "Subscription")),
+                    invoices("LumaStudio", "Merchant", "Metered", "Platform", "Subscription")),
             loss("shipTo.emailLabel", CAPTION_OF_A_LOSS,
-                    invoices("Consulting", "LumaStudio", "Merchant", "Metered", "Platform", "Subscription")),
-            loss("shipTo.registrationLabel", NEVER_READ, invoices("Consulting")),
-            loss("shipTo.registrationNumber", NEVER_READ, invoices("Consulting")),
+                    invoices("LumaStudio", "Merchant", "Metered", "Platform", "Subscription")),
 
             // summary
             loss("summary.heading", NEVER_READ, structuredInvoicesBut("Consulting")),
@@ -201,12 +196,12 @@ final class InvoiceProposalDecisions {
                     + "there; where the notice does not say it, it is dropped", invoices("Consulting", "Obsidian")),
             loss("payment.dueNoticeEmphasis" + NOT_IN_THE_NOTICE, NEVER_READ, invoices("LumaStudio", "Subscription")),
             loss("payment.accountHolder", NEVER_READ,
-                    invoices("Consulting", "Merchant", "Metered", "Platform", "Subscription")),
+                    invoices("Merchant", "Metered", "Platform", "Subscription")),
             loss("payment.signOff", NEVER_READ, invoices("Consulting", "Merchant", "Metered", "Platform", "Workspace")),
             loss("notes.contactEmail" + NOT_IN_THE_NOTES, LINKED_ONLY,
-                    invoices("Consulting", "Merchant", "Metered", "Platform")),
+                    invoices("Merchant", "Metered", "Platform")),
             loss("notes.contactEmail", NEVER_READ, invoices("LumaStudio", "Subscription")),
-            loss("notes.contactPhone" + NOT_IN_THE_NOTES, LINKED_ONLY, invoices("Consulting", "Metered", "Platform")),
+            loss("notes.contactPhone" + NOT_IN_THE_NOTES, LINKED_ONLY, invoices("Metered", "Platform")),
             loss("notes.contactPhone", NEVER_READ,
                     invoices("LumaStudio", "Merchant", "Subscription")),
 

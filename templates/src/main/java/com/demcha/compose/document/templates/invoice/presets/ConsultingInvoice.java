@@ -50,6 +50,10 @@ import static com.demcha.compose.document.templates.invoice.presets.ConsultingSt
  * composed from the supplier's registered name and registration, so those
  * are stated once. A session margin set by the caller is overwritten.</p>
  *
+ * <p>A delivery party stands under the billed party, where the invoice names one. The design has no
+ * place for a line's tax rate and region and for the payment's sign-off, and they are not printed;
+ * the brand's name, qualifier and tagline are printed where the brand brings no logo.</p>
+ *
  * <p>The preset draws in {@code FontName.POPPINS} and consumes the
  * structured invoice model ({@link StructuredInvoiceDocumentSpec}): its
  * headings, labels and column titles are content, so the same composition

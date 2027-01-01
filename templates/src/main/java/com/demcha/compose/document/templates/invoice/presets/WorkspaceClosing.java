@@ -81,8 +81,8 @@ final class WorkspaceClosing {
         List<String> paragraphs = notes.paragraphs();
         String title = notes.heading();
         List<GivenFields.Contact> contacts = GivenFields.Contact.given(
-                GivenFields.Contact.email(unsaid(notes.contactEmail(), paragraphs)),
-                GivenFields.Contact.phone(unsaid(notes.contactPhone(), paragraphs)));
+                GivenFields.Contact.email(GivenFields.unsaid(notes.contactEmail(), paragraphs)),
+                GivenFields.Contact.phone(GivenFields.unsaid(notes.contactPhone(), paragraphs)));
         page.addSection("ThankYou", block -> {
             block.spacing(0)
                     .padding(new DocumentInsets(0, 0, 0, THANKS_INDENT))
@@ -113,10 +113,6 @@ final class WorkspaceClosing {
                 });
             });
         });
-    }
-
-    private static String unsaid(String contact, List<String> paragraphs) {
-        return GivenFields.isUnsaid(contact, paragraphs) ? contact : "";
     }
 
     /** A paragraph of the notes; the address is set apart inside it, so the words on either side stay one paragraph. */

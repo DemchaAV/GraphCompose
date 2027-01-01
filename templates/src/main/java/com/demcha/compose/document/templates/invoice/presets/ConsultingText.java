@@ -6,6 +6,7 @@ import java.awt.Font;
 import java.awt.font.FontRenderContext;
 import java.io.InputStream;
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Objects;
 
 import static com.demcha.compose.document.templates.invoice.presets.ConsultingStyles.DESCRIPTION_CONTENT_WIDTH;
@@ -54,11 +55,28 @@ final class ConsultingText {
      * @return the breaker width, never below one point
      */
     static double titleBreakerWidth(String title) {
-        double titleWidth = DESCRIPTION_BOLD_FONT
+        return Math.max(1.0, DESCRIPTION_CONTENT_WIDTH - smallBoldWidth(title) - 4.0);
+    }
+
+    /**
+     * Whether a small text keeps to the lines it is written in. It is measured in the bold face, which is
+     * the wider one, so a text that is said to fit does.
+     *
+     * @param text  the text, with its line breaks
+     * @param lines how many lines there is room for
+     * @param width how wide a line may be
+     * @return whether it takes no more lines than that
+     */
+    static boolean fits(String text, int lines, double width) {
+        List<String> written = text.lines().toList();
+        return written.size() <= lines && written.stream().allMatch(line -> smallBoldWidth(line) <= width);
+    }
+
+    private static double smallBoldWidth(String text) {
+        return DESCRIPTION_BOLD_FONT
                 .deriveFont((float) SMALL_SIZE)
-                .getStringBounds(Objects.requireNonNullElse(title, ""), FONT_RENDER_CONTEXT)
+                .getStringBounds(Objects.requireNonNullElse(text, ""), FONT_RENDER_CONTEXT)
                 .getWidth();
-        return Math.max(1.0, DESCRIPTION_CONTENT_WIDTH - titleWidth - 4.0);
     }
 
     private static Font loadDescriptionBoldFont() {

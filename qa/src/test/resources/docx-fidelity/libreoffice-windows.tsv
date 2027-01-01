@@ -1,5 +1,6 @@
 # libreoffice build bf6ef2662401 on windows
 # every row shot whole on this build when the gate came to hold each line to its width, which the column before the letters records, two runs giving every line the same width to the hundredth. The export it measures is byte for byte the one before that change, and the rewrite moves lines of the 16 documents this file had gone stale in and of no other. The seven sidebar CVs (cv-charcoal_gold, cv-midnight_navy, cv-monogram_sidebar, cv-navy_sidebar, cv-professional_sidebar, cv-sidebar_portrait, cv-slate_orange): 487 lines 2.50 to 3.60pt lower, every line found, their section of one page drawing its page backgrounds from its header again, as LibreOffice 24.2's rows already stand. Eight documents moved nearer the page: 226 lines across in invoice-classic, invoice-classic_long, invoice-modern, invoice-modern_long, proposal-modern and cv-charcoal_gold, one of the seven above, by 0.85 to 1.05pt, and three down in cv-teal_pulse and cv-terracotta_rail, by 0.55 and 0.60pt. Two moved further, and what moved them is not found: invoice-obsidian and proposal-indigo, which this file held on 1 page and LibreOffice now sets on 2, losing 5 and 3 lines and setting 14 and 51 of the rest 1.20 to 5.60pt and 1.10 to 10.25pt lower than it held them. The rows it held for them are in this file's history. Other documents' medians and p90s move with lines that stay within half a point
+# rows of invoice-classic: shot on LibreOffice build 861effc5289d, when the preset came to print both parties' tax ids
 document	engine_pages	editor_pages	lines	matched	median	p90	over2
 cv-blue_banner	2	2	54	52	0.05	0.22	0
 cv-boxed_sections	2	2	58	58	0.14	0.17	0
@@ -27,7 +28,7 @@ cv-teal_pulse	1	1	57	57	0.12	0.25	0
 cv-terracotta_rail	1	1	102	102	0.09	0.35	0
 cv-timeline_minimal	2	2	89	86	0.05	0.10	0
 cv-violet_grid	1	1	80	78	0.16	0.41	0
-invoice-classic	1	1	56	56	0.07	0.12	0
+invoice-classic	1	1	58	58	0.10	0.13	0
 invoice-classic_long	2	2	166	166	0.07	0.08	0
 invoice-consulting	1	1	92	92	0.08	0.30	0
 invoice-consulting_long	2	2	236	236	0.09	0.24	0

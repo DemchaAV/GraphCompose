@@ -1,6 +1,7 @@
 # word 16.0 (16.0.20527.20150) on windows
 # re-shot whole on 16.0.20527.20150, at a97390470: every row came out byte-equal to the row it replaces
 # every row shot whole on 16.0.20527 when the gate came to hold each line to its width, which the column before the letters records: no line moved more than half a point down or across from the row it replaces, none was lost and none found anew, and seven sidebar CVs' medians and p90s moved with lines that stayed within that half point. Shot in two sittings of Word, every line came out at the same width to the hundredth
+# rows of invoice-classic: shot on Word 16.0.20625.20254, when the preset came to print both parties' tax ids
 document	engine_pages	editor_pages	lines	matched	median	p90	over2
 cv-blue_banner	2	2	54	54	0.12	0.25	0
 cv-boxed_sections	2	2	58	58	0.16	0.25	0
@@ -28,7 +29,7 @@ cv-teal_pulse	1	1	57	57	0.17	0.30	0
 cv-terracotta_rail	1	1	102	102	0.08	0.32	0
 cv-timeline_minimal	2	2	89	88	0.04	0.08	0
 cv-violet_grid	1	1	80	78	0.15	0.33	0
-invoice-classic	1	1	56	56	0.07	0.20	0
+invoice-classic	1	1	58	58	0.12	0.23	0
 invoice-classic_long	2	2	166	166	0.06	0.16	0
 invoice-consulting	1	1	92	92	0.12	0.19	0
 invoice-consulting_long	2	2	236	236	0.11	0.19	0

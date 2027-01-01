@@ -57,12 +57,7 @@ final class InvoiceProposalVisibilityDecisions {
     private static final String CLOSE_HEADING = "a longer heading breaks into one word a line in its narrow column, and "
             + "the distance of the lines leaves no room for a bracket: it touches the tail of the letter above it";
 
-    private static final String PAGE_EDGE = "the document has no margin of its own, so the row of the parties, moved whole "
-            + "to the next page, begins at the page's very edge";
-
     static final List<NotVisible> NOT_VISIBLE = List.of(
-            found("ClassicInvoice", LONG, PAGE_EDGE, Set.of(OFF_THE_PAGE), "\"BILLTO\"", "\"FROM\""),
-
             found("ConsultingInvoice", ORDINARY, BAND, Set.of(OUT_OF_ITS_BLOCK), "payment.dueNotice"),
             found("ConsultingInvoice", LONG, BAND, Set.of(OUT_OF_ITS_BLOCK), "payment.dueNotice"),
             found("ConsultingInvoice", LONG, BAND, Set.of(OUT_OF_ITS_BLOCK, OVER_ANOTHER_TEXT),
@@ -101,7 +96,8 @@ final class InvoiceProposalVisibilityDecisions {
             found("LumaStudioInvoice", LONG, BAND, Set.of(OUT_OF_ITS_BLOCK, OVER_ANOTHER_TEXT, NOT_SEEN),
                     "totals.rows[].label"),
             found("LumaStudioInvoice", LONG, BAND, Set.of(OUT_OF_ITS_BLOCK, OVER_ANOTHER_TEXT),
-                    "payment.fields[].label", "payment.fields[].value", "supplier.email", "supplier.website", "totals.totalLabel"),
+                    "payment.fields[].label", "payment.fields[].value", "supplier.email", "supplier.website",
+                    "totals.totalLabel"),
 
             found("MerchantInvoice", LONG, FRAME, Set.of(OUT_OF_ITS_BLOCK, CUT_BY_A_FRAME, NOT_SEEN),
                     "brand.monogramBottom", "brand.monogramTop"),

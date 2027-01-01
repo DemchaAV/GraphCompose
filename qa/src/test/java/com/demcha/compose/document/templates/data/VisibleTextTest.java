@@ -90,6 +90,21 @@ class VisibleTextTest {
     }
 
     @Test
+    void aLetterIsOffThePageWhereItsInkIsPastTheEdgeByMoreThanAnotherFontMayDrawIt() {
+        Rectangle2D sheet = new Rectangle2D.Double(0, 0, 260, 160);
+
+        assertThat(VisibleText.faults(letterUpTo(160, sheet), List.of())).isEmpty();
+        assertThat(VisibleText.faults(letterUpTo(160.1, sheet), List.of())).isEmpty();
+        assertThat(VisibleText.faults(letterUpTo(160.5, sheet), List.of())).containsExactly(Fault.OFF_THE_PAGE);
+    }
+
+    /** A letter of 10 points, whole and seen, with its ink up to this height. */
+    private static Letter letterUpTo(double top, Rectangle2D sheet) {
+        Rectangle2D ink = new Rectangle2D.Double(20, top - 7, 6, 7);
+        return new Letter(0, 1, "O", 10, 20, 26, ink, ink, sheet, 0, 1);
+    }
+
+    @Test
     void theLettersOfAPagesFooterAreReadThoughTheLayoutDoesNotKnowThem() throws Exception {
         DrawnDocument words = PlantedDocument.drawn(page -> page.add(PlantedDocument.text("Paid", DocumentColor.BLACK)));
         DrawnDocument nothing = PlantedDocument.drawn(page -> page.addSpacer(spacer -> spacer.height(20)));

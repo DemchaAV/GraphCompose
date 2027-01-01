@@ -52,8 +52,6 @@ final class InvoiceProposalVisibilityDecisions {
             + "width less where they begin: a longer one goes over the next, and the sidebar cuts off the rest";
     private static final String PAGE_FOOTER = "the page's footer is one line that is never broken. Its parts do not "
             + "make room for each other, and what is longer than the page is off it";
-    private static final String RULE = "the rule below the header is moved up by a fixed distance, and an issuer's "
-            + "block of more lines reaches down to it";
     private static final String CLOSE_HEADING = "a longer heading breaks into one word a line in its narrow column, and "
             + "the distance of the lines leaves no room for a bracket: it touches the tail of the letter above it";
 
@@ -108,9 +106,6 @@ final class InvoiceProposalVisibilityDecisions {
             found("ObsidianInvoice", LONG, FRAME, Set.of(OUT_OF_ITS_BLOCK, CUT_BY_A_FRAME, NOT_SEEN),
                     "brand.monogramBottom", "brand.monogramTop"),
             found("ObsidianInvoice", LONG, CLOSE_HEADING, Set.of(OVER_ANOTHER_TEXT), "serviceLines.columns.vat"),
-
-            found("PaymentsInvoice", LONG, RULE, Set.of(NOT_SEEN),
-                    "supplier.taxRegistrationLabel", "supplier.taxRegistrationNumber"),
 
             found("EditorialProposal", ORDINARY, CLOSE_LINES, Set.of(OVER_ANOTHER_TEXT),
                     "brand.nameLine1", "brand.nameLine2"),
@@ -196,8 +191,9 @@ final class InvoiceProposalVisibilityDecisions {
                     "payment.fields[] [10 rows]", "payment.fields[] [20 rows]", "supplier.addressLines[] [20 rows]",
                     "totals.rows[] [10 rows]", "totals.rows[] [20 rows]"),
 
-            refused("PaymentsInvoice", LONG, HIGHER_THAN_A_PAGE, "masthead.entries[].label",
-                    "masthead.entries[] [10 rows]", "masthead.entries[] [20 rows]", "payment.fields[] [20 rows]",
+            refused("PaymentsInvoice", LONG, HIGHER_THAN_A_PAGE, "masthead.title",
+                    "masthead.entries[] [10 rows]", "masthead.entries[] [20 rows]", "payment.fields[] [10 rows]",
+                    "payment.fields[] [20 rows]", "supplier.addressLines[] [10 rows]",
                     "supplier.addressLines[] [20 rows]", "totals.rows[] [10 rows]", "totals.rows[] [20 rows]"),
 
             refused("PlatformInvoice", LONG, COLUMN, "currencyCode", "serviceLines.columns.amount",

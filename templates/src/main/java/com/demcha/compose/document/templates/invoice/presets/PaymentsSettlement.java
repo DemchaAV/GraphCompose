@@ -133,17 +133,26 @@ final class PaymentsSettlement {
                             capOffset(1078 - 1065, CARD_HEAD_SIZE), 0, 0, 0)));
         });
 
+        // Measured from the head ROW's bottom edge, which the disc sets — not from the
+        // heading's own line box, which is shorter than the disc and therefore not
+        // what comes under it.
+        double underHead = px(1110 - CARD_HEAD_BOTTOM_PX) - TEXT_TOP_BEARING * CARD_LABEL_SIZE;
+        String holder = GivenFields.unnamedHolder(payment);
+        if (!holder.isBlank()) {
+            cell.addParagraph(p -> p
+                    .name("CardAccountHolder")
+                    .text(holder)
+                    .textStyle(style(CARD_LABEL_SIZE, INK, DocumentTextDecoration.BOLD))
+                    .margin(new DocumentInsets(underHead, 0, 0, CARD_TEXT_INDENT)));
+        }
+        double aboveFields = holder.isBlank() ? underHead : gap(CARD_FIELD_PITCH, CARD_LABEL_SIZE);
+
         // Two stacks, as in the metadata grid: the rows line up on a shared
         // pitch rather than on a two-column row each.
         PaymentsWidgets.layeredRow(cell, "CardFields", row -> {
             row.spacing(0)
                     .verticalAlign(RowVerticalAlign.TOP)
-                    // Measured from the head ROW's bottom edge, which the disc
-                    // sets — not from the heading's own line box, which is
-                    // shorter than the disc and therefore not what the fields
-                    // follow.
-                    .margin(new DocumentInsets(px(1110 - CARD_HEAD_BOTTOM_PX)
-                            - TEXT_TOP_BEARING * CARD_LABEL_SIZE, 0, 0, CARD_TEXT_INDENT))
+                    .margin(new DocumentInsets(aboveFields, 0, 0, CARD_TEXT_INDENT))
                     .columns(DocumentRowColumn.fixed(CARD_LABEL_W), DocumentRowColumn.weight(1));
             row.addSection("CardFieldLabels", labels -> {
                 labels.spacing(gap(CARD_FIELD_PITCH, CARD_LABEL_SIZE));

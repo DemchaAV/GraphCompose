@@ -81,7 +81,7 @@ final class ObsidianCards {
                         .lineSpacing(Math.max(0, px(22.5) - CARD_BODY_SIZE))
                         .margin(new DocumentInsets(noteGap(index == 0), 0, 0, 0)));
             }
-            boolean mail = isMissing(notes.contactEmail(), paragraphs);
+            boolean mail = GivenFields.isUnsaid(notes.contactEmail(), paragraphs);
             if (mail) {
                 body.addParagraph(p -> linked(p
                         .name("NotesContactEmail")
@@ -90,7 +90,7 @@ final class ObsidianCards {
                         .margin(new DocumentInsets(noteGap(paragraphs.isEmpty()), 0, 0, 0)),
                         ContactUri.mailLink(notes.contactEmail())));
             }
-            if (isMissing(notes.contactPhone(), paragraphs)) {
+            if (GivenFields.isUnsaid(notes.contactPhone(), paragraphs)) {
                 double gap = mail
                         ? Math.max(0, capGap(22.5, CARD_BODY_SIZE, false, CARD_BODY_SIZE, false))
                         : noteGap(paragraphs.isEmpty());
@@ -111,11 +111,6 @@ final class ObsidianCards {
                 : capGap(1308 - 1267, CARD_BODY_SIZE, false, CARD_BODY_SIZE, false));
     }
 
-    /** A contact the notes do not say themselves, which then needs a line of its own. */
-    private static boolean isMissing(String contact, List<String> paragraphs) {
-        return !contact.isBlank() && paragraphs.stream().noneMatch(prose -> prose.contains(contact));
-    }
-
     private static void renderPayment(SectionBuilder cell, InvoicePaymentBlock payment) {
         chrome(cell, 1375 - 1339, PAY_VALUE_SIZE);
         head(cell, "Payment", ObsidianIcons.PAYMENT, payment.heading());
@@ -128,15 +123,14 @@ final class ObsidianCards {
                     .margin(new DocumentInsets(Math.max(0, px(1221 - 1182) - CARD_ICON
                             - topBearing(CARD_BODY_SIZE, false)), 0, 0, 0)));
         }
-        // Many invoices name the payee among the fields, and then it stands there.
-        if (!payment.accountHolder().isBlank() && payment.fields().stream()
-                .noneMatch(field -> field.value().equals(payment.accountHolder()))) {
+        String holder = GivenFields.unnamedHolder(payment);
+        if (!holder.isBlank()) {
             double above = payment.instruction().isBlank()
                     ? px(1221 - 1182) - CARD_ICON - topBearing(PAY_VALUE_SIZE, false)
                     : capGap(1271 - 1240, CARD_BODY_SIZE, false, PAY_VALUE_SIZE, false);
             cell.addParagraph(p -> p
                     .name("PaymentAccountHolder")
-                    .text(payment.accountHolder())
+                    .text(holder)
                     .textStyle(bold(PAY_VALUE_SIZE, INK))
                     .margin(new DocumentInsets(Math.max(0, above), 0, 0, 0)));
         }

@@ -69,6 +69,15 @@ import static com.demcha.compose.document.templates.invoice.presets.WorkspaceSty
  * <p>Figures are written with the locale stated rather than inherited, so the
  * same data renders the same sheet on any machine.</p>
  *
+ * <h2>What is not printed</h2>
+ *
+ * <p>The parties, their contacts and registrations, the payment details and the notes are printed
+ * whole. These fields have no place in the design: {@code brand.qualifier}, {@code brand.tagline},
+ * {@code brand.monogramTop} and {@code brand.monogramBottom}, the {@code summary}, and
+ * the {@code serviceLines.lines[].lineNumber}, {@code vatRate} and {@code region} of a line.
+ * An address says by itself that it is one, so {@code billTo.emailLabel} and
+ * {@code shipTo.emailLabel} are not printed either.</p>
+ *
  * <h2>Fonts</h2>
  *
  * <p>The sheet is set in Lato throughout, and the face was chosen by

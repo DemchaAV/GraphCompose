@@ -1,6 +1,7 @@
 package com.demcha.compose.document.templates.invoice.presets;
 
 import com.demcha.compose.document.dsl.PageFlowBuilder;
+import com.demcha.compose.document.dsl.ParagraphBuilder;
 import com.demcha.compose.document.node.DocumentLinkOptions;
 import com.demcha.compose.document.node.HorizontalAlign;
 import com.demcha.compose.document.node.RowVerticalAlign;
@@ -79,7 +80,9 @@ final class WorkspaceClosing {
     private static void renderThankYou(PageFlowBuilder page, InvoiceNotesBlock notes) {
         List<String> paragraphs = notes.paragraphs();
         String title = notes.heading();
-        String body = paragraphs.isEmpty() ? "" : paragraphs.get(0);
+        List<GivenFields.Contact> contacts = GivenFields.Contact.given(
+                GivenFields.Contact.email(unsaid(notes.contactEmail(), paragraphs)),
+                GivenFields.Contact.phone(unsaid(notes.contactPhone(), paragraphs)));
         page.addSection("ThankYou", block -> {
             block.spacing(0)
                     .padding(new DocumentInsets(0, 0, 0, THANKS_INDENT))
@@ -99,27 +102,53 @@ final class WorkspaceClosing {
                             .text(title)
                             .textStyle(style(THANKS_TITLE_SIZE, INK,
                                     DocumentTextDecoration.BOLD)));
-                    text.addParagraph(p -> {
-                        p.name("ThankYouBody");
-                        DocumentTextStyle plain = style(THANKS_BODY_SIZE, MUTED,
-                                DocumentTextDecoration.DEFAULT);
-                        String email = notes.contactEmail();
-                        if (email.isBlank() || !body.contains(email)) {
-                            p.inlineText(body, plain);
-                            return;
-                        }
-                        // The address is set apart inside the sentence, so the
-                        // words on either side of it stay one paragraph.
-                        int at = body.indexOf(email);
-                        p.inlineText(body.substring(0, at), plain);
-                        p.inlineText(email,
-                                style(THANKS_BODY_SIZE, ACCENT, DocumentTextDecoration.DEFAULT),
-                                new DocumentLinkOptions("mailto:" + email));
-                        p.inlineText(body.substring(at + email.length()), plain);
-                    });
+                    for (int i = 0; i < paragraphs.size(); i++) {
+                        String name = i == 0 ? "ThankYouBody" : "ThankYouBody" + (i + 1);
+                        String body = paragraphs.get(i);
+                        text.addParagraph(p -> writeBody(p.name(name), body, notes.contactEmail()));
+                    }
+                    if (!contacts.isEmpty()) {
+                        text.addParagraph(p -> writeContacts(p.name("ThankYouContacts"), contacts));
+                    }
                 });
             });
         });
+    }
+
+    private static String unsaid(String contact, List<String> paragraphs) {
+        return GivenFields.isUnsaid(contact, paragraphs) ? contact : "";
+    }
+
+    /** A paragraph of the notes; the address is set apart inside it, so the words on either side stay one paragraph. */
+    private static void writeBody(ParagraphBuilder p, String body, String email) {
+        DocumentTextStyle plain = style(THANKS_BODY_SIZE, MUTED, DocumentTextDecoration.DEFAULT);
+        if (email.isBlank() || !body.contains(email)) {
+            p.inlineText(body, plain);
+            return;
+        }
+        int at = body.indexOf(email);
+        p.inlineText(body.substring(0, at), plain);
+        p.inlineText(email, style(THANKS_BODY_SIZE, ACCENT, DocumentTextDecoration.DEFAULT),
+                new DocumentLinkOptions("mailto:" + email));
+        p.inlineText(body.substring(at + email.length()), plain);
+    }
+
+    /** The contacts the notes do not say themselves, on one line. */
+    private static void writeContacts(ParagraphBuilder p, List<GivenFields.Contact> contacts) {
+        DocumentTextStyle plain = style(THANKS_BODY_SIZE, MUTED, DocumentTextDecoration.DEFAULT);
+        DocumentTextStyle linked = style(THANKS_BODY_SIZE, ACCENT, DocumentTextDecoration.DEFAULT);
+        String between = "";
+        for (GivenFields.Contact contact : contacts) {
+            if (!between.isEmpty()) {
+                p.inlineText(between, plain);
+            }
+            if (contact.link() == null) {
+                p.inlineText(contact.text(), plain);
+            } else {
+                p.inlineText(contact.text(), linked, contact.link());
+            }
+            between = "    |    ";
+        }
     }
 
     /** The brand band: the wordmark, who is invoicing, and where to find them. */

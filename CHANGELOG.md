@@ -34,6 +34,13 @@ follow semantic versioning; release dates are ISO 8601.
   delivery party in a card of its own. An invoice that has none of them looks as before; one that has them is
   longer, and may go on to a second page. A masthead or a party higher than a page is refused with an exception.
   A party without a name no longer draws an empty disc.
+- **`PaymentsInvoice` and `WorkspaceInvoice` print the contacts.** Both left out the supplier's phone, email and
+  legal footnote, both parties' email and the payment's account holder; Payments the supplier's website, and
+  Workspace every paragraph of the notes after the first and the contacts those do not say. A delivery party
+  without a name was missing with its address. An invoice that has none of them looks as before.
+- **`PaymentsInvoice` keeps a long issuer's block readable.** The rule under the header ran through its last lines,
+  and a long name or address ran over the dark band in the band's own colour. The text now wraps before the
+  band, and the rule stands under it.
 - **An invoice in dollars or yen says which.** `LumaStudioInvoice`, `ObsidianInvoice` and `SubscriptionInvoice`
   write amounts with the currency's sign, and `$` and `¥` belong to several currencies. The label of the total
   now names the code, as in `Total due (USD)`. An invoice in pounds or euros reads as before.

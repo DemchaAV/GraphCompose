@@ -208,6 +208,12 @@ final class PaymentsStyles {
     static final double META_COL_X = px(639 - 51);
 
     /**
+     * What the issuer's block leaves free on its right: the band crosses it there, and the
+     * issuer's ink on the band's cannot be read. A longer line wraps before the band.
+     */
+    static final double ISSUER_INSET_R = META_COL_X - px(373 - 51);
+
+    /**
      * The lockup's box, measured off the design's own ink: 136 design px wide
      * and 55.3 tall, starting at {@link #BRAND_LOCKUP_INSET} into the content
      * box. A caller's logo is sized by the height, so a wider or narrower mark
@@ -244,6 +250,9 @@ final class PaymentsStyles {
     static final double META_PITCH = 30.17;
 
     static final double HEADER_RULE_W = px(1018 - 30);
+
+    /** From the last line of a header taller than the band to the rule under it. */
+    static final double HEADER_RULE_CLEARANCE_PX = 12;
 
     /** How far the rule reaches past the content box: 21 design px left, 15 right. */
     static final double HEADER_RULE_OVERHANG_L = px(51 - 30);

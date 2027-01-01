@@ -16,6 +16,12 @@ follow semantic versioning; release dates are ISO 8601.
 - **DOCX: Word no longer leaves an empty page inside a long table in a panel.** A table that runs over
   pages inside a quote stood on pages 9 and 11 with page 10 empty; it now goes on on the next page, under
   its header.
+- **DOCX: a list with an item over two pages keeps its `lineSpacing`**, and that item's bold and code are
+  written as such, where the text showed the marks (`**bold**`). Every wrapped item of such a list was
+  written with no space between its lines: 10.2pt apart in Word where the PDF sets 14.6pt. Where an
+  item with no marker starts a page, the list is still written without the space; the export report says so.
+- **DOCX: the first text in a panel keeps its `lineSpacing`.** The lines of a quote's first paragraph stood
+  12.4pt apart in Word, and the PDF sets them 14.6pt.
 
 ## v2.6.2 — 2026-12-30
 

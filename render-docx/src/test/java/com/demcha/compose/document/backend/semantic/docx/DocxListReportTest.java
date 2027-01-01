@@ -52,17 +52,19 @@ class DocxListReportTest {
 
     @Test
     void aListsLineSpacingIsNamedWhereTheLayoutsItemsAreNotItsOwn() throws Exception {
-        // An item run onto the next page is laid out as two: no item is matched to the list's,
-        // and none is given the gap between its lines.
-        assertThat(listNote(200, page -> page.addList(list -> list.name("Highlights").lineSpacing(4)
-                .items(LONG, String.join(" ", LONG, LONG, LONG, LONG, LONG)))))
-                .isEqualTo("written as a Word list; its lineSpacing is not written between a wrapped item's lines");
-        // Split a line apiece, an item still wraps: one line at the foot of the page, one on the next.
-        assertThat(listNote(200, page -> page
+        // An item run onto the next page is laid out as two, put together as the one item they are.
+        assertThat(listNotes(200, page -> page.addList(list -> list.name("Highlights").lineSpacing(4)
+                .items(LONG, String.join(" ", LONG, LONG, LONG, LONG, LONG))))).isEmpty();
+        // Split a line apiece too: one line at the foot of the page, one on the next.
+        assertThat(listNotes(200, page -> page
                 .addSpacer(spacer -> spacer.height(125))
                 .addList(list -> list.name("Highlights").lineSpacing(4).textStyle(DocumentTextStyle.DEFAULT.withSize(10))
-                        .items(TWO_LINES, "Short"))))
-                .isEqualTo("written as a Word list; its lineSpacing is not written between a wrapped item's lines");
+                        .items(TWO_LINES, "Short")))).isEmpty();
+        // With no marker to tell them by, an item that starts a page reads as the rest of the one
+        // above: no item is matched to the list's, and none is given the gap between its lines.
+        assertThat(listNote(200, page -> page.addList(list -> list.name("Highlights").noMarker().lineSpacing(4)
+                .items("Short", String.join(" ", LONG, LONG, LONG, LONG, LONG)))))
+                .contains("its lineSpacing is not written between a wrapped item's lines");
         // Composed in a table cell, it is matched to the lines its table laid out for it, and its
         // wrapped item is given the gap; it has no placement of its own to measure a column by.
         assertThat(listNote(page -> page.addTable(table -> table.name("Facts")

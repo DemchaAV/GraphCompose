@@ -45,6 +45,7 @@ import static com.demcha.compose.document.templates.cv.presets.SerifHeadlineStyl
 import static com.demcha.compose.document.templates.cv.presets.SerifHeadlineStyles.MARGIN;
 import static com.demcha.compose.document.templates.cv.presets.SerifHeadlineStyles.MARKER_DIAMETER;
 import static com.demcha.compose.document.templates.cv.presets.SerifHeadlineStyles.PLATE_HANG;
+import static com.demcha.compose.document.templates.cv.presets.SerifHeadlineStyles.PROJECTS_IN_A_ROW;
 import static com.demcha.compose.document.templates.cv.presets.SerifHeadlineStyles.PROJECT_GLYPH_TO_TEXT;
 import static com.demcha.compose.document.templates.cv.presets.SerifHeadlineStyles.PROJECT_PLATE_DIAMETER;
 import static com.demcha.compose.document.templates.cv.presets.SerifHeadlineStyles.PROJECT_SEPARATOR_HEIGHT;
@@ -242,7 +243,7 @@ final class SerifHeadlineMain {
 
     private static void renderProjects(SectionBuilder section, EntriesSection projects) {
         List<CvEntry> entries = projects.entries();
-        columnBand(section, "Projects", MAIN_WIDTH, entries.size(),
+        columnBand(section, "Projects", MAIN_WIDTH, entries.size(), PROJECTS_IN_A_ROW,
                 HEADING_TO_CARDS, PROJECT_SEPARATOR_HEIGHT,
                 index -> projectColumn(entries.get(index), index));
     }
@@ -251,11 +252,11 @@ final class SerifHeadlineMain {
      * One project card: the plate with the entry's mark, then the title, the
      * stack it was built on, and what it does.
      *
-     * <p>The first plate hangs a little left of the band so it lines up with
+     * <p>The first plate of a row hangs a little left of the band so it lines up with
      * the marks above it; the rest clear their column edge instead.</p>
      */
     private static BandColumn projectColumn(CvEntry project, int index) {
-        double lead = index == 0 ? PLATE_HANG : GLYPH_CLEARANCE;
+        double lead = index % PROJECTS_IN_A_ROW == 0 ? PLATE_HANG : GLYPH_CLEARANCE;
         SectionBuilder column = new SectionBuilder();
         column.name("ProjectCard_" + compact(project.title()))
                 .spacing(0)

@@ -74,6 +74,9 @@ import static com.demcha.compose.document.templates.cv.presets.SerifHeadlineStyl
  *       bands.</li>
  * </ul>
  *
+ * <p>Projects stand three to a row at most, certifications and achievements
+ * five. More of them go on in rows below, in the same columns.</p>
+ *
  * <p>A section whose title matches no berth is not drawn, a berth with no
  * section takes its heading with it, and a berth is filled by the first
  * section that names it. The certifications' {@code RowStyle} is not read —

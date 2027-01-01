@@ -27,8 +27,8 @@ import java.util.Objects;
  * Classic Invoice — the letterhead-style layered invoice preset.
  *
  * <p>An invoice with a document header band (company name + first
- * address line on the left, a 28pt "INVOICE" title with number and
- * issue date on the right), a "TOTAL DUE" hero strip, a
+ * address line on the left, a 28pt "INVOICE" title with number, issue
+ * date and, when it is set, the reference on the right), a "TOTAL DUE" hero strip, a
  * BILL&nbsp;TO / FROM two-column party row, the line-items table, a
  * dedicated Summary table composed <em>after</em> the line items
  * (subtotal / tax / TOTAL, the last row emphasized), and a notes /
@@ -253,8 +253,8 @@ public final class ClassicInvoice {
                             .text(firstAddressLine(data.fromParty()))
                             .textStyle(captionStyle)
                             .margin(DocumentInsets.zero())));
-            row.addSection("HeaderRight", section -> section
-                    .spacing(2)
+            row.addSection("HeaderRight", section -> {
+                section.spacing(2)
                     .addParagraph(p -> p
                             .text("INVOICE")
                             .textStyle(titleStyle)
@@ -266,7 +266,14 @@ public final class ClassicInvoice {
                     .addParagraph(p -> p
                             .text("Issued " + safe(data.issueDate()))
                             .textStyle(captionStyle)
-                            .margin(DocumentInsets.zero())));
+                            .margin(DocumentInsets.zero()));
+                if (!data.reference().isBlank()) {
+                    section.addParagraph(p -> p
+                            .text("Reference " + data.reference())
+                            .textStyle(captionStyle)
+                            .margin(DocumentInsets.zero()));
+                }
+            });
         }
 
         private void renderHero(SectionBuilder section,

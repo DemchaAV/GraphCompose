@@ -38,6 +38,7 @@ follow semantic versioning; release dates are ISO 8601.
   legal footnote, both parties' email and the payment's account holder; Payments the supplier's website, and
   Workspace every paragraph of the notes after the first and the contacts those do not say. A delivery party
   without a name was missing with its address. An invoice that has none of them looks as before.
+- **`ClassicInvoice` and `ModernInvoice` print the `reference`** under the number and the dates. It was left out.
 - **`MerchantInvoice`, `MeteredInvoice`, `PlatformInvoice`, `SubscriptionInvoice` and `LumaStudioInvoice` print the
   parties' emails** and, where they left them out, the attention line, the supplier's legal footnote, the payment's
   account holder and the contacts the notes do not say. `SubscriptionInvoice` prints the supplier's phone, and

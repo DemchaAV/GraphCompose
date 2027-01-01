@@ -173,8 +173,8 @@ public final class ModernInvoice {
             document.dsl().pageFlow()
                     .name("InvoiceV2ModernRoot")
                     .spacing(theme.spacing().pageFlowSpacing())
-                    .addSection("InvoiceHero", section -> section
-                            .softPanel(panelFill,
+                    .addSection("InvoiceHero", section -> {
+                        section.softPanel(panelFill,
                                     DocumentCornerRadius.right(theme.spacing().bannerCornerRadius()),
                                     theme.spacing().bannerInnerPadding())
                             .accentLeft(ACCENT, theme.spacing().accentRuleWidth())
@@ -187,7 +187,11 @@ public final class ModernInvoice {
                                     .plain("Invoice ").bold(data.invoiceNumber())
                                     .plain("    Issued ").bold(data.issueDate())
                                     .plain("    Due ").bold(data.dueDate())
-                                    .plain("    Status ").accent(safeStatus(data.status()), ACCENT)))
+                                    .plain("    Status ").accent(safeStatus(data.status()), ACCENT));
+                        if (!data.reference().isBlank()) {
+                            section.addRich(rich -> rich.plain("Reference ").bold(data.reference()));
+                        }
+                    })
                     .addRow("InvoiceParties", row -> row
                             .spacing(18)
                             .weights(1, 1)

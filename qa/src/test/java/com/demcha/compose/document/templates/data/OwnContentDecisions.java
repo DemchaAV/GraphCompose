@@ -116,6 +116,7 @@ final class OwnContentDecisions {
             // invoices
             own("Tax ID", "fromParty.taxId", "ClassicInvoice", "ModernInvoice"),
             own("Tax ID", "billToParty.taxId", "ClassicInvoice", "ModernInvoice"),
+            own("Reference", "reference", "ClassicInvoice", "ModernInvoice"),
             own("Phone", "supplier.phone", "MeteredInvoice"),
             own("Email", "supplier.email", "MeteredInvoice"),
             own("Website", "supplier.website", "MeteredInvoice"),

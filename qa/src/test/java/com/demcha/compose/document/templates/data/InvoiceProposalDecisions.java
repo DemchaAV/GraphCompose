@@ -177,7 +177,6 @@ final class InvoiceProposalDecisions {
             // the invoice of ready-made texts
             loss("title", "the header says INVOICE whatever title the author gave, and that title is nowhere on the page. "
                     + "The preset's Javadoc announces it, which does not make it right", invoices("Classic")),
-            loss("reference", NEVER_READ, invoices("Classic", "Modern")),
             loss("lineItems[].details", "the preset prints a line's description and drops its details, short ones too, "
                     + "so the reader never sees them. Long ones would make the table wider than the page, because its "
                     + "description column does not wrap", invoices("Classic", "Modern")),

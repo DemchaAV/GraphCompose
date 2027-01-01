@@ -13,6 +13,8 @@ import com.demcha.compose.document.templates.data.invoice.InvoiceNotesBlock;
 import com.demcha.compose.document.templates.data.invoice.InvoicePaymentBlock;
 import com.demcha.compose.document.templates.data.invoice.StructuredInvoiceData;
 
+import java.util.List;
+
 import static com.demcha.compose.document.templates.invoice.presets.ConsultingStyles.ACCENT_PRIMARY;
 import static com.demcha.compose.document.templates.invoice.presets.ConsultingStyles.BODY;
 import static com.demcha.compose.document.templates.invoice.presets.ConsultingStyles.BODY_LINK;
@@ -44,7 +46,12 @@ final class ConsultingClosing {
         // The band is as tall as the fields it holds (15pt each), never
         // shorter than the badge standing beside them.
         double bankBandHeight = Math.max(38.0, payment.fields().size() * 15.0);
-        section.spacing(3)
+        section.spacing(3);
+        String holder = GivenFields.unnamedHolder(payment);
+        if (!holder.isBlank()) {
+            section.addParagraph(holder, SMALL_BOLD);
+        }
+        section
                 .addContainer(container -> container
                         .name("BankInformationBand")
                         .rectangle(PAYMENT_WIDTH, bankBandHeight)
@@ -94,6 +101,19 @@ final class ConsultingClosing {
             section.addParagraph(paragraph -> {
                 paragraph.lineSpacing(1.30).margin(DocumentInsets.zero());
                 renderNoteParagraph(paragraph, paragraphText, notes);
+            });
+        }
+        List<GivenFields.Contact> contacts = GivenFields.Contact.given(
+                GivenFields.Contact.email(GivenFields.unsaid(notes.contactEmail(), notes.paragraphs())),
+                GivenFields.Contact.phone(GivenFields.unsaid(notes.contactPhone(), notes.paragraphs())));
+        for (GivenFields.Contact contact : contacts) {
+            section.addParagraph(paragraph -> {
+                paragraph.name("Notes" + contact.name()).margin(DocumentInsets.zero());
+                if (contact.link() == null) {
+                    paragraph.text(contact.text()).textStyle(BODY);
+                } else {
+                    paragraph.inlineText(contact.text(), BODY_LINK, contact.link());
+                }
             });
         }
         renderDueNotice(section, data.payment());

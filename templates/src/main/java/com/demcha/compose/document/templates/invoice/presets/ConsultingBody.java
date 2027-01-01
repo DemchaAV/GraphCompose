@@ -52,28 +52,41 @@ import static com.demcha.compose.document.templates.invoice.presets.ConsultingTe
  */
 final class ConsultingBody {
 
+    /** From the billed party to the delivery party's heading. */
+    private static final double SHIP_TO_GAP = 10;
+
     private ConsultingBody() {
     }
 
-    /** The billed-to block: name, attention line, address, the email, then the registration. */
+    /** The billed-to block, and the delivery party under it where the invoice names one. */
     static void renderBilledTo(SectionBuilder section, StructuredInvoiceData data) {
-        InvoiceRecipient billTo = data.billTo();
-        ConsultingMasthead.sectionHeading(section, billTo.heading());
-        section.spacing(1.5).addParagraph(billTo.name(), BODY_BOLD);
-        // A recipient without an attention line gets no line box for it.
-        if (!billTo.subline().isBlank()) {
-            section.addParagraph(billTo.subline(), BODY);
+        renderParty(section, data.billTo());
+        if (GivenFields.isGiven(data.shipTo())) {
+            section.addSection("ShipTo", block -> {
+                block.margin(DocumentInsets.top(SHIP_TO_GAP));
+                renderParty(block, data.shipTo());
+            });
         }
-        section.addParagraph(String.join("\n", billTo.addressLines()), BODY);
-        if (!billTo.email().isBlank()) {
+    }
+
+    /** One party: name, attention line, address, the email, then the registration. */
+    private static void renderParty(SectionBuilder section, InvoiceRecipient party) {
+        ConsultingMasthead.sectionHeading(section, party.heading());
+        section.spacing(1.5).addParagraph(party.name(), BODY_BOLD);
+        // A recipient without an attention line gets no line box for it.
+        if (!party.subline().isBlank()) {
+            section.addParagraph(party.subline(), BODY);
+        }
+        section.addParagraph(String.join("\n", party.addressLines()), BODY);
+        if (!party.email().isBlank()) {
             section.addParagraph(paragraph -> paragraph
                     .rich(rich -> rich
-                            .style(billTo.emailLabel() + "  ", BODY_BOLD)
-                            .with(billTo.email(), BODY, link("mailto:" + billTo.email())))
+                            .style(party.emailLabel() + "  ", BODY_BOLD)
+                            .with(party.email(), BODY, link("mailto:" + party.email())))
                     .margin(DocumentInsets.top(5)));
         }
-        if (billTo.hasRegistration()) {
-            section.addParagraph(RegistrationLine.of(billTo.registrationLabel(), billTo.registrationNumber()), BODY);
+        if (party.hasRegistration()) {
+            section.addParagraph(RegistrationLine.of(party.registrationLabel(), party.registrationNumber()), BODY);
         }
     }
 

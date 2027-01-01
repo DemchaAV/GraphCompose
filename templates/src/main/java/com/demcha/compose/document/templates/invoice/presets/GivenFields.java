@@ -26,14 +26,14 @@ final class GivenFields {
     }
 
     /**
-     * Whether a text needs a line of its own.
+     * A text that needs a line of its own.
      *
      * @param text  the text, such as the address a query goes to
      * @param prose the paragraphs that may say it
-     * @return {@code true} when it is given and none of them does
+     * @return the text, or an empty one when it is not given or one of them says it
      */
-    static boolean isUnsaid(String text, List<String> prose) {
-        return !text.isBlank() && prose.stream().noneMatch(paragraph -> paragraph.contains(text));
+    static String unsaid(String text, List<String> prose) {
+        return prose.stream().anyMatch(paragraph -> paragraph.contains(text)) ? "" : text;
     }
 
     /**

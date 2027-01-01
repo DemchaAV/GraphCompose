@@ -17,6 +17,7 @@ import com.demcha.compose.document.style.DocumentTextDecoration;
 import com.demcha.compose.document.templates.data.invoice.InvoiceBrand;
 import com.demcha.compose.document.templates.data.invoice.InvoiceContactBlock;
 import com.demcha.compose.document.templates.data.invoice.InvoiceMasthead;
+import com.demcha.compose.document.templates.invoice.presets.GivenFields.Contact;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -38,11 +39,13 @@ import static com.demcha.compose.document.templates.invoice.presets.PaymentsStyl
 import static com.demcha.compose.document.templates.invoice.presets.PaymentsStyles.BRAND_LOCKUP_H;
 import static com.demcha.compose.document.templates.invoice.presets.PaymentsStyles.BRAND_LOCKUP_INSET;
 import static com.demcha.compose.document.templates.invoice.presets.PaymentsStyles.DIVIDER;
+import static com.demcha.compose.document.templates.invoice.presets.PaymentsStyles.HEADER_RULE_CLEARANCE_PX;
 import static com.demcha.compose.document.templates.invoice.presets.PaymentsStyles.HEADER_RULE_OVERHANG_L;
 import static com.demcha.compose.document.templates.invoice.presets.PaymentsStyles.HEADER_RULE_OVERHANG_R;
 import static com.demcha.compose.document.templates.invoice.presets.PaymentsStyles.HEADER_RULE_W;
 import static com.demcha.compose.document.templates.invoice.presets.PaymentsStyles.HEADER_STACK_BOTTOM_PX;
 import static com.demcha.compose.document.templates.invoice.presets.PaymentsStyles.INK;
+import static com.demcha.compose.document.templates.invoice.presets.PaymentsStyles.ISSUER_INSET_R;
 import static com.demcha.compose.document.templates.invoice.presets.PaymentsStyles.ISSUER_NAME_SIZE;
 import static com.demcha.compose.document.templates.invoice.presets.PaymentsStyles.LINE_BOX;
 import static com.demcha.compose.document.templates.invoice.presets.PaymentsStyles.MARGIN_T;
@@ -157,7 +160,11 @@ final class PaymentsMasthead {
     private static DocumentNode headerContent(InvoiceBrand brand, InvoiceContactBlock supplier,
                                               InvoiceMasthead masthead) {
         SectionBuilder content = new SectionBuilder();
-        content.name("HeaderContent").spacing(0).padding(DocumentInsets.zero());
+        content.name("HeaderContent")
+                .spacing(0)
+                // The rule is placed from the foot of the stack. Where the text, not the band, sets
+                // that foot, this keeps the rule under it.
+                .padding(new DocumentInsets(0, 0, px(HEADER_STACK_BOTTOM_PX - 359 + HEADER_RULE_CLEARANCE_PX), 0));
         content.addRow("Masthead", row -> renderLockupRow(row, brand, masthead));
         content.addRow("HeaderSplit", row -> {
             // The two cells of the split do not share a top edge: the metadata
@@ -211,11 +218,12 @@ final class PaymentsMasthead {
     }
 
     /**
-     * The issuer's name, its address, and its registrations — the last set off
-     * by exactly two line pitches. That gap is authored, not drift.
+     * The issuer's name, its address, its contacts, its registrations and its legal
+     * footnote, each group set off by exactly two line pitches. That gap is authored,
+     * not drift.
      */
     private static void renderIssuer(SectionBuilder cell, InvoiceContactBlock supplier) {
-        cell.spacing(0).padding(new DocumentInsets(0, 0, 0, TEXT_INSET));
+        cell.spacing(0).padding(new DocumentInsets(0, ISSUER_INSET_R, 0, TEXT_INSET));
         cell.addParagraph(p -> p
                 .name("IssuerName")
                 .text(supplier.legalName())
@@ -227,6 +235,15 @@ final class PaymentsMasthead {
             PaymentsWidgets.textLines(lines, "IssuerAddressLine", supplier.addressLines(),
                     BODY_SIZE, BODY);
         });
+        List<Contact> contacts = Contact.given(Contact.phone(supplier.phone()), Contact.email(supplier.email()),
+                Contact.website(supplier.website()));
+        if (!contacts.isEmpty()) {
+            cell.addSection("IssuerContacts", lines -> {
+                lines.spacing(gap(21.33, BODY_SIZE))
+                        .margin(new DocumentInsets(gap(2 * 21.33, BODY_SIZE), 0, 0, 0));
+                contacts.forEach(contact -> PaymentsWidgets.contactLine(lines, "Issuer", contact, 0));
+            });
+        }
         List<String> registrations = registrationLines(supplier);
         if (!registrations.isEmpty()) {
             cell.addSection("IssuerRegistration", lines -> {
@@ -235,6 +252,13 @@ final class PaymentsMasthead {
                 PaymentsWidgets.textLines(lines, "IssuerRegistrationLine", registrations,
                         BODY_SIZE, BODY);
             });
+        }
+        if (!supplier.legalFootnote().isBlank()) {
+            cell.addParagraph(p -> p
+                    .name("IssuerLegalFootnote")
+                    .text(supplier.legalFootnote())
+                    .textStyle(style(BODY_SIZE, BODY, DocumentTextDecoration.DEFAULT))
+                    .margin(new DocumentInsets(gap(2 * 21.33, BODY_SIZE), 0, 0, 0)));
         }
     }
 

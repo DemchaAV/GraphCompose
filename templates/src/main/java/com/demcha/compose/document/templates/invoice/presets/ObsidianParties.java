@@ -76,17 +76,12 @@ final class ObsidianParties {
                     supplierDisc(brand, supplier), supplier.legalName(), supplierLines(supplier)));
             row.addSection("BillToCard", cell -> renderRecipient(cell, "BillTo", billTo));
         });
-        if (isGiven(shipTo)) {
+        if (GivenFields.isGiven(shipTo)) {
             page.addSection("ShipToCard", cell -> {
                 renderRecipient(cell, "ShipTo", shipTo);
                 cell.margin(new DocumentInsets(CARD_GAP, 0, 0, 0));
             });
         }
-    }
-
-    private static boolean isGiven(InvoiceRecipient party) {
-        return !party.name().isBlank() || !party.subline().isBlank() || !party.addressLines().isEmpty()
-                || !party.email().isBlank() || party.hasRegistration();
     }
 
     private static void renderRecipient(SectionBuilder cell, String id, InvoiceRecipient party) {

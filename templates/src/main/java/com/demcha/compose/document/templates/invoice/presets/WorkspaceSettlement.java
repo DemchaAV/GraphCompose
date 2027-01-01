@@ -118,12 +118,21 @@ final class WorkspaceSettlement {
                     .margin(new DocumentInsets(capOffset(10, CARD_TITLE_SIZE), 0, 0, 0)));
         });
 
+        String holder = GivenFields.unnamedHolder(payment);
+        if (!holder.isBlank()) {
+            cell.addParagraph(p -> p
+                    .name("CardAccountHolder")
+                    .text(holder)
+                    .textStyle(style(CARD_TEXT_SIZE, BODY, DocumentTextDecoration.BOLD))
+                    .margin(new DocumentInsets(px(41 - 27 - 3), 0, 0, 0)));
+        }
         cell.addSection("CardFields", fields -> {
             // The head row is as tall as its glyph, and the first field sits a
             // measured distance below the head's top — not below the heading's
             // own line box, which is shorter than the glyph.
             fields.spacing(gap(22.4, CARD_TEXT_SIZE))
-                    .margin(new DocumentInsets(px(41 - 27 - 3), 0, 0, 0));
+                    .margin(new DocumentInsets(holder.isBlank()
+                            ? px(41 - 27 - 3) : gap(22.4, CARD_TEXT_SIZE), 0, 0, 0));
             int index = 0;
             for (InvoicePaymentBlock.Field field : payment.fields()) {
                 String name = "CardField" + (++index);

@@ -164,6 +164,13 @@ final class WorkspaceMasthead {
             WorkspaceWidgets.textLines(lines, "IssuerAddressLine", supplier.addressLines(),
                     BODY_SIZE, INK);
         });
+        // The website closes the sheet, in the band at its foot.
+        double above = gap(38, BODY_SIZE);
+        for (GivenFields.Contact contact : GivenFields.Contact.given(
+                GivenFields.Contact.phone(supplier.phone()), GivenFields.Contact.email(supplier.email()))) {
+            WorkspaceWidgets.contactLine(cell, "Issuer", contact, above);
+            above = gap(27.5, BODY_SIZE);
+        }
         boolean registered = !supplier.registrationNumber().isBlank();
         if (registered) {
             // One text and not a labelled row: the label column is as wide as
@@ -176,6 +183,13 @@ final class WorkspaceMasthead {
         }
         renderLabelledRow(cell, "Issuer", supplier.taxRegistrationLabel(),
                 supplier.taxRegistrationNumber(), ISSUER_TAX_LABEL_W, gap(registered ? 27.5 : 38, BODY_SIZE));
+        if (!supplier.legalFootnote().isBlank()) {
+            cell.addParagraph(p -> p
+                    .name("IssuerLegalFootnote")
+                    .text(supplier.legalFootnote())
+                    .textStyle(style(BODY_SIZE, INK, DocumentTextDecoration.DEFAULT))
+                    .margin(new DocumentInsets(gap(38, BODY_SIZE), 0, 0, 0)));
+        }
     }
 
     private static void renderMeta(SectionBuilder cell, List<InvoiceMasthead.Entry> entries) {
@@ -211,13 +225,13 @@ final class WorkspaceMasthead {
      *
      * @param page   the page flow
      * @param billTo who is billed
-     * @param shipTo where the work went, or a party with no name when absent
+     * @param shipTo where the work went, or a party that is blank when absent
      */
     static void renderParties(PageFlowBuilder page, InvoiceRecipient billTo,
                               InvoiceRecipient shipTo) {
         List<InvoiceRecipient> parties = new ArrayList<>();
         parties.add(billTo);
-        if (!shipTo.name().isBlank()) {
+        if (GivenFields.isGiven(shipTo)) {
             parties.add(shipTo);
         }
         List<String> tokens = List.of(WorkspaceIcons.BILL_TO, WorkspaceIcons.SHIP_TO);
@@ -284,6 +298,10 @@ final class WorkspaceMasthead {
             });
             renderLabelledRow(block, "Party", party.registrationLabel(),
                     party.registrationNumber(), PARTY_TAX_LABEL_W, gap(47, BODY_SIZE));
+            if (!party.email().isBlank()) {
+                WorkspaceWidgets.contactLine(block, "Party", GivenFields.Contact.email(party.email()),
+                        gap(party.hasRegistration() ? 28 : 47, BODY_SIZE));
+            }
         });
     }
 

@@ -52,12 +52,12 @@ final class PaymentsParties {
      *
      * @param page   the page flow
      * @param billTo who is billed
-     * @param shipTo where the work went, or a party with no name when absent
+     * @param shipTo where the work went, or a party that is blank when absent
      */
     static void render(PageFlowBuilder page, InvoiceRecipient billTo, InvoiceRecipient shipTo) {
         List<Party> parties = new ArrayList<>();
         parties.add(new Party(PaymentsIcons.BILL_TO, billTo));
-        if (!shipTo.name().isBlank()) {
+        if (GivenFields.isGiven(shipTo)) {
             parties.add(new Party(PaymentsIcons.SHIP_TO, shipTo));
         }
 
@@ -126,6 +126,12 @@ final class PaymentsParties {
                         .margin(new DocumentInsets(who.subline().isBlank()
                                 ? gap(552 - 513, BODY_SIZE)
                                 : gap(PARTY_ADDRESS_PITCH, BODY_SIZE), 0, 0, 0)));
+            }
+            if (!who.email().isBlank()) {
+                PaymentsWidgets.contactLine(block, "Party", GivenFields.Contact.email(who.email()),
+                        who.subline().isBlank() && !who.hasRegistration()
+                                ? gap(552 - 513, BODY_SIZE)
+                                : gap(PARTY_ADDRESS_PITCH, BODY_SIZE));
             }
         });
     }

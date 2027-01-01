@@ -10,14 +10,17 @@ import com.demcha.compose.document.node.LayerAlign;
 import com.demcha.compose.document.style.DocumentColor;
 import com.demcha.compose.document.style.DocumentInsets;
 import com.demcha.compose.document.style.DocumentTextDecoration;
+import com.demcha.compose.document.style.DocumentTextStyle;
 
 import java.util.List;
 import java.util.function.Consumer;
 
 import static com.demcha.compose.document.templates.invoice.presets.WorkspaceStyles.ACCENT;
+import static com.demcha.compose.document.templates.invoice.presets.WorkspaceStyles.BODY_SIZE;
 import static com.demcha.compose.document.templates.invoice.presets.WorkspaceStyles.CONTENT_W;
 import static com.demcha.compose.document.templates.invoice.presets.WorkspaceStyles.DISC_D;
 import static com.demcha.compose.document.templates.invoice.presets.WorkspaceStyles.DISC_GLYPH;
+import static com.demcha.compose.document.templates.invoice.presets.WorkspaceStyles.INK;
 import static com.demcha.compose.document.templates.invoice.presets.WorkspaceStyles.ITEM_GLYPH;
 import static com.demcha.compose.document.templates.invoice.presets.WorkspaceStyles.ITEM_TILE_D;
 import static com.demcha.compose.document.templates.invoice.presets.WorkspaceStyles.ITEM_TILE_RADIUS;
@@ -154,5 +157,19 @@ final class WorkspaceWidgets {
             weights[i] = 1.0 / count;
         }
         return weights;
+    }
+
+    /** One contact as a line of its own, and a link where one can be made of it. */
+    static void contactLine(SectionBuilder block, String prefix, GivenFields.Contact contact,
+                            double gapAbove) {
+        DocumentTextStyle text = style(BODY_SIZE, INK, DocumentTextDecoration.DEFAULT);
+        block.addParagraph(p -> {
+            p.name(prefix + contact.name()).margin(new DocumentInsets(gapAbove, 0, 0, 0));
+            if (contact.link() == null) {
+                p.text(contact.text()).textStyle(text);
+            } else {
+                p.inlineText(contact.text(), text, contact.link());
+            }
+        });
     }
 }

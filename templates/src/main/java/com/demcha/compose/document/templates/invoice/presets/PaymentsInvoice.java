@@ -74,6 +74,15 @@ import static com.demcha.compose.document.templates.invoice.presets.PaymentsStyl
  * same data renders the same sheet on any machine. The currency is named once
  * in the amount column's header and its symbol carried on each figure.</p>
  *
+ * <h2>What is not printed</h2>
+ *
+ * <p>The parties, their contacts and registrations, the payment details and the notes are printed
+ * whole. These fields have no place in the design: {@code brand.qualifier}, {@code brand.tagline},
+ * {@code brand.monogramTop} and {@code brand.monogramBottom}, the {@code summary}, and
+ * the {@code serviceLines.lines[].lineNumber}, {@code servicePeriod}, {@code unit} and {@code region} of a line.
+ * An address says by itself that it is one, so {@code billTo.emailLabel} and
+ * {@code shipTo.emailLabel} are not printed either.</p>
+ *
  * <h2>Fonts</h2>
  *
  * <p>The sheet is set in Lato throughout. The templates artifact carries no

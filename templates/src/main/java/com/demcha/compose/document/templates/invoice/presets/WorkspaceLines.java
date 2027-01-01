@@ -168,9 +168,18 @@ final class WorkspaceLines {
         valueCell(row, "ItemPlan" + n, line.servicePeriod());
         valueCell(row, "ItemQuantity" + n,
                 WorkspaceText.quantityWithUnit(line.quantity(), line.unit()));
-        valueCell(row, "ItemUnitPrice" + n, WorkspaceText.money(currencyCode, line.unitPrice()));
-        valueCell(row, "ItemAmount" + n, WorkspaceText.money(currencyCode, line.amount()));
+        moneyCell(row, "ItemUnitPrice" + n, WorkspaceText.money(currencyCode, line.unitPrice()));
+        moneyCell(row, "ItemAmount" + n, WorkspaceText.money(currencyCode, line.amount()));
         return row.build();
+    }
+
+    private static void moneyCell(RowBuilder row, String name, String value) {
+        row.addParagraph(p -> p
+                .name(name)
+                .text(value)
+                .textStyle(style(CELL_SIZE, MUTED, DocumentTextDecoration.DEFAULT))
+                .autoSize(InvoiceFigures.fitted(value, CELL_SIZE))
+                .align(TextAlign.CENTER));
     }
 
     private static void valueCell(RowBuilder row, String name, String value) {

@@ -29,6 +29,7 @@ import static com.demcha.compose.document.templates.invoice.presets.ConsultingSt
 import static com.demcha.compose.document.templates.invoice.presets.ConsultingStyles.BODY_BOLD;
 import static com.demcha.compose.document.templates.invoice.presets.ConsultingStyles.CONTENT_WIDTH;
 import static com.demcha.compose.document.templates.invoice.presets.ConsultingStyles.EMPHASIS_FILL;
+import static com.demcha.compose.document.templates.invoice.presets.ConsultingStyles.MONEY_DIGITS;
 import static com.demcha.compose.document.templates.invoice.presets.ConsultingStyles.PAGE_BACKGROUND;
 import static com.demcha.compose.document.templates.invoice.presets.ConsultingStyles.ROW_ALT;
 import static com.demcha.compose.document.templates.invoice.presets.ConsultingStyles.SMALL;
@@ -141,10 +142,10 @@ final class ConsultingBody {
                             .withStyle(tableStyle(fill, DocumentTableTextAnchor.CENTER)),
                     DocumentTableCell.lines(decimal(line.quantity()), line.unit())
                             .withStyle(tableStyle(fill, DocumentTableTextAnchor.CENTER)),
-                    DocumentTableCell.text(money(data.currencyCode(), line.unitPrice()))
-                            .withStyle(tableStyle(fill, DocumentTableTextAnchor.CENTER_RIGHT)),
-                    DocumentTableCell.text(money(data.currencyCode(), line.amount()))
-                            .withStyle(tableStyle(fill, DocumentTableTextAnchor.CENTER_RIGHT)));
+                    InvoiceFigures.cell(money(data.currencyCode(), line.unitPrice()), MONEY_DIGITS,
+                            tableStyle(fill, DocumentTableTextAnchor.CENTER_RIGHT), TextAlign.RIGHT),
+                    InvoiceFigures.cell(money(data.currencyCode(), line.amount()), MONEY_DIGITS,
+                            tableStyle(fill, DocumentTableTextAnchor.CENTER_RIGHT), TextAlign.RIGHT));
         }
     }
 

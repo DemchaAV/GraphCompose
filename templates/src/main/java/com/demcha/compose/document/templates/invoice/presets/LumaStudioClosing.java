@@ -1,6 +1,7 @@
 package com.demcha.compose.document.templates.invoice.presets;
 
 import com.demcha.compose.document.dsl.LineBuilder;
+import com.demcha.compose.document.dsl.ParagraphBuilder;
 import com.demcha.compose.document.dsl.SectionBuilder;
 import com.demcha.compose.document.dsl.ShapeBuilder;
 import com.demcha.compose.document.node.DocumentNode;
@@ -49,8 +50,10 @@ import static com.demcha.compose.document.templates.invoice.presets.LumaStudioSt
 import static com.demcha.compose.document.templates.invoice.presets.LumaStudioStyles.TOTALS_WIDTH;
 import static com.demcha.compose.document.templates.invoice.presets.LumaStudioStyles.TOTAL_AMOUNT;
 import static com.demcha.compose.document.templates.invoice.presets.LumaStudioStyles.TOTAL_DUE_AMOUNT;
+import static com.demcha.compose.document.templates.invoice.presets.LumaStudioStyles.TOTAL_DUE_DIGITS;
 import static com.demcha.compose.document.templates.invoice.presets.LumaStudioStyles.TOTAL_DUE_HEIGHT;
 import static com.demcha.compose.document.templates.invoice.presets.LumaStudioStyles.TOTAL_DUE_LABEL;
+import static com.demcha.compose.document.templates.invoice.presets.LumaStudioStyles.TOTAL_DUE_LABEL_ROOM;
 import static com.demcha.compose.document.templates.invoice.presets.LumaStudioStyles.TOTAL_LABEL;
 import static com.demcha.compose.document.templates.invoice.presets.LumaStudioStyles.TRACK_TOTAL_LABEL;
 import static com.demcha.compose.document.templates.invoice.presets.LumaStudioStyles.leading;
@@ -99,15 +102,30 @@ final class LumaStudioClosing {
                                     emphasised ? TOTAL_DUE_LABEL : TOTAL_LABEL,
                                     TRACK_TOTAL_LABEL),
                             TOTALS_LABEL_INSET, 0, LayerAlign.CENTER_LEFT)
-                    .position(paragraph(amount,
-                                    emphasised ? TOTAL_DUE_AMOUNT : TOTAL_AMOUNT,
-                                    TextAlign.RIGHT),
+                    .position(emphasised && InvoiceFigures.digits(amount) > TOTAL_DUE_DIGITS
+                                    ? longTotal(amount)
+                                    : paragraph(amount,
+                                            emphasised ? TOTAL_DUE_AMOUNT : TOTAL_AMOUNT,
+                                            TextAlign.RIGHT),
                             -TOTALS_AMOUNT_INSET, 0, LayerAlign.CENTER_RIGHT);
             if (emphasised) {
                 container.fillColor(PANEL_HIGHLIGHT)
                         .margin(new DocumentInsets(LINE_PITCH * 0.23, 0, 0, 0));
             }
         });
+    }
+
+    /** A total that would run into its label: smaller, in what the label leaves of the band. */
+    private static DocumentNode longTotal(String amount) {
+        return new ParagraphBuilder()
+                .text(amount)
+                .textStyle(TOTAL_DUE_AMOUNT)
+                .autoSize(InvoiceFigures.fitted(amount, TOTAL_DUE_AMOUNT.size()))
+                .align(TextAlign.RIGHT)
+                .lineSpacing(0)
+                .padding(new DocumentInsets(0, 0, 0, TOTAL_DUE_LABEL_ROOM + TOTALS_AMOUNT_INSET))
+                .margin(DocumentInsets.zero())
+                .build();
     }
 
     /** The hairline that closes the totals and opens the pair below. */

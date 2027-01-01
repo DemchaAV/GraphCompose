@@ -82,6 +82,12 @@ final class LumaStudioStyles {
     static final double PARTIES_LEFT_WEIGHT = 0.4748;
     static final double CLOSING_LEFT_WEIGHT = 0.4146;
     static final double[] TABLE_RATIOS = {0.0630, 0.3124, 0.0980, 0.2395, 0.0742, 0.2129};
+
+    /** How many digits wide a quantity, a price and an amount are that fit their columns at the size of the text. */
+    static final double QUANTITY_DIGITS = 7;
+    static final double PRICE_DIGITS = 18;
+    static final double AMOUNT_DIGITS = 13;
+
     static final double TOTALS_WIDTH = CONTENT_WIDTH * 0.6204;
 
     // -- type ------------------------------------------------------------
@@ -129,6 +135,10 @@ final class LumaStudioStyles {
     static final double TITLE_RULE_TO_METADATA = 15.3;
     static final double TOTALS_LABEL_INSET = 41.8;
     static final double TOTALS_AMOUNT_INSET = 13.0;
+
+    /** What the label of the total keeps of its band, and how many digits wide a total is that fits beside it. */
+    static final double TOTAL_DUE_LABEL_ROOM = 105;
+    static final double TOTAL_DUE_DIGITS = 14;
     static final double RULE_THICKNESS = 0.56;
     static final double TABLE_RULE_THICKNESS = 0.62;
 

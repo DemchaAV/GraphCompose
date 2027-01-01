@@ -281,6 +281,20 @@ final class SubscriptionStyles {
      */
     static final double[] COLUMN_PX = {67, 413, 96, 116, 151, 116};
     static final double COLUMN_TOTAL_PX = 959.0;
+    static final int DESCRIPTION = 1;
+    static final int QUANTITY = 2;
+    static final int UNIT_PRICE = 3;
+    static final int AMOUNT = 5;
+
+    /** The narrowest the description gets where the figures of a document need its room. */
+    static final double DESCRIPTION_MIN_PX = 240;
+
+    /** How many digits wide a quantity, and a price or an amount, is that fits its column. */
+    static final double QUANTITY_DIGITS = 5;
+    static final double MONEY_DIGITS = 8;
+
+    /** The widest digit of the table's text. */
+    static final double DIGIT_PX = TABLE_BODY_SIZE * 0.521 / PX;
 
     static final double CELL_PAD_L = px(17);
     static final double CELL_PAD_R = px(25);
@@ -309,6 +323,10 @@ final class SubscriptionStyles {
             (COLUMN_PX[0] + COLUMN_PX[1] + COLUMN_PX[2]) / COLUMN_TOTAL_PX;
     static final double TOTALS_LABEL_SHARE = 0.50;
     static final double TOTALS_PAD_H = px(25);
+
+    /** How many digits wide a row's amount, and the total, is that fits its column. */
+    static final double TOTALS_ROW_DIGITS = 13;
+    static final double TOTAL_DUE_DIGITS = 8;
     static final double TOTALS_PAD_V = px(12.6);
     static final double TOTALS_DUE_PAD_V = px(8.45);
     static final double TOTALS_RULE = px(3);

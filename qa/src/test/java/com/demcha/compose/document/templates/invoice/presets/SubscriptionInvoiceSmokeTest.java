@@ -19,7 +19,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class SubscriptionInvoiceSmokeTest {
 
@@ -66,7 +65,7 @@ class SubscriptionInvoiceSmokeTest {
     }
 
     @Test
-    void aCurrencyWhoseMarkTheColumnCannotHoldIsRejectedRatherThanOverflowed() {
+    void aCurrencyKnownByItsCodeGetsTheRoomItNeeds() throws Exception {
         StructuredInvoiceData base = SubscriptionInvoiceFixtures.invoice();
         StructuredInvoiceData data = StructuredInvoiceData.builder()
                 .brand(base.brand()).supplier(base.supplier()).masthead(base.masthead())
@@ -74,15 +73,10 @@ class SubscriptionInvoiceSmokeTest {
                 .serviceLines(base.serviceLines()).totals(base.totals())
                 .payment(base.payment()).notes(base.notes())
                 .currencyCode("ZZZ").build();
-        // The design writes money with a one-character mark and its columns are
-        // measured for one, so a currency the runtime knows only by its
-        // three-letter code does not fit the unit-price column. Widening it
-        // would be a different sheet, so the render is refused where it happens
-        // rather than letting the figure run under its neighbour — a defect a
-        // reader would have to catch by eye.
-        assertThatThrownBy(() -> render(data))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("column");
+        // The columns are measured for a one-character mark. A currency the
+        // runtime knows only by its three-letter code takes more, and the
+        // description gives it.
+        assertThat(textOf(render(data))).contains("ZZZ18.00").contains("ZZZ1,136.40");
     }
 
     // -- what a reader can act on --------------------------------------

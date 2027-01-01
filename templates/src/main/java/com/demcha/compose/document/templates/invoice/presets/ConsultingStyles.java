@@ -47,6 +47,9 @@ final class ConsultingStyles {
     /** #, description, service period, qty, unit price, amount. */
     static final double[] TABLE_RATIOS = {0.050, 0.341, 0.218, 0.110, 0.154, 0.127};
 
+    /** How many digits wide a price or an amount is that fits its column at the size of the text. */
+    static final double MONEY_DIGITS = 12;
+
     static final double TABLE_CELL_HORIZONTAL_PADDING = 5.0;
     static final double DESCRIPTION_CONTENT_WIDTH =
             CONTENT_WIDTH * TABLE_RATIOS[1] - 2.0 * TABLE_CELL_HORIZONTAL_PADDING;

@@ -306,7 +306,7 @@ final class InvoiceProposalDecisions {
             // Five capitals are wider than the column, which does not grow and does not wrap. Fewer are drawn.
             refusal("lineItems[].quantity" + WIDE_MARK, COLUMN_TOO_NARROW, invoices("Classic", "Modern")),
             refusal("serviceLines.columns.index" + WIDE_MARK, COLUMN_TOO_NARROW, invoices("Consulting")),
-            refusal("currencyCode" + WIDE_MARK, COLUMN_TOO_NARROW, invoices("Platform", "Subscription")),
+            refusal("currencyCode" + WIDE_MARK, COLUMN_TOO_NARROW, invoices("Platform")),
             refusal("timeline.phases[].number" + WIDE_MARK, COLUMN_TOO_NARROW, proposals("Editorial")),
 
             // The rows are in a block that may not break, and are higher than the page.

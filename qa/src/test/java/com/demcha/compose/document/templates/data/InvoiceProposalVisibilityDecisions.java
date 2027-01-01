@@ -206,7 +206,7 @@ final class InvoiceProposalVisibilityDecisions {
             refused("PlatformInvoice", LONG, HIGHER_THAN_A_PAGE, "masthead.entries[] [10 rows]",
                     "masthead.entries[] [20 rows]", "payment.fields[] [20 rows]", "totals.rows[] [20 rows]"),
 
-            refused("SubscriptionInvoice", LONG, COLUMN, "currencyCode", "serviceLines.lines[].title",
+            refused("SubscriptionInvoice", LONG, COLUMN, "currencyCode",
                     "serviceLines.lines[].vatRate", "totals.rows[].label", "totals.totalLabel"),
             refused("SubscriptionInvoice", LONG, ROW, "brand.name"),
             refused("SubscriptionInvoice", LONG, HIGHER_THAN_A_PAGE, "masthead.entries[] [10 rows]",

@@ -15,6 +15,7 @@ import com.demcha.compose.document.table.DocumentTableStyle;
 import com.demcha.compose.document.table.DocumentTableTextAnchor;
 import com.demcha.compose.document.templates.data.invoice.InvoiceServiceLines;
 
+import static com.demcha.compose.document.templates.invoice.presets.LumaStudioStyles.AMOUNT_DIGITS;
 import static com.demcha.compose.document.templates.invoice.presets.LumaStudioStyles.BODY;
 import static com.demcha.compose.document.templates.invoice.presets.LumaStudioStyles.BODY_BOLD;
 import static com.demcha.compose.document.templates.invoice.presets.LumaStudioStyles.CONTENT_WIDTH;
@@ -30,6 +31,8 @@ import static com.demcha.compose.document.templates.invoice.presets.LumaStudioSt
 import static com.demcha.compose.document.templates.invoice.presets.LumaStudioStyles.PAD_HEADER_RIGHT;
 import static com.demcha.compose.document.templates.invoice.presets.LumaStudioStyles.PAD_INDEX;
 import static com.demcha.compose.document.templates.invoice.presets.LumaStudioStyles.PAD_NUMERIC;
+import static com.demcha.compose.document.templates.invoice.presets.LumaStudioStyles.PRICE_DIGITS;
+import static com.demcha.compose.document.templates.invoice.presets.LumaStudioStyles.QUANTITY_DIGITS;
 import static com.demcha.compose.document.templates.invoice.presets.LumaStudioStyles.TABLE_HEADER;
 import static com.demcha.compose.document.templates.invoice.presets.LumaStudioStyles.TABLE_RATIOS;
 import static com.demcha.compose.document.templates.invoice.presets.LumaStudioStyles.TABLE_RULE_THICKNESS;
@@ -90,18 +93,18 @@ final class LumaStudioLines {
                     DocumentTableCell.node(description(line))
                             .withStyle(cellStyle(BODY,
                                     DocumentTableTextAnchor.CENTER_LEFT, PAD_DESCRIPTION)),
-                    DocumentTableCell.text(quantity(line))
-                            .withStyle(cellStyle(BODY,
-                                    DocumentTableTextAnchor.CENTER, PAD_NUMERIC)),
-                    DocumentTableCell.text(money(currencyCode, line.unitPrice()))
-                            .withStyle(cellStyle(BODY,
-                                    DocumentTableTextAnchor.CENTER, PAD_NUMERIC)),
+                    InvoiceFigures.cell(quantity(line), QUANTITY_DIGITS,
+                            cellStyle(BODY, DocumentTableTextAnchor.CENTER, PAD_NUMERIC),
+                            TextAlign.CENTER),
+                    InvoiceFigures.cell(money(currencyCode, line.unitPrice()), PRICE_DIGITS,
+                            cellStyle(BODY, DocumentTableTextAnchor.CENTER, PAD_NUMERIC),
+                            TextAlign.CENTER),
                     DocumentTableCell.text(line.vatRate())
                             .withStyle(cellStyle(BODY,
                                     DocumentTableTextAnchor.CENTER, PAD_NUMERIC)),
-                    DocumentTableCell.text(money(currencyCode, line.amount()))
-                            .withStyle(cellStyle(BODY_BOLD,
-                                    DocumentTableTextAnchor.CENTER_RIGHT, PAD_AMOUNT)));
+                    InvoiceFigures.cell(money(currencyCode, line.amount()), AMOUNT_DIGITS,
+                            cellStyle(BODY_BOLD, DocumentTableTextAnchor.CENTER_RIGHT, PAD_AMOUNT),
+                            TextAlign.RIGHT));
             itemRule(table);
         }
     }

@@ -195,6 +195,7 @@ final class ObsidianLines {
                 .name(name)
                 .text(value)
                 .textStyle(plain(FIGURE_SIZE, INK))
+                .autoSize(InvoiceFigures.fitted(value, FIGURE_SIZE))
                 .align(align)
                 .margin(new DocumentInsets(0, align == TextAlign.RIGHT ? CELL_PAD_R : 0, 0, 0)));
     }

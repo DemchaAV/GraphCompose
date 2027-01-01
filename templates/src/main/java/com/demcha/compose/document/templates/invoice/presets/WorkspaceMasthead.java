@@ -164,8 +164,18 @@ final class WorkspaceMasthead {
             WorkspaceWidgets.textLines(lines, "IssuerAddressLine", supplier.addressLines(),
                     BODY_SIZE, INK);
         });
+        boolean registered = !supplier.registrationNumber().isBlank();
+        if (registered) {
+            // One text and not a labelled row: the label column is as wide as
+            // "VAT No." takes, and "Company No." is wider.
+            cell.addParagraph(p -> p
+                    .name("IssuerRegistration")
+                    .text(RegistrationLine.of(supplier.registrationLabel(), supplier.registrationNumber()))
+                    .textStyle(style(BODY_SIZE, INK, DocumentTextDecoration.DEFAULT))
+                    .margin(new DocumentInsets(gap(38, BODY_SIZE), 0, 0, 0)));
+        }
         renderLabelledRow(cell, "Issuer", supplier.taxRegistrationLabel(),
-                supplier.taxRegistrationNumber(), ISSUER_TAX_LABEL_W, gap(38, BODY_SIZE));
+                supplier.taxRegistrationNumber(), ISSUER_TAX_LABEL_W, gap(registered ? 27.5 : 38, BODY_SIZE));
     }
 
     private static void renderMeta(SectionBuilder cell, List<InvoiceMasthead.Entry> entries) {

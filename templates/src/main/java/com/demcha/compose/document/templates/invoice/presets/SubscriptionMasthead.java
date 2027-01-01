@@ -147,6 +147,15 @@ final class SubscriptionMasthead {
                     ContactUri.mailLink(supplier.email()));
             contact(block, "Website", "W", supplier.website(),
                     ContactUri.webLink(supplier.website()));
+            // One text and not a channel: the label column is made for a letter
+            // or a short word, and "Company No." is wider.
+            if (!supplier.registrationNumber().isBlank()) {
+                block.addParagraph(p -> p
+                        .name("SupplierRegistration")
+                        .text(RegistrationLine.of(supplier.registrationLabel(),
+                                supplier.registrationNumber()))
+                        .textStyle(plain(BODY_SIZE, INK)));
+            }
             contact(block, "Registration", supplier.taxRegistrationLabel(),
                     supplier.taxRegistrationNumber(), null);
         });
@@ -163,7 +172,7 @@ final class SubscriptionMasthead {
      */
     private static void contact(SectionBuilder block, String name, String label,
                                 String value, DocumentLinkOptions link) {
-        if (value.isBlank() || label.isBlank()) {
+        if (value.isBlank()) {
             return;
         }
         layeredRow(block, "Contact" + name, line -> {

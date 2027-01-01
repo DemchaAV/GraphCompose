@@ -15,6 +15,12 @@ follow semantic versioning; release dates are ISO 8601.
   the supplier's `registrationNumber`, and Subscription a tax number without a label. Each is a line under the
   party's address or contacts. An invoice that has none of these numbers looks as before; one that
   has them is longer by those lines, and a page that was full to the foot goes on to a second.
+- **Invoices print prices, amounts and totals as they are given.** The invoices that take their amounts as
+  numbers rounded them to two decimal places, so a price of 0.0035 read 0.00, and 1,234.567 dinars 1,234.57.
+  `MeteredInvoice` and `PlatformInvoice` rounded a price to four places, and Platform and `ConsultingInvoice` a
+  quantity to two. Every figure now keeps the decimal places of its `BigDecimal`, and has no fewer than two, or
+  than its currency. An amount you worked out and did not round is printed with all its places: give it with
+  the scale you want to see.
 - **DOCX: underscores in code are no longer missing in Word.** `page_count` in a code block read as
   `page count`, on screen and in the PDF Word saves, and the tails of g, p and y lost their end. The
   characters were in the file; Word draws `Courier` in Courier New, whose underscore lies deeper than

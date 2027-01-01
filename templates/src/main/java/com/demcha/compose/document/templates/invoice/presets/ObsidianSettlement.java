@@ -114,7 +114,7 @@ final class ObsidianSettlement {
                                 TOTALS_VALUE_SIZE, false, 0, false)),
                         -TOTALS_RULE_OVERHANG, 0, -TOTALS_RULE_OVERHANG)));
 
-        double valueShare = HALF + TOTAL_DUE_EXTRA_PLACE_SHARE * ObsidianText.placesPastTwo(currencyCode);
+        double valueShare = HALF + TOTAL_DUE_EXTRA_PLACE_SHARE * InvoiceFigures.placesPastTwo(currencyCode);
         layeredRow(cell, "TotalDue", row -> {
             row.spacing(0)
                     // Centred, not baseline-aligned: the label's ink band and the

@@ -54,8 +54,7 @@ import static com.demcha.compose.document.templates.invoice.presets.MeteredStyle
  * <p>Metered rates are fractions of a currency unit: an hour of compute at
  * 0.0680 rounds to 0.07 at an amount's two places, which is a different price
  * and multiplies out to a different bill. A unit price is written at its own
- * scale, between two and four places; every other figure on the sheet is
- * written at two. Figures state their locale rather than inheriting it, so the
+ * scale, and so is every amount, with no fewer than two places. Figures state their locale rather than inheriting it, so the
  * same data renders the same sheet on any machine.</p>
  *
  * <h2>The lockup is the caller's</h2>

@@ -82,7 +82,7 @@ final class MerchantLines {
             table.columns(columns.toArray(new DocumentTableColumn[0]));
             renderHeader(table, serviceLines.columns(), currencyCode);
             for (int i = 0; i < lines.size(); i++) {
-                table.rowCells(List.of(rowCell(lines.get(i), i)));
+                table.rowCells(List.of(rowCell(lines.get(i), i, currencyCode)));
             }
         });
     }
@@ -128,7 +128,8 @@ final class MerchantLines {
     }
 
     /** One service line: a bordered cell across every column, holding a row of five. */
-    private static DocumentTableCell rowCell(InvoiceServiceLines.Line line, int index) {
+    private static DocumentTableCell rowCell(InvoiceServiceLines.Line line, int index,
+                                             String currencyCode) {
         double pad = (TABLE_ROW_H - descriptionHeight()) / 2.0;
         DocumentTableStyle cellStyle = DocumentTableStyle.builder()
                 .padding(DocumentInsets.zero())
@@ -156,10 +157,10 @@ final class MerchantLines {
                     .text(MerchantText.quantity(line.quantity()))
                     .textStyle(style(CELL_SIZE, INK)).align(TextAlign.CENTER));
             row.addParagraph(p -> p.name("LineUnitPrice_" + index)
-                    .text(MerchantText.money(line.unitPrice()))
+                    .text(MerchantText.money(currencyCode, line.unitPrice()))
                     .textStyle(style(CELL_SIZE, INK)).align(TextAlign.CENTER));
             row.addParagraph(p -> p.name("LineAmount_" + index)
-                    .text(MerchantText.money(line.amount()))
+                    .text(MerchantText.money(currencyCode, line.amount()))
                     .textStyle(style(CELL_SIZE, INK)).align(TextAlign.CENTER));
         });
         return new DocumentTableCell(List.of(), cellStyle, COLUMN_SHARES.length, 1,

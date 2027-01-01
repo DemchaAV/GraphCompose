@@ -190,7 +190,7 @@ final class WorkspaceSettlement {
                             .textStyle(style(TOTALS_SIZE, INK, DocumentTextDecoration.DEFAULT)));
                     row.addParagraph(p -> p
                             .name(name + "Value")
-                            .text(WorkspaceText.money(entry.amount()))
+                            .text(WorkspaceText.money(currencyCode, entry.amount()))
                             .textStyle(style(TOTALS_SIZE, INK, DocumentTextDecoration.DEFAULT))
                             .align(TextAlign.RIGHT));
                 });

@@ -9,9 +9,7 @@ import com.demcha.compose.document.templates.api.DocumentTemplate;
 import com.demcha.compose.document.templates.data.invoice.StructuredInvoiceData;
 import com.demcha.compose.document.templates.data.invoice.StructuredInvoiceDocumentSpec;
 
-import java.util.Currency;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 
 import static com.demcha.compose.document.templates.invoice.presets.LumaStudioStyles.BANNER_HEIGHT;
@@ -114,7 +112,7 @@ public final class LumaStudioInvoice {
         public void compose(DocumentSession document, StructuredInvoiceDocumentSpec spec) {
             Objects.requireNonNull(document, "document");
             StructuredInvoiceData data = Objects.requireNonNull(spec, "spec").invoice();
-            String currency = currencyMark(data.currencyCode());
+            String currency = data.currencyCode();
 
             renderChrome(document);
 
@@ -194,27 +192,6 @@ public final class LumaStudioInvoice {
                             .textColor(ON_DARK)
                             .showSeparator(false)
                             .build());
-        }
-
-        /**
-         * The mark amounts are written with, for the currency the data states.
-         *
-         * <p>The model carries the ISO code, and this sheet prints a symbol
-         * against every figure, so the code is the authority and the symbol is
-         * derived from it — two stated fields could disagree, and then the
-         * document would contradict itself. A code the platform does not know
-         * prints as itself rather than as nothing, so an amount is never left
-         * bare.</p>
-         */
-        private static String currencyMark(String currencyCode) {
-            if (currencyCode.isBlank()) {
-                return "";
-            }
-            try {
-                return Currency.getInstance(currencyCode).getSymbol(Locale.ENGLISH);
-            } catch (IllegalArgumentException unknownCode) {
-                return currencyCode;
-            }
         }
     }
 }

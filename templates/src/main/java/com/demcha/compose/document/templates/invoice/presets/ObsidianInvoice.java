@@ -97,8 +97,8 @@ import static com.demcha.compose.document.templates.invoice.presets.ObsidianWidg
  * rate may lose their confirmation by it.</p>
  *
  * <p>The tax is rounded half up to the currency's smallest unit, a whole yen for
- * one. Every amount is printed with two decimal places, or with three in dinars,
- * and half of the last one is rounded away from zero. Two amounts agree where
+ * one, and half a unit away from zero. An amount of the author's is not rounded: it
+ * keeps its decimal places, and has two at least, or three in dinars. Two amounts agree where
  * they are no more than one such unit apart, and the taxes and their total
  * where they are no more than one for each line. A refund has its tax below
  * zero.</p>

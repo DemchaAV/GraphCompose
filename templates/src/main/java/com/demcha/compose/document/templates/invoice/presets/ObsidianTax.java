@@ -97,7 +97,7 @@ final class ObsidianTax {
     static List<String> cells(String currencyCode, String columnLabel,
                               List<InvoiceServiceLines.Line> lines,
                               List<InvoiceTotalsBlock.Row> totals) {
-        BigDecimal unit = BigDecimal.ONE.movePointLeft(ObsidianText.places(currencyCode));
+        BigDecimal unit = BigDecimal.ONE.movePointLeft(InvoiceFigures.currencyPlaces(currencyCode));
         List<String> cells = new ArrayList<>();
         List<Integer> withoutRate = new ArrayList<>();
         BigDecimal sum = BigDecimal.ZERO;

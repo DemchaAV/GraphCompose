@@ -1,12 +1,9 @@
 package com.demcha.compose.document.templates.data;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import java.util.stream.Stream;
 
 import static com.demcha.compose.document.templates.data.InvoiceProposalDecisions.invoices;
-import static com.demcha.compose.document.templates.data.InvoiceProposalDecisions.structuredInvoices;
 
 /**
  * The figures the invoices print wrong today, and those they do not draw the invoice with.
@@ -47,20 +44,6 @@ final class InvoiceMoneyDecisions {
 
     // ---------------------------------------------------------------- wrong figures
 
-    private static final String TWO_PLACES = "an amount is written with two decimal places whatever the author "
-            + "gave, and the rest is rounded off";
-    private static final String PRICE_AS_AN_AMOUNT = "a price is written as an amount is, with two decimal places "
-            + "whatever the author gave, and the rest is rounded off";
-    private static final String FOUR_PLACES = "a price has the author's decimal places, but no more than four, and "
-            + "the rest is rounded off";
-    private static final String A_THIRD_PLACE = "every currency is written with two decimal places, and this one has "
-            + "three";
-    private static final String THE_AUTHORS_PLACES = "a price has the author's decimal places, from two to four, and "
-            + "this currency has three, which the preset does not know";
-    private static final String QUANTITY_OF_TWO_PLACES = "a quantity is written with two decimal places, and the "
-            + "rest is rounded off";
-    private static final String MEASURED_QUANTITY = "a quantity with a unit is written with two decimal places, and "
-            + "the rest is rounded off";
     private static final String DASH = "a dash is printed where the author gave zero, so the reader does not see the "
             + "quantity. The preset's Javadoc announces it, which does not make it right";
     private static final String BROKEN = "the number is wider than its place, and is broken after its decimal point "
@@ -71,37 +54,7 @@ final class InvoiceMoneyDecisions {
             + "code nowhere. The page says it only where the author writes it in another field too";
 
     static final List<Wrong> WRONG = List.of(
-            // decimal places
-            wrong("price 0.0035", "0.00", PRICE_AS_AN_AMOUNT, invoicesBut("Metered", "Platform")),
-            wrong("price 0.00001", "0.00", PRICE_AS_AN_AMOUNT, invoicesBut("Metered", "Platform")),
-            wrong("price 0.00001", "0.0000", FOUR_PLACES, invoices("Metered", "Platform")),
-            wrong("price 0.125", "0.12", PRICE_AS_AN_AMOUNT, invoicesBut("Metered", "Obsidian", "Platform")),
-            wrong("price 0.125", "0.13", PRICE_AS_AN_AMOUNT, invoices("Obsidian")),
-            wrong("price 12.500", "12.50", PRICE_AS_AN_AMOUNT, invoicesBut("Metered", "Platform")),
-            wrong("price 1.005 in KWD", "1.00", PRICE_AS_AN_AMOUNT, invoicesBut("Metered", "Obsidian", "Platform")),
-            wrong("price 3.25 in KWD", "3.25", A_THIRD_PLACE, invoicesBut("Metered", "Obsidian", "Platform")),
-            wrong("price 3.25 in KWD", "3.25", THE_AUTHORS_PLACES, invoices("Metered", "Platform")),
-            wrong("amount 0.125", "0.12", TWO_PLACES, invoicesBut("Obsidian")),
-            wrong("amount 0.125", "0.13", TWO_PLACES, invoices("Obsidian")),
-            wrong("amount 2.010 in KWD", "2.01", TWO_PLACES, invoicesBut("Obsidian")),
-            wrong("amount 3.25 in KWD", "3.25", A_THIRD_PLACE, invoicesBut("Obsidian")),
-            wrong("row of the totals 0.125", "0.12", TWO_PLACES, invoicesBut("Obsidian")),
-            wrong("row of the totals 0.125", "0.13", TWO_PLACES, invoices("Obsidian")),
-            wrong("row of the totals 5.260 in KWD", "5.26", TWO_PLACES, invoicesBut("Obsidian")),
-            wrong("row of the totals 0.263 in KWD", "0.26", TWO_PLACES, invoicesBut("Obsidian")),
-            wrong("total 0.125", "0.12", TWO_PLACES, invoicesBut("Obsidian")),
-            wrong("total 0.125", "0.13", TWO_PLACES, invoices("Obsidian")),
-            wrong("total 5.523 in KWD", "5.52", TWO_PLACES, invoicesBut("Obsidian")),
-            wrong("total 1234.567 in KWD", "1,234.57", TWO_PLACES, invoicesBut("Obsidian", "Subscription")),
-            wrong("quantity 0.125", "0.13", QUANTITY_OF_TWO_PLACES, invoices("Consulting")),
-            wrong("quantity 0.125 hrs", "0.13", QUANTITY_OF_TWO_PLACES, invoices("Consulting")),
-            wrong("quantity 0.125 hrs", "0.12", MEASURED_QUANTITY, invoices("Platform")),
-            wrong("quantity 3.377", "3.38", QUANTITY_OF_TWO_PLACES, invoices("Consulting")),
-            wrong("quantity 3.377 hrs", "3.38", QUANTITY_OF_TWO_PLACES, invoices("Consulting")),
-            wrong("quantity 3.377 hrs", "3.38", MEASURED_QUANTITY, invoices("Platform")),
-            wrong("quantity 0.0005", "0.00", QUANTITY_OF_TWO_PLACES, invoices("Consulting")),
-            wrong("quantity 0.0005 hrs", "0.00", QUANTITY_OF_TWO_PLACES, invoices("Consulting")),
-            wrong("quantity 0.0005 hrs", "0.00", MEASURED_QUANTITY, invoices("Platform")),
+            // zero
             wrong("quantity 0", "—", DASH, invoices("Merchant")),
             wrong("quantity 0 hrs", "—", DASH, invoices("Merchant")),
 
@@ -162,11 +115,5 @@ final class InvoiceMoneyDecisions {
 
     private static Refused refused(String figure, String message, List<String> presets) {
         return new Refused(figure, message, presets);
-    }
-
-    private static List<String> invoicesBut(String... names) {
-        List<String> others = new ArrayList<>(structuredInvoices());
-        Stream.of(names).forEach(name -> others.removeAll(invoices(name)));
-        return List.copyOf(others);
     }
 }

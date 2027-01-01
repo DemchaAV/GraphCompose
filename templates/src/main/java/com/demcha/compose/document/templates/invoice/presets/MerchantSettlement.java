@@ -233,7 +233,7 @@ final class MerchantSettlement {
                     row.addParagraph(p -> p.text(entry.label())
                             .textStyle(style(TOTALS_LABEL_SIZE, INK)));
                     row.addParagraph(p -> p
-                            .text(MerchantText.money(entry.amount()))
+                            .text(MerchantText.money(currencyCode, entry.amount()))
                             .textStyle(style(TOTALS_VALUE_SIZE, INK))
                             .align(TextAlign.RIGHT));
                 });

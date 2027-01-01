@@ -51,9 +51,9 @@ final class LumaStudioLines {
     }
 
     static void render(PageFlowBuilder page, InvoiceServiceLines serviceLines,
-                       String currencySymbol) {
+                       String currencyCode) {
         page.addTable(table -> {
-            compose(table, serviceLines, currencySymbol);
+            compose(table, serviceLines, currencyCode);
             // The dark header band is the region a continuation page needs:
             // without this a second page carries five unlabelled money columns.
             table.repeatHeader();
@@ -61,7 +61,7 @@ final class LumaStudioLines {
     }
 
     private static void compose(TableBuilder table, InvoiceServiceLines serviceLines,
-                                String currencySymbol) {
+                                String currencyCode) {
         InvoiceServiceLines.Columns columns = serviceLines.columns();
         DocumentTableStyle centred = headerStyle(
                 DocumentTableTextAnchor.CENTER, PAD_HEADER_CENTRE);
@@ -93,13 +93,13 @@ final class LumaStudioLines {
                     DocumentTableCell.text(quantity(line))
                             .withStyle(cellStyle(BODY,
                                     DocumentTableTextAnchor.CENTER, PAD_NUMERIC)),
-                    DocumentTableCell.text(money(currencySymbol, line.unitPrice()))
+                    DocumentTableCell.text(money(currencyCode, line.unitPrice()))
                             .withStyle(cellStyle(BODY,
                                     DocumentTableTextAnchor.CENTER, PAD_NUMERIC)),
                     DocumentTableCell.text(line.vatRate())
                             .withStyle(cellStyle(BODY,
                                     DocumentTableTextAnchor.CENTER, PAD_NUMERIC)),
-                    DocumentTableCell.text(money(currencySymbol, line.amount()))
+                    DocumentTableCell.text(money(currencyCode, line.amount()))
                             .withStyle(cellStyle(BODY_BOLD,
                                     DocumentTableTextAnchor.CENTER_RIGHT, PAD_AMOUNT)));
             itemRule(table);

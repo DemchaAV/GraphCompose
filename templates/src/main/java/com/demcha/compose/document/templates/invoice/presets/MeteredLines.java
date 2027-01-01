@@ -134,7 +134,7 @@ final class MeteredLines {
                         .text(MeteredText.quantityWithUnit(line.quantity(), line.unit()))
                         .textStyle(CELL).align(TextAlign.CENTER))
                 .addParagraph(p -> p.name("LineUnitPrice_" + index)
-                        .text(MeteredText.codedRate(currencyCode, line.unitPrice()))
+                        .text(MeteredText.codedMoney(currencyCode, line.unitPrice()))
                         .textStyle(CELL).align(TextAlign.CENTER))
                 .addParagraph(p -> p.name("LineAmount_" + index)
                         .text(MeteredText.codedMoney(currencyCode, line.amount()))

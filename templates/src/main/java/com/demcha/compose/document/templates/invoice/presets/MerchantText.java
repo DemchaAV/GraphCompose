@@ -1,36 +1,29 @@
 package com.demcha.compose.document.templates.invoice.presets;
 
 import java.math.BigDecimal;
-import java.text.NumberFormat;
-import java.util.Locale;
 
 /**
  * How the Merchant invoice writes its figures.
  *
  * <p>This design states its currency once in each money column's caption and
  * writes the figures under it bare, carrying the code only on the grand total,
- * which stands under no caption. The locale is stated rather than inherited, so
- * the same data renders the same sheet on any machine.</p>
+ * which stands under no caption.</p>
  */
 final class MerchantText {
 
     private MerchantText() {
     }
 
-    /** An amount, grouped and to two places, with no currency against it. */
-    static String money(BigDecimal value) {
-        NumberFormat format = NumberFormat.getNumberInstance(Locale.ENGLISH);
-        format.setGroupingUsed(true);
-        format.setMinimumFractionDigits(2);
-        format.setMaximumFractionDigits(2);
-        return format.format(value);
+    /** A price or an amount at the precision the author gave it, with no currency against it. */
+    static String money(String currencyCode, BigDecimal value) {
+        return InvoiceFigures.money(currencyCode, value);
     }
 
     /** An amount behind its currency code, for the one figure that stands alone. */
     static String coded(String currencyCode, BigDecimal value) {
         return currencyCode == null || currencyCode.isBlank()
-                ? money(value)
-                : currencyCode.trim() + " " + money(value);
+                ? money(currencyCode, value)
+                : currencyCode.trim() + " " + money(currencyCode, value);
     }
 
     /** A caption with its currency stated once, the way this design labels a money column. */

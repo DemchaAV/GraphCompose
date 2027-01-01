@@ -48,6 +48,9 @@ final class ObsidianMasthead {
     private static final double[] RULE_AT = {117.5, 160.5, 199.5, 239.5};
     private static final double[] ROW_AT = {135, 175, 215, 255};
 
+    /** What a row after the measured ones adds to the stack. */
+    private static final double ROW_PITCH = 40;
+
     private ObsidianMasthead() {
     }
 
@@ -111,17 +114,17 @@ final class ObsidianMasthead {
                 .textStyle(bold(META_NUMBER_SIZE, ACCENT))
                 .margin(capTop(82 - 52, META_NUMBER_SIZE, false, LINE_BOX * META_LABEL_SIZE)));
 
-        for (int i = 1; i < entries.size() && i <= RULE_AT.length; i++) {
+        for (int i = 1; i < entries.size(); i++) {
             InvoiceMasthead.Entry entry = entries.get(i);
             int at = i - 1;
             String name = "MetaRow_" + at;
             double gapAboveRule = at == 0
                     ? capGap(RULE_AT[0] - 82, META_NUMBER_SIZE, true, 0, false)
-                    : capGap(RULE_AT[at] - ROW_AT[at - 1], META_VALUE_SIZE, false, 0, false);
+                    : capGap(at(RULE_AT, at) - at(ROW_AT, at - 1), META_VALUE_SIZE, false, 0, false);
             cell.addLine(line -> rule(line, name + "Rule", META_COL_W, HAIRLINE)
                     .margin(new DocumentInsets(Math.max(0, gapAboveRule), 0, 0, 0)));
             double gapBelowRule =
-                    px(ROW_AT[at] - RULE_AT[at]) - RULE_BOX - topBearing(META_VALUE_SIZE, false);
+                    px(at(ROW_AT, at) - at(RULE_AT, at)) - RULE_BOX - topBearing(META_VALUE_SIZE, false);
             layeredRow(cell, name, row -> {
                 row.spacing(0)
                         .margin(new DocumentInsets(Math.max(0, gapBelowRule), 0, 0, 0))
@@ -137,5 +140,11 @@ final class ObsidianMasthead {
                         .align(TextAlign.RIGHT));
             });
         }
+    }
+
+    /** A measured position, or the last of them carried on at the stack's pitch. */
+    private static double at(double[] measured, int index) {
+        int last = measured.length - 1;
+        return index <= last ? measured[index] : measured[last] + (index - last) * ROW_PITCH;
     }
 }

@@ -16,6 +16,7 @@ import com.demcha.compose.document.templates.data.invoice.InvoiceTotalsBlock;
 
 import java.util.List;
 
+import static com.demcha.compose.document.templates.invoice.presets.ObsidianStyles.CARD_GAP;
 import static com.demcha.compose.document.templates.invoice.presets.ObsidianStyles.CARD_RADIUS;
 import static com.demcha.compose.document.templates.invoice.presets.ObsidianStyles.CARD_STROKE;
 import static com.demcha.compose.document.templates.invoice.presets.ObsidianStyles.CELL_PAD_L;
@@ -84,7 +85,7 @@ final class ObsidianLines {
                     .stroke(CARD_STROKE)
                     .cornerRadius(CARD_RADIUS)
                     .padding(new DocumentInsets(0, TABLE_INSET, 0, TABLE_INSET))
-                    .margin(new DocumentInsets(px(28), 0, 0, 0));
+                    .margin(new DocumentInsets(CARD_GAP, 0, 0, 0));
             card.addTable(table -> {
                 table.name("LineItems")
                         .width(TABLE_W)

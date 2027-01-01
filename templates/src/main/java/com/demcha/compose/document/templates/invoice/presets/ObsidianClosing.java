@@ -56,7 +56,13 @@ final class ObsidianClosing {
                     .columns(DocumentRowColumn.fixed(px(73)),
                             DocumentRowColumn.weight(1),
                             DocumentRowColumn.fixed(px(160)));
-            row.addSection("ClosingDisc", cell -> cell.spacing(0).add(closingDisc(brand, supplier)));
+            row.addSection("ClosingDisc", cell -> {
+                cell.spacing(0);
+                DocumentNode disc = closingDisc(brand, supplier);
+                if (disc != null) {
+                    cell.add(disc);
+                }
+            });
             row.addSection("ClosingText", text -> {
                 text.spacing(Math.max(0, px(1448 - 1423) - LINE_BOX * CLOSING_SIZE));
                 if (!payment.signOff().isBlank()) {
@@ -90,7 +96,7 @@ final class ObsidianClosing {
         });
     }
 
-    /** The same mark the issuer's card carries, at the band's smaller size. */
+    /** The same mark the issuer's card carries, at the band's smaller size, or nothing where it has none. */
     private static DocumentNode closingDisc(InvoiceBrand brand, InvoiceContactBlock supplier) {
         double diameter = px(46);
         if (brand.logo() != null) {
@@ -104,6 +110,9 @@ final class ObsidianClosing {
         String letters = monogram.isBlank()
                 ? initials(brand.name().isBlank() ? supplier.legalName() : brand.name())
                 : monogram;
+        if (letters.isBlank()) {
+            return null;
+        }
         return ObsidianWidgets.disc("ClosingDiscShape", DISC_CLOSING,
                 new com.demcha.compose.document.dsl.ParagraphBuilder()
                         .name("ClosingDiscInitials")

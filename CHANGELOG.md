@@ -28,6 +28,12 @@ follow semantic versioning; release dates are ISO 8601.
   figure is now set smaller, on one line, and Subscription's columns of figures take the room they need from the
   description.
 - **`MerchantInvoice` prints a quantity of zero as 0.** It printed a dash.
+- **`ObsidianInvoice` prints the parties whole.** It left out the delivery party, the supplier's phone, website
+  and legal footnote, the line under the customer's name, the payment's account holder and the contacts of the
+  notes. Of an address it printed three lines, and of the masthead five entries. All of them are printed now, the
+  delivery party in a card of its own. An invoice that has none of them looks as before; one that has them is
+  longer, and may go on to a second page. A masthead or a party higher than a page is refused with an exception.
+  A party without a name no longer draws an empty disc.
 - **An invoice in dollars or yen says which.** `LumaStudioInvoice`, `ObsidianInvoice` and `SubscriptionInvoice`
   write amounts with the currency's sign, and `$` and `¥` belong to several currencies. The label of the total
   now names the code, as in `Total due (USD)`. An invoice in pounds or euros reads as before.

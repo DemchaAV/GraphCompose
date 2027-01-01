@@ -67,6 +67,8 @@ final class ObsidianStyles {
 
     static final double CONTENT_W = PAGE_W - MARGIN_L - MARGIN_R;
     static final double CARD_GUTTER = px(38);
+    /** Between a card and the one under it. */
+    static final double CARD_GAP = px(28);
     static final double HALF = 0.5;
 
     // ------------------------------------------------------------------

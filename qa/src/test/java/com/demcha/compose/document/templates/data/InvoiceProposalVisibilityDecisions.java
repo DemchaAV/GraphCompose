@@ -191,9 +191,10 @@ final class InvoiceProposalVisibilityDecisions {
             refused("ModernInvoice", LONG, TABLE, "lineItems[].description"),
             refused("ModernInvoice", LONG, HIGHER_THAN_A_PAGE, "notes[] [20 rows]", "paymentTerms[] [20 rows]"),
 
-            refused("ObsidianInvoice", LONG, HIGHER_THAN_A_PAGE, "notes.paragraphs[] [20 rows]",
-                    "payment.fields[] [10 rows]", "payment.fields[] [20 rows]", "totals.rows[] [10 rows]",
-                    "totals.rows[] [20 rows]"),
+            refused("ObsidianInvoice", LONG, HIGHER_THAN_A_PAGE, "billTo.addressLines[] [20 rows]",
+                    "masthead.entries[] [20 rows]", "notes.paragraphs[] [20 rows]",
+                    "payment.fields[] [10 rows]", "payment.fields[] [20 rows]", "supplier.addressLines[] [20 rows]",
+                    "totals.rows[] [10 rows]", "totals.rows[] [20 rows]"),
 
             refused("PaymentsInvoice", LONG, HIGHER_THAN_A_PAGE, "masthead.entries[].label",
                     "masthead.entries[] [10 rows]", "masthead.entries[] [20 rows]", "payment.fields[] [20 rows]",

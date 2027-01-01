@@ -102,6 +102,7 @@ final class InvoiceProposalDecisions {
                     invoices("Consulting", "Metered", "Payments", "Platform", "Subscription", "Workspace")),
             exempt(Exemption.NAME_BESIDE_LOGO, "brand.name", invoices("Consulting")),
             exempt(Exemption.EVIDENT_CAPTION, "billTo.emailLabel", invoices("Obsidian")),
+            exempt(Exemption.EVIDENT_CAPTION, "shipTo.emailLabel", invoices("Obsidian")),
             exempt(Exemption.EVIDENT_CAPTION, "serviceLines.columns.index", invoices("LumaStudio")),
             exempt(Exemption.EVIDENT_CAPTION, "investment.itemHeader", proposals("Indigo")),
             exempt(Exemption.EVIDENT_CAPTION, "investment.amountHeader", proposals("Indigo")),
@@ -126,8 +127,6 @@ final class InvoiceProposalDecisions {
             + "so leaving out the caption is not covered by its exemption";
     private static final String NO_NUMBER_COLUMN = "the preset prints no line's number, and here the author's number is not "
             + "the line's place, so the reader cannot tell it";
-    private static final String THREE_ADDRESS_LINES = "the preset prints the first three address lines and drops the rest, "
-            + "so the address on the page is not whole";
 
     static final List<Loss> LOSSES = List.of(
             // brand
@@ -146,34 +145,28 @@ final class InvoiceProposalDecisions {
                     invoices("Consulting")),
 
             // supplier
-            loss("supplier.addressLines[] [after row 3]", THREE_ADDRESS_LINES, invoices("Obsidian")),
-            loss("supplier.phone", NEVER_READ, invoices("Obsidian", "Payments", "Workspace")),
+            loss("supplier.phone", NEVER_READ, invoices("Payments", "Workspace")),
             loss("supplier.phone" + NOT_IN_THE_NOTICE, "looked for in the words of the due notice, to make a link "
                     + "of it there; where the notice does not say it, it is dropped", invoices("Subscription")),
             loss("supplier.email", NEVER_READ, invoices("Payments", "Workspace")),
-            loss("supplier.website", NEVER_READ, invoices("Obsidian", "Payments")),
-            loss("supplier.legalFootnote", NEVER_READ, invoices("Consulting", "LumaStudio", "Merchant", "Obsidian",
+            loss("supplier.website", NEVER_READ, invoices("Payments")),
+            loss("supplier.legalFootnote", NEVER_READ, invoices("Consulting", "LumaStudio", "Merchant",
                     "Payments", "Platform", "Subscription", "Workspace")),
 
-            // masthead
-            loss("masthead.entries[] [after row 5]", "the preset prints the first five entries and drops the rest, "
-                    + "and nothing on the page says there are more", invoices("Obsidian")),
-
             // billed-to and shipped-to parties
-            loss("billTo.subline", NEVER_READ, invoices("Merchant", "Metered", "Obsidian", "Platform")),
-            loss("billTo.addressLines[] [after row 3]", THREE_ADDRESS_LINES, invoices("Obsidian")),
+            loss("billTo.subline", NEVER_READ, invoices("Merchant", "Metered", "Platform")),
             loss("billTo.email", NEVER_READ, invoices("LumaStudio", "Merchant", "Metered", "Payments", "Platform",
                     "Subscription", "Workspace")),
             loss("billTo.emailLabel", CAPTION_OF_A_LOSS, invoices("LumaStudio", "Merchant", "Metered", "Payments",
                     "Platform", "Subscription", "Workspace")),
-            loss("shipTo.heading", NEVER_READ, invoices("Consulting", "Obsidian")),
-            loss("shipTo.name", NEVER_READ, invoices("Consulting", "Obsidian")),
-            loss("shipTo.subline", NEVER_READ, invoices("Consulting", "Merchant", "Metered", "Obsidian", "Platform")),
-            loss("shipTo.addressLines[]", NEVER_READ, invoices("Consulting", "Obsidian")),
-            loss("shipTo.email", NEVER_READ, structuredInvoices()),
-            loss("shipTo.emailLabel", CAPTION_OF_A_LOSS, structuredInvoices()),
-            loss("shipTo.registrationLabel", NEVER_READ, invoices("Consulting", "Obsidian")),
-            loss("shipTo.registrationNumber", NEVER_READ, invoices("Consulting", "Obsidian")),
+            loss("shipTo.heading", NEVER_READ, invoices("Consulting")),
+            loss("shipTo.name", NEVER_READ, invoices("Consulting")),
+            loss("shipTo.subline", NEVER_READ, invoices("Consulting", "Merchant", "Metered", "Platform")),
+            loss("shipTo.addressLines[]", NEVER_READ, invoices("Consulting")),
+            loss("shipTo.email", NEVER_READ, structuredInvoicesBut("Obsidian")),
+            loss("shipTo.emailLabel", CAPTION_OF_A_LOSS, structuredInvoicesBut("Obsidian")),
+            loss("shipTo.registrationLabel", NEVER_READ, invoices("Consulting")),
+            loss("shipTo.registrationNumber", NEVER_READ, invoices("Consulting")),
 
             // summary
             loss("summary.heading", NEVER_READ, structuredInvoicesBut("Consulting")),
@@ -209,16 +202,17 @@ final class InvoiceProposalDecisions {
             loss("payment.dueNoticeEmphasis" + NOT_IN_THE_NOTICE, "looked for in the due notice, to set it apart "
                     + "there; where the notice does not say it, it is dropped", invoices("Consulting", "Obsidian")),
             loss("payment.dueNoticeEmphasis" + NOT_IN_THE_NOTICE, NEVER_READ, invoices("LumaStudio", "Subscription")),
-            loss("payment.accountHolder", NEVER_READ, structuredInvoicesBut("LumaStudio")),
+            loss("payment.accountHolder", NEVER_READ,
+                    invoices("Consulting", "Merchant", "Metered", "Payments", "Platform", "Subscription", "Workspace")),
             loss("payment.signOff", NEVER_READ, invoices("Consulting", "Merchant", "Metered", "Platform", "Workspace")),
             loss("notes.paragraphs[] [after row 1]", "the preset prints the first paragraph and drops every "
                     + "later one", invoices("Workspace")),
             loss("notes.contactEmail" + NOT_IN_THE_NOTES, LINKED_ONLY,
                     invoices("Consulting", "Merchant", "Metered", "Platform", "Workspace")),
-            loss("notes.contactEmail", NEVER_READ, invoices("LumaStudio", "Obsidian", "Subscription")),
+            loss("notes.contactEmail", NEVER_READ, invoices("LumaStudio", "Subscription")),
             loss("notes.contactPhone" + NOT_IN_THE_NOTES, LINKED_ONLY, invoices("Consulting", "Metered", "Platform")),
             loss("notes.contactPhone", NEVER_READ,
-                    invoices("LumaStudio", "Merchant", "Obsidian", "Subscription", "Workspace")),
+                    invoices("LumaStudio", "Merchant", "Subscription", "Workspace")),
 
             // the invoice of ready-made texts
             loss("title", "the header says INVOICE whatever title the author gave, and that title is nowhere on the page. "
@@ -311,7 +305,7 @@ final class InvoiceProposalDecisions {
 
             // The rows are in a block that may not break, and are higher than the page.
             refusal("masthead.entries[] [40 rows]", BLOCK_TOO_HIGH,
-                    invoices("Consulting", "LumaStudio", "Merchant", "Metered", "Subscription", "Workspace")),
+                    invoices("Consulting", "LumaStudio", "Merchant", "Metered", "Obsidian", "Subscription", "Workspace")),
             refusal("totals.rows[] [40 rows]", BLOCK_TOO_HIGH,
                     invoices("Merchant", "Metered", "Obsidian", "Payments", "Subscription", "Workspace")),
             refusal("notes.paragraphs[] [40 rows]", BLOCK_TOO_HIGH, invoices("Obsidian", "Subscription")),
@@ -366,8 +360,6 @@ final class InvoiceProposalDecisions {
             Map.entry("MerchantInvoice", List.of("serviceLines.lines[].lineNumber")),
             Map.entry("MeteredInvoice", List.of("brand.monogramTop", "brand.monogramBottom",
                     "serviceLines.lines[].lineNumber")),
-            Map.entry("ObsidianInvoice", List.of("billTo.emailLabel", "payment.dueNoticeEmphasis",
-                    "serviceLines.lines[].icon")),
             Map.entry("PaymentsInvoice", List.of("brand.monogramTop", "brand.monogramBottom",
                     "serviceLines.lines[].lineNumber")),
             Map.entry("PlatformInvoice", List.of("brand.monogramTop", "brand.monogramBottom",

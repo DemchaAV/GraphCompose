@@ -48,6 +48,7 @@ import static com.demcha.compose.document.templates.invoice.presets.PaymentsStyl
 import static com.demcha.compose.document.templates.invoice.presets.PaymentsStyles.TOTALS_RULE_W;
 import static com.demcha.compose.document.templates.invoice.presets.PaymentsStyles.TOTALS_TEXT_INSET;
 import static com.demcha.compose.document.templates.invoice.presets.PaymentsStyles.TOTALS_VALUE_SIZE;
+import static com.demcha.compose.document.templates.invoice.presets.PaymentsStyles.TOTAL_DUE_EXTRA_PLACE_SHARE;
 import static com.demcha.compose.document.templates.invoice.presets.PaymentsStyles.TOTAL_DUE_LABEL_SIZE;
 import static com.demcha.compose.document.templates.invoice.presets.PaymentsStyles.TOTAL_DUE_SUB_SIZE;
 import static com.demcha.compose.document.templates.invoice.presets.PaymentsStyles.TOTAL_DUE_VALUE_SIZE;
@@ -233,6 +234,8 @@ final class PaymentsSettlement {
      */
     private static void renderDuePanel(SectionBuilder cell, InvoicePaymentBlock payment,
                                        InvoiceTotalsBlock totals, String currencyCode) {
+        double valueShare = 0.5
+                + TOTAL_DUE_EXTRA_PLACE_SHARE * InvoiceFigures.placesPastTwo(currencyCode);
         cell.addSection("TotalDuePanel", panel -> {
             panel.spacing(0)
                     .fillColor(INK)
@@ -240,7 +243,8 @@ final class PaymentsSettlement {
                     .padding(DUE_PAD)
                     .keepTogether();
             PaymentsWidgets.layeredRow(panel, "TotalDueRow", row -> {
-                row.spacing(0).verticalAlign(RowVerticalAlign.CENTER).evenWeights();
+                row.spacing(0).verticalAlign(RowVerticalAlign.CENTER)
+                        .weights(1 - valueShare, valueShare);
                 row.addSection("TotalDueText", text -> {
                     text.spacing(0);
                     text.addParagraph(p -> p

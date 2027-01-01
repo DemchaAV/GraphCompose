@@ -6,9 +6,6 @@ import java.awt.Font;
 import java.awt.font.FontRenderContext;
 import java.io.InputStream;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
-import java.text.NumberFormat;
-import java.util.Locale;
 import java.util.Objects;
 
 import static com.demcha.compose.document.templates.invoice.presets.ConsultingStyles.DESCRIPTION_CONTENT_WIDTH;
@@ -83,28 +80,26 @@ final class ConsultingText {
     }
 
     /**
-     * Formats a quantity at two decimal places, without grouping.
+     * Formats a quantity without grouping, at the precision the author gave it and with
+     * no fewer than two decimal places.
      *
      * @param value the quantity
      * @return the formatted quantity
      */
     static String decimal(BigDecimal value) {
-        return value.setScale(2, RoundingMode.HALF_UP).toPlainString();
+        return value.setScale(Math.max(2, value.scale())).toPlainString();
     }
 
     /**
-     * Formats an amount with thousands grouping and two decimal places. The
-     * currency itself is printed in the column header, not per figure.
+     * Formats a price or an amount with thousands grouping, at the precision the author
+     * gave it. The currency itself is printed in the column header, not per figure.
      *
-     * @param value the amount
+     * @param currencyCode the currency the amount is in
+     * @param value        the amount
      * @return the formatted amount
      */
-    static String money(BigDecimal value) {
-        NumberFormat format = NumberFormat.getNumberInstance(Locale.ENGLISH);
-        format.setGroupingUsed(true);
-        format.setMinimumFractionDigits(2);
-        format.setMaximumFractionDigits(2);
-        return format.format(value);
+    static String money(String currencyCode, BigDecimal value) {
+        return InvoiceFigures.money(currencyCode, value);
     }
 
     /**

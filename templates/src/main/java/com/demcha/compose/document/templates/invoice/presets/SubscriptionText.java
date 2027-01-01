@@ -1,7 +1,6 @@
 package com.demcha.compose.document.templates.invoice.presets;
 
 import java.math.BigDecimal;
-import java.text.NumberFormat;
 import java.util.Currency;
 import java.util.Locale;
 
@@ -20,14 +19,14 @@ final class SubscriptionText {
     }
 
     /**
-     * An amount behind its currency symbol.
+     * A price or an amount behind its currency symbol, at the precision the author gave it.
      *
      * @param currencyCode the code the invoice is billed in
      * @param value        the amount
      * @return the amount as the sheet prints it
      */
     static String money(String currencyCode, BigDecimal value) {
-        return symbol(currencyCode) + amount(value);
+        return symbol(currencyCode) + InvoiceFigures.money(currencyCode, value);
     }
 
     /**
@@ -62,13 +61,5 @@ final class SubscriptionText {
         } catch (IllegalArgumentException notACurrency) {
             return currencyCode.trim();
         }
-    }
-
-    private static String amount(BigDecimal value) {
-        NumberFormat format = NumberFormat.getNumberInstance(Locale.ENGLISH);
-        format.setGroupingUsed(true);
-        format.setMinimumFractionDigits(2);
-        format.setMaximumFractionDigits(2);
-        return format.format(value);
     }
 }

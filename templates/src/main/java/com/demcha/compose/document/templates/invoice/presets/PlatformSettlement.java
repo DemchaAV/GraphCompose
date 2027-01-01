@@ -214,7 +214,7 @@ final class PlatformSettlement {
                             .evenWeights();
                     row.addParagraph(p -> p.text(entry.label()).textStyle(style(BODY_SIZE, BODY)));
                     row.addParagraph(p -> p
-                            .text(PlatformText.money(entry.amount()))
+                            .text(PlatformText.money(currencyCode, entry.amount()))
                             .textStyle(style(BODY_SIZE, INK))
                             .align(TextAlign.RIGHT));
                 });

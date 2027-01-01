@@ -82,7 +82,7 @@ final class WorkspaceLines {
                 List<InvoiceServiceLines.Line> lines = serviceLines.lines();
                 for (int i = 0; i < lines.size(); i++) {
                     table.rowCells(DocumentTableCell
-                            .node(renderLine(lines.get(i), i))
+                            .node(renderLine(lines.get(i), i, currencyCode))
                             .withStyle(ITEM_CELL_STYLE));
                 }
             });
@@ -125,7 +125,8 @@ final class WorkspaceLines {
     }
 
     /** The five columns, as a row inside the row's single cell. */
-    private static DocumentNode renderLine(InvoiceServiceLines.Line line, int index) {
+    private static DocumentNode renderLine(InvoiceServiceLines.Line line, int index,
+                                           String currencyCode) {
         int n = index + 1;
         RowBuilder row = new RowBuilder();
         row.name("Item" + n)
@@ -167,8 +168,8 @@ final class WorkspaceLines {
         valueCell(row, "ItemPlan" + n, line.servicePeriod());
         valueCell(row, "ItemQuantity" + n,
                 WorkspaceText.quantityWithUnit(line.quantity(), line.unit()));
-        valueCell(row, "ItemUnitPrice" + n, WorkspaceText.money(line.unitPrice()));
-        valueCell(row, "ItemAmount" + n, WorkspaceText.money(line.amount()));
+        valueCell(row, "ItemUnitPrice" + n, WorkspaceText.money(currencyCode, line.unitPrice()));
+        valueCell(row, "ItemAmount" + n, WorkspaceText.money(currencyCode, line.amount()));
         return row.build();
     }
 

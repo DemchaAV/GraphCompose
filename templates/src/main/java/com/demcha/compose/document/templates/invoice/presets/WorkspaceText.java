@@ -1,7 +1,6 @@
 package com.demcha.compose.document.templates.invoice.presets;
 
 import java.math.BigDecimal;
-import java.text.NumberFormat;
 import java.util.Currency;
 import java.util.Locale;
 
@@ -22,13 +21,9 @@ final class WorkspaceText {
     private WorkspaceText() {
     }
 
-    /** An amount, grouped and always to two places. */
-    static String money(BigDecimal value) {
-        NumberFormat format = NumberFormat.getNumberInstance(Locale.ENGLISH);
-        format.setGroupingUsed(true);
-        format.setMinimumFractionDigits(2);
-        format.setMaximumFractionDigits(2);
-        return format.format(value);
+    /** A price or an amount at the precision the author gave it. */
+    static String money(String currencyCode, BigDecimal value) {
+        return InvoiceFigures.money(currencyCode, value);
     }
 
     /** A quantity, written without trailing zeros a whole number does not need. */
@@ -65,8 +60,8 @@ final class WorkspaceText {
      */
     static String coded(String currencyCode, BigDecimal value) {
         return currencyCode == null || currencyCode.isBlank()
-                ? money(value)
-                : currencyCode.trim() + " " + money(value);
+                ? money(currencyCode, value)
+                : currencyCode.trim() + " " + money(currencyCode, value);
     }
 
     /**

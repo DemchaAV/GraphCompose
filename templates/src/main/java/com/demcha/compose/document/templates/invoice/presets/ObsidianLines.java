@@ -205,7 +205,7 @@ final class ObsidianLines {
      * are wider by it and the description is narrower.
      */
     private static DocumentRowColumn[] columnWidths(String currencyCode) {
-        double extra = EXTRA_PLACE_SHARE * ObsidianText.placesPastTwo(currencyCode);
+        double extra = EXTRA_PLACE_SHARE * InvoiceFigures.placesPastTwo(currencyCode);
         DocumentRowColumn[] columns = new DocumentRowColumn[COLUMN_SHARES.length];
         double assigned = 0;
         for (int i = 0; i < COLUMN_SHARES.length - 1; i++) {

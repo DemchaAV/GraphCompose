@@ -18,8 +18,9 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Every amount of the sheet has two decimal places, or those of the currency's smallest unit where it has more, and is
- * rounded one way: the tax of a line and the tax in the totals are the same figure, and have to look the same.
+ * An amount of the author's keeps its decimal places, and has two at least, or those of the currency's smallest unit where
+ * it has more. The tax the sheet works out has those of the currency, so the tax of a line and the tax in the totals are the
+ * same figure and look the same.
  */
 class ObsidianInvoiceCurrencyTest {
 
@@ -39,13 +40,13 @@ class ObsidianInvoiceCurrencyTest {
 
     @ParameterizedTest(name = "{1} {0}")
     @CsvSource(delimiter = '|', value = {
-            "GBP|0.125|£0.13",
-            "GBP|0.135|£0.14",
-            "GBP|0.1249|£0.12",
-            "GBP|-0.125|£-0.13",
-            "KWD|0.0005|KWD0.001",
-            "KWD|0.00049|KWD0.000"})
-    void halfASmallestUnitGoesAwayFromZeroAsTheTaxDoes(String code, BigDecimal amount, String printed) {
+            "GBP|0.125|£0.125",
+            "GBP|0.135|£0.135",
+            "GBP|0.1249|£0.1249",
+            "GBP|-0.125|£-0.125",
+            "KWD|0.0005|KWD0.0005",
+            "KWD|0.00049|KWD0.00049"})
+    void anAmountOfTheAuthorsIsNotRounded(String code, BigDecimal amount, String printed) {
         assertThat(ObsidianText.money(code, amount)).isEqualTo(printed);
     }
 

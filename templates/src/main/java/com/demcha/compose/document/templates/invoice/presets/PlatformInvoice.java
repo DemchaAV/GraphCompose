@@ -61,9 +61,9 @@ import static com.demcha.compose.document.templates.invoice.presets.PlatformStyl
  *
  * <h2>A rate is not an amount, and usage is not a tally</h2>
  *
- * <p>A unit price is written at the precision it is quoted at, between two
- * places and four: a rate of 0.0670 rounded to an amount's two places is a
- * different price. Usage that names a unit carries two places even on a whole
+ * <p>A unit price is written at the precision it is quoted at, with no
+ * fewer than two places: a rate of 0.0670 rounded to two places is a different
+ * price. Usage that names a unit carries two places at least, even on a whole
  * number, because the meter reads to that precision; usage that names none is a
  * count of whole things and is written bare. The currency is stated once per
  * money column and the figures under it are bare. Figures state their locale

@@ -1,8 +1,6 @@
 package com.demcha.compose.document.templates.invoice.presets;
 
 import java.math.BigDecimal;
-import java.text.NumberFormat;
-import java.util.Locale;
 
 /**
  * How the Platform invoice writes its figures.
@@ -14,42 +12,34 @@ import java.util.Locale;
  */
 final class PlatformText {
 
-    /** A metered rate is quoted to four places; an amount and a count to two. */
-    private static final int RATE_MAX_DIGITS = 4;
-    private static final int MONEY_DIGITS = 2;
+    /** The decimal places a measured count has at least. */
+    private static final int MEASURED_DIGITS = 2;
 
     private PlatformText() {
     }
 
-    /** An amount, grouped and to two places. */
-    static String money(BigDecimal value) {
-        return decimal(value, MONEY_DIGITS, MONEY_DIGITS);
+    /**
+     * A price or an amount at the precision the author gave it.
+     *
+     * <p>Metered rates are fractions of a currency unit — an hour of compute at
+     * 0.0670 rounds to 0.07 at two places, which is a different price and multiplies
+     * out to a different bill.</p>
+     */
+    static String money(String currencyCode, BigDecimal value) {
+        return InvoiceFigures.money(currencyCode, value);
     }
 
     /** An amount behind its currency code, for the one figure that stands alone. */
     static String coded(String currencyCode, BigDecimal value) {
         return currencyCode == null || currencyCode.isBlank()
-                ? money(value)
-                : currencyCode.trim() + " " + money(value);
-    }
-
-    /**
-     * A unit price at the precision it is quoted at.
-     *
-     * <p>Metered rates are fractions of a currency unit — an hour of compute at
-     * 0.0670 rounds to 0.07 at an amount's two places, which is a different price
-     * and multiplies out to a different bill. A rate is written at its own scale,
-     * never at fewer than two places and never at more than four.</p>
-     */
-    static String rate(BigDecimal value) {
-        int digits = Math.min(Math.max(value.scale(), MONEY_DIGITS), RATE_MAX_DIGITS);
-        return decimal(value, digits, digits);
+                ? money(currencyCode, value)
+                : currencyCode.trim() + " " + money(currencyCode, value);
     }
 
     /**
      * A usage figure, written the way the design writes it.
      *
-     * <p>Usage that names a unit is a measurement and carries two places even
+     * <p>Usage that names a unit is a measurement and carries two places at least, even
      * when it lands on a whole number — 730.00 hours, 250.00 gigabytes — because
      * the meter reads to that precision and a bare "730" claims it did not.
      * Usage that names no unit is a tally of whole things, and the design writes
@@ -66,14 +56,6 @@ final class PlatformText {
                     ? stripped.toBigInteger().toString()
                     : stripped.toPlainString();
         }
-        return decimal(value, MONEY_DIGITS, MONEY_DIGITS);
-    }
-
-    private static String decimal(BigDecimal value, int min, int max) {
-        NumberFormat format = NumberFormat.getNumberInstance(Locale.ENGLISH);
-        format.setGroupingUsed(true);
-        format.setMinimumFractionDigits(min);
-        format.setMaximumFractionDigits(max);
-        return format.format(value);
+        return InvoiceFigures.grouped(value, MEASURED_DIGITS);
     }
 }

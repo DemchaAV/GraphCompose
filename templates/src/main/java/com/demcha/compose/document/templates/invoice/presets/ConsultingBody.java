@@ -141,9 +141,9 @@ final class ConsultingBody {
                             .withStyle(tableStyle(fill, DocumentTableTextAnchor.CENTER)),
                     DocumentTableCell.lines(decimal(line.quantity()), line.unit())
                             .withStyle(tableStyle(fill, DocumentTableTextAnchor.CENTER)),
-                    DocumentTableCell.text(money(line.unitPrice()))
+                    DocumentTableCell.text(money(data.currencyCode(), line.unitPrice()))
                             .withStyle(tableStyle(fill, DocumentTableTextAnchor.CENTER_RIGHT)),
-                    DocumentTableCell.text(money(line.amount()))
+                    DocumentTableCell.text(money(data.currencyCode(), line.amount()))
                             .withStyle(tableStyle(fill, DocumentTableTextAnchor.CENTER_RIGHT)));
         }
     }
@@ -184,7 +184,7 @@ final class ConsultingBody {
                 .margin(6, 0, 0, (float) (CONTENT_WIDTH - TOTALS_WIDTH))
                 .spacing(1);
         for (InvoiceTotalsBlock.Row row : totals.rows()) {
-            totalsBand(section, row.label(), money(row.amount()), false);
+            totalsBand(section, row.label(), money(data.currencyCode(), row.amount()), false);
         }
         section.addLine(line -> line
                 .horizontal(TOTALS_WIDTH)
@@ -194,7 +194,7 @@ final class ConsultingBody {
         String totalLabel = data.currencyCode().isBlank()
                 ? totals.totalLabel()
                 : totals.totalLabel() + " (" + data.currencyCode() + ")";
-        totalsBand(section, totalLabel, money(totals.totalAmount()), true);
+        totalsBand(section, totalLabel, money(data.currencyCode(), totals.totalAmount()), true);
     }
 
     private static void totalsBand(SectionBuilder section,

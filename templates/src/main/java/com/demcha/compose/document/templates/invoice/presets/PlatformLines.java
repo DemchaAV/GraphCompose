@@ -87,7 +87,7 @@ final class PlatformLines {
             table.rowCells(separatorCells());
             List<InvoiceServiceLines.Line> lines = serviceLines.lines();
             for (int i = 0; i < lines.size(); i++) {
-                table.rowCells(bodyCells(lines.get(i), i));
+                table.rowCells(bodyCells(lines.get(i), i, currencyCode));
                 table.rowCells(separatorCells());
             }
         });
@@ -147,15 +147,16 @@ final class PlatformLines {
     }
 
     /** One usage row: a composed description cell and five plain ones. */
-    private static List<DocumentTableCell> bodyCells(InvoiceServiceLines.Line line, int index) {
+    private static List<DocumentTableCell> bodyCells(InvoiceServiceLines.Line line, int index,
+                                                     String currencyCode) {
         double pad = (TABLE_ROW_H - descriptionHeight()) / 2.0;
         List<String> values = List.of(
                 "",
                 line.servicePeriod(),
                 line.region(),
                 "",
-                PlatformText.rate(line.unitPrice()),
-                PlatformText.money(line.amount()));
+                PlatformText.money(currencyCode, line.unitPrice()),
+                PlatformText.money(currencyCode, line.amount()));
         List<DocumentTableCell> cells = new ArrayList<>();
         for (int i = 0; i < WEIGHTS.length; i++) {
             DocumentInsets insets = CENTRED[i]

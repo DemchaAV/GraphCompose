@@ -155,6 +155,9 @@ final class PaymentsStyles {
     static final double TOTAL_DUE_LABEL_SIZE = sizeB(13.04);
     static final double TOTAL_DUE_SUB_SIZE = sizeR(10.79);
     static final double TOTAL_DUE_VALUE_SIZE = sizeB(22.18);
+
+    /** What the total takes from its label for a decimal place past the second: a digit's width. */
+    static final double TOTAL_DUE_EXTRA_PLACE_SHARE = 0.05;
     static final double NOTES_LABEL_SIZE = sizeB(10.29);
     static final double NOTES_BODY_SIZE = sizeR(10.07);
     static final double FOOTER_DUE_TITLE_SIZE = sizeB(10.16);

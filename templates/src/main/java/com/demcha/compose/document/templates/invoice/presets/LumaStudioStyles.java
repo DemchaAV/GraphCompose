@@ -12,7 +12,7 @@ import com.demcha.compose.document.templates.core.text.TextStyles;
 import com.demcha.compose.font.FontName;
 
 import java.math.BigDecimal;
-import java.text.NumberFormat;
+import java.util.Currency;
 import java.util.Locale;
 
 /**
@@ -336,21 +336,34 @@ final class LumaStudioStyles {
 
     /**
      * A figure written the way this sheet writes money: the currency mark,
-     * then grouped digits to two places.
+     * then grouped digits at the precision the author gave them.
      *
-     * <p>The formatter is built per call rather than shared: {@link NumberFormat}
-     * is not thread-safe, and a document is cheap to format beside a static
-     * monitor every render on every thread would queue behind.</p>
-     *
-     * @param currencySymbol the mark to prefix
-     * @param value          the figure
+     * @param currencyCode the code the invoice is billed in
+     * @param value        the figure
      * @return the formatted amount
      */
-    static String money(String currencySymbol, BigDecimal value) {
-        NumberFormat format = NumberFormat.getNumberInstance(Locale.ENGLISH);
-        format.setGroupingUsed(true);
-        format.setMinimumFractionDigits(2);
-        format.setMaximumFractionDigits(2);
-        return currencySymbol + format.format(value);
+    static String money(String currencyCode, BigDecimal value) {
+        return currencyMark(currencyCode) + InvoiceFigures.money(currencyCode, value);
+    }
+
+    /**
+     * The mark amounts are written with, for the currency the data states.
+     *
+     * <p>The model carries the ISO code, and this sheet prints a symbol
+     * against every figure, so the code is the authority and the symbol is
+     * derived from it — two stated fields could disagree, and then the
+     * document would contradict itself. A code the platform does not know
+     * prints as itself rather than as nothing, so an amount is never left
+     * bare.</p>
+     */
+    private static String currencyMark(String currencyCode) {
+        if (currencyCode.isBlank()) {
+            return "";
+        }
+        try {
+            return Currency.getInstance(currencyCode).getSymbol(Locale.ENGLISH);
+        } catch (IllegalArgumentException unknownCode) {
+            return currencyCode;
+        }
     }
 }

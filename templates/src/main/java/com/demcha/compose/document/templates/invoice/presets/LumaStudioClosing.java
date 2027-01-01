@@ -76,17 +76,17 @@ final class LumaStudioClosing {
      * filled total-due band.
      */
     static void renderTotals(SectionBuilder section, InvoiceTotalsBlock totals,
-                             String currencySymbol) {
+                             String currencyCode) {
         section.name("Totals")
                 .keepTogether()
                 .spacing(0)
                 .margin(new DocumentInsets(
                         TABLE_TO_TOTALS, 0, 0, CONTENT_WIDTH - TOTALS_WIDTH));
         for (InvoiceTotalsBlock.Row row : totals.rows()) {
-            totalsRow(section, row.label(), money(currencySymbol, row.amount()), false);
+            totalsRow(section, row.label(), money(currencyCode, row.amount()), false);
         }
         totalsRow(section, totals.totalLabel(),
-                money(currencySymbol, totals.totalAmount()), true);
+                money(currencyCode, totals.totalAmount()), true);
     }
 
     private static void totalsRow(SectionBuilder section, String label, String amount,

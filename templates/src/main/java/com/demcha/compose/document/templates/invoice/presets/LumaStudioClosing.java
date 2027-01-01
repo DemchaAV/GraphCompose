@@ -50,6 +50,8 @@ import static com.demcha.compose.document.templates.invoice.presets.LumaStudioSt
 import static com.demcha.compose.document.templates.invoice.presets.LumaStudioStyles.TOTALS_WIDTH;
 import static com.demcha.compose.document.templates.invoice.presets.LumaStudioStyles.TOTAL_AMOUNT;
 import static com.demcha.compose.document.templates.invoice.presets.LumaStudioStyles.TOTAL_DUE_AMOUNT;
+import static com.demcha.compose.document.templates.invoice.presets.LumaStudioStyles.TOTAL_DUE_CODE_DIGITS;
+import static com.demcha.compose.document.templates.invoice.presets.LumaStudioStyles.TOTAL_DUE_CODE_ROOM;
 import static com.demcha.compose.document.templates.invoice.presets.LumaStudioStyles.TOTAL_DUE_DIGITS;
 import static com.demcha.compose.document.templates.invoice.presets.LumaStudioStyles.TOTAL_DUE_HEIGHT;
 import static com.demcha.compose.document.templates.invoice.presets.LumaStudioStyles.TOTAL_DUE_LABEL;
@@ -86,13 +88,19 @@ final class LumaStudioClosing {
                 .margin(new DocumentInsets(
                         TABLE_TO_TOTALS, 0, 0, CONTENT_WIDTH - TOTALS_WIDTH));
         for (InvoiceTotalsBlock.Row row : totals.rows()) {
-            totalsRow(section, row.label(), money(currencyCode, row.amount()), false);
+            totalsRow(section, row.label(),
+                    paragraph(money(currencyCode, row.amount()), TOTAL_AMOUNT, TextAlign.RIGHT), false);
         }
-        totalsRow(section, totals.totalLabel(),
-                money(currencyCode, totals.totalAmount()), true);
+        String label = InvoiceFigures.totalLabel(totals.totalLabel(), currencyCode);
+        boolean withCode = !label.equals(totals.totalLabel());
+        String amount = money(currencyCode, totals.totalAmount());
+        double fits = TOTAL_DUE_DIGITS - (withCode ? TOTAL_DUE_CODE_DIGITS : 0);
+        totalsRow(section, label, InvoiceFigures.digits(amount) > fits
+                ? longTotal(amount, TOTAL_DUE_LABEL_ROOM + (withCode ? TOTAL_DUE_CODE_ROOM : 0))
+                : paragraph(amount, TOTAL_DUE_AMOUNT, TextAlign.RIGHT), true);
     }
 
-    private static void totalsRow(SectionBuilder section, String label, String amount,
+    private static void totalsRow(SectionBuilder section, String label, DocumentNode amount,
                                   boolean emphasised) {
         section.addContainer(container -> {
             container.name(emphasised ? "TotalDueBand" : "TotalsRow")
@@ -102,12 +110,7 @@ final class LumaStudioClosing {
                                     emphasised ? TOTAL_DUE_LABEL : TOTAL_LABEL,
                                     TRACK_TOTAL_LABEL),
                             TOTALS_LABEL_INSET, 0, LayerAlign.CENTER_LEFT)
-                    .position(emphasised && InvoiceFigures.digits(amount) > TOTAL_DUE_DIGITS
-                                    ? longTotal(amount)
-                                    : paragraph(amount,
-                                            emphasised ? TOTAL_DUE_AMOUNT : TOTAL_AMOUNT,
-                                            TextAlign.RIGHT),
-                            -TOTALS_AMOUNT_INSET, 0, LayerAlign.CENTER_RIGHT);
+                    .position(amount, -TOTALS_AMOUNT_INSET, 0, LayerAlign.CENTER_RIGHT);
             if (emphasised) {
                 container.fillColor(PANEL_HIGHLIGHT)
                         .margin(new DocumentInsets(LINE_PITCH * 0.23, 0, 0, 0));
@@ -116,14 +119,14 @@ final class LumaStudioClosing {
     }
 
     /** A total that would run into its label: smaller, in what the label leaves of the band. */
-    private static DocumentNode longTotal(String amount) {
+    private static DocumentNode longTotal(String amount, double labelRoom) {
         return new ParagraphBuilder()
                 .text(amount)
                 .textStyle(TOTAL_DUE_AMOUNT)
                 .autoSize(InvoiceFigures.fitted(amount, TOTAL_DUE_AMOUNT.size()))
                 .align(TextAlign.RIGHT)
                 .lineSpacing(0)
-                .padding(new DocumentInsets(0, 0, 0, TOTAL_DUE_LABEL_ROOM + TOTALS_AMOUNT_INSET))
+                .padding(new DocumentInsets(0, 0, 0, labelRoom + TOTALS_AMOUNT_INSET))
                 .margin(DocumentInsets.zero())
                 .build();
     }

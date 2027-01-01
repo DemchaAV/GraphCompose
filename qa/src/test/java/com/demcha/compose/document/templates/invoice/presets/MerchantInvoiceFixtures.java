@@ -21,9 +21,8 @@ import java.util.List;
  * fixture behind both is what makes the two comparable — a shift the snapshot
  * catches is a shift in the same document the baseline was recorded from.</p>
  *
- * <p>One of its lines counts nothing, because a fee charged as it falls rather
- * than per unit is what the design's dash is for and a fixture without one would
- * not exercise it.</p>
+ * <p>One of its lines is a fee charged as it falls rather than per unit, with a
+ * quantity of zero, which is printed as the author gave it.</p>
  */
 final class MerchantInvoiceFixtures {
 
@@ -89,7 +88,7 @@ final class MerchantInvoiceFixtures {
         List<InvoiceServiceLines.Line> lines = new ArrayList<>();
         lines.add(line(1, "Coastline Advanced", "Monthly subscription", "Advanced Plan",
                 "1", "399.00", "399.00", "bag"));
-        // Charged as it falls rather than per unit, which is what the dash is for.
+        // Charged as it falls rather than per unit, with a quantity of zero.
         lines.add(line(2, "Payment Processing", "Transaction fee", "As per usage",
                 "0", "0.00", "0.00", "tag"));
         lines.add(line(3, "Additional Staff Accounts", "Staff account", "Additional",

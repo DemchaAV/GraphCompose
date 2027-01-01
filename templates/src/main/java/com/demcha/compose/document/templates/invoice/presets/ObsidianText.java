@@ -1,8 +1,6 @@
 package com.demcha.compose.document.templates.invoice.presets;
 
 import java.math.BigDecimal;
-import java.util.Currency;
-import java.util.Locale;
 
 /**
  * How the Obsidian invoice writes its figures.
@@ -25,7 +23,7 @@ final class ObsidianText {
      * @return the amount as the sheet prints it
      */
     static String money(String currencyCode, BigDecimal value) {
-        return mark(currencyCode) + InvoiceFigures.money(currencyCode, value);
+        return InvoiceFigures.sign(currencyCode) + InvoiceFigures.money(currencyCode, value);
     }
 
     /** A count, bare, with no fraction when it has none. */
@@ -34,16 +32,5 @@ final class ObsidianText {
         return stripped.scale() <= 0
                 ? stripped.toBigInteger().toString()
                 : stripped.toPlainString();
-    }
-
-    private static String mark(String currencyCode) {
-        if (currencyCode == null || currencyCode.isBlank()) {
-            return "";
-        }
-        try {
-            return Currency.getInstance(currencyCode.trim()).getSymbol(Locale.ENGLISH);
-        } catch (IllegalArgumentException notACurrency) {
-            return currencyCode.trim();
-        }
     }
 }

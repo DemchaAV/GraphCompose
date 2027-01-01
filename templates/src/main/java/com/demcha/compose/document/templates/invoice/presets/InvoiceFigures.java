@@ -10,6 +10,7 @@ import java.math.BigDecimal;
 import java.text.NumberFormat;
 import java.util.Currency;
 import java.util.Locale;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -32,6 +33,9 @@ final class InvoiceFigures {
 
     /** A number, with a sign or a currency's code and no more before it. */
     private static final Pattern FIGURE = Pattern.compile("[^0-9]{0,5}[0-9][0-9.,]*");
+
+    /** The signs that several currencies are written with. */
+    private static final Set<String> SHARED_SIGNS = Set.of("$", "¥");
 
     private InvoiceFigures() {
     }
@@ -63,6 +67,38 @@ final class InvoiceFigures {
         format.setMinimumFractionDigits(places);
         format.setMaximumFractionDigits(places);
         return format.format(value);
+    }
+
+    /**
+     * What stands before an amount for its currency: the sign of the code, or the code itself where the
+     * platform knows no sign, or does not know the code. An amount is never left bare.
+     *
+     * @param currencyCode the code the invoice is billed in
+     * @return the sign or the code, empty where there is none
+     */
+    static String sign(String currencyCode) {
+        if (currencyCode == null || currencyCode.isBlank()) {
+            return "";
+        }
+        try {
+            return Currency.getInstance(currencyCode.trim()).getSymbol(Locale.ENGLISH);
+        } catch (IllegalArgumentException notACurrency) {
+            return currencyCode.trim();
+        }
+    }
+
+    /**
+     * The total's label in an invoice that writes its currency as a sign. A dollar and a yen sign belong to
+     * several currencies, so the label names the code: {@code Total due (USD)}.
+     *
+     * @param label        the author's label
+     * @param currencyCode the code the invoice is billed in
+     * @return the label, with the code where the sign does not tell the currency
+     */
+    static String totalLabel(String label, String currencyCode) {
+        return SHARED_SIGNS.contains(sign(currencyCode)) && !label.isBlank() && !label.contains(currencyCode.trim())
+                ? label + " (" + currencyCode.trim() + ")"
+                : label;
     }
 
     /**

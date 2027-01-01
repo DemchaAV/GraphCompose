@@ -1,6 +1,7 @@
 package com.demcha.compose.document.templates.invoice.presets;
 
 import com.demcha.compose.document.dsl.PageFlowBuilder;
+import com.demcha.compose.document.dsl.ParagraphBuilder;
 import com.demcha.compose.document.dsl.SectionBuilder;
 import com.demcha.compose.document.dsl.SpacerBuilder;
 import com.demcha.compose.document.node.TextAlign;
@@ -135,14 +136,30 @@ final class SubscriptionSettlement {
                             .build())
                     .colSpan(2));
             table.rowCells(
-                    totalsCell(totals.totalLabel(), TOTAL_DUE_LABEL_SIZE,
-                            DocumentTableTextAnchor.CENTER_LEFT, TOTALS_DUE_PAD_V),
+                    totalLabelCell(totals.totalLabel(), currencyCode),
                     InvoiceFigures.cell(SubscriptionText.money(currencyCode, totals.totalAmount()),
                             TOTAL_DUE_DIGITS,
                             totalsStyle(TOTAL_DUE_VALUE_SIZE, DocumentTableTextAnchor.CENTER_RIGHT,
                                     TOTALS_DUE_PAD_V),
                             TextAlign.RIGHT));
         });
+    }
+
+    /** The total's label. With the code of a shared sign it takes the cell's whole width, and wraps past that. */
+    private static DocumentTableCell totalLabelCell(String label, String currencyCode) {
+        String named = InvoiceFigures.totalLabel(label, currencyCode);
+        if (named.equals(label)) {
+            return totalsCell(label, TOTAL_DUE_LABEL_SIZE, DocumentTableTextAnchor.CENTER_LEFT, TOTALS_DUE_PAD_V);
+        }
+        return DocumentTableCell.node(new ParagraphBuilder()
+                .name("TotalDueLabel")
+                .text(named)
+                .textStyle(bold(TOTAL_DUE_LABEL_SIZE, INK))
+                .build()).withStyle(DocumentTableStyle.builder()
+                .stroke(NO_RULE)
+                .padding(new DocumentInsets(TOTALS_DUE_PAD_V, 0, TOTALS_DUE_PAD_V, TOTALS_PAD_H))
+                .textAnchor(DocumentTableTextAnchor.CENTER_LEFT)
+                .build());
     }
 
     private static DocumentTableCell totalsCell(String value, double size,

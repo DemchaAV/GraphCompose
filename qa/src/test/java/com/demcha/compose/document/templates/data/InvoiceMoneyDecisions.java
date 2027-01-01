@@ -44,19 +44,8 @@ final class InvoiceMoneyDecisions {
 
     // ---------------------------------------------------------------- wrong figures
 
-    private static final String DASH = "a dash is printed where the author gave zero, so the reader does not see the "
-            + "quantity. The preset's Javadoc announces it, which does not make it right";
-    private static final String SHARED_SIGN = "the sign belongs to several currencies, and the preset prints the "
-            + "code nowhere. The page says it only where the author writes it in another field too";
-
-    static final List<Wrong> WRONG = List.of(
-            // zero
-            wrong("quantity 0", "—", DASH, invoices("Merchant")),
-            wrong("quantity 0 hrs", "—", DASH, invoices("Merchant")),
-
-            // currencies
-            wrong("the currency in USD", "$", SHARED_SIGN, invoices("LumaStudio", "Obsidian", "Subscription")),
-            wrong("the currency in JPY", "¥", SHARED_SIGN, invoices("LumaStudio", "Obsidian", "Subscription")));
+    /** There is none: every preset prints every figure of {@link InvoiceMoneyCase} as the author gave it. */
+    static final List<Wrong> WRONG = List.of();
 
     // ---------------------------------------------------------------- refusals
 
@@ -75,13 +64,5 @@ final class InvoiceMoneyDecisions {
     static final List<Refused> REFUSED_BY_NAME = List.of();
 
     private InvoiceMoneyDecisions() {
-    }
-
-    private static Wrong wrong(String figure, String says, String cause, List<String> presets) {
-        return new Wrong(figure, says, cause, presets);
-    }
-
-    private static Refused refused(String figure, String message, List<String> presets) {
-        return new Refused(figure, message, presets);
     }
 }

@@ -73,9 +73,7 @@ import static com.demcha.compose.document.templates.invoice.presets.MerchantStyl
  *
  * <p>The currency is stated once in each money column's caption and the figures
  * under it are written bare, with the code carried only on the grand total,
- * which stands under no caption. A quantity of nothing — a fee charged as it
- * falls rather than per unit — prints the design's own dash, because a zero in a
- * quantity column reads as none delivered rather than as not counted. A service
+ * which stands under no caption. A quantity of zero is printed as 0. A service
  * line names its own mark from this preset's vocabulary, and an unknown token is
  * reported as a data error naming the set.</p>
  *

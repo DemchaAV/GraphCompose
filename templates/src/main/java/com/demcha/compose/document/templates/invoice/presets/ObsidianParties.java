@@ -68,11 +68,15 @@ final class ObsidianParties {
             row.addSection("SupplierCard", cell -> renderCard(cell, "Supplier", "From",
                     supplierDisc(brand, supplier), supplier.legalName(),
                     supplier.addressLines(), supplier.email(),
-                    ContactUri.mailLink(supplier.email())));
+                    ContactUri.mailLink(supplier.email()), List.of(
+                            RegistrationLine.of(supplier.registrationLabel(), supplier.registrationNumber()),
+                            RegistrationLine.of(supplier.taxRegistrationLabel(),
+                                    supplier.taxRegistrationNumber()))));
             row.addSection("BillToCard", cell -> renderCard(cell, "BillTo", billTo.heading(),
                     initialsDisc("BillToDisc", DISC_CLIENT, initials(billTo.name())),
                     billTo.name(), billTo.addressLines(), billTo.email(),
-                    ContactUri.mailLink(billTo.email())));
+                    ContactUri.mailLink(billTo.email()), List.of(
+                            RegistrationLine.of(billTo.registrationLabel(), billTo.registrationNumber()))));
         });
     }
 
@@ -103,7 +107,8 @@ final class ObsidianParties {
 
     private static void renderCard(SectionBuilder cell, String id, String label,
                                    DocumentNode disc, String name, List<String> addressLines,
-                                   String contact, DocumentLinkOptions link) {
+                                   String contact, DocumentLinkOptions link,
+                                   List<String> registrations) {
         cell.spacing(0)
                 .fillColor(SURFACE)
                 .stroke(CARD_STROKE)
@@ -154,6 +159,22 @@ final class ObsidianParties {
                             p.inlineText(contact, plain(BODY_SIZE, MUTED), link);
                         }
                     });
+                }
+                // The first is set off from the lines above as the contact is; a second follows at
+                // the address's pitch.
+                boolean first = true;
+                for (String registration : registrations) {
+                    if (registration.isEmpty()) {
+                        continue;
+                    }
+                    double above = first ? 504 - 471 : LINE_AT[1] - LINE_AT[0];
+                    first = false;
+                    text.addParagraph(p -> p
+                            .name(id + "Registration")
+                            .text(registration)
+                            .textStyle(plain(BODY_SIZE, MUTED))
+                            .margin(new DocumentInsets(Math.max(0,
+                                    capGap(above, BODY_SIZE, false, BODY_SIZE, false)), 0, 0, 0)));
                 }
             });
         });

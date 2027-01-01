@@ -7,6 +7,12 @@ follow semantic versioning; release dates are ISO 8601.
 
 ### Bug fixes
 
+- **Invoices print the tax numbers they are given.** `ObsidianInvoice` and `ConsultingInvoice` left out the
+  supplier's `taxRegistrationNumber`, `ObsidianInvoice` its `registrationNumber` too, and `ClassicInvoice`
+  both parties' `taxId`. `ConsultingInvoice`, `LumaStudioInvoice`, `ObsidianInvoice` and `PaymentsInvoice`
+  left out the customer's `registrationNumber`, and LumaStudio and Payments the ship-to party's. Each is a line
+  under the party's address or contacts. An invoice that has none of these numbers looks as before; one that
+  has them is longer by those lines, and a page that was full to the foot goes on to a second.
 - **DOCX: underscores in code are no longer missing in Word.** `page_count` in a code block read as
   `page count`, on screen and in the PDF Word saves, and the tails of g, p and y lost their end. The
   characters were in the file; Word draws `Courier` in Courier New, whose underscore lies deeper than

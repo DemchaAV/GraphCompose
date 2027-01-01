@@ -54,7 +54,7 @@ final class ConsultingBody {
     private ConsultingBody() {
     }
 
-    /** The billed-to block: name, attention line, address, then the email. */
+    /** The billed-to block: name, attention line, address, the email, then the registration. */
     static void renderBilledTo(SectionBuilder section, StructuredInvoiceData data) {
         InvoiceRecipient billTo = data.billTo();
         ConsultingMasthead.sectionHeading(section, billTo.heading());
@@ -70,6 +70,9 @@ final class ConsultingBody {
                             .style(billTo.emailLabel() + "  ", BODY_BOLD)
                             .with(billTo.email(), BODY, link("mailto:" + billTo.email())))
                     .margin(DocumentInsets.top(5)));
+        }
+        if (billTo.hasRegistration()) {
+            section.addParagraph(RegistrationLine.of(billTo.registrationLabel(), billTo.registrationNumber()), BODY);
         }
     }
 

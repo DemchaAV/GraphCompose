@@ -247,10 +247,10 @@ final class PaymentsMasthead {
     }
 
     private static void addRegistration(List<String> lines, String label, String number) {
-        if (number == null || number.isBlank()) {
-            return;
+        String line = RegistrationLine.of(label, number);
+        if (!line.isEmpty()) {
+            lines.add(line);
         }
-        lines.add(label == null || label.isBlank() ? number : label + " " + number);
     }
 
     /**

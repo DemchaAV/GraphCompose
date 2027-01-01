@@ -128,8 +128,6 @@ final class InvoiceProposalDecisions {
             + "the line's place, so the reader cannot tell it";
     private static final String THREE_ADDRESS_LINES = "the preset prints the first three address lines and drops the rest, "
             + "so the address on the page is not whole";
-    private static final String NO_TAX_ID = NEVER_READ + ", so the page does not say the party's tax number. The preset's "
-            + "Javadoc announces it, which does not make it right";
 
     static final List<Loss> LOSSES = List.of(
             // brand
@@ -155,11 +153,9 @@ final class InvoiceProposalDecisions {
             loss("supplier.email", NEVER_READ, invoices("Payments", "Workspace")),
             loss("supplier.website", NEVER_READ, invoices("Obsidian", "Payments")),
             loss("supplier.registrationLabel", NEVER_READ,
-                    invoices("Merchant", "Metered", "Obsidian", "Platform", "Subscription", "Workspace")),
+                    invoices("Merchant", "Metered", "Platform", "Subscription", "Workspace")),
             loss("supplier.registrationNumber", NEVER_READ,
-                    invoices("Merchant", "Metered", "Obsidian", "Platform", "Subscription", "Workspace")),
-            loss("supplier.taxRegistrationLabel", NEVER_READ, invoices("Consulting", "Obsidian")),
-            loss("supplier.taxRegistrationNumber", NEVER_READ, invoices("Consulting", "Obsidian")),
+                    invoices("Merchant", "Metered", "Platform", "Subscription", "Workspace")),
             loss("supplier.legalFootnote", NEVER_READ, invoices("Consulting", "LumaStudio", "Merchant", "Obsidian",
                     "Payments", "Platform", "Subscription", "Workspace")),
 
@@ -174,16 +170,14 @@ final class InvoiceProposalDecisions {
                     "Subscription", "Workspace")),
             loss("billTo.emailLabel", CAPTION_OF_A_LOSS, invoices("LumaStudio", "Merchant", "Metered", "Payments",
                     "Platform", "Subscription", "Workspace")),
-            loss("billTo.registrationLabel", NEVER_READ, invoices("Consulting", "LumaStudio", "Obsidian", "Payments")),
-            loss("billTo.registrationNumber", NEVER_READ, invoices("Consulting", "LumaStudio", "Obsidian", "Payments")),
             loss("shipTo.heading", NEVER_READ, invoices("Consulting", "Obsidian")),
             loss("shipTo.name", NEVER_READ, invoices("Consulting", "Obsidian")),
             loss("shipTo.subline", NEVER_READ, invoices("Consulting", "Merchant", "Metered", "Obsidian", "Platform")),
             loss("shipTo.addressLines[]", NEVER_READ, invoices("Consulting", "Obsidian")),
             loss("shipTo.email", NEVER_READ, structuredInvoices()),
             loss("shipTo.emailLabel", CAPTION_OF_A_LOSS, structuredInvoices()),
-            loss("shipTo.registrationLabel", NEVER_READ, invoices("Consulting", "LumaStudio", "Obsidian", "Payments")),
-            loss("shipTo.registrationNumber", NEVER_READ, invoices("Consulting", "LumaStudio", "Obsidian", "Payments")),
+            loss("shipTo.registrationLabel", NEVER_READ, invoices("Consulting", "Obsidian")),
+            loss("shipTo.registrationNumber", NEVER_READ, invoices("Consulting", "Obsidian")),
 
             // summary
             loss("summary.heading", NEVER_READ, structuredInvoicesBut("Consulting")),
@@ -234,8 +228,6 @@ final class InvoiceProposalDecisions {
             loss("title", "the header says INVOICE whatever title the author gave, and that title is nowhere on the page. "
                     + "The preset's Javadoc announces it, which does not make it right", invoices("Classic")),
             loss("reference", NEVER_READ, invoices("Classic", "Modern")),
-            loss("fromParty.taxId", NO_TAX_ID, invoices("Classic")),
-            loss("billToParty.taxId", NO_TAX_ID, invoices("Classic")),
             loss("lineItems[].details", "the preset prints a line's description and drops its details, short ones too, "
                     + "so the reader never sees them. Long ones would make the table wider than the page, because its "
                     + "description column does not wrap", invoices("Classic", "Modern")),

@@ -230,7 +230,7 @@ final class LumaStudioMasthead {
 
     /**
      * The lines a party is drawn as: the name, the subline when it carries
-     * one, then the address. This design sets them as one block, so a
+     * one, the address, then its registration when it has one. This design sets them as one block, so a
      * recipient that names an attention line gets it on the second line.
      */
     private static List<String> addressOf(InvoiceRecipient party) {
@@ -242,6 +242,9 @@ final class LumaStudioMasthead {
             lines.add(party.subline());
         }
         lines.addAll(party.addressLines());
+        if (party.hasRegistration()) {
+            lines.add(RegistrationLine.of(party.registrationLabel(), party.registrationNumber()));
+        }
         return lines;
     }
 }

@@ -114,8 +114,8 @@ final class OwnContentDecisions {
             own("@", LINKS, "TimelineMinimal", "TimelineMinimalLetter"),
 
             // invoices
-            own("Tax ID", "fromParty.taxId", "ModernInvoice"),
-            own("Tax ID", "billToParty.taxId", "ModernInvoice"),
+            own("Tax ID", "fromParty.taxId", "ClassicInvoice", "ModernInvoice"),
+            own("Tax ID", "billToParty.taxId", "ClassicInvoice", "ModernInvoice"),
             own("Phone", "supplier.phone", "MeteredInvoice"),
             own("Email", "supplier.email", "MeteredInvoice"),
             own("Website", "supplier.website", "MeteredInvoice"),

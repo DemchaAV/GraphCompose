@@ -66,7 +66,8 @@ final class InvoiceProposalVisibilityDecisions {
             found("ConsultingInvoice", LONG, BAND,
                     Set.of(OFF_THE_PAGE, OUT_OF_ITS_BLOCK, OVER_ANOTHER_TEXT, NOT_SEEN), "masthead.entries[].value"),
             found("ConsultingInvoice", LONG, BAND, Set.of(OVER_ANOTHER_TEXT),
-                    "payment.fields[].label", "totals.rows[].amount", "totals.totalAmount"),
+                    "payment.fields[].label", "supplier.taxRegistrationLabel", "supplier.taxRegistrationNumber",
+                    "totals.totalAmount"),
             found("ConsultingInvoice", LONG, BAND, Set.of(OUT_OF_ITS_BLOCK, OVER_ANOTHER_TEXT, NOT_SEEN),
                     "payment.fields[].value"),
             found("ConsultingInvoice", LONG, BAND, Set.of(OVER_ANOTHER_TEXT, NOT_SEEN), "totals.rows[].label"),
@@ -93,9 +94,10 @@ final class InvoiceProposalVisibilityDecisions {
             found("LumaStudioInvoice", LONG, BAND, Set.of(OFF_THE_PAGE, OVER_ANOTHER_TEXT, NOT_SEEN), "masthead.title"),
             found("LumaStudioInvoice", LONG, BAND, Set.of(OUT_OF_ITS_BLOCK, NOT_SEEN), "notes.heading"),
             found("LumaStudioInvoice", LONG, BAND, Set.of(OUT_OF_ITS_BLOCK, OVER_ANOTHER_TEXT, NOT_SEEN),
-                    "payment.fields[].label", "totals.rows[].label"),
+                    "totals.rows[].label"),
             found("LumaStudioInvoice", LONG, BAND, Set.of(OUT_OF_ITS_BLOCK, OVER_ANOTHER_TEXT),
-                    "payment.fields[].value", "supplier.email", "supplier.website", "totals.totalLabel"),
+                    "payment.fields[].label", "payment.fields[].value", "supplier.email", "supplier.website",
+                    "totals.totalLabel"),
 
             found("MerchantInvoice", LONG, FRAME, Set.of(OUT_OF_ITS_BLOCK, CUT_BY_A_FRAME, NOT_SEEN),
                     "brand.monogramBottom", "brand.monogramTop"),
@@ -106,10 +108,8 @@ final class InvoiceProposalVisibilityDecisions {
                     "\"Page#of#\" in " + VisibleText.HEADER_OR_FOOTER),
 
             found("ObsidianInvoice", ORDINARY, FRAME, Set.of(CUT_BY_A_FRAME, NOT_SEEN), "brand.monogramBottom"),
-            found("ObsidianInvoice", LONG, FRAME, Set.of(OFF_THE_PAGE, OUT_OF_ITS_BLOCK, CUT_BY_A_FRAME, NOT_SEEN),
-                    "brand.monogramBottom"),
             found("ObsidianInvoice", LONG, FRAME, Set.of(OUT_OF_ITS_BLOCK, CUT_BY_A_FRAME, NOT_SEEN),
-                    "brand.monogramTop"),
+                    "brand.monogramBottom", "brand.monogramTop"),
             found("ObsidianInvoice", LONG, CLOSE_HEADING, Set.of(OVER_ANOTHER_TEXT), "serviceLines.columns.vat"),
 
             found("PaymentsInvoice", LONG, RULE, Set.of(NOT_SEEN),
@@ -172,8 +172,8 @@ final class InvoiceProposalVisibilityDecisions {
                     "serviceLines.lines[].servicePeriod", "serviceLines.lines[].unit"),
 
             refused("LumaStudioInvoice", LONG, COLUMN, "currencyCode", "serviceLines.lines[].vatRate"),
-            refused("LumaStudioInvoice", LONG, HIGHER_THAN_A_PAGE, "notes.paragraphs[] [20 rows]",
-                    "shipTo.addressLines[] [20 rows]"),
+            refused("LumaStudioInvoice", LONG, HIGHER_THAN_A_PAGE, "billTo.addressLines[] [20 rows]",
+                    "notes.paragraphs[] [20 rows]", "shipTo.addressLines[] [20 rows]"),
 
             refused("MerchantInvoice", LONG, COLUMN, "currencyCode", "serviceLines.columns.amount",
                     "serviceLines.columns.description", "serviceLines.columns.quantity",
@@ -195,7 +195,8 @@ final class InvoiceProposalVisibilityDecisions {
             refused("ModernInvoice", LONG, HIGHER_THAN_A_PAGE, "notes[] [20 rows]", "paymentTerms[] [20 rows]"),
 
             refused("ObsidianInvoice", LONG, HIGHER_THAN_A_PAGE, "notes.paragraphs[] [20 rows]",
-                    "payment.fields[] [20 rows]", "totals.rows[] [10 rows]", "totals.rows[] [20 rows]"),
+                    "payment.fields[] [10 rows]", "payment.fields[] [20 rows]", "totals.rows[] [10 rows]",
+                    "totals.rows[] [20 rows]"),
 
             refused("PaymentsInvoice", LONG, HIGHER_THAN_A_PAGE, "masthead.entries[].label",
                     "masthead.entries[] [10 rows]", "masthead.entries[] [20 rows]", "payment.fields[] [20 rows]",

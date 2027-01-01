@@ -47,8 +47,8 @@ import java.util.Objects;
  * pattern and shrink-wraps to its own rows), the fully-rounded hero
  * panel (Modern rounds the right edge only), and the dark table-header
  * ink on the deep-teal fill (Modern uses the light surface colour). The
- * party blocks join address lines, email, and phone only — no tax id
- * line.</p>
+ * party blocks join address lines, email, phone and, when it is set, the
+ * party's tax id.</p>
  *
  * <p>Ported-render fidelity: the preset reproduces the rendered output
  * of the published standalone {@code invoice-classic} template. Three
@@ -437,6 +437,9 @@ public final class ClassicInvoice {
         }
         if (!party.phone().isBlank()) {
             append(builder, party.phone());
+        }
+        if (!party.taxId().isBlank()) {
+            append(builder, "Tax ID " + party.taxId());
         }
         return builder.toString();
     }

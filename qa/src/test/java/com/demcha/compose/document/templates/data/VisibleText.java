@@ -98,6 +98,13 @@ final class VisibleText {
     static final double PAST_ITS_BLOCK = 0.1;
 
     /**
+     * How far a letter's ink may be past the page's edge, as a share of its font's size. None of a right letter's is, but
+     * for 0.010 where the machine draws Helvetica with another font: an O in the first line of a page without a margin.
+     * On every page of a preset where texts are found past it, one of their letters is by 0.1 at least.
+     */
+    static final double PAST_THE_PAGE = 0.03;
+
+    /**
      * How much of a letter's ink may be cut off. None is cut off a right letter, but for 0.011 where the machine draws
      * Helvetica with another font. Of the letters of a planted text that is cut in half at least 0.15 is.
      */
@@ -183,7 +190,7 @@ final class VisibleText {
         if (letter.ink() == null) {
             return List.of(Fault.NOT_SEEN);
         }
-        if (!letter.sheet().contains(letter.ink().getBounds2D())) {
+        if (pastThePage(letter) > PAST_THE_PAGE) {
             faults.add(Fault.OFF_THE_PAGE);
         } else if (letter.cut() > CUT) {
             faults.add(Fault.CUT_BY_A_FRAME);
@@ -198,6 +205,15 @@ final class VisibleText {
             faults.add(Fault.TOO_SMALL);
         }
         return faults;
+    }
+
+    /** How far a letter's ink is past the page's edge, as a share of its font's size. It is negative inside the page. */
+    private static double pastThePage(Letter letter) {
+        Rectangle2D sheet = letter.sheet();
+        Rectangle2D ink = letter.ink().getBounds2D();
+        double sides = Math.max(sheet.getMinX() - ink.getMinX(), ink.getMaxX() - sheet.getMaxX());
+        double ends = Math.max(sheet.getMinY() - ink.getMinY(), ink.getMaxY() - sheet.getMaxY());
+        return Math.max(sides, ends) / letter.size();
     }
 
     /** How far a letter is past the block's edge, as a share of its font's size. */

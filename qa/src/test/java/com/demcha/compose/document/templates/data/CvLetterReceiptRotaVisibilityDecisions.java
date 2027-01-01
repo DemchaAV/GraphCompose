@@ -97,7 +97,8 @@ final class CvLetterReceiptRotaVisibilityDecisions {
             found("SerifHeadline", LONG, BAND, Set.of(OVER_ANOTHER_TEXT),
                     in("EXPERIENCE", "entries[].title", "entries[].date")),
             found("SerifHeadline", LONG, BAND, Set.of(OVER_ANOTHER_TEXT, NOT_SEEN), in("EXPERIENCE", "title")),
-            found("SerifHeadline", LONG, BAND, Set.of(NOT_SEEN), in("PROJECTS", "title")),
+            found("SerifHeadline", LONG, BAND, Set.of(OVER_ANOTHER_TEXT), in("PROJECTS", "entries[].title")),
+            found("SerifHeadline", LONG, BAND, Set.of(OVER_ANOTHER_TEXT, NOT_SEEN), in("PROJECTS", "title")),
             found("SerifHeadline", LONG, BAND, Set.of(OVER_ANOTHER_TEXT, NOT_SEEN), in("SKILLS", "title")),
             found("SerifHeadline", LONG, LEVEL, Set.of(OVER_ANOTHER_TEXT, NOT_SEEN), in("SKILLS", "groups[].entries[].name")),
             found("SerifHeadline", LONG, BESIDE_IT, Set.of(OVER_ANOTHER_TEXT),
@@ -202,6 +203,7 @@ final class CvLetterReceiptRotaVisibilityDecisions {
                     fields("identity.name.last", "identity.name.middle"),
                     in("EDUCATION", "entries[] [10 rows]", "entries[] [20 rows]"),
                     in("EXPERIENCE", "entries[] [10 rows]", "entries[] [20 rows]"),
+                    in("PROJECTS", "entries[] [10 rows]", "entries[] [20 rows]"),
                     in("SKILLS", "groups[] [10 rows]", "groups[] [20 rows]", "groups[].category",
                             "groups[].entries[] [10 rows]", "groups[].entries[] [20 rows]")),
 
@@ -272,8 +274,6 @@ final class CvLetterReceiptRotaVisibilityDecisions {
             + "rest";
     private static final String FIRST_SEVEN = "the preset draws the first seven skills of all groups together, and drops "
             + "the rest";
-    private static final String NO_WIDTH_LEFT = "the elements stand side by side, each in an equal share of the width: with "
-            + "twenty of them the share leaves no width for a text, and their icons alone are drawn";
 
     /**
      * Fields that are not on the page, or not every word of them. They are lost in the way that
@@ -291,13 +291,7 @@ final class CvLetterReceiptRotaVisibilityDecisions {
             printed("SidebarPortrait", ORDINARY, LANGUAGES_ONLY, "15 of 20 words", in("ADDITIONAL INFORMATION", "rows[].body")),
             printed("SidebarPortrait", ORDINARY, LANGUAGES_ONLY, "3 of 4 words", in("ADDITIONAL INFORMATION", "rows[].label")),
             printed("SidebarPortrait", LONG, LANGUAGES_ONLY, "15 of 100 words", in("ADDITIONAL INFORMATION", "rows[].body")),
-            printed("SidebarPortrait", LONG, LANGUAGES_ONLY, "3 of 20 words", in("ADDITIONAL INFORMATION", "rows[].label")),
-            printed("SerifHeadline", LONG, NO_WIDTH_LEFT, "0 of 160 words",
-                    in("ACHIEVEMENTS", "entries[].body", "entries[].link", "entries[].title")),
-            printed("SerifHeadline", LONG, NO_WIDTH_LEFT, "0 of 220 words", in("PROJECTS", "entries[].body")),
-            printed("SerifHeadline", LONG, NO_WIDTH_LEFT, "0 of 160 words",
-                    in("PROJECTS", "entries[].link", "entries[].subtitle", "entries[].title")),
-            printed("SerifHeadline", LONG, NO_WIDTH_LEFT, "0 of 160 words", in("CERTIFICATIONS", "rows[].body", "rows[].label")));
+            printed("SidebarPortrait", LONG, LANGUAGES_ONLY, "3 of 20 words", in("ADDITIONAL INFORMATION", "rows[].label")));
 
     // ---------------------------------------------------------------- little is known of
 

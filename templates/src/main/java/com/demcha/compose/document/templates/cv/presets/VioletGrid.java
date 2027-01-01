@@ -64,7 +64,8 @@ import static com.demcha.compose.document.templates.cv.presets.VioletGridStyles.
  *       written rather than wrapped, because the design's own breaks leave
  *       room no greedy wrap would;</li>
  *   <li>skills, an {@link EntriesSection} whose entries carry a mark, a label
- *       and a description — the six-up grid;</li>
+ *       and a description — the six-up grid, which takes up to eight to a row
+ *       and sets more in rows below;</li>
  *   <li>tools, a {@link SkillsSection} of unlevelled names — the strip;</li>
  *   <li>experience and projects, {@link EntriesSection}s;</li>
  *   <li>education, an {@link EntriesSection} whose first entry is drawn, and

@@ -273,6 +273,15 @@ final class SerifHeadlineStyles {
      * keeps on the other side, so the rule sits centred in white.</p>
      */
     static final double COLUMN_TAIL_GUTTER = GLYPH_CLEARANCE;
+
+    /** The gap between two rows of a band, where its entries take more than one. */
+    static final double BAND_ROW_GAP = v(26);
+
+    /**
+     * Projects side by side at most. A fourth would leave a column so narrow that common
+     * words break inside.
+     */
+    static final int PROJECTS_IN_A_ROW = 3;
     static final double CARD_TITLE_TO_TECH = gap(15, BLANK_TITLE, BLANK_SMALL);
     static final double CARD_TECH_TO_BODY = gap(12, BLANK_SMALL, BLANK_SMALL);
     static final double CARD_BODY_LEADING = v(18.5) / SMALL_SIZE;
@@ -309,6 +318,12 @@ final class SerifHeadlineStyles {
     static final double SOFT_SKILL_LEADING = v(19) / BODY_SIZE;
 
     // -- certifications and achievements ---------------------------------
+
+    /**
+     * Certifications or achievements side by side at most: the five the design draws. A
+     * sixth would leave a column so narrow that common words break inside.
+     */
+    static final int CLOSING_IN_A_ROW = 5;
 
     static final double HEADING_TO_CERTIFICATIONS =
             gap(33, BLANK_CAPS_BELOW_HEADING, 0.0);

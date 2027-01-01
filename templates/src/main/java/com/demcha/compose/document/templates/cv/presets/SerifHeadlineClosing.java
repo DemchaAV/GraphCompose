@@ -25,6 +25,7 @@ import static com.demcha.compose.document.templates.cv.presets.SerifHeadlineStyl
 import static com.demcha.compose.document.templates.cv.presets.SerifHeadlineStyles.CERT_LINE_LEADING;
 import static com.demcha.compose.document.templates.cv.presets.SerifHeadlineStyles.CERT_PLATE_DIAMETER;
 import static com.demcha.compose.document.templates.cv.presets.SerifHeadlineStyles.CERT_SEPARATOR_HEIGHT;
+import static com.demcha.compose.document.templates.cv.presets.SerifHeadlineStyles.CLOSING_IN_A_ROW;
 import static com.demcha.compose.document.templates.cv.presets.SerifHeadlineStyles.CONTENT_WIDTH;
 import static com.demcha.compose.document.templates.cv.presets.SerifHeadlineStyles.GLYPH_CLEARANCE;
 import static com.demcha.compose.document.templates.cv.presets.SerifHeadlineStyles.HEADING_TO_ACHIEVEMENTS;
@@ -66,14 +67,14 @@ final class SerifHeadlineClosing {
                     .margin(new DocumentInsets(0, 0,
                             achievementsFollow ? CERTIFICATIONS_TO_ACHIEVEMENTS : 0, 0));
             sectionHeading(section, certifications.title(), CONTENT_WIDTH, true, 0.0, MARGIN);
-            columnBand(section, "Certifications", CONTENT_WIDTH, rows.size(),
+            columnBand(section, "Certifications", CONTENT_WIDTH, rows.size(), CLOSING_IN_A_ROW,
                     HEADING_TO_CERTIFICATIONS, CERT_SEPARATOR_HEIGHT,
                     index -> certificationColumn(rows.get(index), index));
         });
     }
 
     private static BandColumn certificationColumn(CvRow certification, int index) {
-        double lead = index == 0 ? PLATE_HANG : GLYPH_CLEARANCE;
+        double lead = index % CLOSING_IN_A_ROW == 0 ? PLATE_HANG : GLYPH_CLEARANCE;
         SectionBuilder column = new SectionBuilder();
         column.name("Certification_" + compact(certification.label()))
                 .spacing(0)
@@ -105,14 +106,14 @@ final class SerifHeadlineClosing {
         page.addSection("Achievements", section -> {
             section.spacing(0).padding(DocumentInsets.zero());
             sectionHeading(section, achievements.title(), CONTENT_WIDTH, true, 0.0, MARGIN);
-            columnBand(section, "Achievements", CONTENT_WIDTH, entries.size(),
+            columnBand(section, "Achievements", CONTENT_WIDTH, entries.size(), CLOSING_IN_A_ROW,
                     HEADING_TO_ACHIEVEMENTS, ACHIEVEMENT_SEPARATOR_HEIGHT,
                     index -> achievementColumn(entries.get(index), index));
         });
     }
 
     private static BandColumn achievementColumn(CvEntry achievement, int index) {
-        double lead = index == 0 ? ACHIEVEMENT_GLYPH_HANG : GLYPH_CLEARANCE;
+        double lead = index % CLOSING_IN_A_ROW == 0 ? ACHIEVEMENT_GLYPH_HANG : GLYPH_CLEARANCE;
         SectionBuilder column = new SectionBuilder();
         column.name("Achievement_" + compact(achievement.title()))
                 .spacing(0)

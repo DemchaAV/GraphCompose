@@ -21,6 +21,12 @@ follow semantic versioning; release dates are ISO 8601.
   quantity to two. Every figure now keeps the decimal places of its `BigDecimal`, and has no fewer than two, or
   than its currency. An amount you worked out and did not round is printed with all its places: give it with
   the scale you want to see.
+- **Large amounts stay whole in the invoices that take them as numbers.** A total of a million and more was
+  broken over two lines in `ObsidianInvoice`, a larger one in `PaymentsInvoice`, and either was parted from its
+  currency in the Merchant, Metered, Platform and Workspace invoices. `SubscriptionInvoice` refused a price of
+  12,345.67 and every currency without a sign of its own, and `LumaStudioInvoice` a quantity of 12,345.67. Such a
+  figure is now set smaller, on one line, and Subscription's columns of figures take the room they need from the
+  description.
 - **`SerifHeadline` and `VioletGrid` print every entry of a long band.** SerifHeadline set its projects,
   certifications and achievements side by side in one row each, and VioletGrid its skills. With many of them
   a column had no width left, and its text was missing from the document without an exception: with twelve

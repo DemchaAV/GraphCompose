@@ -1,6 +1,7 @@
 package com.demcha.compose.document.templates.invoice.presets;
 
 import com.demcha.compose.document.dsl.PageFlowBuilder;
+import com.demcha.compose.document.dsl.ParagraphBuilder;
 import com.demcha.compose.document.dsl.SectionBuilder;
 import com.demcha.compose.document.dsl.SpacerBuilder;
 import com.demcha.compose.document.node.TextAlign;
@@ -11,9 +12,11 @@ import com.demcha.compose.document.table.DocumentTableStyle;
 import com.demcha.compose.document.table.DocumentTableTextAnchor;
 import com.demcha.compose.document.templates.data.invoice.InvoiceServiceLines;
 
+import java.util.Arrays;
 import java.util.List;
 
 import static com.demcha.compose.document.templates.invoice.presets.SubscriptionStyles.ACCENT;
+import static com.demcha.compose.document.templates.invoice.presets.SubscriptionStyles.AMOUNT;
 import static com.demcha.compose.document.templates.invoice.presets.SubscriptionStyles.CELL_PAD_L;
 import static com.demcha.compose.document.templates.invoice.presets.SubscriptionStyles.CELL_PAD_R;
 import static com.demcha.compose.document.templates.invoice.presets.SubscriptionStyles.CELL_PAD_V;
@@ -21,16 +24,23 @@ import static com.demcha.compose.document.templates.invoice.presets.Subscription
 import static com.demcha.compose.document.templates.invoice.presets.SubscriptionStyles.COLUMN_TOTAL_PX;
 import static com.demcha.compose.document.templates.invoice.presets.SubscriptionStyles.CONTENT_PAD;
 import static com.demcha.compose.document.templates.invoice.presets.SubscriptionStyles.CONTENT_W;
+import static com.demcha.compose.document.templates.invoice.presets.SubscriptionStyles.DESCRIPTION;
+import static com.demcha.compose.document.templates.invoice.presets.SubscriptionStyles.DESCRIPTION_MIN_PX;
+import static com.demcha.compose.document.templates.invoice.presets.SubscriptionStyles.DIGIT_PX;
 import static com.demcha.compose.document.templates.invoice.presets.SubscriptionStyles.GAP_PARTIES_TO_TABLE;
 import static com.demcha.compose.document.templates.invoice.presets.SubscriptionStyles.HAIRLINE;
 import static com.demcha.compose.document.templates.invoice.presets.SubscriptionStyles.HEAD_PAD_H;
 import static com.demcha.compose.document.templates.invoice.presets.SubscriptionStyles.HEAD_PAD_V;
 import static com.demcha.compose.document.templates.invoice.presets.SubscriptionStyles.INK;
+import static com.demcha.compose.document.templates.invoice.presets.SubscriptionStyles.MONEY_DIGITS;
 import static com.demcha.compose.document.templates.invoice.presets.SubscriptionStyles.NO_RULE;
+import static com.demcha.compose.document.templates.invoice.presets.SubscriptionStyles.QUANTITY;
+import static com.demcha.compose.document.templates.invoice.presets.SubscriptionStyles.QUANTITY_DIGITS;
 import static com.demcha.compose.document.templates.invoice.presets.SubscriptionStyles.TABLE_BODY_SIZE;
 import static com.demcha.compose.document.templates.invoice.presets.SubscriptionStyles.TABLE_HEAD_SIZE;
 import static com.demcha.compose.document.templates.invoice.presets.SubscriptionStyles.TABLE_RULE;
 import static com.demcha.compose.document.templates.invoice.presets.SubscriptionStyles.TABLE_TOP_RULE;
+import static com.demcha.compose.document.templates.invoice.presets.SubscriptionStyles.UNIT_PRICE;
 import static com.demcha.compose.document.templates.invoice.presets.SubscriptionStyles.bold;
 import static com.demcha.compose.document.templates.invoice.presets.SubscriptionStyles.plain;
 import static com.demcha.compose.document.templates.invoice.presets.SubscriptionStyles.px;
@@ -84,7 +94,9 @@ final class SubscriptionLines {
         ruled.addTable(table -> {
             table.name("LineItemTable");
             table.defaultCellStyle(DocumentTableStyle.builder().stroke(NO_RULE).build());
-            table.columns(column(0), column(1), column(2), column(3), column(4), column(5));
+            double[] extra = extraPx(serviceLines.lines(), currencyCode);
+            boolean narrowed = Arrays.stream(extra).sum() > 0;
+            table.columns(columns(extra));
             table.headerCells(
                     headerCell(columns.index(), TextAlign.LEFT),
                     headerCell(columns.description(), TextAlign.LEFT),
@@ -99,14 +111,17 @@ final class SubscriptionLines {
                 InvoiceServiceLines.Line line = lines.get(i);
                 table.rowCells(
                         dataCell(number(line, i), DocumentTableTextAnchor.CENTER_LEFT),
-                        dataCell(line.title(), DocumentTableTextAnchor.CENTER_LEFT),
-                        dataCell(SubscriptionText.quantity(line.quantity()),
-                                DocumentTableTextAnchor.CENTER),
-                        dataCell(SubscriptionText.money(currencyCode, line.unitPrice()),
-                                DocumentTableTextAnchor.CENTER_RIGHT),
+                        narrowed ? wrappingCell(line.title())
+                                : dataCell(line.title(), DocumentTableTextAnchor.CENTER_LEFT),
+                        InvoiceFigures.cell(SubscriptionText.quantity(line.quantity()), QUANTITY_DIGITS,
+                                dataStyle(DocumentTableTextAnchor.CENTER), TextAlign.CENTER),
+                        InvoiceFigures.cell(SubscriptionText.money(currencyCode, line.unitPrice()),
+                                MONEY_DIGITS, dataStyle(DocumentTableTextAnchor.CENTER_RIGHT),
+                                TextAlign.RIGHT),
                         dataCell(line.vatRate(), DocumentTableTextAnchor.CENTER),
-                        dataCell(SubscriptionText.money(currencyCode, line.amount()),
-                                DocumentTableTextAnchor.CENTER_RIGHT));
+                        InvoiceFigures.cell(SubscriptionText.money(currencyCode, line.amount()),
+                                MONEY_DIGITS, dataStyle(DocumentTableTextAnchor.CENTER_RIGHT),
+                                TextAlign.RIGHT));
                 table.rowCells(ruleRow());
             }
         });
@@ -121,8 +136,35 @@ final class SubscriptionLines {
         return String.valueOf(line.lineNumber() > 0 ? line.lineNumber() : index + 1);
     }
 
-    private static DocumentTableColumn column(int index) {
-        return DocumentTableColumn.fixed(CONTENT_W * COLUMN_PX[index] / COLUMN_TOTAL_PX);
+    /** What each column needs past its own width for the longest figure in it: nothing for ordinary ones. */
+    private static double[] extraPx(List<InvoiceServiceLines.Line> lines, String currencyCode) {
+        double[] extra = new double[COLUMN_PX.length];
+        for (InvoiceServiceLines.Line line : lines) {
+            widen(extra, QUANTITY, SubscriptionText.quantity(line.quantity()), QUANTITY_DIGITS);
+            widen(extra, UNIT_PRICE, SubscriptionText.money(currencyCode, line.unitPrice()), MONEY_DIGITS);
+            widen(extra, AMOUNT, SubscriptionText.money(currencyCode, line.amount()), MONEY_DIGITS);
+        }
+        return extra;
+    }
+
+    /**
+     * The six widths. What the columns of figures need more comes off the description, down to
+     * {@link SubscriptionStyles#DESCRIPTION_MIN_PX}.
+     */
+    private static DocumentTableColumn[] columns(double[] extra) {
+        double wanted = Arrays.stream(extra).sum();
+        double given = Math.min(wanted, COLUMN_PX[DESCRIPTION] - DESCRIPTION_MIN_PX);
+        DocumentTableColumn[] columns = new DocumentTableColumn[COLUMN_PX.length];
+        for (int i = 0; i < columns.length; i++) {
+            double px = COLUMN_PX[i] - (i == DESCRIPTION ? given : 0)
+                    + (wanted > 0 ? extra[i] * given / wanted : 0);
+            columns[i] = DocumentTableColumn.fixed(CONTENT_W * px / COLUMN_TOTAL_PX);
+        }
+        return columns;
+    }
+
+    private static void widen(double[] extra, int column, String figure, double ordinary) {
+        extra[column] = Math.max(extra[column], (InvoiceFigures.digits(figure) - ordinary) * DIGIT_PX);
     }
 
     /**
@@ -150,12 +192,25 @@ final class SubscriptionLines {
     }
 
     private static DocumentTableCell dataCell(String value, DocumentTableTextAnchor anchor) {
-        return DocumentTableCell.text(value).withStyle(DocumentTableStyle.builder()
+        return DocumentTableCell.text(value).withStyle(dataStyle(anchor));
+    }
+
+    /** A description that breaks into lines: the table refuses a text wider than a column narrowed for figures. */
+    private static DocumentTableCell wrappingCell(String value) {
+        return DocumentTableCell.node(new ParagraphBuilder()
+                .name("LineItemTitle")
+                .text(value)
+                .textStyle(plain(TABLE_BODY_SIZE, INK))
+                .build()).withStyle(dataStyle(DocumentTableTextAnchor.CENTER_LEFT));
+    }
+
+    private static DocumentTableStyle dataStyle(DocumentTableTextAnchor anchor) {
+        return DocumentTableStyle.builder()
                 .stroke(NO_RULE)
                 .padding(new DocumentInsets(CELL_PAD_V, CELL_PAD_R, CELL_PAD_V, CELL_PAD_L))
                 .textStyle(plain(TABLE_BODY_SIZE, INK))
                 .textAnchor(anchor)
-                .build());
+                .build();
     }
 
     /** The hairline under a row: a filled cell across every column, one rule thick. */

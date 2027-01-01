@@ -1,9 +1,16 @@
 package com.demcha.compose.document.templates.invoice.presets;
 
+import com.demcha.compose.document.dsl.ParagraphBuilder;
+import com.demcha.compose.document.node.TextAlign;
+import com.demcha.compose.document.style.DocumentTextAutoSize;
+import com.demcha.compose.document.table.DocumentTableCell;
+import com.demcha.compose.document.table.DocumentTableStyle;
+
 import java.math.BigDecimal;
 import java.text.NumberFormat;
 import java.util.Currency;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 /**
  * How the invoices write the figures an author gives them.
@@ -19,6 +26,12 @@ final class InvoiceFigures {
 
     /** The decimal places an amount has at least. */
     private static final int PLACES = 2;
+
+    /** The smallest a figure is set to keep it on one line, as a share of its own size. */
+    private static final double SMALLEST_SHARE = 0.5;
+
+    /** A number, with a sign or a currency's code and no more before it. */
+    private static final Pattern FIGURE = Pattern.compile("[^0-9]{0,5}[0-9][0-9.,]*");
 
     private InvoiceFigures() {
     }
@@ -81,5 +94,57 @@ final class InvoiceFigures {
         } catch (IllegalArgumentException notACurrency) {
             return PLACES;
         }
+    }
+
+    /**
+     * Keeps a figure on one line: at its own size where it fits, and smaller where it does not. A number
+     * broken over two lines reads as two numbers. Words in its place keep their size and break into lines.
+     *
+     * @param value what is printed
+     * @param size  the size it has where it fits
+     * @return the sizes it may have, or {@code null} for words
+     */
+    static DocumentTextAutoSize fitted(String value, double size) {
+        return isFigure(value) ? DocumentTextAutoSize.between(size, size * SMALLEST_SHARE) : null;
+    }
+
+    /** Whether this is a number, with nothing but a sign or a currency's code before it. */
+    private static boolean isFigure(String value) {
+        return FIGURE.matcher(value).matches();
+    }
+
+    /**
+     * A table cell with a figure on one line. The table refuses a text wider than its column, so a figure
+     * of more than {@code ordinary} digits is a paragraph that is set smaller instead.
+     *
+     * @param value    the figure as it is printed
+     * @param ordinary how many digits wide a figure is that fits the column at its own size
+     * @param style    the cell's style, with the figure's own
+     * @param align    the side the figure stands on
+     * @return the cell
+     */
+    static DocumentTableCell cell(String value, double ordinary, DocumentTableStyle style, TextAlign align) {
+        if (digits(value) <= ordinary) {
+            return DocumentTableCell.text(value).withStyle(style);
+        }
+        return DocumentTableCell.node(new ParagraphBuilder()
+                .name("Figure")
+                .text(value)
+                .textStyle(style.textStyle())
+                .autoSize(fitted(value, style.textStyle().size()))
+                .align(align)
+                .build()).withStyle(style);
+    }
+
+    /**
+     * About how wide a printed figure is, in digits. A point, a comma and a space are half a digit, and a
+     * letter of a currency's code is half as wide again as one.
+     *
+     * @param figure the figure as it is printed
+     * @return its width in digits, none where it is not a figure
+     */
+    static double digits(String figure) {
+        return !isFigure(figure) ? 0 : figure.chars().mapToDouble(c -> c == '.' || c == ',' || c == ' ' ? 0.5
+                : Character.isLetter(c) ? 1.5 : 1).sum();
     }
 }

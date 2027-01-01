@@ -158,10 +158,12 @@ final class MerchantLines {
                     .textStyle(style(CELL_SIZE, INK)).align(TextAlign.CENTER));
             row.addParagraph(p -> p.name("LineUnitPrice_" + index)
                     .text(MerchantText.money(currencyCode, line.unitPrice()))
-                    .textStyle(style(CELL_SIZE, INK)).align(TextAlign.CENTER));
+                    .textStyle(style(CELL_SIZE, INK))
+                    .autoSize(InvoiceFigures.fitted(MerchantText.money(currencyCode, line.unitPrice()), CELL_SIZE)).align(TextAlign.CENTER));
             row.addParagraph(p -> p.name("LineAmount_" + index)
                     .text(MerchantText.money(currencyCode, line.amount()))
-                    .textStyle(style(CELL_SIZE, INK)).align(TextAlign.CENTER));
+                    .textStyle(style(CELL_SIZE, INK))
+                    .autoSize(InvoiceFigures.fitted(MerchantText.money(currencyCode, line.amount()), CELL_SIZE)).align(TextAlign.CENTER));
         });
         return new DocumentTableCell(List.of(), cellStyle, COLUMN_SHARES.length, 1,
                 holder.build());

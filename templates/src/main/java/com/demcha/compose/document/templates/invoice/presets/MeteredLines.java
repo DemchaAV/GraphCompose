@@ -135,10 +135,12 @@ final class MeteredLines {
                         .textStyle(CELL).align(TextAlign.CENTER))
                 .addParagraph(p -> p.name("LineUnitPrice_" + index)
                         .text(MeteredText.codedMoney(currencyCode, line.unitPrice()))
-                        .textStyle(CELL).align(TextAlign.CENTER))
+                        .textStyle(CELL)
+                        .autoSize(InvoiceFigures.fitted(MeteredText.codedMoney(currencyCode, line.unitPrice()), CELL.size())).align(TextAlign.CENTER))
                 .addParagraph(p -> p.name("LineAmount_" + index)
                         .text(MeteredText.codedMoney(currencyCode, line.amount()))
-                        .textStyle(CELL).align(TextAlign.CENTER));
+                        .textStyle(CELL)
+                        .autoSize(InvoiceFigures.fitted(MeteredText.codedMoney(currencyCode, line.amount()), CELL.size())).align(TextAlign.CENTER));
         return row.build();
     }
 }

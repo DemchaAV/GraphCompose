@@ -3,6 +3,7 @@ package com.demcha.compose.document.templates.invoice.presets;
 import com.demcha.compose.document.dsl.PageFlowBuilder;
 import com.demcha.compose.document.dsl.SectionBuilder;
 import com.demcha.compose.document.dsl.SpacerBuilder;
+import com.demcha.compose.document.node.TextAlign;
 import com.demcha.compose.document.style.DocumentInsets;
 import com.demcha.compose.document.table.DocumentTableCell;
 import com.demcha.compose.document.table.DocumentTableColumn;
@@ -31,8 +32,10 @@ import static com.demcha.compose.document.templates.invoice.presets.Subscription
 import static com.demcha.compose.document.templates.invoice.presets.SubscriptionStyles.TOTALS_LEFT_RATIO;
 import static com.demcha.compose.document.templates.invoice.presets.SubscriptionStyles.TOTALS_PAD_H;
 import static com.demcha.compose.document.templates.invoice.presets.SubscriptionStyles.TOTALS_PAD_V;
+import static com.demcha.compose.document.templates.invoice.presets.SubscriptionStyles.TOTALS_ROW_DIGITS;
 import static com.demcha.compose.document.templates.invoice.presets.SubscriptionStyles.TOTALS_ROW_SIZE;
 import static com.demcha.compose.document.templates.invoice.presets.SubscriptionStyles.TOTALS_RULE;
+import static com.demcha.compose.document.templates.invoice.presets.SubscriptionStyles.TOTAL_DUE_DIGITS;
 import static com.demcha.compose.document.templates.invoice.presets.SubscriptionStyles.TOTAL_DUE_LABEL_SIZE;
 import static com.demcha.compose.document.templates.invoice.presets.SubscriptionStyles.TOTAL_DUE_VALUE_SIZE;
 import static com.demcha.compose.document.templates.invoice.presets.SubscriptionStyles.bold;
@@ -114,9 +117,11 @@ final class SubscriptionSettlement {
                 table.rowCells(
                         totalsCell(row.label(), TOTALS_ROW_SIZE,
                                 DocumentTableTextAnchor.CENTER_LEFT, TOTALS_PAD_V),
-                        totalsCell(SubscriptionText.money(currencyCode, row.amount()),
-                                TOTALS_ROW_SIZE, DocumentTableTextAnchor.CENTER_RIGHT,
-                                TOTALS_PAD_V));
+                        InvoiceFigures.cell(SubscriptionText.money(currencyCode, row.amount()),
+                                TOTALS_ROW_DIGITS,
+                                totalsStyle(TOTALS_ROW_SIZE, DocumentTableTextAnchor.CENTER_RIGHT,
+                                        TOTALS_PAD_V),
+                                TextAlign.RIGHT));
             }
             table.rowCells(DocumentTableCell
                     .node(new SpacerBuilder()
@@ -132,19 +137,25 @@ final class SubscriptionSettlement {
             table.rowCells(
                     totalsCell(totals.totalLabel(), TOTAL_DUE_LABEL_SIZE,
                             DocumentTableTextAnchor.CENTER_LEFT, TOTALS_DUE_PAD_V),
-                    totalsCell(SubscriptionText.money(currencyCode, totals.totalAmount()),
-                            TOTAL_DUE_VALUE_SIZE, DocumentTableTextAnchor.CENTER_RIGHT,
-                            TOTALS_DUE_PAD_V));
+                    InvoiceFigures.cell(SubscriptionText.money(currencyCode, totals.totalAmount()),
+                            TOTAL_DUE_DIGITS,
+                            totalsStyle(TOTAL_DUE_VALUE_SIZE, DocumentTableTextAnchor.CENTER_RIGHT,
+                                    TOTALS_DUE_PAD_V),
+                            TextAlign.RIGHT));
         });
     }
 
     private static DocumentTableCell totalsCell(String value, double size,
                                                 DocumentTableTextAnchor anchor, double padV) {
-        return DocumentTableCell.text(value).withStyle(DocumentTableStyle.builder()
+        return DocumentTableCell.text(value).withStyle(totalsStyle(size, anchor, padV));
+    }
+
+    private static DocumentTableStyle totalsStyle(double size, DocumentTableTextAnchor anchor, double padV) {
+        return DocumentTableStyle.builder()
                 .stroke(NO_RULE)
                 .padding(new DocumentInsets(padV, TOTALS_PAD_H, padV, TOTALS_PAD_H))
                 .textStyle(bold(size, INK))
                 .textAnchor(anchor)
-                .build());
+                .build();
     }
 }

@@ -265,6 +265,8 @@ final class MerchantSettlement {
                         .name("TotalDueValue")
                         .text(MerchantText.coded(currencyCode, totals.totalAmount()))
                         .textStyle(bold(TOTAL_DUE_VALUE_SIZE, ACCENT))
+                        .autoSize(InvoiceFigures.fitted(
+                                MerchantText.coded(currencyCode, totals.totalAmount()), TOTAL_DUE_VALUE_SIZE))
                         .align(TextAlign.RIGHT));
             });
         });

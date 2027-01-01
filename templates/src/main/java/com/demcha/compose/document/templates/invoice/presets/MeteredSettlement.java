@@ -117,7 +117,8 @@ final class MeteredSettlement {
                 .verticalAlign(RowVerticalAlign.CENTER)
                 .weights(1, 1)
                 .addParagraph(p -> p.text(label).textStyle(labelStyle))
-                .addParagraph(p -> p.text(value).textStyle(valueStyle).align(TextAlign.RIGHT)));
+                .addParagraph(p -> p.text(value).textStyle(valueStyle)
+                        .autoSize(InvoiceFigures.fitted(value, valueStyle.size())).align(TextAlign.RIGHT)));
     }
 
     private static void renderPaymentDetails(SectionBuilder column, InvoicePaymentBlock payment) {

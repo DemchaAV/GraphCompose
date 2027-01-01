@@ -241,6 +241,8 @@ final class PlatformSettlement {
                         .name("TotalDueValue")
                         .text(PlatformText.coded(currencyCode, totals.totalAmount()))
                         .textStyle(bold(TOTAL_VALUE_SIZE, ACCENT))
+                        .autoSize(InvoiceFigures.fitted(
+                                PlatformText.coded(currencyCode, totals.totalAmount()), TOTAL_VALUE_SIZE))
                         .align(TextAlign.RIGHT));
             });
         });

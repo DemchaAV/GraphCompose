@@ -123,7 +123,6 @@ final class OwnContentDecisions {
             own("W", "supplier.website", "SubscriptionInvoice"),
             // LumaStudio, Obsidian, Payments and Workspace make the sign from the currency's code too. They take a mark in
             // the code, and a mark has no sign, so nothing is seen of theirs.
-            own("£", "currencyCode", "SubscriptionInvoice"),
             own("Page {page} of {pages}", NOTHING, "LumaStudioInvoice", "MerchantInvoice", "MeteredInvoice",
                     "ObsidianInvoice", "PaymentsInvoice", "PlatformInvoice", "SubscriptionInvoice", "WorkspaceInvoice",
                     "ModernReceipt"),
@@ -343,17 +342,17 @@ final class OwnContentDecisions {
                     "PaymentsInvoice", "PlatformInvoice", "SubscriptionInvoice", "WorkspaceInvoice"),
             in("serviceLines.lines[].quantity", "0.00", ZERO, "ConsultingInvoice", "PlatformInvoice"),
             in("serviceLines.lines[].unitPrice", "0.00", ZERO, "ConsultingInvoice", "LumaStudioInvoice", "MerchantInvoice",
-                    "MeteredInvoice", "ObsidianInvoice", "PaymentsInvoice", "PlatformInvoice", "WorkspaceInvoice"),
-            in("serviceLines.lines[].unitPrice", "£0.00", ZERO, "SubscriptionInvoice"),
+                    "MeteredInvoice", "ObsidianInvoice", "PaymentsInvoice", "PlatformInvoice", "SubscriptionInvoice",
+                    "WorkspaceInvoice"),
             in("serviceLines.lines[].amount", "0.00", ZERO, "ConsultingInvoice", "LumaStudioInvoice", "MerchantInvoice",
-                    "MeteredInvoice", "ObsidianInvoice", "PaymentsInvoice", "PlatformInvoice", "WorkspaceInvoice"),
-            in("serviceLines.lines[].amount", "£0.00", ZERO, "SubscriptionInvoice"),
+                    "MeteredInvoice", "ObsidianInvoice", "PaymentsInvoice", "PlatformInvoice", "SubscriptionInvoice",
+                    "WorkspaceInvoice"),
             in("totals.rows[].amount", "0.00", ZERO, "ConsultingInvoice", "LumaStudioInvoice", "MerchantInvoice",
-                    "MeteredInvoice", "ObsidianInvoice", "PaymentsInvoice", "PlatformInvoice", "WorkspaceInvoice"),
-            in("totals.rows[].amount", "£0.00", ZERO, "SubscriptionInvoice"),
+                    "MeteredInvoice", "ObsidianInvoice", "PaymentsInvoice", "PlatformInvoice", "SubscriptionInvoice",
+                    "WorkspaceInvoice"),
             in("totals.totalAmount", "0.00", ZERO, "ConsultingInvoice", "LumaStudioInvoice", "MerchantInvoice",
-                    "MeteredInvoice", "ObsidianInvoice", "PaymentsInvoice", "PlatformInvoice", "WorkspaceInvoice"),
-            in("totals.totalAmount", "£0.00", ZERO, "SubscriptionInvoice"),
+                    "MeteredInvoice", "ObsidianInvoice", "PaymentsInvoice", "PlatformInvoice", "SubscriptionInvoice",
+                    "WorkspaceInvoice"),
 
             // Numbered by its place such a line belongs to NUMBERS_BY_PLACE.
             in("serviceLines.lines[].lineNumber", "0", ZERO, "ConsultingInvoice"),
@@ -438,7 +437,7 @@ final class OwnContentDecisions {
      * The fields that stand among the marks as the sample has them, for the preset refuses a mark there: it has to know
      * the currency. Words of the preset's own that are equal to such a value are not told.
      */
-    static final Map<String, Set<String>> WITHOUT_A_MARK = Map.of("SubscriptionInvoice", Set.of("currencyCode"));
+    static final Map<String, Set<String>> WITHOUT_A_MARK = Map.of();
 
     private OwnContentDecisions() {
     }

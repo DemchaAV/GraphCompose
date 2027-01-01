@@ -46,10 +46,6 @@ final class InvoiceMoneyDecisions {
 
     private static final String DASH = "a dash is printed where the author gave zero, so the reader does not see the "
             + "quantity. The preset's Javadoc announces it, which does not make it right";
-    private static final String BROKEN = "the number is wider than its place, and is broken after its decimal point "
-            + "or inside its digits";
-    private static final String CODE_APART = "the code and the number are one text, wider than its place, and it is "
-            + "broken between them: the number is whole, and its currency is on another line";
     private static final String SHARED_SIGN = "the sign belongs to several currencies, and the preset prints the "
             + "code nowhere. The page says it only where the author writes it in another field too";
 
@@ -58,19 +54,6 @@ final class InvoiceMoneyDecisions {
             wrong("quantity 0", "—", DASH, invoices("Merchant")),
             wrong("quantity 0 hrs", "—", DASH, invoices("Merchant")),
 
-            // large numbers
-            wrong("quantity 12345.67", "12345. / 67", BROKEN, invoices("Obsidian")),
-            wrong("quantity 12345.67 hrs", "12345. / 67", BROKEN, invoices("Obsidian")),
-            wrong("amount 999999999.99", "999,999,999. / 99", BROKEN, invoices("Obsidian")),
-            wrong("total 12345.67 in SEK", "12,345. / 67", BROKEN, invoices("Obsidian")),
-            wrong("total 1234567.89", "1,234,567. / 89", BROKEN, invoices("Obsidian")),
-            wrong("total 999999999.99", "999,999,99 / 9.99", BROKEN, invoices("Obsidian")),
-            wrong("total 999999999.99", "999,999,999. / 99", BROKEN, invoices("Payments")),
-            wrong("total 1234567.89", "GBP / 1,234,567.89", CODE_APART,
-                    invoices("Merchant", "Metered", "Platform", "Workspace")),
-            wrong("total 999999999.99", "GBP / 999,999,999.99", CODE_APART,
-                    invoices("Merchant", "Metered", "Platform", "Workspace")),
-
             // currencies
             wrong("the currency in USD", "$", SHARED_SIGN, invoices("LumaStudio", "Obsidian", "Subscription")),
             wrong("the currency in JPY", "¥", SHARED_SIGN, invoices("LumaStudio", "Obsidian", "Subscription")));
@@ -78,25 +61,10 @@ final class InvoiceMoneyDecisions {
     // ---------------------------------------------------------------- refusals
 
     /**
-     * Every refusal but those of a large figure by the name of its field. Today's do not say which field is
-     * too large: the messages name a column by its number. The columns do not grow, and the number is wider
-     * than its own.
+     * Every refusal but those of a large figure by the name of its field. There is none: every preset draws
+     * every figure of {@link InvoiceMoneyCase}.
      */
-    static final List<Refused> REFUSED = List.of(
-            refused("quantity 12345.67", "Fixed column 2 width", invoices("LumaStudio", "Subscription")),
-            refused("quantity 12345.67 hrs", "Fixed column 2 width", invoices("LumaStudio", "Subscription")),
-            refused("price -7180.00", "Fixed column 3 width", invoices("Subscription")),
-            refused("price 12345.67", "Fixed column 3 width", invoices("Subscription")),
-            refused("price 1234567.89", "Fixed column 3 width", invoices("Subscription")),
-            refused("price 999999999.99", "Fixed column 3 width", invoices("Subscription")),
-            refused("amount -7180.00", "Fixed column 5 width", invoices("Subscription")),
-            refused("amount 12345.67", "Fixed column 5 width", invoices("Subscription")),
-            refused("amount 1234567.89", "Fixed column 5 width", invoices("Subscription")),
-            refused("amount 999999999.99", "Fixed column 5 width", invoices("Subscription")),
-            refused("total 1234567.89", "Fixed column 1 width", invoices("Subscription")),
-            refused("total 999999999.99", "Fixed column 1 width", invoices("Subscription")),
-            refused("total 12345.67 in SEK", "Fixed column 1 width", invoices("Subscription")),
-            refused("total 1234.567 in KWD", "Fixed column 1 width", invoices("Subscription")));
+    static final List<Refused> REFUSED = List.of();
 
     /**
      * The large figures a preset refuses by the name of their field. This is a list of decisions and not of

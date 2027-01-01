@@ -220,6 +220,8 @@ final class WorkspaceSettlement {
                         .name("TotalDueValue")
                         .text(WorkspaceText.coded(currencyCode, totals.totalAmount()))
                         .textStyle(style(TOTAL_VALUE_SIZE, ACCENT, DocumentTextDecoration.BOLD))
+                        .autoSize(InvoiceFigures.fitted(
+                                WorkspaceText.coded(currencyCode, totals.totalAmount()), TOTAL_VALUE_SIZE))
                         .align(TextAlign.RIGHT));
             });
         });

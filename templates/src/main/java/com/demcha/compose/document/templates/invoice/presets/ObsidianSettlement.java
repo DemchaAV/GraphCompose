@@ -100,6 +100,8 @@ final class ObsidianSettlement {
                         .name(name + "Value")
                         .text(ObsidianText.money(currencyCode, entry.amount()))
                         .textStyle(plain(TOTALS_VALUE_SIZE, INK))
+                        .autoSize(InvoiceFigures.fitted(
+                                ObsidianText.money(currencyCode, entry.amount()), TOTALS_VALUE_SIZE))
                         .align(TextAlign.RIGHT));
             });
         }
@@ -133,6 +135,8 @@ final class ObsidianSettlement {
                     .name("TotalDueValue")
                     .text(ObsidianText.money(currencyCode, totals.totalAmount()))
                     .textStyle(bold(TOTAL_DUE_VALUE_SIZE, ACCENT))
+                    .autoSize(InvoiceFigures.fitted(
+                            ObsidianText.money(currencyCode, totals.totalAmount()), TOTAL_DUE_VALUE_SIZE))
                     .align(TextAlign.RIGHT));
         });
     }

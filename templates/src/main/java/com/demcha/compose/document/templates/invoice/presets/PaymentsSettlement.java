@@ -270,6 +270,8 @@ final class PaymentsSettlement {
                         .text(PaymentsText.amount(currencyCode, totals.totalAmount()))
                         .textStyle(style(TOTAL_DUE_VALUE_SIZE, SURFACE,
                                 DocumentTextDecoration.BOLD))
+                        .autoSize(InvoiceFigures.fitted(
+                                PaymentsText.amount(currencyCode, totals.totalAmount()), TOTAL_DUE_VALUE_SIZE))
                         .align(TextAlign.RIGHT));
             });
         });

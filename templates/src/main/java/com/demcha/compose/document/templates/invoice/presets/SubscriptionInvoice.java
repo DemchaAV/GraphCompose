@@ -64,12 +64,11 @@ import static com.demcha.compose.document.templates.invoice.presets.Subscription
  * its own currency and none of the columns state one. Figures state their locale
  * rather than inheriting it.</p>
  *
- * <p>That is also this preset's one boundary. The columns are measured for a
- * one-character mark, so a currency the runtime knows only by its three-letter
- * code — several ordinary European ones among them — does not fit the unit-price
- * column, and the render is refused there rather than letting the figure run
- * under its neighbour. A document billed in such a currency wants a preset that
- * states the currency in the column caption instead.</p>
+ * <p>The columns are measured for a one-character mark and a figure of four
+ * digits before its point. Where a document has a longer one, for its amount or
+ * for a currency known only by its three-letter code, the columns of figures are
+ * wider, and the description is narrower and breaks into lines. A figure that
+ * still does not fit is set smaller, on one line.</p>
  *
  * <h2>The lockup is the caller's</h2>
  *

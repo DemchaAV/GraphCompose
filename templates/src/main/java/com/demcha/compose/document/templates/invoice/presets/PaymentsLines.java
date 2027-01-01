@@ -210,6 +210,7 @@ final class PaymentsLines {
                 .name(name)
                 .text(value)
                 .textStyle(style(size, color, decoration))
+                .autoSize(InvoiceFigures.fitted(value, size))
                 .align(align)
                 // padding, not margin: a paragraph's right margin inside a row
                 // column is taken twice — once off the box's width and again as

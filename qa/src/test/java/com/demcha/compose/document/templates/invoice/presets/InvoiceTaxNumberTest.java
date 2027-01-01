@@ -37,6 +37,16 @@ class InvoiceTaxNumberTest {
                 Arguments.of("luma-studio", (Preset) (session, data) -> LumaStudioInvoice.create()
                         .compose(session, StructuredInvoiceDocumentSpec.from(data)),
                         LumaStudioInvoiceFixtures.canonicalInvoice().invoice()),
+                Arguments.of("merchant", (Preset) (session, data) -> MerchantInvoice.create().compose(session, data),
+                        MerchantInvoiceFixtures.invoice()),
+                Arguments.of("metered", (Preset) (session, data) -> MeteredInvoice.create().compose(session, data),
+                        MeteredInvoiceFixtures.invoice()),
+                Arguments.of("platform", (Preset) (session, data) -> PlatformInvoice.create().compose(session, data),
+                        PlatformInvoiceFixtures.invoice()),
+                Arguments.of("subscription", (Preset) (session, data) -> SubscriptionInvoice.create().compose(session, data),
+                        SubscriptionInvoiceFixtures.invoice()),
+                Arguments.of("workspace", (Preset) (session, data) -> WorkspaceInvoice.create().compose(session, data),
+                        WorkspaceInvoiceFixtures.canonicalInvoice()),
                 Arguments.of("obsidian", (Preset) (session, data) -> ObsidianInvoice.create().compose(session, data),
                         ObsidianInvoiceFixtures.invoice()),
                 Arguments.of("payments", (Preset) (session, data) -> PaymentsInvoice.create().compose(session, data),
@@ -47,10 +57,10 @@ class InvoiceTaxNumberTest {
     @MethodSource("presets")
     void bothPartiesNumbersArePrintedWithTheirLabels(String name, Preset preset, StructuredInvoiceData sample)
             throws Exception {
-        String text = text(name, preset, with(sample, "Company No.", "12578934", "VAT No.", "GB 412 8830 27",
-                "Customer VAT", "GB 987 6543 21"));
+        String text = text(name, preset, with(sample, "Company No.", "12578934", "VAT", "GB 412 8830 27",
+                "VAT ID", "GB 987 6543 21"));
 
-        assertThat(text).contains("Company No. 12578934", "VAT No. GB 412 8830 27", "Customer VAT GB 987 6543 21");
+        assertThat(text).contains("Company No. 12578934", "VAT GB 412 8830 27", "VAT ID GB 987 6543 21");
     }
 
     @ParameterizedTest(name = "{0}")

@@ -188,19 +188,31 @@ final class MerchantMasthead {
                     ContactUri.telLink(supplier.phone()));
         });
 
-        if (!supplier.taxRegistrationNumber().isBlank()) {
-            column.addParagraph(p -> {
-                p.name("SupplierTaxId");
-                p.inlineText(supplier.taxRegistrationLabel(), style(BODY_SIZE, INK));
-                p.inlineText(spaces(SUPPLIER_TAX_GAP_PX, BODY_SIZE), style(BODY_SIZE, INK));
-                p.inlineText(supplier.taxRegistrationNumber(), style(BODY_SIZE, INK));
-                // Measured from the last contact mark, for the same reason: the
-                // block above ends at its mark's foot, not at a text box's.
-                p.margin(new DocumentInsets(
-                        py(377 - 337) - CONTACT_ICON - TOP_BEARING_REGULAR * BODY_SIZE,
-                        0, 0, 0));
-            });
+        // Measured from the last contact mark, for the same reason: the
+        // block above ends at its mark's foot, not at a text box's.
+        double underTheMark = py(377 - 337) - CONTACT_ICON - TOP_BEARING_REGULAR * BODY_SIZE;
+        boolean registered = !supplier.registrationNumber().isBlank();
+        registration(column, "SupplierRegistration", supplier.registrationLabel(),
+                supplier.registrationNumber(), underTheMark);
+        registration(column, "SupplierTaxId", supplier.taxRegistrationLabel(),
+                supplier.taxRegistrationNumber(),
+                registered ? capGap(25, BODY_SIZE, false, BODY_SIZE, false) : underTheMark);
+    }
+
+    private static void registration(SectionBuilder column, String name, String label, String number,
+                                     double gapAbove) {
+        if (number.isBlank()) {
+            return;
         }
+        column.addParagraph(p -> {
+            p.name(name);
+            if (!label.isBlank()) {
+                p.inlineText(label, style(BODY_SIZE, INK));
+                p.inlineText(spaces(SUPPLIER_TAX_GAP_PX, BODY_SIZE), style(BODY_SIZE, INK));
+            }
+            p.inlineText(number, style(BODY_SIZE, INK));
+            p.margin(new DocumentInsets(gapAbove, 0, 0, 0));
+        });
     }
 
     private static void channel(SectionBuilder block, String name, String token,

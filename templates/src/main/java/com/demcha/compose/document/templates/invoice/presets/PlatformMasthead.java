@@ -163,15 +163,27 @@ final class PlatformMasthead {
                     ContactUri.telLink(supplier.phone()));
         });
 
-        if (!supplier.taxRegistrationNumber().isBlank()) {
-            column.addParagraph(p -> {
-                p.name("SupplierTaxId");
-                p.inlineText(supplier.taxRegistrationLabel(), style(BODY_SIZE, BODY));
-                p.inlineText(spaces(20, BODY_SIZE), style(BODY_SIZE, BODY));
-                p.inlineText(supplier.taxRegistrationNumber(), style(BODY_SIZE, BODY));
-                p.margin(new DocumentInsets(capPitch(38, BODY_SIZE), 0, 0, 0));
-            });
+        boolean registered = !supplier.registrationNumber().isBlank();
+        registration(column, "SupplierRegistration", supplier.registrationLabel(),
+                supplier.registrationNumber(), capPitch(38, BODY_SIZE));
+        registration(column, "SupplierTaxId", supplier.taxRegistrationLabel(),
+                supplier.taxRegistrationNumber(), capPitch(registered ? 24 : 38, BODY_SIZE));
+    }
+
+    private static void registration(SectionBuilder column, String name, String label, String number,
+                                     double gapAbove) {
+        if (number.isBlank()) {
+            return;
         }
+        column.addParagraph(p -> {
+            p.name(name);
+            if (!label.isBlank()) {
+                p.inlineText(label, style(BODY_SIZE, BODY));
+                p.inlineText(spaces(20, BODY_SIZE), style(BODY_SIZE, BODY));
+            }
+            p.inlineText(number, style(BODY_SIZE, BODY));
+            p.margin(new DocumentInsets(gapAbove, 0, 0, 0));
+        });
     }
 
     /**
